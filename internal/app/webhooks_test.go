@@ -142,7 +142,9 @@ func TestAWebhookStaysInItsOrganisation(t *testing.T) {
 	if code, _ := call(t, bob, "POST", srv.URL+"/o/beta/api/v1/webhooks", "application/json", map[string]any{"url": hookURL, "key": key.ID, "events": []string{"company.added"}}); code != http.StatusNotFound {
 		t.Errorf("bound to another organisation's key: %d", code)
 	}
-	if now := must(s.Webhook(o.ID, e.ID)); now.DisabledAt != nil || now.Secret != e.Secret {
-		t.Fatalf("changed from another organisation: %+v", now)
+	var keys int64
+	s.DB.Model(&store.EndpointKey{}).Where("endpoint_id = ?", e.ID).Count(&keys)
+	if now := must(s.Webhook(o.ID, e.ID)); now.DisabledAt != nil || keys != 1 {
+		t.Fatalf("changed from another organisation: %+v, %d keys", now, keys)
 	}
 }
