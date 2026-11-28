@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/prospecting"
 	"github.com/shutthegoatup/prospector/internal/research"
@@ -78,7 +79,7 @@ func TestAnAgentsAddressOnADomainThatTakesNoMailIsTurnedAway(t *testing.T) {
 	s.DNS = dns
 	must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Corvane Boats"}))
 	add := func(name, email string) error {
-		_, err := s.AgentAddContact(o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: "Corvane Boats", Name: name,
+		_, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: "Corvane Boats", Name: name,
 			Email: email, SourceURL: "https://corvane.example/team"})
 		return err
 	}
@@ -212,5 +213,40 @@ func TestErasingSomeoneForgetsWhatWasAskedAboutTheirDomain(t *testing.T) {
 	s.DB.Model(&store.MailDomain{}).Pluck("domain", &left)
 	if len(left) != 1 || left[0] != "larkmoor.example" {
 		t.Errorf("kept after the erasure: %v", left)
+	}
+}
+
+// askedDNS is fakeDNS that keeps whether the context each lookup got had ended.
+type askedDNS struct {
+	*fakeDNS
+	ended []bool
+}
+
+func (a *askedDNS) LookupMX(ctx context.Context, name string) ([]*net.MX, error) {
+	a.ended = append(a.ended, ctx.Err() != nil)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return a.fakeDNS.LookupMX(ctx, name)
+}
+
+// TestAnAgentsMailCheckEndsWithItsRequest: the lookup an agent's suggestion makes goes
+// under the request's context, so one the agent gave up on doesn't keep asking.
+func TestAnAgentsMailCheckEndsWithItsRequest(t *testing.T) {
+	t.Parallel()
+	s, o, _, _ := signedIn(t)
+	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ines Ward", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	dns := &askedDNS{fakeDNS: &fakeDNS{mx: map[string][]*net.MX{"nomail.example": {{Host: ".", Pref: 0}}}}}
+	s.DNS = dns
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := s.AgentAddContact(gone, o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce",
+		Email: "hannah@nomail.example", SourceURL: "https://larkmoor.example/team"})
+	if len(dns.ended) == 0 || !dns.ended[0] {
+		t.Fatalf("the lookup didn't get the request's context: %v (%v)", dns.ended, err)
+	}
+	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jo Marsh",
+		Email: "jo@nomail.example", SourceURL: "https://larkmoor.example/team"}); err == nil {
+		t.Fatal("a domain that takes no mail was let through")
 	}
 }

@@ -39,7 +39,7 @@ func TestHistoryKeepsNoPersonalDetails(t *testing.T) {
 	do(s.Update(o.ID, hannah.ID, "next_date", "2020-02-03", "ada"))
 	do(s.Update(o.ID, hannah.ID, "lost_reason", "went with her agency's tool", "ada"))
 	nia := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Nia Okafor", Company: store.Deref(hannah.Maker), Linkedin: "https://www.linkedin.com/in/nia-okafor-9z8y7x/", Note: "Hi Nia, saw the relaunch"}, "ada"))
-	must(s.AgentAddContact(o, store.Actor{Name: "agent:scout", KeyID: 1}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "Jonas Lindqvist", Title: "CMO", SourceURL: "https://larkmoor.example/team"}))
+	must(s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout", KeyID: 1}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "Jonas Lindqvist", Title: "CMO", SourceURL: "https://larkmoor.example/team"}))
 
 	var events []store.Event
 	do(s.InOrg(o.ID).Find(&events).Error)
@@ -84,7 +84,7 @@ func TestAgentsSeeWhatHappenedAtACompany(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hannah, err := s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"})
+	hannah, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"})
 	if err != nil {
 		t.Fatal(err)
 	}

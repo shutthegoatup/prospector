@@ -39,7 +39,7 @@ func suggestedAndWorked(t *testing.T, s *Store, o *store.Org) (suggested, worked
 	agent := store.Actor{Name: "agent:scout", KeyID: 1}
 	co := must(s.AgentAddCompany(o.ID, agent, research.AddCompanyIn{Name: "Larkmoor", Domain: "larkmoor.example"}))
 	add := func(name, email string) int64 {
-		return must(s.AgentAddContact(o, agent, prospecting.AddContactIn{Company: co.Name, Name: name, Title: "Head of Digital",
+		return must(s.AgentAddContact(t.Context(), o, agent, prospecting.AddContactIn{Company: co.Name, Name: name, Title: "Head of Digital",
 			Email: email, EmailStatus: "guess", SourceURL: "https://larkmoor.example/team"})).ID
 	}
 	suggested, worked = add("Ada Vale", "ada.vale@larkmoor.example"), add("Bram Osei", "bram.osei@larkmoor.example")

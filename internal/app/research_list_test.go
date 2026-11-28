@@ -111,7 +111,7 @@ func TestTheResearchQueueIsInTheAPI(t *testing.T) {
 		Value: "Lists the sales team", SourceURL: "https://corran.example/team"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AgentAddContact(o, bot, prospecting.AddContactIn{Company: "Corran Craft", Name: "Mairi Corran", Title: "Head of sales",
+	if _, err := s.AgentAddContact(t.Context(), o, bot, prospecting.AddContactIn{Company: "Corran Craft", Name: "Mairi Corran", Title: "Head of sales",
 		SourceURL: "https://corran.example/team"}); err != nil {
 		t.Fatal(err)
 	}

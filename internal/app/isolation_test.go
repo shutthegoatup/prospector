@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -81,6 +82,8 @@ func (in *intruder) value(t reflect.Type, name string, own bool) reflect.Value {
 	switch {
 	case t == reflect.TypeFor[*store.Org]():
 		return reflect.ValueOf(in.org)
+	case t == reflect.TypeFor[context.Context]():
+		return reflect.ValueOf(context.Background())
 	case t == reflect.TypeFor[time.Time]():
 		return reflect.ValueOf(time.Now())
 	case t == reflect.TypeFor[[]store.Contact]():
@@ -134,7 +137,7 @@ func (in *intruder) call(s *Store, m reflect.Method) (said string, fell bool) {
 	args := []reflect.Value{reflect.ValueOf(s)}
 	for i := 1; i < m.Type.NumIn(); i++ {
 		arg := in.value(m.Type.In(i), "", true)
-		if i == 1 && m.Type.In(i).Kind() == reflect.Int64 {
+		if i == orgArg(m) && m.Type.In(i).Kind() == reflect.Int64 {
 			arg = reflect.ValueOf(in.org.ID)
 		}
 		args = append(args, arg)
@@ -267,13 +270,13 @@ func seedFirst(t *testing.T, s *Store) *store.Org {
 			return err
 		},
 		func() error {
-			_, err := s.AgentAddContact(first, scout, prospecting.AddContactIn{Company: "1", Name: theirs + " " + findable, Title: "Head of Digital",
+			_, err := s.AgentAddContact(t.Context(), first, scout, prospecting.AddContactIn{Company: "1", Name: theirs + " " + findable, Title: "Head of Digital",
 				Email: theirEmail, SourceURL: "https://" + theirDomain + "/team"})
 			return err
 		},
 		func() error { return s.PickContact(first.ID, first, 1, "Owner One") },
 		func() error {
-			_, err := s.AgentAddContact(first, scout, prospecting.AddContactIn{Company: "1", Name: theirs + " " + findable, Phone: "+44 20 7946 0000",
+			_, err := s.AgentAddContact(t.Context(), first, scout, prospecting.AddContactIn{Company: "1", Name: theirs + " " + findable, Phone: "+44 20 7946 0000",
 				SourceURL: "https://" + theirDomain + "/team"})
 			return err
 		},
@@ -455,6 +458,14 @@ func TestNoMethodReachesIntoAnotherOrganisation(t *testing.T) {
 	}
 }
 
+// orgArg is where a method takes its organisation: first, or after its context.
+func orgArg(m reflect.Method) int {
+	if m.Type.NumIn() > 1 && m.Type.In(1) == reflect.TypeFor[context.Context]() {
+		return 2
+	}
+	return 1
+}
+
 // orgMethods is every exported method of the store about one organisation, which
 // has to take it first.
 func orgMethods(t *testing.T) (methods []reflect.Method) {
@@ -464,7 +475,7 @@ func orgMethods(t *testing.T) (methods []reflect.Method) {
 		if acrossOrganisations[m.Name] || withinTheStore[m.Name] {
 			continue
 		}
-		if m.Type.NumIn() < 2 || (m.Type.In(1).Kind() != reflect.Int64 && m.Type.In(1) != reflect.TypeFor[*store.Org]()) {
+		if at := orgArg(m); m.Type.NumIn() <= at || (m.Type.In(at).Kind() != reflect.Int64 && m.Type.In(at) != reflect.TypeFor[*store.Org]()) {
 			t.Errorf("Store.%s doesn't take its organisation first: give it one, or name it in acrossOrganisations if it isn't about one", m.Name)
 			continue
 		}

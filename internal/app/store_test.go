@@ -207,13 +207,13 @@ func TestAgentResearchToOutreach(t *testing.T) {
 	if err != nil || out.Existed || out.Stage != prospecting.CompanyReview {
 		t.Fatalf("add company: %+v %v", out, err)
 	}
-	if _, err := s.AgentAddContact(o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "Ostrel Aviation", Name: "Jonas Weber"}); err == nil {
+	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "Ostrel Aviation", Name: "Jonas Weber"}); err == nil {
 		t.Fatal("a contact without a source was accepted")
 	}
-	if _, err := s.AgentAddContact(o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "Ostrel Aviation", Name: "Max Muster", Email: "max@blocked.example", SourceURL: "https://x.example"}); err == nil {
+	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "Ostrel Aviation", Name: "Max Muster", Email: "max@blocked.example", SourceURL: "https://x.example"}); err == nil {
 		t.Fatal("never-contact list ignored")
 	}
-	c, err := s.AgentAddContact(o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "ostrel aviation", Name: "Jonas Weber", Title: "Head of Digital", SourceURL: "https://ostrel.example/team"})
+	c, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "ostrel aviation", Name: "Jonas Weber", Title: "Head of Digital", SourceURL: "https://ostrel.example/team"})
 	if err != nil || c.Status != store.ContactSuggested {
 		t.Fatalf("add contact: %+v %v", c, err)
 	}
@@ -349,7 +349,7 @@ func TestUI(t *testing.T) {
 	if strings.Contains(body, `"open_url":"javascript:`) {
 		t.Fatal("Today's card opens a javascript: link")
 	}
-	if _, err := s.AgentAddContact(o, store.Actor{Name: "agent:x"}, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Eve", Linkedin: "javascript:alert(1)", SourceURL: "https://x.example"}); err == nil {
+	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:x"}, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Eve", Linkedin: "javascript:alert(1)", SourceURL: "https://x.example"}); err == nil {
 		t.Fatal("agent stored a javascript: link")
 	}
 	if code, _ := call(t, client, "POST", base+"api/v1/marks", "application/json", map[string]any{"contact_id": c.ID, "step": "replied"}); code != http.StatusOK {
@@ -480,7 +480,7 @@ func TestAgentMarks(t *testing.T) {
 		Facts: []research.FactIn{{Field: "configurator", Value: "Day Cruiser 45", SourceURL: "https://larkmoor.example"}}}); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.AgentAddContact(o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"})
+	c, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:bot"}, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -94,7 +94,7 @@ func TestAgentsWorkingAtOnceAddEachThingOnce(t *testing.T) {
 	}
 
 	together(t, atOnce, func(i int) error {
-		_, err := s.AgentAddContact(o, scout(i), prospecting.AddContactIn{Company: "Larkmoor", Name: "Ada Vale", Title: "Head of Digital",
+		_, err := s.AgentAddContact(t.Context(), o, scout(i), prospecting.AddContactIn{Company: "Larkmoor", Name: "Ada Vale", Title: "Head of Digital",
 			Email: "ada.vale@larkmoor.example", SourceURL: "https://larkmoor.example/team", Task: task.ID})
 		return err
 	})

@@ -21,14 +21,14 @@ func TestNewDetailsForSomeoneKnownWaitForAPerson(t *testing.T) {
 	scout, second := store.Actor{Name: "agent:scout", KeyID: 1}, store.Actor{Name: "agent:second", KeyID: 2}
 	team := "https://larkmoor.example/team"
 	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example"}))
-	hannah := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce",
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce",
 		Linkedin: "https://www.linkedin.com/in/hannah-pryce/", Phone: "+44 20 7946 0000", SourceURL: team}))
 	if hannah.Suggested != nil {
 		t.Fatalf("someone new has nothing waiting: %+v", hannah)
 	}
 	found := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Email: "hannah.pryce@larkmoor.example", EmailStatus: "guess",
 		Phone: "+44 (0)20 7946 0111", Linkedin: "https://uk.linkedin.com/in/hannah-pryce?trk=x", SourceURL: "https://larkmoor.example/contact"}
-	got := must(s.AgentAddContact(o, second, found))
+	got := must(s.AgentAddContact(t.Context(), o, second, found))
 	if !got.Existed || got.ID != hannah.ID || strings.Join(got.Suggested, " ") != "email phone" {
 		t.Fatalf("an email and a different number should wait, the profile she already has should not: %+v", got)
 	}
@@ -44,7 +44,7 @@ func TestNewDetailsForSomeoneKnownWaitForAPerson(t *testing.T) {
 		t.Fatalf("a suggestion changed her before anyone accepted it: email %v, phone %q", c.Email, store.Deref(c.Phone))
 	}
 
-	again := must(s.AgentAddContact(o, scout, found))
+	again := must(s.AgentAddContact(t.Context(), o, scout, found))
 	if strings.Join(again.Suggested, " ") != "email phone" {
 		t.Fatalf("a repeat should say what is still waiting: %+v", again)
 	}
@@ -92,7 +92,7 @@ func TestNewDetailsForSomeoneKnownWaitForAPerson(t *testing.T) {
 		t.Fatalf("nothing is left to check, but Research lists %d", len(rows))
 	}
 
-	after := must(s.AgentAddContact(o, scout, found))
+	after := must(s.AgentAddContact(t.Context(), o, scout, found))
 	if len(after.Suggested) != 0 {
 		t.Fatalf("a dismissed number or an accepted email was raised again: %+v", after)
 	}
@@ -126,11 +126,11 @@ func TestASuggestionCantGetPastTheNeverContactListOrAnErasure(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	in := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	hannah := must(s.AgentAddContact(o, scout, in))
-	must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", SourceURL: in.SourceURL}))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", SourceURL: in.SourceURL}))
 
 	in.Email = "hannah.pryce@larkmoor.example"
-	if got := must(s.AgentAddContact(o, scout, in)); len(got.Suggested) != 1 {
+	if got := must(s.AgentAddContact(t.Context(), o, scout, in)); len(got.Suggested) != 1 {
 		t.Fatalf("want her email waiting: %+v", got)
 	}
 	var sg store.Suggestion
@@ -147,7 +147,7 @@ func TestASuggestionCantGetPastTheNeverContactListOrAnErasure(t *testing.T) {
 	if err := s.DB.First(&sg, sg.ID).Error; err != nil || sg.Decision != "" {
 		t.Fatalf("a refused accept should leave the suggestion waiting: %+v %v", sg, err)
 	}
-	if _, err := s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: "jonas@larkmoor.example", SourceURL: in.SourceURL}); err == nil {
+	if _, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: "jonas@larkmoor.example", SourceURL: in.SourceURL}); err == nil {
 		t.Fatal("an address on the never-contact list was taken as a suggestion")
 	}
 
@@ -164,7 +164,7 @@ func TestASuggestionCantGetPastTheNeverContactListOrAnErasure(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Under a colleague's name, her erased address still can't come back.
-	if _, err := s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: in.Email, SourceURL: in.SourceURL}); err == nil {
+	if _, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: in.Email, SourceURL: in.SourceURL}); err == nil {
 		t.Fatal("an erased person's address was taken as a suggestion for someone else")
 	}
 }
@@ -176,9 +176,9 @@ func TestSuggestionsAreInBothExports(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	in := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	hannah := must(s.AgentAddContact(o, scout, in))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, in))
 	in.Phone = "+44 20 7946 0000"
-	must(s.AgentAddContact(o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, in))
 
 	for what, export := range map[string]any{"person": must(s.ExportPerson(o.ID, hannah.ID, "ada")), "organisation": must(s.ExportOrg(o.ID, "ada"))} {
 		b, err := json.Marshal(export)
@@ -198,12 +198,12 @@ func TestDetailsSentUnderAnotherNameAreNobodys(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	team := "https://larkmoor.example/team"
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	jonas := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: "jonas@larkmoor.example", SourceURL: team}))
-	hannah := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: team}))
+	jonas := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: "jonas@larkmoor.example", SourceURL: team}))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: team}))
 	profile := "https://www.linkedin.com/in/hannah-pryce-example/"
 
 	// Jonas's address under Hannah's name matches Jonas; her profile and number aren't his.
-	mixed := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Email: "jonas@larkmoor.example",
+	mixed := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Email: "jonas@larkmoor.example",
 		Linkedin: profile, Phone: "+44 20 7946 0000", SourceURL: team}))
 	var n int64
 	s.DB.Model(&store.Suggestion{}).Count(&n)
@@ -211,7 +211,7 @@ func TestDetailsSentUnderAnotherNameAreNobodys(t *testing.T) {
 		t.Fatalf("details sent under another name were filed for the person the address matched: %+v, %d rows", mixed, n)
 	}
 
-	got := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Linkedin: profile, Phone: "+44 20 7946 0000", SourceURL: team}))
+	got := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Linkedin: profile, Phone: "+44 20 7946 0000", SourceURL: team}))
 	if got.ID != hannah.ID || strings.Join(got.Suggested, " ") != "phone linkedin" {
 		t.Fatalf("want her number and profile waiting: %+v", got)
 	}
@@ -243,12 +243,12 @@ func TestOneOfSeveralAddressesIsAlreadyHeld(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	in := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	hannah := must(s.AgentAddContact(o, scout, in))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, in))
 	if err := s.Update(o.ID, hannah.ID, "email", "Hannah@larkmoor.example, h.pryce@larkmoor.example", "ada"); err != nil {
 		t.Fatal(err)
 	}
 	in.Email = "h.pryce@larkmoor.example"
-	if got := must(s.AgentAddContact(o, scout, in)); len(got.Suggested) != 0 {
+	if got := must(s.AgentAddContact(t.Context(), o, scout, in)); len(got.Suggested) != 0 {
 		t.Fatalf("accepting this would drop her other address: %+v", got)
 	}
 }
@@ -261,11 +261,11 @@ func TestErasingSomeoneCoversWhatWasSuggestedForThem(t *testing.T) {
 	team := "https://larkmoor.example/team"
 	in := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: team}
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	hannah := must(s.AgentAddContact(o, scout, in))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, in))
 	in.Email, in.Linkedin = "not.hers@larkmoor.example", "https://www.linkedin.com/in/hannah-pryce-example/"
-	must(s.AgentAddContact(o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, in))
 	in.Email = "hannah.pryce@larkmoor.example"
-	must(s.AgentAddContact(o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, in))
 	var waiting []store.Suggestion
 	s.DB.Where("contact_id = ?", hannah.ID).Order("id").Find(&waiting)
 	if len(waiting) != 3 || waiting[0].Value != "not.hers@larkmoor.example" {
@@ -286,7 +286,7 @@ func TestErasingSomeoneCoversWhatWasSuggestedForThem(t *testing.T) {
 		t.Fatal("what she wrote from an address suggested for her outlived her erasure")
 	}
 	add := func(name, email, link string) error {
-		_, err := s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: name, Email: email, Linkedin: link, SourceURL: team})
+		_, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: name, Email: email, Linkedin: link, SourceURL: team})
 		return err
 	}
 	if err := add("H. P.", "", "https://www.linkedin.com/in/hannah-pryce-example/"); err == nil {
@@ -305,11 +305,11 @@ func TestARestoreDropsSuggestionsForPeopleItDrops(t *testing.T) {
 	in := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
 	// A restore refuses a file with nobody in it, so someone else is there throughout.
-	must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Lindqvist", SourceURL: "https://larkmoor.example/team"}))
+	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Lindqvist", SourceURL: "https://larkmoor.example/team"}))
 	before := must(s.SnapshotText(o.ID))
-	must(s.AgentAddContact(o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, in))
 	in.Phone = "+44 20 7946 0000"
-	must(s.AgentAddContact(o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, in))
 	if _, err := s.Restore(o.ID, before); err != nil {
 		t.Fatal(err)
 	}
@@ -327,9 +327,9 @@ func TestADetailFoundForATaskWaitsAndCountsTowardsTheTask(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	hannah := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}))
 	task := must(s.CreateTask(o.ID, "Phones", "Find phone numbers for the people at Larkmoor.", "Ada Lovelace"))
-	got := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Task: task.ID, Company: "Larkmoor Yachts", Name: "Hannah Pryce",
+	got := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Task: task.ID, Company: "Larkmoor Yachts", Name: "Hannah Pryce",
 		Phone: "+44 20 7946 0000", SourceURL: "https://larkmoor.example/contact"}))
 	if !got.Existed || strings.Join(got.Suggested, " ") != "phone" {
 		t.Fatalf("the number should wait as a suggestion: %+v", got)
@@ -347,13 +347,13 @@ func TestAnAgentsGuessesDontPileUpOnOnePerson(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	in := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}
 	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	hannah := must(s.AgentAddContact(o, scout, in))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, in))
 	for _, guess := range []string{"hannah", "h.pryce", "hpryce", "hannah.pryce", "pryce.h"} {
 		in.Email = guess + "@larkmoor.example"
-		must(s.AgentAddContact(o, scout, in))
+		must(s.AgentAddContact(t.Context(), o, scout, in))
 	}
 	in.Email, in.Phone = "", strings.Repeat("7", prospecting.MaxDetail+1)
-	must(s.AgentAddContact(o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, in))
 	var waiting int64
 	if s.DB.Model(&store.Suggestion{}).Where("contact_id = ?", hannah.ID).Count(&waiting); waiting != prospecting.MaxWaiting {
 		t.Fatalf("want %d addresses waiting and no overlong number, got %d rows", prospecting.MaxWaiting, waiting)
@@ -387,9 +387,9 @@ func TestARestoreDoesntHandASuggestionToWhoeverGotTheId(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	in := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	hannah := must(s.AgentAddContact(o, scout, in))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, in))
 	in.Phone = "+44 20 7946 0000"
-	must(s.AgentAddContact(o, scout, in))
+	must(s.AgentAddContact(t.Context(), o, scout, in))
 	snapshot := must(s.SnapshotText(o.ID))
 	count := func() (n int64) {
 		s.DB.Model(&store.Suggestion{}).Count(&n)

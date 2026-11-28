@@ -104,7 +104,7 @@ func (s ResearchAPI) AgentAddContact(ctx context.Context, in api.AgentAddContact
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Research.AgentAddContact(q.Org, q.Agent(), body)
+	out, err := s.Research.AgentAddContact(ctx, q.Org, q.Agent(), body)
 	if err != nil {
 		return nil, err
 	}
