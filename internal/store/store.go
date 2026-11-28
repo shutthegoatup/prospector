@@ -258,11 +258,16 @@ func (s *Core) Log(tx *gorm.DB, org, contact int64, company *int64, actor string
 }
 
 func (s *Core) LogAs(tx *gorm.DB, org, contact int64, company *int64, who Actor, action Action, value *string) error {
-	e := Event{OrgID: org, ContactID: contact, CompanyID: company, User: who.Name, KeyID: who.KeyID, TaskID: who.Task, Action: action.String(), Value: value, At: time.Now()}
-	if err := tx.Create(&e).Error; err != nil {
+	return Record(tx, &Event{OrgID: org, ContactID: contact, CompanyID: company, User: who.Name, KeyID: who.KeyID, TaskID: who.Task, Action: action.String(), Value: value, At: time.Now()})
+}
+
+// Record writes an event put together by hand, for a caller that needs its id or has no
+// store to log through, and queues it for the webhooks as LogAs does.
+func Record(tx *gorm.DB, e *Event) error {
+	if err := tx.Create(e).Error; err != nil {
 		return err
 	}
-	return queueWebhooks(tx, &e)
+	return queueWebhooks(tx, e)
 }
 
 // HoldOrg and hold make a transaction wait its turn on one row, so a rule that is

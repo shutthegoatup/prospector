@@ -80,13 +80,14 @@ func (s *OnboardingStore) SetOnboardingStep(org, id int64, field, value, actor s
 		if err := tx.Where("org_id = ? and id = ?", org, st.OnboardingID).First(&ob).Error; err != nil {
 			return store.Missing(err, "no onboarding %d", st.OnboardingID)
 		}
-		updates := map[string]any{}
+		updates, marked := map[string]any{}, tx.Model(&st)
 		action, logged := store.OnboardField.Of(field), st.Name
 		switch field {
 		case "done":
 			switch {
 			case value == "":
 				updates["done_on"], updates["done_by"], updates["done_entry"], action = nil, "", 0, store.ActOnboardUndone
+				marked = marked.Where("done_on is not null")
 			case value != "yes":
 				return say.Errorf("a step is done (yes) or not (empty), not %q", value)
 			case st.DoneOn != nil:
@@ -94,6 +95,7 @@ func (s *OnboardingStore) SetOnboardingStep(org, id int64, field, value, actor s
 				return nil
 			default:
 				updates["done_on"], updates["done_by"] = store.Today(), actor
+				marked = marked.Where("done_on is null")
 			}
 		case "due":
 			if value != "" {
@@ -108,8 +110,10 @@ func (s *OnboardingStore) SetOnboardingStep(org, id int64, field, value, actor s
 		default:
 			return say.Errorf("a step has no %q to set", field)
 		}
-		if err := tx.Model(&st).Updates(updates).Error; err != nil {
-			return err
+		// A mark made meanwhile by someone else, or taken back, leaves this one with nothing to do.
+		res := marked.Updates(updates)
+		if res.Error != nil || res.RowsAffected == 0 {
+			return res.Error
 		}
 		return s.Log(tx, org, 0, &ob.CompanyID, actor, action, store.NonEmpty(logged))
 	})
