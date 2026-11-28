@@ -15,9 +15,9 @@ type WebhookEndpoint struct {
 	KeyID  int64  `gorm:"not null"`
 	URL    string `gorm:"not null"`
 	Events string `gorm:"not null;default:''"`
-	// Secret signs what is sent, sealed. PreviousSecret signs it too until PreviousUntil,
-	// so a receiver changes over to a new one without missing a delivery.
-	Secret         string `gorm:"not null"`
+	// Secret, PreviousSecret and PreviousUntil are no longer used: an endpoint's keys are
+	// EndpointKey rows. They go when the columns are dropped.
+	Secret         string `gorm:"not null;default:''"`
 	PreviousSecret string `gorm:"not null;default:''"`
 	PreviousUntil  *time.Time
 	// DisabledAt is when sending to it stopped, and DisabledWhy why.

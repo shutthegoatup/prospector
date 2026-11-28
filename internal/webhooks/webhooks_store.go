@@ -111,7 +111,7 @@ func (s *WebhookStore) AddWebhook(org, key int64, rawURL string, events []string
 	if err != nil {
 		return nil, "", err
 	}
-	e := store.WebhookEndpoint{OrgID: org, KeyID: key, URL: u, Events: kinds, Secret: sealed, CreatedBy: actor, CreatedAt: time.Now()}
+	e := store.WebhookEndpoint{OrgID: org, KeyID: key, URL: u, Events: kinds, CreatedBy: actor, CreatedAt: time.Now()}
 	err = s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
@@ -233,10 +233,6 @@ func (s *WebhookStore) RotateWebhookSecret(org, id int64, actor string) (string,
 			return err
 		}
 		if err := tx.Create(&store.EndpointKey{OrgID: org, EndpointID: id, Kid: store.RandomToken(8), Secret: sealed, CreatedAt: now}).Error; err != nil {
-			return err
-		}
-		// The release before the key set signs with these columns, kept in step for a rollback.
-		if err := tx.Model(&e).Updates(map[string]any{"secret": sealed, "previous_secret": e.Secret, "previous_until": until}).Error; err != nil {
 			return err
 		}
 		return s.Log(tx, org, 0, nil, actor, store.ActEndpointKey, &e.URL)

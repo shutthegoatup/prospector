@@ -47,29 +47,41 @@ func TestANewHookSecretOverlapsTheOld(t *testing.T) {
 	}
 }
 
-// TestAHookFromBeforeTheKeySetKeepsWorking: one made by the release before has only its
-// bounce_hooks row; it signs in, and overlaps the first new secret like any other.
-func TestAHookFromBeforeTheKeySetKeepsWorking(t *testing.T) {
+// TestAHookFromBeforeTheKeySetJoinsIt: a database the release before left has its
+// Postmark secret only in bounce_hooks; migrating carries it into the key set, where it
+// signs in, and empties the old table and the endpoints' old columns.
+func TestAHookFromBeforeTheKeySetJoinsIt(t *testing.T) {
 	t.Parallel()
-	s := tempStore(t)
+	s := emptyStore(t)
+	if err := s.DB.AutoMigrate(models...); err != nil {
+		t.Fatal(err)
+	}
 	o := mustOrg(t, s, "alpha")
 	old := store.RandomToken(32)
 	if err := s.DB.Create(&store.BounceHook{OrgID: o.ID, SecretHash: store.HashToken(old), CreatedAt: time.Now()}).Error; err != nil {
 		t.Fatal(err)
 	}
+	if err := s.DB.Create(&store.WebhookEndpoint{OrgID: o.ID, KeyID: 1, URL: "https://a.example/", Secret: "sealed-a", PreviousSecret: "sealed-b", CreatedAt: time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.migrate(); err != nil {
+		t.Fatal(err)
+	}
 	if _, ok := s.BounceHookOrg("alpha", old); !ok || !s.HasBounceHook(o.ID) {
 		t.Fatal("a hook from before doesn't sign in")
 	}
+	var left int64
+	s.DB.Model(&store.BounceHook{}).Count(&left)
+	var e store.WebhookEndpoint
+	s.DB.Where("org_id = ?", o.ID).First(&e)
+	if left != 0 || e.Secret != "" || e.PreviousSecret != "" {
+		t.Fatalf("left behind: %d bounce_hooks, endpoint %+v", left, e)
+	}
+	// Its first new secret overlaps it, like any other key.
 	fresh := must(s.NewBounceHook(o.ID, "Ada Lovelace"))
 	_, oldOK := s.BounceHookOrg("alpha", old)
 	_, freshOK := s.BounceHookOrg("alpha", fresh)
 	if !oldOK || !freshOK {
-		t.Fatalf("after the first new secret: old %v, new %v", oldOK, freshOK)
-	}
-	// The release before reads bounce_hooks, so a rollback finds the new secret there.
-	var h store.BounceHook
-	s.DB.Where("org_id = ?", o.ID).First(&h)
-	if h.SecretHash != store.HashToken(fresh) {
-		t.Fatal("bounce_hooks isn't kept in step for a rollback")
+		t.Fatalf("after a new secret: old %v, new %v", oldOK, freshOK)
 	}
 }
