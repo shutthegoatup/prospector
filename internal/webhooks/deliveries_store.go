@@ -130,19 +130,24 @@ func (s *WebhookStore) CancelDelivery(org, id int64, why string) error {
 	return s.settleDelivery(org, id, map[string]any{"status": store.DeliveryCancelled, "last_error": why})
 }
 
-// GiveUp fails a delivery for good and stops its endpoint, for why, which the owner sees.
-func (s *WebhookStore) GiveUpDelivery(org, id, endpoint int64, code int, why string) error {
+// GiveUpDelivery fails a delivery for good, with what last went wrong, and stops its
+// endpoint for reason, one of stoppedIn's, which the owner sees in their language.
+func (s *WebhookStore) GiveUpDelivery(org, id, endpoint int64, code int, lastError, reason string, at time.Time) error {
 	return s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&store.WebhookDelivery{}).Where("org_id = ? and id = ?", org, id).
-			Updates(map[string]any{"status": store.DeliveryFailed, "last_code": code, "last_error": why}).Error; err != nil {
+			Updates(map[string]any{"status": store.DeliveryFailed, "last_code": code, "last_error": lastError}).Error; err != nil {
 			return err
 		}
 		res := tx.Model(&store.WebhookEndpoint{}).Where("org_id = ? and id = ? and disabled_at is null", org, endpoint).
-			Updates(map[string]any{"disabled_at": time.Now(), "disabled_why": why})
+			Updates(map[string]any{"disabled_at": at, "disabled_why": reason})
 		if res.Error != nil || res.RowsAffected == 0 {
 			return res.Error
 		}
-		return s.Log(tx, org, 0, nil, "Prospector", store.ActEndpointSet, &why)
+		var e store.WebhookEndpoint
+		if err := tx.Where("org_id = ? and id = ?", org, endpoint).First(&e).Error; err != nil {
+			return err
+		}
+		return s.Log(tx, org, 0, nil, "Prospector", store.ActEndpointSet, &e.URL)
 	})
 }
 
