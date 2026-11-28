@@ -35,7 +35,7 @@ func TestTheTaskListTakesNoMoreQueriesForMoreTasks(t *testing.T) {
 		task := must(s.CreateTask(o.ID, "", fmt.Sprint("Find makers of garden rooms, part ", i), "Nia"))
 		must(s.AgentTask(o.ID, scout, task.ID, paging.Page{}))
 		co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: fmt.Sprint("Larkmoor ", i), Task: task.ID}))
-		must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: co.Name, Name: fmt.Sprintf("Ada V%cle", rune(0x61+i)),
+		must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: co.Name, Name: fmt.Sprintf("Ada V%cle", rune(0x61+i)),
 			SourceURL: "https://larkmoor.example/team", Task: task.ID}))
 		must(s.AgentNote(o.ID, second, research.NoteIn{Task: task.ID, Company: "Larkmoor 0", Kind: "skipped", Text: "No team page"}))
 		if _, err := s.AskTask(o.ID, task.ID, "And their head of digital", "Nia"); err != nil {

@@ -120,7 +120,7 @@ func TestEachOfferingHasAResearchQueueOfItsOwn(t *testing.T) {
 
 	// Suggested by an agent working for the organisation's own, so in its review now too,
 	// and picked from the offering's list for the offering.
-	priya := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Northwind Payments", Name: "Priya Shah", Title: "Head of Platform",
+	priya := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Northwind Payments", Name: "Priya Shah", Title: "Head of Platform",
 		SourceURL: "https://northwind.example/team"}))
 	if _, page := queueAt(t, base, secret); researched(page)["Northwind Payments"].Id == 0 {
 		t.Fatalf("work for the organisation's own should bring the company into its review: %+v", page)

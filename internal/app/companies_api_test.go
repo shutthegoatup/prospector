@@ -74,8 +74,8 @@ func TestACompanysPageComesThroughTheAPI(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example",
 		Facts: []research.FactIn{{Field: "configurator", Value: "Builds to order online", SourceURL: "https://larkmoor.example/build"}}}))
-	hannah := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}))
-	must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Email: "hannah@larkmoor.example",
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}))
+	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Email: "hannah@larkmoor.example",
 		EmailStatus: "guess", SourceURL: "https://larkmoor.example/contact"}))
 	if err := s.PickContact(o.ID, o, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)

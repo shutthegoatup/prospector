@@ -155,12 +155,12 @@ func (a *App) mcpServer(q *request.Req) *mcp.Server {
 				return nil, out, err
 			})
 		addTool(s, &mcp.Tool{Name: "add_contact", Description: "Suggest a person at a company. They wait in Research until a person picks them. Someone already at the company comes back as existed: an email, phone or profile you send that they lack isn't filled in, it waits for a person to accept and is listed in suggested. Never scrape LinkedIn; use links found by search."},
-			func(_ context.Context, req *mcp.CallToolRequest, in prospecting.AddContactIn) (*mcp.CallToolResult, *research.AddContactOut, error) {
+			func(ctx context.Context, req *mcp.CallToolRequest, in prospecting.AddContactIn) (*mcp.CallToolResult, *research.AddContactOut, error) {
 				o, err := current()
 				if err != nil {
 					return nil, nil, err
 				}
-				out, err := a.s.AgentAddContact(o, sessionOf(req), in)
+				out, err := a.s.AgentAddContact(ctx, o, sessionOf(req), in)
 				return nil, out, err
 			})
 	}

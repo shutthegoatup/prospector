@@ -43,7 +43,7 @@ func TestATaskIsCarriedOnByAnotherAgent(t *testing.T) {
 
 	fact := research.FactIn{Field: "configurator", Value: "Day Cruiser 45 builder", SourceURL: "https://larkmoor.example/build"}
 	larkmoor := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Facts: []research.FactIn{fact}, Task: task.ID}))
-	hannah := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team", Task: task.ID}))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team", Task: task.ID}))
 	corvane := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Corvane"}))
 	if _, err := s.AgentNote(o.ID, scout, research.NoteIn{Task: task.ID, Company: "Corvane", Kind: "skipped", Text: "Sells through dealers only, no configurator."}); err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestATaskIsCarriedOnByAnotherAgent(t *testing.T) {
 
 	// The second agent covers the same ground, and one company that was already here.
 	again := must(s.AgentAddCompany(o.ID, second, research.AddCompanyIn{Name: "larkmoor yachts", Facts: []research.FactIn{fact}, Task: task.ID}))
-	same := must(s.AgentAddContact(o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "hannah pryce", SourceURL: "https://larkmoor.example/about", Task: task.ID}))
+	same := must(s.AgentAddContact(t.Context(), o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "hannah pryce", SourceURL: "https://larkmoor.example/about", Task: task.ID}))
 	known := must(s.AgentAddCompany(o.ID, second, research.AddCompanyIn{Name: "Ostrel", Domain: "www.ostrel.example", Task: task.ID}))
 	must(s.AgentAddCompany(o.ID, second, research.AddCompanyIn{Name: "Ostrel Aviation", Task: task.ID}))
 	if !again.Existed || !same.Existed || same.ID != hannah.ID || !known.Existed || known.ID != old.ID {
@@ -205,7 +205,7 @@ func TestErasingAPersonTakesTheNotesAroundThem(t *testing.T) {
 	other := must(s.CreateTask(o.ID, "Aviation", "Aircraft makers.", "Ada Lovelace"))
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Task: task.ID}))
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Ostrel Aviation", Task: other.ID}))
-	hannah := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team", Task: task.ID}))
+	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team", Task: task.ID}))
 	for _, in := range []research.NoteIn{
 		{Company: "Larkmoor Yachts", Kind: "next", Text: "Hannah Pryce may have moved to Corvane, check."},
 		{Task: task.ID, Kind: "dead_end", Text: "Could not confirm H. Pryce's role anywhere current."},

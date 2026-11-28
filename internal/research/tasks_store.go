@@ -2,6 +2,7 @@ package research
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -1472,7 +1473,7 @@ func (s *ResearchStore) AgentAddFact(org int64, who store.Actor, in AddFactIn) (
 	return &out, err
 }
 
-func (s *ResearchStore) AgentAddContact(o *store.Org, who store.Actor, in prospecting.AddContactIn) (*AddContactOut, error) {
+func (s *ResearchStore) AgentAddContact(ctx context.Context, o *store.Org, who store.Actor, in prospecting.AddContactIn) (*AddContactOut, error) {
 	who, err := s.OnTask(o.ID, who, in.Task)
 	if err != nil {
 		return nil, err
@@ -1493,7 +1494,7 @@ func (s *ResearchStore) AgentAddContact(o *store.Org, who store.Actor, in prospe
 		s.Prospecting.Withheld(o.ID, who, WithheldNeverContact)
 		return nil, err
 	}
-	if err := s.Outreach.CheckMailDomains(in.Email); err != nil {
+	if err := s.Outreach.CheckMailDomains(ctx, in.Email); err != nil {
 		return nil, err
 	}
 	c, err := s.CRM.CompanyRef(o.ID, in.Company)

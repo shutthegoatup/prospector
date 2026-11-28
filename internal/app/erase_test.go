@@ -133,7 +133,7 @@ func TestErasePerson(t *testing.T) {
 	if _, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "H Pryce", Email: " Hannah.Pryce@Larkmoor.example "}, "ada"); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("she was added again by email: %v", err)
 	}
-	if _, err := s.AgentAddContact(o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "H Pryce",
+	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "H Pryce",
 		Linkedin: "https://uk.linkedin.com/in/hannah-pryce-4a2b1c?trk=x", SourceURL: "https://larkmoor.example/team"}); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("an agent suggested her again by profile: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestErasePerson(t *testing.T) {
 	if _, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "H Pryce", Email: "mailto:" + hannahEmail}, "ada"); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("she was added again by a mailto link: %v", err)
 	}
-	if _, err := s.AgentAddContact(o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "hannah pryce",
+	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "hannah pryce",
 		Title: "Head of Marketing", SourceURL: "https://larkmoor.example/team"}); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("an agent suggested her again by name at the same company: %v", err)
 	}

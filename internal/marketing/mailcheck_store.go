@@ -53,9 +53,9 @@ func (s *OutreachStore) NoMailDomains() map[string]bool {
 
 // CheckMailDomains asks about each address an agent sends before it is stored, so a
 // made-up domain is turned away while the agent can still look again.
-func (s *OutreachStore) CheckMailDomains(email string) error {
+func (s *OutreachStore) CheckMailDomains(ctx context.Context, email string) error {
 	for _, e := range store.EmailRe.FindAllString(strings.ToLower(email), -1) {
-		if domain := store.AddressDomain(e); s.TakesMail(context.Background(), domain) == MailRefused {
+		if domain := store.AddressDomain(e); s.TakesMail(ctx, domain) == MailRefused {
 			return say.Errorf("nothing was stored: %s takes no mail, so %s can't be right. Leave email out, or find the address on a page", domain, e)
 		}
 	}

@@ -20,9 +20,9 @@ func TestPeopleAreReachedForTheOfferingTheyWerePickedFor(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 2}
 
 	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Northwind Payments", Domain: "northwind.example"}))
-	ownPerson := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: co.Name, Name: "Ada Vale", Title: "Head of Platform",
+	ownPerson := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: co.Name, Name: "Ada Vale", Title: "Head of Platform",
 		SourceURL: "https://northwind.example/team"}))
-	ctoPerson := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: co.Name, Name: "Bram Osei", Title: "CEO",
+	ctoPerson := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: co.Name, Name: "Bram Osei", Title: "CEO",
 		SourceURL: "https://northwind.example/about", Task: task.ID}))
 	for _, id := range []int64{ownPerson.ID, ctoPerson.ID} {
 		if err := s.PickContact(o.ID, o, id, "Ada"); err != nil {
@@ -105,7 +105,7 @@ func TestPickingForAnOfferingLeavesTheCompanysOwnStage(t *testing.T) {
 	task := must(s.CreateTaskFor(o.ID, plain.ID, "", "Find agencies", "Ada"))
 	scout := store.Actor{Name: "agent:scout", KeyID: 2}
 	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Quayside Talent", Domain: "quayside.example", Task: task.ID}))
-	p := must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: co.Name, Name: "Rhea Moss", Title: "Contract lead",
+	p := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: co.Name, Name: "Rhea Moss", Title: "Contract lead",
 		SourceURL: "https://quayside.example/team", Task: task.ID}))
 	if err := s.PickContact(o.ID, o, p.ID, "Ada"); err != nil {
 		t.Fatal(err)

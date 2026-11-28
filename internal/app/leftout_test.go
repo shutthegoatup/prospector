@@ -122,7 +122,7 @@ func TestACompanyReachedThroughAPersonIsHeldToo(t *testing.T) {
 	}
 
 	task := must(s.CreateTask(o.ID, "", "Kitchen makers.", "Ada Lovelace"))
-	must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Belair Kitchens", Name: "Mara Quist", SourceURL: "https://belair.example/team", Task: task.ID}))
+	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Belair Kitchens", Name: "Mara Quist", SourceURL: "https://belair.example/team", Task: task.ID}))
 	must(s.AgentAddFact(o.ID, scout, research.AddFactIn{Company: "Fennholt Campers", Field: "size", Value: "12 staff", SourceURL: "https://fennholt.example/about", Task: task.ID}))
 	// Added afterwards, it is already this task's: nothing changes.
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Task: task.ID}))
@@ -170,7 +170,7 @@ func TestASearchCountsThePeopleItWasRefused(t *testing.T) {
 	erasedOne := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Ines Ward", SourceURL: "https://larkmoor.example/team"}
 
 	// Outside a search, refusals are as they were and nothing is counted.
-	_, outside := s.AgentAddContact(o, scout, never)
+	_, outside := s.AgentAddContact(t.Context(), o, scout, never)
 	if outside == nil {
 		t.Fatal("Theo is on the never-contact list")
 	}
@@ -182,11 +182,11 @@ func TestASearchCountsThePeopleItWasRefused(t *testing.T) {
 
 	never.Task, erasedOne.Task = task.ID, task.ID
 	for range 2 {
-		if _, err := s.AgentAddContact(o, scout, never); err == nil || err.Error() != outside.Error() {
+		if _, err := s.AgentAddContact(t.Context(), o, scout, never); err == nil || err.Error() != outside.Error() {
 			t.Fatalf("for a search, Theo's refusal should be the same: %v", err)
 		}
 	}
-	if _, err := s.AgentAddContact(o, scout, erasedOne); err == nil {
+	if _, err := s.AgentAddContact(t.Context(), o, scout, erasedOne); err == nil {
 		t.Fatal("Ines was erased")
 	}
 	left := leftOutOf(t, ada, srv.URL, task.ID)

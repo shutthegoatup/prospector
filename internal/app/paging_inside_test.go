@@ -22,7 +22,7 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 	for i := range 5 {
 		must(s.AgentAddFact(o.ID, scout, research.AddFactIn{Company: co.Name, Task: task.ID,
 			Field: "press", Value: fmt.Sprint("Award number ", i), SourceURL: "https://larkmoor.example/news"}))
-		must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: co.Name, Name: fmt.Sprintf("Quillon V%cle", rune(0x61+i)),
+		must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: co.Name, Name: fmt.Sprintf("Quillon V%cle", rune(0x61+i)),
 			SourceURL: "https://larkmoor.example/team", Task: task.ID}))
 		must(s.AgentNote(o.ID, scout, research.NoteIn{Task: task.ID, Company: co.Name, Kind: "next", Text: fmt.Sprint("Note number ", i)}))
 		must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: fmt.Sprint("Fenwick Rooms ", i), Task: task.ID}))

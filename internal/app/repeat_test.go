@@ -43,12 +43,12 @@ func TestRepeatedAgentWorkAddsNothing(t *testing.T) {
 		t.Fatalf("the same claim from another page is new evidence: %+v %v", f, err)
 	}
 
-	hannah, err := s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Title: "Head of Marketing",
+	hannah, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Title: "Head of Marketing",
 		Linkedin: "https://www.linkedin.com/in/hannah-pryce/", SourceURL: "https://larkmoor.example/team"})
 	if err != nil || hannah.Existed {
 		t.Fatalf("add contact: %+v %v", hannah, err)
 	}
-	jonas, err := s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: "jonas@larkmoor.example", SourceURL: "https://larkmoor.example/team"})
+	jonas, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Jonas Weber", Email: "jonas@larkmoor.example", SourceURL: "https://larkmoor.example/team"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,16 +57,16 @@ func TestRepeatedAgentWorkAddsNothing(t *testing.T) {
 		"profile": {Name: "H. Pryce", Linkedin: "https://uk.linkedin.com/in/hannah-pryce?trk=people"},
 	} {
 		in.Company, in.SourceURL = "Larkmoor Yachts", "https://larkmoor.example/about"
-		got, err := s.AgentAddContact(o, second, in)
+		got, err := s.AgentAddContact(t.Context(), o, second, in)
 		if err != nil || !got.Existed || got.ID != hannah.ID || got.Status != store.ContactSuggested {
 			t.Fatalf("the same person by %s was added again: %+v %v", why, got, err)
 		}
 	}
-	if got, err := s.AgentAddContact(o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "J Weber", Email: "Jonas@Larkmoor.example",
+	if got, err := s.AgentAddContact(t.Context(), o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "J Weber", Email: "Jonas@Larkmoor.example",
 		SourceURL: "https://larkmoor.example/about"}); err != nil || !got.Existed || got.ID != jonas.ID {
 		t.Fatalf("the same person by address was added again: %+v %v", got, err)
 	}
-	if got, err := s.AgentAddContact(o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Grace Hopper", SourceURL: "https://larkmoor.example/team"}); err != nil || got.Existed {
+	if got, err := s.AgentAddContact(t.Context(), o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Grace Hopper", SourceURL: "https://larkmoor.example/team"}); err != nil || got.Existed {
 		t.Fatalf("someone new was taken for someone known: %+v %v", got, err)
 	}
 	if people, _ := s.People(o.ID, first.ID); len(people) != 3 {
@@ -158,7 +158,7 @@ func TestAgentsLeaveAPersonsWordsAlone(t *testing.T) {
 	if _, err := s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"})
+	c, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"})
 	if err != nil {
 		t.Fatal(err)
 	}

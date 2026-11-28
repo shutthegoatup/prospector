@@ -113,7 +113,7 @@ func TestWhateverAnAgentWorksOnForAnOfferingWaitsInItsReview(t *testing.T) {
 	// Known before the task, and reached through a person and a fact rather than add_company.
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Quayside Talent", Domain: "quayside.example"}))
 	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Fernhill Search", Domain: "fernhill.example"}))
-	must(s.AgentAddContact(o, scout, prospecting.AddContactIn{Company: "Quayside Talent", Name: "Rhea Moss", Title: "Contract lead",
+	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Quayside Talent", Name: "Rhea Moss", Title: "Contract lead",
 		SourceURL: "https://quayside.example/team", Task: task.ID}))
 	must(s.AgentAddFact(o.ID, scout, research.AddFactIn{Company: "Fernhill Search", Task: task.ID,
 		Field: "agency_focus", Value: "Contract cloud roles", SourceURL: "https://fernhill.example/practice"}))
