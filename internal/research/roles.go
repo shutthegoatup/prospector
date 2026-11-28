@@ -13,19 +13,17 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const RoleReview = "review"
+const (
+	RoleReview  = "review"
+	RolePursued = "pursued"
+	RoleJunked  = "junked"
 
-const RolePursued = "pursued"
-
-const RoleJunked = "junked"
-
-const // everyRoleJunked is the reason on a verdict followRoles ruled out, which a new role
-// may undo; a rejection a person made stands.
-everyRoleJunked = "every role junked"
-
-const roleTitleMax = 200
-
-const roleDetailsMax = 300
+	// everyRoleJunked is the reason on a verdict followRoles ruled out, which a new role
+	// may undo; a rejection a person made stands.
+	everyRoleJunked = "every role junked"
+	roleTitleMax    = 200
+	roleDetailsMax  = 300
+)
 
 // RoleIn is a role as someone adds it.
 type RoleIn struct {

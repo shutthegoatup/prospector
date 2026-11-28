@@ -141,11 +141,11 @@ func JudgedByRoles(tx *gorm.DB, org int64, o *store.Offering, company int64) (bo
 	return n > 0, err
 }
 
-const CompanyReview = "review"
-
-const CompanyQualified = "qualified"
-
-const CompanyRejected = "rejected"
+const (
+	CompanyReview    = "review"
+	CompanyQualified = "qualified"
+	CompanyRejected  = "rejected"
+)
 
 var Editable = map[string]bool{"phone": true, "email": true, "linkedin": true, "sources": true,
 	"call_notes": true, "tz": true, "person": true, "send_to": true, "message": true, "note": true,

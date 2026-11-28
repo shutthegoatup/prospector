@@ -32,9 +32,10 @@ type AgentRun struct {
 	StopReason string `gorm:"not null;default:''"`
 }
 
-const RunWorking = "running"
-
-const RunWaiting = "waiting"
+const (
+	RunWorking = "running"
+	RunWaiting = "waiting"
+)
 
 func (r AgentRun) Going() bool { return r.Status == RunWorking || r.Status == RunWaiting }
 

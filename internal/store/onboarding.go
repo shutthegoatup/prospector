@@ -37,9 +37,10 @@ type OnboardingStep struct {
 	DoneEntry int64 `gorm:"not null;default:0" json:"done_entry"`
 }
 
-const StepTheirs = "them"
-
-const StepOurs = "us"
+const (
+	StepTheirs = "them"
+	StepOurs   = "us"
+)
 
 // StepPlan is one line of the organisation's onboarding steps.
 type StepPlan struct {

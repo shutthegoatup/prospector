@@ -11,16 +11,17 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const customerLinkLife = 7 * 24 * time.Hour
+const (
+	customerLinkLife    = 7 * 24 * time.Hour
+	CustomerSessionLife = 30 * 24 * time.Hour
 
-const CustomerSessionLife = 30 * 24 * time.Hour
+	// CustomerLinkGap is the least time between two links mailed for one grant, so
+	// neither a member nor the page's own "send another" can fill somebody's inbox.
+	CustomerLinkGap = 5 * time.Minute
 
-const // CustomerLinkGap is the least time between two links mailed for one grant, so
-// neither a member nor the page's own "send another" can fill somebody's inbox.
-CustomerLinkGap = 5 * time.Minute
-
-const // customerLinkKept is how long a spent or expired link still earns a fresh one.
-customerLinkKept = 90 * 24 * time.Hour
+	// customerLinkKept is how long a spent or expired link still earns a fresh one.
+	customerLinkKept = 90 * 24 * time.Hour
+)
 
 var ErrNoCustomer = say.New("that link doesn't open anything: it may have been withdrawn")
 

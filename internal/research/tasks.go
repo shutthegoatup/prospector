@@ -12,17 +12,16 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const MaxBrief = 4000
+const (
+	MaxBrief   = 4000
+	maxRequest = 2000
+	MaxNote    = 500
+	maxWant    = 500
 
-const maxRequest = 2000
-
-const MaxNote = 500
-
-const maxWant = 500
-
-const // RunGap is how long an agent can go quiet before its next change counts as a new
-// run, and before a task it was on reads as waiting again.
-RunGap = 30 * time.Minute
+	// RunGap is how long an agent can go quiet before its next change counts as a new
+	// run, and before a task it was on reads as waiting again.
+	RunGap = 30 * time.Minute
+)
 
 var NoteKinds = []struct{ Key, Label string }{
 	{"skipped", "Skipped"}, {"dead_end", "Dead end"}, {"next", "Next"},
@@ -48,9 +47,10 @@ func words(text string, max int, what string) (string, error) {
 	return text, nil
 }
 
-const CompanyNotesPageSize = 20
-
-const TaskNotesPageSize = 20
+const (
+	CompanyNotesPageSize = 20
+	TaskNotesPageSize    = 20
+)
 
 // Run is one stretch of an agent's work, read from its events: a key's changes with
 // no gap longer than runGap between them.
@@ -124,16 +124,14 @@ func RunsOf(events []store.Event) []Run {
 	return done
 }
 
-// RunsRead is how many of agents' events a page of runs is worked out from.
-const RunsRead = 2000
-
-const TaskWaiting = "waiting"
-
-const TaskWorking = "working"
-
-const TaskDone = "done"
-
-const TaskClosed = "closed"
+const (
+	// RunsRead is how many of agents' events a page of runs is worked out from.
+	RunsRead    = 2000
+	TaskWaiting = "waiting"
+	TaskWorking = "working"
+	TaskDone    = "done"
+	TaskClosed  = "closed"
+)
 
 // TaskView is a task with what has come of it, as the page and agents both read it.
 type TaskView struct {
@@ -230,10 +228,11 @@ func taskStatus(t store.Task, open []RequestView, last *store.Event, now time.Ti
 	return TaskWaiting
 }
 
-// TaskNotesShown is how many of a task's notes its view holds, newest first.
-const TaskNotesShown = 100
-
-const TaskPageSize = 30
+const (
+	// TaskNotesShown is how many of a task's notes its view holds, newest first.
+	TaskNotesShown = 100
+	TaskPageSize   = 30
+)
 
 type TaskBrief struct {
 	ID         int64      `json:"id"`

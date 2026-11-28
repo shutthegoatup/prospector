@@ -8,13 +8,12 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const HeldRejected = "rejected"
-
-const HeldCustomer = "customer"
-
-const HeldOpenDeal = "open_deal"
-
-const HeldQualified = "qualified"
+const (
+	HeldRejected  = "rejected"
+	HeldCustomer  = "customer"
+	HeldOpenDeal  = "open_deal"
+	HeldQualified = "qualified"
+)
 
 // heldAs is why a company that isn't up for review isn't new: a verdict against it
 // first, then whether it is a customer or in a conversation, else it is qualified.

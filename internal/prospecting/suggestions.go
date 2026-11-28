@@ -6,15 +6,17 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const SuggestionAccepted = "accepted"
-
-const SuggestionDismissed = "dismissed"
+const (
+	SuggestionAccepted  = "accepted"
+	SuggestionDismissed = "dismissed"
+)
 
 var Suggestable = []string{"email", "phone", "linkedin"}
 
-const MaxWaiting = 3
-
-const MaxDetail = 320
+const (
+	MaxWaiting = 3
+	MaxDetail  = 320
+)
 
 // sameDetail compares the way a person would: an address by its letters, a profile by
 // its path, a number by its digits.

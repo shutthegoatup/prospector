@@ -18,11 +18,11 @@ const (
 	MailRefused
 )
 
-const mailTakenFor = 30 * 24 * time.Hour
-
-const MailRefusedFor = 7 * 24 * time.Hour
-
-const mailLookupFor = 5 * time.Second
+const (
+	mailTakenFor   = 30 * 24 * time.Hour
+	MailRefusedFor = 7 * 24 * time.Hour
+	mailLookupFor  = 5 * time.Second
+)
 
 func isNotFound(err error) bool {
 	var dns *net.DNSError

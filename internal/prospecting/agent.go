@@ -1,8 +1,9 @@
 package prospecting
 
-const AnswerNo = "no"
-
-const AnswerUnknown = "unknown"
+const (
+	AnswerNo      = "no"
+	AnswerUnknown = "unknown"
+)
 
 type AddContactIn struct {
 	Company     string `json:"company" jsonschema:"company id or exact name"`

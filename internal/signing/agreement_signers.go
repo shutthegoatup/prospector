@@ -17,14 +17,14 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const RecipientSigner = "signer"
+const (
+	RecipientSigner = "signer"
+	RecipientCopy   = "copy"
 
-const RecipientCopy = "copy"
-
-const // agreementRecipientLimit and agreementFieldLimit bound what one draft holds.
-agreementRecipientLimit = 20
-
-const agreementFieldLimit = 200
+	// agreementRecipientLimit and agreementFieldLimit bound what one draft holds.
+	agreementRecipientLimit = 20
+	agreementFieldLimit     = 200
+)
 
 // fieldKinds are what a signer can be asked to fill in. Signature is the one every
 // signer needs before an agreement can go.

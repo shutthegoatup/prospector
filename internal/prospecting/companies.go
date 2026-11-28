@@ -22,11 +22,13 @@ var ResearchFilters = []struct{ Key, Label string }{
 	{"review", "To review"}, {"contact", "Needs a contact"}, {"verify", "Needs verifying"}, {"details", "Details to check"}, {"rejected", "Rejected"},
 }
 
-const ResearchPageSize = 30
+const (
+	ResearchPageSize = 30
 
-// searchFitCap is how many companies to review one search may have and still be ranked
-// by fit; past it, they come newest first as everywhere else.
-const searchFitCap = 500
+	// searchFitCap is how many companies to review one search may have and still be ranked
+	// by fit; past it, they come newest first as everywhere else.
+	searchFitCap = 500
+)
 
 func furthest(p store.Contact) int {
 	switch {

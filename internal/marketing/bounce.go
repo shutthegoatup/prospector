@@ -2,9 +2,10 @@ package marketing
 
 import "github.com/shutthegoatup/prospector/internal/say"
 
-const SuppressBounced = "bounced"
-
-const SuppressComplained = "complained"
+const (
+	SuppressBounced    = "bounced"
+	SuppressComplained = "complained"
+)
 
 var ErrBounced = say.New("mail to that address bounced: it doesn't exist or won't take mail")
 

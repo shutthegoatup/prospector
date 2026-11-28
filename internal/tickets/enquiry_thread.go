@@ -10,17 +10,19 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const ReplyLimit = 10000
+const (
+	ReplyLimit = 10000
 
-const // repliesUnanswered is how many replies can go to one enquiry with no answer recorded between.
-repliesUnanswered = 3
+	// repliesUnanswered is how many replies can go to one enquiry with no answer recorded between.
+	repliesUnanswered = 3
 
-const // replyGap is how long the same words to the same enquiry count as a second press
-// of the button and not a second reply.
-replyGap = 2 * time.Minute
+	// replyGap is how long the same words to the same enquiry count as a second press
+	// of the button and not a second reply.
+	replyGap = 2 * time.Minute
 
-const // replyStale is when a reply that never got its SentAt is given up on.
-replyStale = 10 * time.Minute
+	// replyStale is when a reply that never got its SentAt is given up on.
+	replyStale = 10 * time.Minute
+)
 
 var InThread = "(ours = false or sent_at is not null)"
 

@@ -35,9 +35,10 @@ type Campaign struct {
 	Failures int    `gorm:"not null;default:0" json:"-"`
 }
 
-const AudienceCustomers = "customers"
-
-const KindService = "service"
+const (
+	AudienceCustomers = "customers"
+	KindService       = "service"
+)
 
 // Fits is whether a campaign's kind and audience go together: a service notice is for
 // current customers only, or it is marketing by another name.

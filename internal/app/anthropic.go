@@ -28,12 +28,14 @@ var AgentKinds = []struct{ Key, Label string }{
 	{store.KindAnthropic, "Anthropic (Claude)"},
 }
 
-// defaultClaude is the model an Anthropic agent is offered first.
-const defaultClaude = "claude-opus-5-5"
+const (
+	// defaultClaude is the model an Anthropic agent is offered first.
+	defaultClaude = "claude-opus-5-5"
 
-// claudeMaxTokens is a turn's ceiling: room for an agent's reasoning and its tool
-// calls, short of what needs a streamed answer to arrive in time.
-const claudeMaxTokens = 16000
+	// claudeMaxTokens is a turn's ceiling: room for an agent's reasoning and its tool
+	// calls, short of what needs a streamed answer to arrive in time.
+	claudeMaxTokens = 16000
+)
 
 // claudeFallbacks are the current models: they think adaptively, and their refusals
 // Anthropic can serve from another model in the same call, both of which it recommends.
