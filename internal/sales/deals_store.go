@@ -35,8 +35,8 @@ func (s *DealStore) SetDeal(tx *gorm.DB, org, contact int64, field, value, actor
 	if c.Replied == nil {
 		return say.New("a deal is for someone who has replied; mark the reply first")
 	}
-	var o store.Org
-	if err := tx.First(&o, org).Error; err != nil {
+	fallback, err := orgCurrency(tx, org)
+	if err != nil {
 		return err
 	}
 	var d store.Deal
@@ -45,7 +45,7 @@ func (s *DealStore) SetDeal(tx *gorm.DB, org, contact int64, field, value, actor
 	}
 	// A deal already valued keeps its currency: the setting changing mustn't turn
 	// pounds into euros the next time someone corrects the figure.
-	currency := o.Settings.WithDefaults().Currency
+	currency := fallback
 	if d.Amount != 0 && d.Currency != "" {
 		currency = d.Currency
 	}
@@ -122,8 +122,8 @@ func (s *DealStore) StartDeal(org, contact int64, kind, actor string) (*store.De
 		if c.Replied == nil || c.Declined != nil || c.Status == store.ContactSuggested {
 			return say.New("another deal is for someone you are in conversation with")
 		}
-		var o store.Org
-		if err := tx.First(&o, org).Error; err != nil {
+		fallback, err := orgCurrency(tx, org)
+		if err != nil {
 			return err
 		}
 		var last int
@@ -131,7 +131,7 @@ func (s *DealStore) StartDeal(org, contact int64, kind, actor string) (*store.De
 			Select("coalesce(max(seq), 0)").Scan(&last).Error; err != nil {
 			return err
 		}
-		d = store.Deal{OrgID: org, ContactID: contact, Seq: last + 1, Kind: kind, Stage: store.Stages[0].Key, Currency: o.Settings.WithDefaults().Currency}
+		d = store.Deal{OrgID: org, ContactID: contact, Seq: last + 1, Kind: kind, Stage: store.Stages[0].Key, Currency: fallback}
 		if err := tx.Create(&d).Error; err != nil {
 			return err
 		}
@@ -177,28 +177,26 @@ func (s *DealStore) SetDealFields(org, contact int64, changes []store.Change, ac
 }
 
 func (s *DealStore) changeDeal(tx *gorm.DB, org, id int64, field, value, actor string) error {
-	{
-		d, c, err := s.otherDeal(tx, org, id)
-		if err != nil {
-			return err
-		}
-		currency := d.Currency
-		if d.Amount == 0 || currency == "" {
-			var o store.Org
-			if err := tx.First(&o, org).Error; err != nil {
-				return err
-			}
-			currency = o.Settings.WithDefaults().Currency
-		}
-		updates, logged, err := dealChange(tx, org, d, currency, field, value)
-		if err != nil {
-			return err
-		}
-		if err := tx.Model(&d).Updates(updates).Error; err != nil {
-			return err
-		}
-		return s.Log(tx, org, c.ID, c.CompanyID, actor, store.DealField.Of(field), store.NonEmpty(logged))
+	d, c, err := s.otherDeal(tx, org, id)
+	if err != nil {
+		return err
 	}
+	currency := d.Currency
+	if d.Amount == 0 || currency == "" {
+		fallback, err := orgCurrency(tx, org)
+		if err != nil {
+			return err
+		}
+		currency = fallback
+	}
+	updates, logged, err := dealChange(tx, org, d, currency, field, value)
+	if err != nil {
+		return err
+	}
+	if err := tx.Model(&d).Updates(updates).Error; err != nil {
+		return err
+	}
+	return s.Log(tx, org, c.ID, c.CompanyID, actor, store.DealField.Of(field), store.NonEmpty(logged))
 }
 
 // RemoveDeal takes back a deal that was started by mistake. One that ran its course is
@@ -214,4 +212,13 @@ func (s *DealStore) RemoveDeal(org, id int64, actor string) error {
 		}
 		return s.Log(tx, org, c.ID, c.CompanyID, actor, store.ActDealDrop, &d.Kind)
 	})
+}
+
+// orgCurrency is the currency the organisation's settings give a figure that has none yet.
+func orgCurrency(tx *gorm.DB, org int64) (string, error) {
+	var o store.Org
+	if err := tx.First(&o, org).Error; err != nil {
+		return "", err
+	}
+	return o.Settings.WithDefaults().Currency, nil
 }

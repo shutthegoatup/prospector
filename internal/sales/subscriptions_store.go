@@ -52,11 +52,11 @@ func (s *SubscriptionStore) AddSubscription(org int64, in SubscriptionIn, actor 
 		if err := tx.Where("org_id = ? and id = ?", org, in.Company).First(&c).Error; err != nil {
 			return store.Missing(err, "no company %d", in.Company)
 		}
-		var o store.Org
-		if err := tx.First(&o, org).Error; err != nil {
+		fallback, err := orgCurrency(tx, org)
+		if err != nil {
 			return err
 		}
-		sub = store.Subscription{OrgID: org, CompanyID: c.ID, Name: in.Name, Amount: amount, Currency: o.Settings.WithDefaults().Currency,
+		sub = store.Subscription{OrgID: org, CompanyID: c.ID, Name: in.Name, Amount: amount, Currency: fallback,
 			Per: in.Per, Start: in.Start, TermMonths: in.TermMonths, Then: in.Then, NoticeDays: in.NoticeDays}
 		if err := tx.Create(&sub).Error; err != nil {
 			return err
@@ -85,91 +85,89 @@ func (s *SubscriptionStore) ChangeSubscriptionFields(org, id int64, changes []st
 }
 
 func (s *SubscriptionStore) changeSubscription(tx *gorm.DB, org, id int64, field, value, actor string) error {
-	{
-		var sub store.Subscription
-		if err := tx.Where("org_id = ? and id = ?", org, id).First(&sub).Error; err != nil {
-			return store.Missing(err, "no subscription %d", id)
+	var sub store.Subscription
+	if err := tx.Where("org_id = ? and id = ?", org, id).First(&sub).Error; err != nil {
+		return store.Missing(err, "no subscription %d", id)
+	}
+	updates := map[string]any{}
+	logged := value
+	switch field {
+	case "name":
+		if value == "" {
+			return say.New("say what they are on")
 		}
-		updates := map[string]any{}
-		logged := value
-		switch field {
-		case "name":
-			if value == "" {
-				return say.New("say what they are on")
-			}
-			updates["name"], logged = store.Clip(value, 200), ""
-		case "amount":
-			amount, err := store.ParseMoney(value)
+		updates["name"], logged = store.Clip(value, 200), ""
+	case "amount":
+		amount, err := store.ParseMoney(value)
+		if err != nil {
+			return err
+		}
+		updates["amount"], logged = amount, ""
+		if sub.Amount == 0 || sub.Currency == "" {
+			fallback, err := orgCurrency(tx, org)
 			if err != nil {
 				return err
 			}
-			updates["amount"], logged = amount, ""
-			if sub.Amount == 0 || sub.Currency == "" {
-				var o store.Org
-				if err := tx.First(&o, org).Error; err != nil {
-					return err
-				}
-				updates["currency"] = o.Settings.WithDefaults().Currency
+			updates["currency"] = fallback
+		}
+	case "per":
+		if value != store.PerMonth && value != store.PerYear {
+			return say.Errorf("a price is for a month or a year, not %q", value)
+		}
+		updates["per"] = value
+	case "then":
+		if !validThen(value) {
+			return say.Errorf("unknown end of term %q", value)
+		}
+		if sub.TermMonths == 0 && value != store.ThenRolls {
+			return say.New("with no months committed it rolls on: say how many months first")
+		}
+		updates["then"] = value
+	case "start":
+		if _, err := store.ParseDay(value); err != nil {
+			return err
+		}
+		for _, later := range []*string{sub.NoticeOn, sub.EndedOn} {
+			if later != nil && value > *later {
+				return say.New("that is after notice was given or it ended: clear that date first")
 			}
-		case "per":
-			if value != store.PerMonth && value != store.PerYear {
-				return say.Errorf("a price is for a month or a year, not %q", value)
-			}
-			updates["per"] = value
-		case "then":
-			if !validThen(value) {
-				return say.Errorf("unknown end of term %q", value)
-			}
-			if sub.TermMonths == 0 && value != store.ThenRolls {
-				return say.New("with no months committed it rolls on: say how many months first")
-			}
-			updates["then"] = value
-		case "start":
+		}
+		updates["start"] = value
+	case "notice_on", "ended_on":
+		if value != "" {
 			if _, err := store.ParseDay(value); err != nil {
 				return err
 			}
-			for _, later := range []*string{sub.NoticeOn, sub.EndedOn} {
-				if later != nil && value > *later {
-					return say.New("that is after notice was given or it ended: clear that date first")
-				}
+			if value < sub.Start {
+				return say.New("that is before it started")
 			}
-			updates["start"] = value
-		case "notice_on", "ended_on":
-			if value != "" {
-				if _, err := store.ParseDay(value); err != nil {
-					return err
-				}
-				if value < sub.Start {
-					return say.New("that is before it started")
-				}
-			}
-			updates[field] = store.NonEmpty(value)
-		case "term_months", "notice_days":
-			n, err := strconv.Atoi(value)
-			if err != nil {
-				return say.Errorf("%q isn't a number", value)
-			}
-			months, notice := sub.TermMonths, sub.NoticeDays
-			if field == "term_months" {
-				months = n
-			} else {
-				notice = n
-			}
-			if err := checkTerm(months, notice); err != nil {
-				return err
-			}
-			updates[field] = n
-			if months == 0 {
-				updates["then"] = store.ThenRolls
-			}
-		default:
-			return say.Errorf("a subscription has no %q", field)
 		}
-		if err := tx.Model(&sub).Updates(updates).Error; err != nil {
+		updates[field] = store.NonEmpty(value)
+	case "term_months", "notice_days":
+		n, err := strconv.Atoi(value)
+		if err != nil {
+			return say.Errorf("%q isn't a number", value)
+		}
+		months, notice := sub.TermMonths, sub.NoticeDays
+		if field == "term_months" {
+			months = n
+		} else {
+			notice = n
+		}
+		if err := checkTerm(months, notice); err != nil {
 			return err
 		}
-		return s.Log(tx, org, 0, &sub.CompanyID, actor, store.SubField.Of(field), store.NonEmpty(logged))
+		updates[field] = n
+		if months == 0 {
+			updates["then"] = store.ThenRolls
+		}
+	default:
+		return say.Errorf("a subscription has no %q", field)
 	}
+	if err := tx.Model(&sub).Updates(updates).Error; err != nil {
+		return err
+	}
+	return s.Log(tx, org, 0, &sub.CompanyID, actor, store.SubField.Of(field), store.NonEmpty(logged))
 }
 
 // RemoveSubscription takes back one recorded by mistake. One that ran its course is
@@ -286,11 +284,11 @@ func (s *SubscriptionStore) StartRenewal(org, subscription, contact int64, actor
 		}
 		currency := sub.Currency
 		if currency == "" {
-			var o store.Org
-			if err := tx.First(&o, org).Error; err != nil {
+			fallback, err := orgCurrency(tx, org)
+			if err != nil {
 				return err
 			}
-			currency = o.Settings.WithDefaults().Currency
+			currency = fallback
 		}
 		closes := st.TermEnd
 		if st.Ends != "" {

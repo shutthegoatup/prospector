@@ -236,7 +236,7 @@ func (s *ProspectingStore) ResearchList(org, offering int64, set store.OrgSettin
 		page, next, err := paging.ListPage(rows, in.Limit, in.Cursor)
 		return page, false, next, err
 	}
-	at, err := in.At(1)
+	from, err := in.Offset()
 	if err != nil {
 		return nil, false, "", err
 	}
@@ -245,13 +245,12 @@ func (s *ProspectingStore) ResearchList(org, offering int64, set store.OrgSettin
 		return nil, false, "", err
 	}
 	var companies []store.Company
-	if err := q.Order(order).Limit(in.Size() + 1).Offset(int(at[0])).Find(&companies).Error; err != nil {
+	if err := q.Order(order).Limit(in.Size() + 1).Offset(from).Find(&companies).Error; err != nil {
 		return nil, false, "", err
 	}
-	next := ""
-	if len(companies) > in.Size() {
-		companies, next = companies[:in.Size()], paging.Cursor(at[0]+int64(in.Size()))
-	}
+	// One more than a page says whether there is another, without counting them all.
+	next := in.NextOffset(from, int64(from+len(companies)))
+	companies = companies[:min(len(companies), in.Size())]
 	rows, err := s.researchRows(org, companies)
 	return rows, false, next, err
 }
@@ -389,13 +388,13 @@ func (s *ProspectingStore) AgentEventsBefore(org, atMicro, id int64, limit int) 
 // don't have, and returns the fields now waiting. One already suggested, whether it
 // is still waiting or was dismissed, isn't raised again. Someone matched by address
 // or profile under another name gets nothing: the rest may be a colleague's.
-func (s *ProspectingStore) SuggestDetails(tx *gorm.DB, who store.Actor, p store.Contact, in AddContactIn) ([]string, error) {
+func (s *ProspectingStore) SuggestDetails(tx *gorm.DB, org int64, who store.Actor, p store.Contact, in AddContactIn) ([]string, error) {
 	if !strings.EqualFold(store.PersonKey(in.Name), store.PersonKey(store.DisplayName(p))) {
 		return []string{}, nil
 	}
 	sent := map[string]string{"email": in.Email, "phone": in.Phone, "linkedin": in.Linkedin}
 	var before []store.Suggestion
-	if err := tx.Where("org_id = ? and contact_id = ?", p.OrgID, p.ID).Find(&before).Error; err != nil {
+	if err := tx.Where("org_id = ? and contact_id = ?", org, p.ID).Find(&before).Error; err != nil {
 		return nil, err
 	}
 	waiting := []string{}
@@ -408,7 +407,7 @@ func (s *ProspectingStore) SuggestDetails(tx *gorm.DB, who store.Actor, p store.
 		if field == "email" {
 			status = in.EmailStatus
 		}
-		made, err := s.suggest(tx, who, p, before, field, value, status, strings.TrimSpace(in.SourceURL), "")
+		made, err := s.suggest(tx, org, who, p, before, field, value, status, strings.TrimSpace(in.SourceURL), "")
 		if err != nil {
 			return nil, err
 		}
@@ -420,17 +419,17 @@ func (s *ProspectingStore) SuggestDetails(tx *gorm.DB, who store.Actor, p store.
 }
 
 // suggestOne keeps one detail found for someone, from a page or a vendor.
-func (s *ProspectingStore) suggestOne(tx *gorm.DB, who store.Actor, p store.Contact, field, value, status, source, vendor string) (bool, error) {
+func (s *ProspectingStore) suggestOne(tx *gorm.DB, org int64, who store.Actor, p store.Contact, field, value, status, source, vendor string) (bool, error) {
 	var before []store.Suggestion
-	if err := tx.Where("org_id = ? and contact_id = ?", p.OrgID, p.ID).Find(&before).Error; err != nil {
+	if err := tx.Where("org_id = ? and contact_id = ?", org, p.ID).Find(&before).Error; err != nil {
 		return false, err
 	}
-	return s.suggest(tx, who, p, before, field, value, status, source, vendor)
+	return s.suggest(tx, org, who, p, before, field, value, status, source, vendor)
 }
 
 // suggest keeps a detail they don't have that wasn't suggested before. An agent trying
 // one guess after another mustn't bury the person's page.
-func (s *ProspectingStore) suggest(tx *gorm.DB, who store.Actor, p store.Contact, before []store.Suggestion, field, value, status, source, vendor string) (bool, error) {
+func (s *ProspectingStore) suggest(tx *gorm.DB, org int64, who store.Actor, p store.Contact, before []store.Suggestion, field, value, status, source, vendor string) (bool, error) {
 	if sameDetail(field, value, DetailOf(p, field)) || len(value) > MaxDetail {
 		return false, nil
 	}
@@ -446,13 +445,13 @@ func (s *ProspectingStore) suggest(tx *gorm.DB, who store.Actor, p store.Contact
 	if pending >= MaxWaiting {
 		return false, nil
 	}
-	row := store.Suggestion{OrgID: p.OrgID, ContactID: p.ID, Field: field, Value: value, EmailStatus: status, SourceURL: source,
+	row := store.Suggestion{OrgID: org, ContactID: p.ID, Field: field, Value: value, EmailStatus: status, SourceURL: source,
 		Vendor: vendor, By: who.Name, KeyID: who.KeyID, At: time.Now()}
 	if err := tx.Create(&row).Error; err != nil {
 		return false, err
 	}
 	// The detail itself stays out of the history.
-	return true, s.LogAs(tx, p.OrgID, p.ID, p.CompanyID, who, store.Suggested.Of(field), nil)
+	return true, s.LogAs(tx, org, p.ID, p.CompanyID, who, store.Suggested.Of(field), nil)
 }
 
 // Pending groups the suggestions still waiting by the person they are for.
