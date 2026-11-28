@@ -28,7 +28,7 @@ func TestANewHookSecretOverlapsTheOld(t *testing.T) {
 	if len(keys) != 2 || keys[0].ExpiresAt == nil || keys[1].ExpiresAt != nil || keys[0].Kid == keys[1].Kid {
 		t.Fatalf("the key set: %+v", keys)
 	}
-	if d := time.Until(*keys[0].ExpiresAt); d < store.HookKeyOverlap-time.Minute || d > store.HookKeyOverlap {
+	if d := time.Until(*keys[0].ExpiresAt); d < store.KeyOverlap-time.Minute || d > store.KeyOverlap {
 		t.Fatalf("the old one lives on for %v", d)
 	}
 	s.DB.Model(&keys[0]).Update("expires_at", time.Now().Add(-time.Second))

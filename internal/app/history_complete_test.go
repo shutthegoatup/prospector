@@ -25,7 +25,7 @@ const (
 
 // leavesNoHistory are the methods that change an organisation's rows without an event.
 var leavesNoHistory = map[string]string{
-	"Delivered": deliveries, "Retry": deliveries, "Cancel": deliveries,
+	"DeliveryTaken": deliveries, "RetryDelivery": deliveries, "CancelDelivery": deliveries,
 	"SaveVoice": "a member's own preferences", "SetAreas": "a member's own preferences",
 	"ChangeAgreement": drafting, "PutAgreementFields": drafting, "PutAgreementFile": drafting, "AddRecipient": drafting, "ChangeRecipient": drafting,
 	"RemoveRecipient": drafting, "ChangeCampaign": drafting,

@@ -59,7 +59,7 @@ func TestEveryProviderIsAnsweredTheSameWay(t *testing.T) {
 		{"kept", "kept", true, []byte(`{}`), http.StatusNoContent},
 		{"no such provider", "nobody", true, []byte(`{}`), http.StatusNotFound},
 		{"not signed", "kept", false, []byte(`{}`), http.StatusUnauthorized},
-		{"too big", "kept", true, bytes.Repeat([]byte("x"), MaxBody+1), http.StatusRequestEntityTooLarge},
+		{"too big", "kept", true, bytes.Repeat([]byte("x"), maxBody+1), http.StatusRequestEntityTooLarge},
 		{"malformed", "unreadable", true, []byte(`{}`), http.StatusUnprocessableEntity},
 		{"not kept, so sent again", "failing", true, []byte(`{}`), http.StatusServiceUnavailable},
 	} {

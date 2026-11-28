@@ -150,6 +150,15 @@ func publicURL(raw string) (string, error) {
 	return u.Scheme + "://" + u.Host, nil
 }
 
+// webhookDeliverer is the one that sends deliveries, once serve has made it, else one
+// for the API's tests to send with.
+func (a *App) webhookDeliverer() *webhooks.Deliverer {
+	if a.deliverer != nil {
+		return a.deliverer
+	}
+	return &webhooks.Deliverer{Store: &a.s.WebhookStore, Client: a.hookHTTP(), Base: a.base}
+}
+
 // hookHTTP reaches webhook endpoints: only public addresses, unless a test stands in.
 func (a *App) hookHTTP() *http.Client {
 	if a.hookClient != nil {
@@ -160,7 +169,7 @@ func (a *App) hookHTTP() *http.Client {
 
 // hookProviders are the services that post to /hooks/{name}.
 func (a *App) hookProviders() map[string]hooks.Provider {
-	return map[string]hooks.Provider{"postmark": marketing.PostmarkHook{Mail: &a.s.OutreachStore}}
+	return map[string]hooks.Provider{marketing.Postmark: marketing.PostmarkHook{Mail: &a.s.OutreachStore}}
 }
 
 // secureBase is PROSPECTOR_URL when a link to it can be handed to someone else to call:
@@ -607,7 +616,7 @@ func serve(a *App, addr string) error {
 	// Asked once, it stops listening for signals, so asking again stops it at once.
 	context.AfterFunc(asked, stop)
 	// Webhooks due go out, here or from another server; one cut short goes again later.
-	a.deliverer = &webhooks.Deliverer{Store: &a.s.WebhookStore, Client: a.hookHTTP(), Base: a.base}
+	a.deliverer = a.webhookDeliverer()
 	a.deliverer.Run(asked, 5*time.Second)
 	return a.serveUntil(asked, ln, stopWithin)
 }

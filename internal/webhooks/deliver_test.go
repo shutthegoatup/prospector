@@ -5,18 +5,18 @@ import (
 	"time"
 )
 
-// TestASignatureIsStandardWebhooks checks Sign against the example in the Standard
+// TestASignatureIsStandardWebhooks checks sign against the example in the Standard
 // Webhooks spec, so a receiver's library of it accepts what is sent.
 func TestASignatureIsStandardWebhooks(t *testing.T) {
 	t.Parallel()
-	got, err := Sign("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", "msg_p5jXN8AQM9LWM0D4loKWxJek", time.Unix(1614265330, 0), []byte(`{"test": 2432232314}`))
+	got, err := sign("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw", "msg_p5jXN8AQM9LWM0D4loKWxJek", time.Unix(1614265330, 0), []byte(`{"test": 2432232314}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if want := "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="; got != want {
-		t.Fatalf("Sign = %s, want %s", got, want)
+		t.Fatalf("sign = %s, want %s", got, want)
 	}
-	if _, err := Sign("whsec_not base64!", "msg_1", time.Now(), nil); err == nil {
+	if _, err := sign("whsec_not base64!", "msg_1", time.Now(), nil); err == nil {
 		t.Fatal("a secret that isn't one signed")
 	}
 }
