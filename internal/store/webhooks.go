@@ -16,10 +16,10 @@ type WebhookEndpoint struct {
 	URL    string `gorm:"not null"`
 	Events string `gorm:"not null;default:''"`
 	// Secret, PreviousSecret and PreviousUntil are no longer used: an endpoint's keys are
-	// EndpointKey rows. They go when the columns are dropped.
-	Secret         string `gorm:"not null;default:''"`
-	PreviousSecret string `gorm:"not null;default:''"`
-	PreviousUntil  *time.Time
+	// EndpointKey rows. Never written, so a release without them can drop the columns.
+	Secret         string     `gorm:"<-:false;not null;default:''"`
+	PreviousSecret string     `gorm:"<-:false;not null;default:''"`
+	PreviousUntil  *time.Time `gorm:"<-:false"`
 	// DisabledAt is when sending to it stopped, and DisabledWhy why.
 	DisabledAt  *time.Time
 	DisabledWhy string    `gorm:"not null;default:''"`
