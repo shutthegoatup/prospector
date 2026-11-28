@@ -16,6 +16,10 @@ import { Text } from "./skeleton";
 // every language.
 export const stop = ".";
 
+// fieldClass is a settings-style input; cardClass a card with the ink edge.
+export const fieldClass = "h-10 rounded-lg border border-input bg-muted px-3 text-sm disabled:opacity-60";
+export const cardClass = "rail rounded-[14px] border-2 border-ink bg-card";
+
 export type Tone = "ok" | "warn" | "stop" | "agent" | "";
 
 const tones: Record<Tone, string> = {

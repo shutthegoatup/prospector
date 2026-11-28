@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { actor, ago, clock, stamp } from "@/lib/format";
 import { useSession } from "@/session";
 import { TaskStatus, taskFound, taskLast } from "@/pages/Tasks";
-import { writeClipboard } from "@/lib/clipboard";
+import { CopyButton } from "@/components/app/copy";
 
 type Asked = components["schemas"]["Asked"];
 type Run = components["schemas"]["Run"];
@@ -77,7 +77,6 @@ const m = defineMessages({
     description: "Under the heading of a task's section of the app's own agents. Agents and Research are the pages of those names",
   },
   handIt: { defaultMessage: "Hand it to your agent", id: "pYIaR/", description: "Heading of a task's section with the prompt to paste into an agent" },
-  copied: { defaultMessage: "Copied ✓", id: "OVlUCm", description: "Button to copy a task's prompt, once it has been copied" },
   copy: { defaultMessage: "Copy prompt", id: "tRWcdn", description: "Button to copy a task's prompt" },
   work: { defaultMessage: "Work so far", id: "gYJYKx", description: "Heading of a task's section of the stretches of changes agents made" },
   workHint: {
@@ -566,7 +565,6 @@ function Prompt({ id }: { id: number }) {
   const say = useIntl().formatMessage;
   const { org } = useSession();
   const prompt = $api.useQuery("get", "/o/{org}/api/v1/tasks/{id}/prompt", { params: { path: { org, id } } });
-  const [copied, setCopied] = useState(false);
   const text = prompt.data?.prompt ?? "";
 
   return (
@@ -576,16 +574,7 @@ function Prompt({ id }: { id: number }) {
         <Quote>{text}</Quote>
       </div>
       <div>
-        <ActionButton
-          size="sm"
-          disabled={!text}
-          onClick={() => {
-            writeClipboard(text);
-            setCopied(true);
-          }}
-        >
-          {copied ? say(m.copied) : say(m.copy)}
-        </ActionButton>
+        <CopyButton size="sm" disabled={!text} text={text} label={say(m.copy)} />
       </div>
     </Section>
   );

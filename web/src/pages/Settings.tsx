@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { defineMessage, defineMessages, FormattedMessage, useIntl } from "react-intl";
 import type { components } from "@/api";
-import { $api } from "@/client";
+import { $api, bodiless } from "@/client";
+import { SecretBox } from "@/components/app/copy";
 import { ActionButton, Eyebrow, Failed, Meta, PageHead, Pill, Section, useRefresh } from "@/components/app";
 import { Bar, Placeholders, Text } from "@/components/app/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { intl } from "@/i18n";
 import { actor } from "@/lib/format";
-import { writeClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/session";
 import locales from "../../locales.json";
@@ -247,8 +247,6 @@ const m = defineMessages({
 
     description: "Under the address to paste into Postmark",
   },
-  copyHook: { defaultMessage: "Copy", id: "JVE/Sg", description: "Button copying the address to paste into Postmark" },
-  copiedHook: { defaultMessage: "Copied ✓", id: "bj8fFc", description: "The copy button's label once it has copied the address" },
   hookAddress: { defaultMessage: "Address for Postmark", id: "tiOCmO", description: "What a screen reader calls the address to paste into Postmark" },
   outgoingMail: { defaultMessage: "Outgoing mail", id: "JZ9UqU", description: "Heading of the settings page's section for the organisation's mail server" },
   server: { defaultMessage: "Server", id: "+OCmsc", description: "Label of the mail server's host name" },
@@ -649,7 +647,6 @@ const agentsLink = (c: ReactNode[]) => <AgentsLink>{c}</AgentsLink>;
 
 // openapi-fetch sends no Content-Type without a body, and the server takes a signed-in
 // POST only as JSON, so one with nothing to send says so itself.
-const bodiless = { "Content-Type": "application/json" };
 
 const field = "h-10 rounded-lg border border-input bg-muted px-3 text-sm disabled:opacity-60";
 const area = "rounded-lg border border-input bg-muted px-3 py-2 text-sm leading-relaxed disabled:opacity-60";
@@ -1125,11 +1122,9 @@ function Bounces() {
   const mail = $api.useQuery("get", "/o/{org}/api/v1/mail-server", { params: { path: { org } } });
   const make = $api.useMutation("post", "/o/{org}/api/v1/mail-server/bounce-hook", { onSuccess: refresh });
   const drop = $api.useMutation("delete", "/o/{org}/api/v1/mail-server/bounce-hook", { onSuccess: refresh });
-  const [copied, setCopied] = useState(false);
   const made = make.data && !drop.isSuccess ? make.data : undefined;
   const on = mail.data?.has_bounce_hook;
   const connect = () => {
-    setCopied(false);
     drop.reset();
     make.mutate({ params: { path: { org } }, headers: bodiless });
   };
@@ -1152,21 +1147,7 @@ function Bounces() {
               values={{ b: bold }}
             />
           </p>
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-input bg-muted px-3 py-2">
-            <code aria-label={say(m.hookAddress)} className="min-w-0 flex-1 break-all font-mono text-xs">
-              {made.url}
-            </code>
-            <ActionButton
-              quiet
-              size="xs"
-              onClick={() => {
-                writeClipboard(made.url);
-                setCopied(true);
-              }}
-            >
-              {copied ? say(m.copiedHook) : say(m.copyHook)}
-            </ActionButton>
-          </div>
+          <SecretBox key={made.url} value={made.url} label={say(m.hookAddress)} />
           <p className="text-sm">
             <FormattedMessage
               defaultMessage="Tick <b>Bounce</b> and <b>Spam Complaint</b>, and leave the other events off."

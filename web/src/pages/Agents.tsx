@@ -3,7 +3,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { defineMessage, defineMessages, FormattedMessage, type MessageDescriptor, useIntl } from "react-intl";
 import type { components } from "@/api";
 import { $api } from "@/client";
-import { ActionButton, Eyebrow, Failed, Meta, PageHead, Section, useRefresh } from "@/components/app";
+import { ActionButton, cardClass, Eyebrow, Failed, fieldClass, Meta, PageHead, Section, useRefresh } from "@/components/app";
 import { Bar, Loading, Placeholders, placeholders, Settled, Text } from "@/components/app/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -21,8 +21,6 @@ type Scope = components["schemas"]["Scope"];
 type Rail = components["schemas"]["AgentState"]["rail"];
 type Enricher = components["schemas"]["Enricher"];
 
-const fieldClass = "h-10 rounded-lg border border-input bg-muted px-3 text-sm disabled:opacity-60";
-const cardClass = "rail rounded-[14px] border-2 border-ink bg-card";
 const runsShown = 12;
 const activityShown = 20;
 

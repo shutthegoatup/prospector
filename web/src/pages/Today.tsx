@@ -12,7 +12,7 @@ import { actor, onDay } from "@/lib/format";
 import { intl } from "@/i18n";
 import { safeHref } from "@/lib/links";
 import { useSession } from "@/session";
-import { writeClipboard } from "@/lib/clipboard";
+import { CopyButton } from "@/components/app/copy";
 
 type DueCard = components["schemas"]["DueCard"];
 type Step = DueCard["step"];
@@ -69,7 +69,6 @@ const m = defineMessages({
     id: "WIXyfe",
     description: "In the Do now panel, beside a count of researched companies to review",
   },
-  copied: { defaultMessage: "Copied ✓", id: "MNh7Fx", description: "A copy button's label once it has copied the text" },
   copy: { defaultMessage: "Copy", id: "zaqdVr", description: "Button copying an email or follow-up, signed, to paste elsewhere" },
   note: { defaultMessage: "Note", id: "Vx2kvl", description: "What a screen reader calls the box with a LinkedIn connection note to edit" },
   message: { defaultMessage: "Message", id: "MkdeMg", description: "What a screen reader calls the box with a LinkedIn message to edit" },
@@ -447,22 +446,9 @@ function Field({ label, value, multi, onSave }: { label: string; value: string; 
   );
 }
 
-function CopyButton({ label, text, open, shortcut }: { label: string; text: () => string; open?: string; shortcut?: string }) {
-  const say = useIntl().formatMessage;
-  const [copied, setCopied] = useState(false);
-  return (
-    <ActionButton
-      size="sm"
-      data-shortcut={shortcut}
-      onClick={() => {
-        writeClipboard(text());
-        if (open && /^https?:\/\//.test(open)) window.open(open, "linkedin");
-        setCopied(true);
-      }}
-    >
-      {copied ? say(m.copied) : label}
-    </ActionButton>
-  );
+// opening goes on to where a copied draft is pasted, a LinkedIn page, in its own tab.
+function opening(url?: string) {
+  if (url && /^https?:\/\//.test(url)) window.open(url, "linkedin");
 }
 
 // TodayCard is one thing due, or its outline while the list loads: the name and company,
@@ -559,7 +545,7 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
           <>
             {draft("note", 5)}
             <Actions>
-              <CopyButton label={c.open_label} text={drafted} open={c.open_url} shortcut={keys.open} />
+              <CopyButton size="sm" label={c.open_label} text={drafted} onCopy={() => opening(c.open_url)} data-shortcut={keys.open} />
               {markButton("linkedin", m.added)}
               {markButton("hold", m.skip)}
               <span className="ml-auto">
@@ -575,7 +561,7 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
             <Meta>{c.meta}</Meta>
             {draft("message", 10)}
             <Actions>
-              <CopyButton label={c.open_label} text={drafted} open={c.open_url} />
+              <CopyButton size="sm" label={c.open_label} text={drafted} onCopy={() => opening(c.open_url)} />
               {markButton("email", m.sent)}
               {markButton("replied", m.replied)}
             </Actions>
@@ -634,7 +620,7 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
             <Meta>{c.meta}</Meta>
             <Quote>{c.text}</Quote>
             <Actions>
-              <CopyButton label={say(m.copy)} text={() => c.copy} />
+              <CopyButton size="sm" label={say(m.copy)} text={c.copy} />
               {markButton(c.step, m.sent)}
               {markButton("replied", m.replied)}
               {c.step === "email" && markButton("accepted", m.acceptedInstead)}

@@ -63,9 +63,9 @@
     "defaultMessage": "Place for {name}:",
     "description": "Before the buttons for the kinds of field to place on an agreement. {name} is the signer they are for"
   },
-  "/2ROzN": {
-    "defaultMessage": "Copied ✓",
-    "description": "The copy button once it has copied the secret"
+  "//OdwX": {
+    "defaultMessage": "Copy",
+    "description": "A button copying something to paste elsewhere"
   },
   "/44NV6": {
     "defaultMessage": "An owner makes keys.",
@@ -1587,10 +1587,6 @@
     "defaultMessage": "Connection note",
     "description": "Label of the field for the note sent with a LinkedIn connection request"
   },
-  "JVE/Sg": {
-    "defaultMessage": "Copy",
-    "description": "Button copying the address to paste into Postmark"
-  },
   "JX+D3g": {
     "defaultMessage": "Ask for more",
     "description": "Label of the box for asking a search for more"
@@ -1815,10 +1811,6 @@
     "defaultMessage": "Scopes",
     "description": "Label of what a new API key may do"
   },
-  "MNh7Fx": {
-    "defaultMessage": "Copied ✓",
-    "description": "A copy button's label once it has copied the text"
-  },
   "MNkSRl": {
     "defaultMessage": "Customers",
     "description": "Front page navigation link to the section on working with customers"
@@ -1990,10 +1982,6 @@
   "OVGwgM": {
     "defaultMessage": "Role",
     "description": "Label of the field for a person's job title"
-  },
-  "OVlUCm": {
-    "defaultMessage": "Copied ✓",
-    "description": "Button to copy a task's prompt, once it has been copied"
   },
   "OYVII4": {
     "defaultMessage": "{name} unchecked",
@@ -3027,10 +3015,6 @@
     "defaultMessage": "trying again {when} · {code}",
     "description": "A delivery that failed and will be tried again. {when} is when, {code} the HTTP status"
   },
-  "bj8fFc": {
-    "defaultMessage": "Copied ✓",
-    "description": "The copy button's label once it has copied the address"
-  },
   "bl7mMD": {
     "defaultMessage": "Due",
     "description": "What a screen reader calls a step's due date field"
@@ -3682,10 +3666,6 @@
   "jSsJTy": {
     "defaultMessage": "Rejected before",
     "description": "Why a company a search came to was left out: it was rejected before"
-  },
-  "jU4UrH": {
-    "defaultMessage": "Copy",
-    "description": "Button copying an endpoint's secret"
   },
   "jVc7oA": {
     "defaultMessage": "Searches",
@@ -4554,6 +4534,10 @@
   "vFbjH0": {
     "defaultMessage": "{page} · {org} · Prospector",
     "description": "The browser tab's title: the page, then the organisation it is in"
+  },
+  "vHLaiZ": {
+    "defaultMessage": "Copied ✓",
+    "description": "A copy button's label once it has copied"
   },
   "vHcjmH": {
     "defaultMessage": "Selling",

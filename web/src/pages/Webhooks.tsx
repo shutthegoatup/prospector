@@ -1,12 +1,12 @@
 import { type ReactNode, useState } from "react";
 import { defineMessage, defineMessages, FormattedMessage, useIntl } from "react-intl";
 import type { components } from "@/api";
-import { $api } from "@/client";
-import { ActionButton, Eyebrow, Failed, Meta, Section, useRefresh } from "@/components/app";
+import { $api, bodiless } from "@/client";
+import { ActionButton, cardClass, Eyebrow, Failed, fieldClass, Meta, Section, useRefresh } from "@/components/app";
+import { SecretBox } from "@/components/app/copy";
 import { Bar, Placeholders, Text } from "@/components/app/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { writeClipboard } from "@/lib/clipboard";
 import { stamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useSession } from "@/session";
@@ -17,13 +17,10 @@ type EventType = components["schemas"]["WebhookEventType"];
 type Delivery = components["schemas"]["WebhookDelivery"];
 
 const prospector = "Prospector";
-const fieldClass = "h-10 rounded-lg border border-input bg-muted px-3 text-sm disabled:opacity-60";
-const cardClass = "rail rounded-[14px] border-2 border-ink bg-card";
 const exampleURL = "https://crm.example.com/hooks/prospector";
 const standardWebhooks = "https://www.standardwebhooks.com/";
 const deliveriesShown = 10;
 const testEvent = "webhook.test";
-const bodiless = { "Content-Type": "application/json" };
 
 const standardLink = (c: ReactNode[]) => (
   <a className="underline" href={standardWebhooks} target="_blank" rel="noopener">
@@ -71,8 +68,6 @@ const m = defineMessages({
   events: { defaultMessage: "Events", id: "Bco8ow", description: "Label above the events a new endpoint is sent" },
   add: { defaultMessage: "Add", id: "fya6ll", description: "Button adding an endpoint" },
   shownOnce: { defaultMessage: "Its signing secret, shown only now:", id: "O9LCAi", description: "Above an endpoint's new secret" },
-  copy: { defaultMessage: "Copy", id: "jU4UrH", description: "Button copying an endpoint's secret" },
-  copied: { defaultMessage: "Copied ✓", id: "/2ROzN", description: "The copy button once it has copied the secret" },
   lostIt: {
     defaultMessage: "If you lose it, give the endpoint a new secret: for a day, posts are signed with both.",
     id: "JjrCrY",
@@ -170,25 +165,10 @@ export function WebhooksSection({ keys }: { keys?: Key[] }) {
 
 function Secret({ secret }: { secret: string }) {
   const say = useIntl().formatMessage;
-  const [copied, setCopied] = useState(false);
   return (
     <div className="flex flex-col gap-3 rounded-lg border-2 border-ink bg-muted p-4" role="status">
       <p className="text-sm">{say(m.shownOnce)}</p>
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-input bg-card px-3 py-2">
-        <code aria-label={say(m.secret)} className="min-w-0 flex-1 break-all font-mono text-xs">
-          {secret}
-        </code>
-        <ActionButton
-          quiet
-          size="xs"
-          onClick={() => {
-            writeClipboard(secret);
-            setCopied(true);
-          }}
-        >
-          {copied ? say(m.copied) : say(m.copy)}
-        </ActionButton>
-      </div>
+      <SecretBox key={secret} value={secret} label={say(m.secret)} className="bg-card" />
       <p className="text-sm">
         <FormattedMessage
           defaultMessage="Check each post with it: deliveries are signed as <link>Standard Webhooks</link> sign them, which has a library for most languages."
