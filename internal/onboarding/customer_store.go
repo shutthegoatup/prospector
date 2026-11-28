@@ -254,7 +254,7 @@ func (s *CustomerStore) CustomerSetStep(org int64, a *CustomerAccess, step int64
 		}
 		if done {
 			entry := store.Event{OrgID: org, ContactID: a.Contact.ID, CompanyID: &a.Onboarding.CompanyID, User: CustomerActor, Action: action, Value: store.NonEmpty(st.Name), At: time.Now()}
-			if err := tx.Create(&entry).Error; err != nil {
+			if err := store.Record(tx, &entry); err != nil {
 				return err
 			}
 			return tx.Model(&store.OnboardingStep{}).Where("org_id = ? and id = ?", org, st.ID).Update("done_entry", entry.ID).Error
