@@ -394,7 +394,7 @@ func (s *AgreementStore) PutAgreementFields(org, id int64, fields []store.Agreem
 		}
 		for i, f := range fields {
 			if err := fieldFits(f, pages, ok); err != nil {
-				return fmt.Errorf("field %d: %w", i+1, err)
+				return say.Errorf("field %d: %s", i+1, err)
 			}
 			out = append(out, store.AgreementField{OrgID: org, AgreementID: id, Round: a.Round, RecipientID: f.RecipientID, Page: f.Page, Kind: f.Kind, X: f.X, Y: f.Y, W: f.W, H: f.H})
 		}

@@ -18,6 +18,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/request"
+	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -531,5 +532,17 @@ func TestAgreementsSavedBeforePagesWereCountedArePrepared(t *testing.T) {
 	must(s.PutAgreementFile(o.ID, legacy.ID, "old.pdf", testPDF(1, ""), "Ada Lovelace"))
 	if _, err := s.PutAgreementFields(o.ID, legacy.ID, field); err != nil {
 		t.Errorf("fields once it is uploaded again: %v", err)
+	}
+}
+
+// TestAFieldThatDoesntFitIsRefusedInTheReadersLanguage: the refusal names the field and
+// reads in the reader's language, not English wrapped round it.
+func TestAFieldThatDoesntFitIsRefusedInTheReadersLanguage(t *testing.T) {
+	t.Parallel()
+	s, o, _, _, a, hannah, _ := preparing(t)
+	h := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	_, err := s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{{RecipientID: h.ID, Page: 9, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}})
+	if got := say.ErrorIn(err, "de"); !strings.HasPrefix(got, "field 1: ") || !strings.Contains(got, "Das Dokument hat die Seiten") {
+		t.Fatalf("refused as %q", got)
 	}
 }

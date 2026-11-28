@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"errors"
 	"time"
 
 	"gorm.io/gorm"
@@ -57,8 +58,10 @@ func (s *EnquiryStore) StartReply(o *store.Org, enquiry int64, text, actor strin
 		if to, err = answerable(o, e); err != nil {
 			return err
 		}
-		if err := crm.ErasedIn(tx, o.ID, "", "", to, ""); err != nil {
+		if err := crm.ErasedIn(tx, o.ID, "", "", to, ""); errors.Is(err, store.ErrErased) {
 			return say.New("that address belongs to someone who was erased on request, so nothing is sent to it")
+		} else if err != nil {
+			return err
 		}
 		// Replies in a row with no answer between: a card pressed again and again, or a
 		// key in a loop, shouldn't be able to fill someone's inbox from here.

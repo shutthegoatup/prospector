@@ -13,6 +13,7 @@ import (
 
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/marketing"
+	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/sales"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -587,5 +588,34 @@ func TestAServiceNoticeStopsAtSomeoneNoLongerACustomer(t *testing.T) {
 	}
 	if r := mailOf(t, s, o, c)["tom@larkmoor.example"]; r.Status != marketing.MailSkipped || r.Reason != "no longer a customer" {
 		t.Errorf("the unsubscribed former customer's mail: %s %q", r.Status, r.Reason)
+	}
+}
+
+// TestACampaignsMailIsListedAPageAtATime: in the order it was added, every one reached by
+// following the cursor, none twice.
+func TestACampaignsMailIsListedAPageAtATime(t *testing.T) {
+	t.Parallel()
+	_, s, o, _, _, _ := campaignSite(t)
+	c := draft(t, s, o)
+	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	var seen []int64
+	cursor := ""
+	for range 5 {
+		rows, next, err := s.CampaignMail(o.ID, c.ID, paging.Page{Limit: 2, Cursor: cursor})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			if len(seen) > 0 && r.ID <= seen[len(seen)-1] {
+				t.Fatalf("out of order: %d after %d", r.ID, seen[len(seen)-1])
+			}
+			seen = append(seen, r.ID)
+		}
+		if cursor = next; cursor == "" {
+			break
+		}
+	}
+	if len(seen) != 3 {
+		t.Fatalf("listed %d of 3", len(seen))
 	}
 }

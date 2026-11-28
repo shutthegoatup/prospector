@@ -188,23 +188,8 @@ func (s *EnquiryStore) enquiriesMatching(org int64, f EnquiryFilter) *gorm.DB {
 // EnquiriesBefore is a page of the enquiries a filter matches, newest first, after
 // the one a cursor names. The cursor is that enquiry's id, so one answered or marked
 // as spam while the list is walked, or one arriving, moves no other between pages.
-func (s *EnquiryStore) EnquiriesBefore(org int64, f EnquiryFilter, page paging.Page) (rows []store.Enquiry, next string, err error) {
-	at, err := page.At(1)
-	if err != nil {
-		return nil, "", err
-	}
-	q := s.enquiriesMatching(org, f).Order("id desc").Limit(page.Size() + 1)
-	if at[0] > 0 {
-		q = q.Where("id < ?", at[0])
-	}
-	if err := q.Find(&rows).Error; err != nil {
-		return nil, "", err
-	}
-	if len(rows) > page.Size() {
-		rows = rows[:page.Size()]
-		next = paging.Cursor(rows[len(rows)-1].ID)
-	}
-	return rows, next, nil
+func (s *EnquiryStore) EnquiriesBefore(org int64, f EnquiryFilter, page paging.Page) ([]store.Enquiry, string, error) {
+	return paging.ByID(s.enquiriesMatching(org, f), page, true, func(e store.Enquiry) int64 { return e.ID })
 }
 
 // EnquiryCounts is how many enquiries there are of each kind, with spam under "spam"
