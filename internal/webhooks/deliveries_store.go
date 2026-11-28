@@ -115,3 +115,23 @@ func (s *WebhookStore) Deliveries(org, endpoint int64) ([]store.WebhookDelivery,
 	var out []store.WebhookDelivery
 	return out, s.InOrg(org).Where("endpoint_id = ?", endpoint).Order("id desc").Limit(500).Find(&out).Error
 }
+
+// testDue is what sending a test to an endpoint needs: the endpoint, its keys and its
+// organisation's slug, under a message id of its own.
+func (s *WebhookStore) testDue(org, id int64) (Due, error) {
+	e, err := s.Webhook(org, id)
+	if err != nil {
+		return Due{}, err
+	}
+	due := Due{Endpoint: *e,
+		MessageID: "msg_test_" + store.RandomToken(12)}
+	if err := s.DB.Where("org_id = ? and endpoint_id = ?", org, id).Order("id desc").Find(&due.Keys).Error; err != nil {
+		return Due{}, err
+	}
+	var o store.Org
+	if err := s.DB.Where("id = ?", org).First(&o).Error; err != nil {
+		return Due{}, err
+	}
+	due.Slug = o.Slug
+	return due, nil
+}

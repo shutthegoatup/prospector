@@ -897,6 +897,35 @@ paths:
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
 
+  /o/{org}/api/v1/webhooks/{id}/test:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/id"
+    post:
+      operationId: testWebhook
+      tags: [agents]
+      summary: Send an endpoint a test
+      description: |
+        Posts a `webhook.test` event to the endpoint now, signed as every delivery is, and
+        says what came back. It isn't kept with the deliveries or tried again, and works on a
+        stopped endpoint too, to check it before sending to it again. Only a signed-in owner.
+      security:
+        - session: []
+        - bearer: ["agents:configure"]
+      responses:
+        "200":
+          description: What came back.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WebhookTested" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
   /o/{org}/api/v1/webhooks/{id}/secret:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -6528,6 +6557,14 @@ components:
         next_at: { type: string, format: date-time, description: "When it is tried next, while it is pending." }
         created_at: { type: string, format: date-time }
         delivered_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+
+    WebhookTested:
+      type: object
+      required: [taken, code, ms]
+      properties:
+        taken: { type: boolean, description: "Whether it answered with a 2xx." }
+        code: { type: integer, description: "The status it answered with; 0 when it couldn't be reached." }
+        ms: { type: integer, description: "How long it took to answer, in milliseconds." }
 
     WebhookSecretText:
       type: string

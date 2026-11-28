@@ -54,6 +54,7 @@ func newAPIServer(a *App) apiServer {
 		ResearchAPI: research.ResearchAPI{Research: &a.s.ResearchStore, Finding: &a.s.ProspectingStore, Records: &a.s.CRMStore, Runs: a},
 		PrivacyAPI:  privacy.PrivacyAPI{Store: &a.s.PrivacyStore},
 		Endpoints:   &a.s.WebhookStore,
+		Sender:      &webhooks.Deliverer{Store: &a.s.WebhookStore, Client: a.hookHTTP(), Base: a.base},
 		CRMAPI:      crm.CRMAPI{Records: &a.s.CRMStore},
 		SigningAPI:  signing.SigningAPI{Store: &a.s.AgreementStore},
 		Enquiries:   &a.s.EnquiryStore, Mail: a,

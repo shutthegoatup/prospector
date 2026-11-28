@@ -12,7 +12,11 @@ import (
 )
 
 // WebhooksAPI serves the endpoints an organisation's events are sent to.
-type WebhooksAPI struct{ Endpoints *WebhookStore }
+type WebhooksAPI struct {
+	Endpoints *WebhookStore
+	// Sender sends a test as deliveries are sent.
+	Sender *Deliverer
+}
 
 func endpointOut(e store.WebhookEndpoint, names map[int64]string) api.WebhookEndpoint {
 	return api.WebhookEndpoint{Id: e.ID, Url: e.URL, Key: e.KeyID, KeyName: names[e.KeyID], Events: slicesx.NonNil(e.EventList()),
@@ -138,4 +142,12 @@ func (s WebhooksAPI) ListWebhookDeliveries(ctx context.Context, in api.ListWebho
 	})
 	out.Body.NextCursor = next
 	return out, nil
+}
+
+func (s WebhooksAPI) TestWebhook(ctx context.Context, in api.TestWebhookRequestObject) (api.TestWebhookResponseObject, error) {
+	got, err := s.Sender.Test(ctx, request.ReqFrom(ctx).Org.ID, in.Id)
+	if err != nil {
+		return nil, err
+	}
+	return api.TestWebhook200JSONResponse{Taken: got.Taken, Code: got.Code, Ms: int(got.Took.Milliseconds())}, nil
 }
