@@ -176,6 +176,9 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 		return err
 	}
 	code, why, asked := d.send(ctx, due, body)
+	if ctx.Err() != nil {
+		return nil //nolint:nilerr // Stopping is no failure of the delivery: its lease sends it again.
+	}
 	switch {
 	case why == "":
 		return d.Store.Delivered(due.OrgID, due.ID, code, d.now())

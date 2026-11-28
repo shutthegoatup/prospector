@@ -64,9 +64,11 @@ func (s *WebhookStore) ClaimDue(now time.Time, lease time.Duration, n int) ([]Du
 			return nil, err
 		}
 		due.Slug = org.Slug
-		var k store.APIKey
-		keyOK := due.Endpoint.ID != 0 && s.DB.Where("org_id = ? and id = ? and revoked_at is null", d.OrgID, due.Endpoint.KeyID).Limit(1).Find(&k).Error == nil && k.ID != 0 && k.Has("read")
-		due.Live = keyOK && due.Endpoint.DisabledAt == nil && due.Event.ID != 0
+		_, reads, err := keyReads(s.DB, d.OrgID, due.Endpoint.KeyID)
+		if err != nil {
+			return nil, err
+		}
+		due.Live = due.Endpoint.ID != 0 && reads && due.Endpoint.DisabledAt == nil && due.Event.ID != 0
 		out = append(out, due)
 	}
 	return out, nil
