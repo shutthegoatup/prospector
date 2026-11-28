@@ -156,23 +156,7 @@ func (s *WebhookStore) Deliveries(org, endpoint int64, page paging.Page) ([]stor
 	if _, err := s.Webhook(org, endpoint); err != nil {
 		return nil, "", err
 	}
-	at, err := page.At(1)
-	if err != nil {
-		return nil, "", err
-	}
-	q := s.InOrg(org).Where("endpoint_id = ?", endpoint)
-	if at[0] > 0 {
-		q = q.Where("id < ?", at[0])
-	}
-	rows := []store.WebhookDelivery{}
-	if err := q.Order("id desc").Limit(page.Size() + 1).Find(&rows).Error; err != nil {
-		return nil, "", err
-	}
-	if len(rows) <= page.Size() {
-		return rows, "", nil
-	}
-	rows = rows[:page.Size()]
-	return rows, paging.Cursor(rows[len(rows)-1].ID), nil
+	return paging.ByID(s.InOrg(org).Where("endpoint_id = ?", endpoint), page, true, func(d store.WebhookDelivery) int64 { return d.ID })
 }
 
 // DeliveriesKept is how long a settled delivery is kept to be listed.

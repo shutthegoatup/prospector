@@ -91,11 +91,11 @@ func (s MarketingAPI) ResumeCampaign(ctx context.Context, in api.ResumeCampaignR
 }
 
 func (s MarketingAPI) ListCampaignMail(ctx context.Context, in api.ListCampaignMailRequestObject) (api.ListCampaignMailResponseObject, error) {
-	rows, err := s.Campaigns.CampaignRecipients(request.ReqFrom(ctx).Org.ID, in.Id)
+	at, err := paging.PageIn(in.Params.Limit, in.Params.Cursor)
 	if err != nil {
 		return nil, err
 	}
-	page, next, err := paging.ListPage(rows, in.Params.Limit, in.Params.Cursor)
+	page, next, err := s.Campaigns.CampaignMail(request.ReqFrom(ctx).Org.ID, in.Id, at)
 	if err != nil {
 		return nil, err
 	}

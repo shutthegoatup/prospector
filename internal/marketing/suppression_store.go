@@ -94,26 +94,7 @@ func (s *SuppressionStore) Unsuppress(org, id int64, actor string) error {
 
 // Suppressions are the list, newest first, a page at a time.
 func (s *SuppressionStore) Suppressions(org int64, page paging.Page) ([]store.Suppression, string, error) {
-	at, err := page.At(1)
-	if err != nil {
-		return nil, "", err
-	}
-	if at[0] == paging.NoneBefore {
-		return []store.Suppression{}, "", nil
-	}
-	q := s.InOrg(org)
-	if at[0] > 0 {
-		q = q.Where("id < ?", at[0])
-	}
-	rows := []store.Suppression{}
-	if err := q.Order("id desc").Limit(page.Size() + 1).Find(&rows).Error; err != nil {
-		return nil, "", err
-	}
-	if len(rows) <= page.Size() {
-		return rows, "", nil
-	}
-	rows = rows[:page.Size()]
-	return rows, paging.Cursor(rows[len(rows)-1].ID), nil
+	return paging.ByID(s.InOrg(org), page, true, func(r store.Suppression) int64 { return r.ID })
 }
 
 // Marketable says why marketing mail can't go to an address, or nil when it can: it

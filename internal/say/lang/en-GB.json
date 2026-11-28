@@ -352,6 +352,7 @@
   "exported the organisation": "exported the organisation",
   "exported what is held on them": "exported what is held on them",
   "fact %q needs a source_url starting with http": "fact %q needs a source_url starting with http",
+  "field %d: %s": "field %d: %s",
   "field, value and source URL": "field, value and source URL",
   "fields is needed: which of email, phone and linkedin to look for": "fields is needed: which of email, phone and linkedin to look for",
   "finished a request": "finished a request",

@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -248,6 +249,14 @@ func (s *OutreachStore) CampaignRecipients(org, campaign int64) ([]store.Campaig
 	}
 	out := []store.CampaignRecipient{}
 	return out, s.InOrg(org).Where("campaign_id = ?", campaign).Order("id").Find(&out).Error
+}
+
+// CampaignMail is a page of a campaign's recipients, in the order they were added.
+func (s *OutreachStore) CampaignMail(org, campaign int64, page paging.Page) ([]store.CampaignRecipient, string, error) {
+	if _, err := s.Campaign(org, campaign); err != nil {
+		return nil, "", err
+	}
+	return paging.ByID(s.InOrg(org).Where("campaign_id = ?", campaign), page, false, func(r store.CampaignRecipient) int64 { return r.ID })
 }
 
 func (s *OutreachStore) DropUnsubscribeLink(token string) {
