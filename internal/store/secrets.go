@@ -19,8 +19,8 @@ import (
 // derives it, so the master key itself is never used and no key does two jobs.
 type Purpose string
 
-const // Sealing encrypts what the database holds but mustn't be able to read by itself.
-Sealing Purpose = "prospector: sealed secrets"
+// Sealing encrypts what the database holds but mustn't be able to read by itself.
+const Sealing Purpose = "prospector: sealed secrets"
 
 var ErrNoKeys = say.New("no secret key is configured: set PROSPECTOR_SECRET_KEYS (`prospector secret-key` makes one)")
 

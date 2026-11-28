@@ -10,17 +10,14 @@ import (
 // are facts that can arrive in any order, and the phase is read from them.
 type Phase string
 
-const PhaseSuggested Phase = "suggested"
-
-const PhaseDeclined Phase = "declined"
-
-const PhaseConversation Phase = "conversation"
-
-const PhaseHold Phase = "hold"
-
-const PhaseOutreach Phase = "in outreach"
-
-const PhaseNew Phase = "not contacted"
+const (
+	PhaseSuggested    Phase = "suggested"
+	PhaseDeclined     Phase = "declined"
+	PhaseConversation Phase = "conversation"
+	PhaseHold         Phase = "hold"
+	PhaseOutreach     Phase = "in outreach"
+	PhaseNew          Phase = "not contacted"
+)
 
 // Phase picks the one that wins when several marks are set. openContacts and
 // Conversations say the same thing in SQL; TestQueriesAgreeWithPhase holds them together.

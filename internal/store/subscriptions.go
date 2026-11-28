@@ -35,21 +35,16 @@ type Subscription struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-const PerMonth, PerYear = "month", "year"
-
-const ThenRolls = "rolls"
-
-const ThenEnds = "ends"
-
-const SubScheduled = "scheduled"
-
-const SubActive = "active"
-
-const SubNotice = "notice given"
-
-const SubEnding = "ending"
-
-const SubEnded = "ended"
+const (
+	PerMonth, PerYear = "month", "year"
+	ThenRolls         = "rolls"
+	ThenEnds          = "ends"
+	SubScheduled      = "scheduled"
+	SubActive         = "active"
+	SubNotice         = "notice given"
+	SubEnding         = "ending"
+	SubEnded          = "ended"
+)
 
 func ParseDay(text string) (time.Time, error) {
 	d, err := time.Parse(time.DateOnly, text)

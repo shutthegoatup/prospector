@@ -1,8 +1,9 @@
 package identity
 
-const AreaSales = "sales"
-
-const AreaSupport = "support"
+const (
+	AreaSales   = "sales"
+	AreaSupport = "support"
+)
 
 // Areas split a team's work. Everyone reads everything; changing something takes
 // its area, and an owner has every area.

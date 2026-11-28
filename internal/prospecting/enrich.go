@@ -30,9 +30,10 @@ var Vendors = map[string]vendor{"hunter": hunter{}, "prospeo": prospeo{}}
 
 func vendorKinds() []string { return slices.Sorted(maps.Keys(Vendors)) }
 
-const EnrichAgain = 30 * 24 * time.Hour
-
-const maxMonthlyLimit = 100_000
+const (
+	EnrichAgain     = 30 * 24 * time.Hour
+	maxMonthlyLimit = 100_000
+)
 
 type EnricherIn struct {
 	Kind         string

@@ -206,10 +206,11 @@ func Unstorable(err error) bool {
 	return store.BreaksRule(err) || errors.As(err, &pg) && strings.HasPrefix(pg.Code, "22")
 }
 
-const // Sessions and apiKeys key what a session token and an API key are stored and found by.
-Sessions store.Purpose = "prospector: sessions"
-
-const ApiKeys store.Purpose = "prospector: API keys"
+const (
+	// Sessions and apiKeys key what a session token and an API key are stored and found by.
+	Sessions store.Purpose = "prospector: sessions"
+	ApiKeys  store.Purpose = "prospector: API keys"
+)
 
 // dummyHash keeps a wrong email as slow as a wrong password.
 // passwordCost is how hard a password hash is to compute; the tests lower it.

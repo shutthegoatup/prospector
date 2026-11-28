@@ -7,9 +7,10 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const SuppressUnsubscribed = "unsubscribed"
-
-const SuppressAdded = "added"
+const (
+	SuppressUnsubscribed = "unsubscribed"
+	SuppressAdded        = "added"
+)
 
 // suppressRank orders the reasons: a stronger one replaces a weaker, never the other
 // way. Their own word outranks a member's, which outranks a bounce alone.

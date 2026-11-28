@@ -10,11 +10,11 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const EnquiryOpen = "open"
-
-const EnquiryWaiting = "waiting"
-
-const EnquiryClosed = "closed"
+const (
+	EnquiryOpen    = "open"
+	EnquiryWaiting = "waiting"
+	EnquiryClosed  = "closed"
+)
 
 var EnquiryStates = []struct{ Key, Label string }{
 	{EnquiryOpen, "To answer"}, {EnquiryWaiting, "Waiting on them"}, {EnquiryClosed, "Closed"},

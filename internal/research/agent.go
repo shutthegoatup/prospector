@@ -354,17 +354,16 @@ func NormalURL(raw string) string {
 	return strings.TrimRight(u.String(), "/")
 }
 
-const LookupNone = "none found"
+const (
+	LookupNone    = "none found"
+	LookupNotKept = "found, not kept"
 
-const LookupNotKept = "found, not kept"
-
-const // HeldNeverContact is a company on a domain the never-contact list covers. It is read
-// from the list as it is now, so it isn't recorded.
-HeldNeverContact = "never_contact"
-
-const WithheldNeverContact = "never_contact"
-
-const WithheldErased = "erased"
+	// HeldNeverContact is a company on a domain the never-contact list covers. It is read
+	// from the list as it is now, so it isn't recorded.
+	HeldNeverContact     = "never_contact"
+	WithheldNeverContact = "never_contact"
+	WithheldErased       = "erased"
+)
 
 func FirstLine(s string) string { return strings.SplitN(s, "\n", 2)[0] }
 

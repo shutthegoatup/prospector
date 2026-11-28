@@ -11,23 +11,17 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const KindMarketing = "marketing"
-
-const AudienceConversations = "conversations"
-
-const CampaignDraft = "draft"
-
-const CampaignSending = "sending"
-
-const CampaignPaused = "paused"
-
-const CampaignSent = "sent"
-
-const CampaignCancelled = "cancelled"
-
-const campaignSubjectLimit = 200
-
-const campaignBodyLimit = 20000
+const (
+	KindMarketing         = "marketing"
+	AudienceConversations = "conversations"
+	CampaignDraft         = "draft"
+	CampaignSending       = "sending"
+	CampaignPaused        = "paused"
+	CampaignSent          = "sent"
+	CampaignCancelled     = "cancelled"
+	campaignSubjectLimit  = 200
+	campaignBodyLimit     = 20000
+)
 
 var CampaignAudiences = []struct{ Key, Label string }{
 	{AudienceConversations, "Everyone in conversation"},

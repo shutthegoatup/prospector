@@ -6,13 +6,12 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const AssetMet = "met"
-
-const AssetNotMet = "not_met"
-
-const AssetNotFound = "not_found"
-
-const AssetUnchecked = "unchecked"
+const (
+	AssetMet       = "met"
+	AssetNotMet    = "not_met"
+	AssetNotFound  = "not_found"
+	AssetUnchecked = "unchecked"
+)
 
 type AssetFound struct {
 	store.Asset
