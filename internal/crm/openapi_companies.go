@@ -67,7 +67,7 @@ func (s CRMAPI) ListCompanyHistory(ctx context.Context, in api.ListCompanyHistor
 	if err != nil {
 		return nil, err
 	}
-	at, err := page.At(1)
+	from, err := page.Offset()
 	if err != nil {
 		return nil, err
 	}
@@ -75,14 +75,11 @@ func (s CRMAPI) ListCompanyHistory(ctx context.Context, in api.ListCompanyHistor
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.Records.HistoryAt(org, in.Id, int(at[0]), page.Size())
+	items, err := s.Records.HistoryAt(org, in.Id, from, page.Size())
 	if err != nil {
 		return nil, err
 	}
-	next := ""
-	if end := int(at[0]) + page.Size(); end < total {
-		next = paging.Cursor(int64(end))
-	}
+	next := page.NextOffset(from, int64(total))
 	out := api.ListCompanyHistory200JSONResponse{Headers: api.ListCompanyHistory200ResponseHeaders{Link: request.NextLink(ctx, next)}}
 	out.Body.Items, out.Body.NextCursor, out.Body.Total = []api.HistoryEntry{}, next, total
 	for _, h := range items {
@@ -100,18 +97,15 @@ func (s CRMAPI) ListCompanyNotes(ctx context.Context, in api.ListCompanyNotesReq
 	if err != nil {
 		return nil, err
 	}
-	at, err := page.At(1)
+	from, err := page.Offset()
 	if err != nil {
 		return nil, err
 	}
-	notes, total, err := s.Records.CompanyNotes(org, in.Id, int(at[0]), page.Size())
+	notes, total, err := s.Records.CompanyNotes(org, in.Id, from, page.Size())
 	if err != nil {
 		return nil, err
 	}
-	next := ""
-	if end := at[0] + int64(page.Size()); end < total {
-		next = paging.Cursor(end)
-	}
+	next := page.NextOffset(from, total)
 	out := api.ListCompanyNotes200JSONResponse{Headers: api.ListCompanyNotes200ResponseHeaders{Link: request.NextLink(ctx, next)}}
 	out.Body.Items, out.Body.NextCursor, out.Body.Total = []api.Note{}, next, int(total)
 	for _, n := range notes {

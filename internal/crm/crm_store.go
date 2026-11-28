@@ -212,7 +212,7 @@ func (s *CRMStore) Companies(org int64, q, segment, stage string, page int) ([]C
 
 // CompaniesList is a page of the Companies list for the API, with how many match in all.
 func (s *CRMStore) CompaniesList(org int64, q, segment, stage string, in paging.Page) ([]CompanyListRow, int, string, error) {
-	at, err := in.At(1)
+	from, err := in.Offset()
 	if err != nil {
 		return nil, 0, "", err
 	}
@@ -221,12 +221,8 @@ func (s *CRMStore) CompaniesList(org int64, q, segment, stage string, in paging.
 	if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, "", err
 	}
-	rows, err := s.companyRows(db, people, int(at[0]), in.Size())
-	next := ""
-	if end := at[0] + int64(in.Size()); end < total {
-		next = paging.Cursor(end)
-	}
-	return rows, int(total), next, err
+	rows, err := s.companyRows(db, people, from, in.Size())
+	return rows, int(total), in.NextOffset(from, total), err
 }
 
 // companiesQuery is the companies the filters leave, and each company's standing from its people.

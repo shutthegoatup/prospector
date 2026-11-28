@@ -1532,7 +1532,7 @@ func (s *ResearchStore) AgentAddContact(ctx context.Context, o *store.Org, who s
 			return err
 		}
 		if p := samePerson(people, in); p != nil {
-			waiting, err := s.Prospecting.SuggestDetails(tx, who, *p, in)
+			waiting, err := s.Prospecting.SuggestDetails(tx, o.ID, who, *p, in)
 			if err != nil {
 				return err
 			}

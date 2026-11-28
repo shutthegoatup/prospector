@@ -93,7 +93,7 @@ func (s *ProspectingStore) KeepFind(org int64, who store.Actor, contact int64, f
 		if err := tx.Where("org_id = ? and id = ?", org, contact).First(&c).Error; err != nil {
 			return store.Missing(err, "no contact %d in this organisation", contact)
 		}
-		if made, err = s.suggestOne(tx, who, c, field, value, status, "", kind); err != nil {
+		if made, err = s.suggestOne(tx, org, who, c, field, value, status, "", kind); err != nil {
 			return err
 		}
 		return s.LogAs(tx, org, c.ID, c.CompanyID, who, store.Enriched.Of(field), new(kind+": "+LookupFound))
