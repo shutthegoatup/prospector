@@ -171,11 +171,13 @@ func TestAnEndpointsSecretsAreCarriedIntoItsKeySet(t *testing.T) {
 	}
 	o := mustOrg(t, s, "alpha")
 	soon, gone := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
-	for _, e := range []store.WebhookEndpoint{
-		{OrgID: o.ID, KeyID: 1, URL: "https://a.example/", Secret: "sealed-a", PreviousSecret: "sealed-was-a", PreviousUntil: &soon, CreatedAt: time.Now()},
-		{OrgID: o.ID, KeyID: 1, URL: "https://b.example/", Secret: "sealed-b", PreviousSecret: "sealed-was-b", PreviousUntil: &gone, CreatedAt: time.Now()},
-	} {
-		if err := s.DB.Create(&e).Error; err != nil {
+	// As the release before the key set wrote them: the model no longer does.
+	for _, e := range []struct {
+		url, secret, previous string
+		until                 time.Time
+	}{{"https://a.example/", "sealed-a", "sealed-was-a", soon}, {"https://b.example/", "sealed-b", "sealed-was-b", gone}} {
+		if err := s.DB.Exec(`insert into webhook_endpoints (org_id, key_id, url, secret, previous_secret, previous_until, created_at) values (?, 1, ?, ?, ?, ?, now())`,
+			o.ID, e.url, e.secret, e.previous, e.until).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
