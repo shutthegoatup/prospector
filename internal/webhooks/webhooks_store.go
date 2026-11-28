@@ -200,7 +200,7 @@ func (s *WebhookStore) ChangeWebhook(org, id int64, c WebhookChange, actor strin
 				}
 				updates["disabled_at"], updates["disabled_why"] = nil, ""
 			} else if e.DisabledAt == nil {
-				updates["disabled_at"], updates["disabled_why"] = time.Now(), "stopped by "+actor
+				updates["disabled_at"], updates["disabled_why"] = time.Now(), stoppedBy+actor
 			}
 		}
 		if len(updates) == 0 {

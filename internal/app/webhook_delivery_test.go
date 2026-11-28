@@ -166,7 +166,7 @@ func TestAFailingEndpointIsTriedAgainThenStopped(t *testing.T) {
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed {
 		t.Fatalf("after its window: %+v", got)
 	}
-	if stopped := must(s.Webhook(o.ID, e.ID)); stopped.DisabledAt == nil || !strings.Contains(stopped.DisabledWhy, "three days") {
+	if stopped := must(s.Webhook(o.ID, e.ID)); stopped.DisabledAt == nil || !strings.HasPrefix(stopped.DisabledWhy, "unanswered:") {
 		t.Fatalf("not stopped: %+v", stopped)
 	}
 	var said int64
@@ -188,7 +188,7 @@ func TestAnEndpointThatIsGoneIsStoppedAtOnce(t *testing.T) {
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed || got.LastCode != http.StatusGone {
 		t.Fatalf("%+v", got)
 	}
-	if stopped := must(s.Webhook(o.ID, e.ID)); stopped.DisabledAt == nil || !strings.Contains(stopped.DisabledWhy, "410") {
+	if stopped := must(s.Webhook(o.ID, e.ID)); stopped.DisabledAt == nil || stopped.DisabledWhy != "gone" {
 		t.Fatalf("not stopped: %+v", stopped)
 	}
 }

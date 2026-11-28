@@ -184,13 +184,13 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	case why == "":
 		return d.Store.DeliveryTaken(due.OrgID, due.ID, code, d.now())
 	case code == http.StatusGone:
-		return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, "it answered 410 Gone")
+		return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, why, stoppedGone, d.now())
 	}
 	at := d.now()
 	if next := d.next(due.Attempts, at, asked); next.Before(due.RetryUntil) {
 		return d.Store.RetryDelivery(due.OrgID, due.ID, code, why, next)
 	}
-	return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, "it took nothing for three days: "+why)
+	return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, why, unanswered+strconv.Itoa(code), at)
 }
 
 // pruneEvery is how often a Round forgets old deliveries.

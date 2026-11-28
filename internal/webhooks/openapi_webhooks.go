@@ -18,17 +18,17 @@ type WebhooksAPI struct {
 	Sender *Deliverer
 }
 
-func endpointOut(e store.WebhookEndpoint, names map[int64]string) api.WebhookEndpoint {
+func endpointOut(e store.WebhookEndpoint, names map[int64]string, lang string) api.WebhookEndpoint {
 	return api.WebhookEndpoint{Id: e.ID, Url: e.URL, Key: e.KeyID, KeyName: names[e.KeyID], Events: e.EventList(),
-		CreatedBy: e.CreatedBy, CreatedAt: e.CreatedAt, DisabledAt: e.DisabledAt, DisabledWhy: e.DisabledWhy}
+		CreatedBy: e.CreatedBy, CreatedAt: e.CreatedAt, DisabledAt: e.DisabledAt, DisabledWhy: stoppedIn(e.DisabledWhy, lang)}
 }
 
-func (s WebhooksAPI) one(org int64, e *store.WebhookEndpoint) (api.WebhookEndpoint, error) {
+func (s WebhooksAPI) one(ctx context.Context, org int64, e *store.WebhookEndpoint) (api.WebhookEndpoint, error) {
 	names, err := s.Endpoints.KeyNames(org)
 	if err != nil {
 		return api.WebhookEndpoint{}, err
 	}
-	return endpointOut(*e, names), nil
+	return endpointOut(*e, names, request.LanguageFrom(ctx)), nil
 }
 
 func (s WebhooksAPI) ListWebhookEvents(ctx context.Context, in api.ListWebhookEventsRequestObject) (api.ListWebhookEventsResponseObject, error) {
@@ -59,7 +59,9 @@ func (s WebhooksAPI) ListWebhooks(ctx context.Context, in api.ListWebhooksReques
 		return nil, err
 	}
 	out := api.ListWebhooks200JSONResponse{Headers: api.ListWebhooks200ResponseHeaders{Link: request.NextLink(ctx, next)}}
-	out.Body.Items = slicesx.Map(page, func(e store.WebhookEndpoint) api.WebhookEndpoint { return endpointOut(e, names) })
+	out.Body.Items = slicesx.Map(page, func(e store.WebhookEndpoint) api.WebhookEndpoint {
+		return endpointOut(e, names, request.LanguageFrom(ctx))
+	})
 	out.Body.NextCursor = next
 	return out, nil
 }
@@ -73,7 +75,7 @@ func (s WebhooksAPI) CreateWebhook(ctx context.Context, in api.CreateWebhookRequ
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.one(q.Org.ID, e)
+	out, err := s.one(ctx, q.Org.ID, e)
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +88,7 @@ func (s WebhooksAPI) GetWebhook(ctx context.Context, in api.GetWebhookRequestObj
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.one(org, e)
+	out, err := s.one(ctx, org, e)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +104,7 @@ func (s WebhooksAPI) ChangeWebhook(ctx context.Context, in api.ChangeWebhookRequ
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.one(q.Org.ID, e)
+	out, err := s.one(ctx, q.Org.ID, e)
 	if err != nil {
 		return nil, err
 	}
