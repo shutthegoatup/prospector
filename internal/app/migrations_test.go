@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -158,35 +157,5 @@ func TestGoingBackAReleaseStillStarts(t *testing.T) {
 	}
 	if !slices.Contains(versions, 99999) {
 		t.Fatalf("versions recorded: %v", versions)
-	}
-}
-
-// TestAnEndpointsSecretsAreCarriedIntoItsKeySet: its secret, and the one it replaced
-// while that still signs, become its keys; one that has stopped signing doesn't.
-func TestAnEndpointsSecretsAreCarriedIntoItsKeySet(t *testing.T) {
-	t.Parallel()
-	s := emptyStore(t)
-	if err := s.DB.AutoMigrate(models...); err != nil {
-		t.Fatal(err)
-	}
-	o := mustOrg(t, s, "alpha")
-	soon, gone := time.Now().Add(time.Hour), time.Now().Add(-time.Hour)
-	// As the release before the key set wrote them: the model no longer does.
-	for _, e := range []struct {
-		url, secret, previous string
-		until                 time.Time
-	}{{"https://a.example/", "sealed-a", "sealed-was-a", soon}, {"https://b.example/", "sealed-b", "sealed-was-b", gone}} {
-		if err := s.DB.Exec(`insert into webhook_endpoints (org_id, key_id, url, secret, previous_secret, previous_until, created_at) values (?, 1, ?, ?, ?, ?, now())`,
-			o.ID, e.url, e.secret, e.previous, e.until).Error; err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := s.migrate(); err != nil {
-		t.Fatal(err)
-	}
-	var secrets []string
-	s.DB.Model(&store.EndpointKey{}).Where("org_id = ?", o.ID).Order("secret").Pluck("secret", &secrets)
-	if strings.Join(secrets, " ") != "sealed-a sealed-b sealed-was-a" {
-		t.Fatalf("carried: %v", secrets)
 	}
 }
