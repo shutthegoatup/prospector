@@ -7,3 +7,6 @@ import type { paths } from "./api";
 // else from a browser, which is what stops another site posting a form with the cookie.
 export const fetchClient = createFetchClient<paths>({ baseUrl: "", headers: { "Content-Type": "application/json" } });
 export const $api = createClient(fetchClient);
+
+// bodiless says a POST with no body is JSON too, which openapi-fetch leaves off otherwise.
+export const bodiless = { "Content-Type": "application/json" };
