@@ -70,14 +70,40 @@ func checkEvents(events []string) (string, error) {
 // readingKey refuses a key an endpoint can't be bound to: not the organisation's, revoked,
 // or unable to read.
 func readingKey(tx *gorm.DB, org, id int64) error {
-	var k store.APIKey
-	if err := tx.Where("org_id = ? and id = ? and revoked_at is null", org, id).First(&k).Error; err != nil {
-		return store.Missing(err, "no key %d in this organisation", id)
-	}
-	if !k.Has("read") {
+	k, reads, err := keyReads(tx, org, id)
+	switch {
+	case err != nil:
+		return err
+	case k == nil:
+		return store.NoSuch("no key %d in this organisation", id)
+	case !reads:
 		return say.Errorf("the key %s can't read, so it would be sent nothing: give it the read scope", k.Name)
 	}
 	return nil
+}
+
+// keyReads is the organisation's key id, unless it is revoked, and whether it can read.
+// An error is the look-up failing, which says neither.
+func keyReads(tx *gorm.DB, org, id int64) (*store.APIKey, bool, error) {
+	var k store.APIKey
+	res := tx.Where("org_id = ? and id = ? and revoked_at is null", org, id).Limit(1).Find(&k)
+	if res.Error != nil || res.RowsAffected == 0 {
+		return nil, false, res.Error
+	}
+	return &k, k.Has("read"), nil
+}
+
+// heldEndpoint is the organisation's endpoint id, held for the rest of tx, so two changes
+// to it at once take their turns.
+func heldEndpoint(tx *gorm.DB, org, id int64) (*store.WebhookEndpoint, error) {
+	if err := store.Hold(tx, &store.WebhookEndpoint{}, org, id); err != nil {
+		return nil, err
+	}
+	var e store.WebhookEndpoint
+	if err := tx.Where("org_id = ? and id = ?", org, id).First(&e).Error; err != nil {
+		return nil, store.Missing(err, "no webhook %d in this organisation", id)
+	}
+	return &e, nil
 }
 
 func (s *WebhookStore) Webhooks(org int64) ([]store.WebhookEndpoint, error) {
@@ -148,10 +174,10 @@ type WebhookChange struct {
 }
 
 func (s *WebhookStore) ChangeWebhook(org, id int64, c WebhookChange, actor string) (*store.WebhookEndpoint, error) {
-	var e store.WebhookEndpoint
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Where("org_id = ? and id = ?", org, id).First(&e).Error; err != nil {
-			return store.Missing(err, "no webhook %d in this organisation", id)
+		e, err := heldEndpoint(tx, org, id)
+		if err != nil {
+			return err
 		}
 		updates := map[string]any{}
 		if c.URL != nil {
@@ -181,7 +207,7 @@ func (s *WebhookStore) ChangeWebhook(org, id int64, c WebhookChange, actor strin
 		if len(updates) == 0 {
 			return nil
 		}
-		if err := tx.Model(&e).Updates(updates).Error; err != nil {
+		if err := tx.Model(e).Updates(updates).Error; err != nil {
 			return err
 		}
 		return s.Log(tx, org, 0, nil, actor, store.ActEndpointSet, &e.URL)
@@ -194,11 +220,11 @@ func (s *WebhookStore) ChangeWebhook(org, id int64, c WebhookChange, actor strin
 
 func (s *WebhookStore) DeleteWebhook(org, id int64, actor string) error {
 	return s.DB.Transaction(func(tx *gorm.DB) error {
-		var e store.WebhookEndpoint
-		if err := tx.Where("org_id = ? and id = ?", org, id).First(&e).Error; err != nil {
-			return store.Missing(err, "no webhook %d in this organisation", id)
+		e, err := heldEndpoint(tx, org, id)
+		if err != nil {
+			return err
 		}
-		if err := tx.Delete(&e).Error; err != nil {
+		if err := tx.Delete(e).Error; err != nil {
 			return err
 		}
 		if err := tx.Where("org_id = ? and endpoint_id = ?", org, id).Delete(&store.EndpointKey{}).Error; err != nil {
@@ -220,9 +246,9 @@ func (s *WebhookStore) RotateWebhookSecret(org, id int64, actor string) (string,
 		return "", err
 	}
 	err = s.DB.Transaction(func(tx *gorm.DB) error {
-		var e store.WebhookEndpoint
-		if err := tx.Where("org_id = ? and id = ?", org, id).First(&e).Error; err != nil {
-			return store.Missing(err, "no webhook %d in this organisation", id)
+		e, err := heldEndpoint(tx, org, id)
+		if err != nil {
+			return err
 		}
 		now := time.Now()
 		until := now.Add(Overlap)
