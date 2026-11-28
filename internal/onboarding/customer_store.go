@@ -90,23 +90,23 @@ func (s *CustomerStore) EndCustomerSession(token string) error {
 }
 
 // newCustomerLink makes a link for a grant, unless one was made inside customerLinkGap.
-func (s *CustomerStore) newCustomerLink(tx *gorm.DB, g store.CustomerGrant) (string, error) {
+func (s *CustomerStore) newCustomerLink(tx *gorm.DB, org int64, g store.CustomerGrant) (string, error) {
 	// Held, so a burst of requests for one person is counted one at a time.
-	if err := store.Hold(tx, &store.CustomerGrant{}, g.OrgID, g.ID); err != nil {
+	if err := store.Hold(tx, &store.CustomerGrant{}, org, g.ID); err != nil {
 		return "", err
 	}
 	var recent int64
-	if err := tx.Model(&store.CustomerLink{}).Where("org_id = ? and grant_id = ? and created_at > ?", g.OrgID, g.ID, time.Now().Add(-CustomerLinkGap)).Count(&recent).Error; err != nil {
+	if err := tx.Model(&store.CustomerLink{}).Where("org_id = ? and grant_id = ? and created_at > ?", org, g.ID, time.Now().Add(-CustomerLinkGap)).Count(&recent).Error; err != nil {
 		return "", err
 	}
 	if recent > 0 {
 		return "", errLinkTooSoon
 	}
-	if err := tx.Where("org_id = ? and created_at < ?", g.OrgID, time.Now().Add(-customerLinkKept)).Delete(&store.CustomerLink{}).Error; err != nil {
+	if err := tx.Where("org_id = ? and created_at < ?", org, time.Now().Add(-customerLinkKept)).Delete(&store.CustomerLink{}).Error; err != nil {
 		return "", err
 	}
 	token := store.RandomToken(32)
-	return token, tx.Create(&store.CustomerLink{OrgID: g.OrgID, GrantID: g.ID, TokenHash: store.HashToken(token), ExpiresAt: time.Now().Add(customerLinkLife)}).Error
+	return token, tx.Create(&store.CustomerLink{OrgID: org, GrantID: g.ID, TokenHash: store.HashToken(token), ExpiresAt: time.Now().Add(customerLinkLife)}).Error
 }
 
 // Mailable is the people at these companies who could be sent a link: known, with an address.
@@ -123,7 +123,7 @@ func (s *CustomerStore) FreshCustomerLink(org, grant int64) (token string, err e
 		if err := tx.Where("org_id = ? and id = ?", org, grant).First(&g).Error; err != nil {
 			return store.Missing(err, "no customer %d in this organisation", grant)
 		}
-		token, err = s.newCustomerLink(tx, g)
+		token, err = s.newCustomerLink(tx, org, g)
 		return err
 	})
 }
@@ -158,7 +158,7 @@ func (s *CustomerStore) InviteCustomer(o *store.Org, onboarding, contact int64, 
 			}
 		}
 		var err error
-		if token, err = s.newCustomerLink(tx, g); err != nil {
+		if token, err = s.newCustomerLink(tx, o.ID, g); err != nil {
 			return err
 		}
 		return s.Log(tx, o.ID, c.ID, c.CompanyID, actor, store.ActOnboardInvite, nil)

@@ -46,49 +46,47 @@ func (s *EnquiryStore) SetEnquiryFields(org, id int64, changes []store.Change, a
 }
 
 func (s *EnquiryStore) setEnquiry(tx *gorm.DB, org, id int64, field, value, actor string) error {
-	{
-		var e store.Enquiry
-		if err := tx.Where("org_id = ? and id = ?", org, id).First(&e).Error; err != nil {
-			return store.Missing(err, "no enquiry %d", id)
-		}
-		if e.Spam {
-			return say.New("that was marked as spam, so there is nothing to answer")
-		}
-		logged := value
-		switch field {
-		case "state":
-			if enquiryStateLabel(value) == "" {
-				return say.Errorf("unknown state %q", value)
-			}
-		case "owner":
-			if value != "" && value != e.Owner {
-				var n int64
-				if err := tx.Table("memberships").Joins("join users on users.id = memberships.user_id").
-					Where("memberships.org_id = ? and users.name = ?", org, value).Count(&n).Error; err != nil {
-					return err
-				}
-				if n == 0 {
-					return say.Errorf("%q isn't a member of this organisation", value)
-				}
-			}
-		case "note":
-			value, logged = store.Clip(value, 2000), ""
-		default:
-			return say.Errorf("an enquiry has no %q to set", field)
-		}
-		if err := tx.Model(&e).Update(field, value).Error; err != nil {
-			return err
-		}
-		// As when it arrived: history is a company's, so one matched to none has none.
-		if e.CompanyID == nil {
-			return nil
-		}
-		var contact int64
-		if e.ContactID != nil {
-			contact = *e.ContactID
-		}
-		return s.Log(tx, org, contact, e.CompanyID, actor, store.EnquiryField.Of(field), store.NonEmpty(logged))
+	var e store.Enquiry
+	if err := tx.Where("org_id = ? and id = ?", org, id).First(&e).Error; err != nil {
+		return store.Missing(err, "no enquiry %d", id)
 	}
+	if e.Spam {
+		return say.New("that was marked as spam, so there is nothing to answer")
+	}
+	logged := value
+	switch field {
+	case "state":
+		if enquiryStateLabel(value) == "" {
+			return say.Errorf("unknown state %q", value)
+		}
+	case "owner":
+		if value != "" && value != e.Owner {
+			var n int64
+			if err := tx.Table("memberships").Joins("join users on users.id = memberships.user_id").
+				Where("memberships.org_id = ? and users.name = ?", org, value).Count(&n).Error; err != nil {
+				return err
+			}
+			if n == 0 {
+				return say.Errorf("%q isn't a member of this organisation", value)
+			}
+		}
+	case "note":
+		value, logged = store.Clip(value, 2000), ""
+	default:
+		return say.Errorf("an enquiry has no %q to set", field)
+	}
+	if err := tx.Model(&e).Update(field, value).Error; err != nil {
+		return err
+	}
+	// As when it arrived: history is a company's, so one matched to none has none.
+	if e.CompanyID == nil {
+		return nil
+	}
+	var contact int64
+	if e.ContactID != nil {
+		contact = *e.ContactID
+	}
+	return s.Log(tx, org, contact, e.CompanyID, actor, store.EnquiryField.Of(field), store.NonEmpty(logged))
 }
 
 // AddEnquiry stores one enquiry. The same thing sent again within a few minutes is
@@ -123,7 +121,7 @@ func (s *EnquiryStore) AddEnquiry(org int64, via string, in EnquiryIn) (*store.E
 		if tx.Where("org_id = ? and lower(email) = ? and key not like 'org:%'", org, e.Email).First(&c).Error == nil {
 			e.ContactID, e.CompanyID = &c.ID, c.CompanyID
 		}
-		if _, domain, _ := strings.Cut(e.Email, "@"); e.CompanyID == nil {
+		if domain := store.AddressDomain(e.Email); e.CompanyID == nil && domain != "" {
 			var co store.Company
 			if tx.Where("org_id = ? and lower(domain) = ?", org, domain).First(&co).Error == nil {
 				e.CompanyID = &co.ID
@@ -135,11 +133,7 @@ func (s *EnquiryStore) AddEnquiry(org int64, via string, in EnquiryIn) (*store.E
 		if e.Spam || e.CompanyID == nil {
 			return nil
 		}
-		var contact int64
-		if e.ContactID != nil {
-			contact = *e.ContactID
-		}
-		return s.Log(tx, org, contact, e.CompanyID, via, store.ActEnquiry, new(kindLabel(e.Kind)))
+		return s.Log(tx, org, store.IDOf(e.ContactID), e.CompanyID, via, store.ActEnquiry, new(kindLabel(e.Kind)))
 	})
 }
 
