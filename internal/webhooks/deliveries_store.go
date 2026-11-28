@@ -6,6 +6,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -45,30 +46,66 @@ func (s *WebhookStore) ClaimDue(now time.Time, lease time.Duration, n int) ([]Du
 	if err != nil || len(claimed) == 0 {
 		return nil, err
 	}
+	return s.sendable(claimed)
+}
+
+// sendable is what sending each claimed delivery needs, read a kind at a time rather
+// than a row at a time: its endpoint and keys, its event, its organisation's slug, and
+// whether its key may still read.
+func (s *WebhookStore) sendable(claimed []store.WebhookDelivery) ([]Due, error) {
+	var endpointIDs, eventIDs, orgIDs []int64
+	for _, d := range claimed {
+		endpointIDs, eventIDs, orgIDs = append(endpointIDs, d.EndpointID), append(eventIDs, d.EventID), append(orgIDs, d.OrgID)
+	}
+	var endpoints []store.WebhookEndpoint
+	var keys []store.EndpointKey
+	var events []store.Event
+	var orgs []store.Org
+	for _, q := range []struct {
+		into any
+		db   *gorm.DB
+	}{
+		{&endpoints, s.DB.Where("id in ?", endpointIDs)},
+		{&keys, s.DB.Where("endpoint_id in ?", endpointIDs).Order("id desc")},
+		{&events, s.DB.Where("id in ?", eventIDs)},
+		{&orgs, s.DB.Where("id in ?", orgIDs)},
+	} {
+		if err := q.db.Find(q.into).Error; err != nil {
+			return nil, err
+		}
+	}
+	var keyIDs []int64
+	for _, e := range endpoints {
+		keyIDs = append(keyIDs, e.KeyID)
+	}
+	var apiKeys []store.APIKey
+	if err := s.DB.Where("id in ? and revoked_at is null", keyIDs).Find(&apiKeys).Error; err != nil {
+		return nil, err
+	}
+	// Each is matched by its organisation as well as its id.
+	endpointOf, eventOf, slugOf, reads := map[[2]int64]store.WebhookEndpoint{}, map[[2]int64]store.Event{}, map[int64]string{}, map[[2]int64]bool{}
+	for _, e := range endpoints {
+		endpointOf[[2]int64{e.OrgID, e.ID}] = e
+	}
+	for _, e := range events {
+		eventOf[[2]int64{e.OrgID, e.ID}] = e
+	}
+	for _, o := range orgs {
+		slugOf[o.ID] = o.Slug
+	}
+	for _, k := range apiKeys {
+		reads[[2]int64{k.OrgID, k.ID}] = k.Has("read")
+	}
 	out := make([]Due, 0, len(claimed))
 	for _, d := range claimed {
 		d.Attempts++
-		due := Due{WebhookDelivery: d}
-		var org store.Org
-		err := s.DB.Where("org_id = ? and id = ?", d.OrgID, d.EndpointID).Limit(1).Find(&due.Endpoint).Error
-		if err == nil {
-			err = s.DB.Where("org_id = ? and endpoint_id = ?", d.OrgID, d.EndpointID).Order("id desc").Find(&due.Keys).Error
+		due := Due{WebhookDelivery: d, Endpoint: endpointOf[[2]int64{d.OrgID, d.EndpointID}], Event: eventOf[[2]int64{d.OrgID, d.EventID}], Slug: slugOf[d.OrgID]}
+		for _, k := range keys {
+			if k.OrgID == d.OrgID && k.EndpointID == d.EndpointID {
+				due.Keys = append(due.Keys, k)
+			}
 		}
-		if err == nil {
-			err = s.DB.Where("org_id = ? and id = ?", d.OrgID, d.EventID).Limit(1).Find(&due.Event).Error
-		}
-		if err == nil {
-			err = s.DB.Where("id = ?", d.OrgID).Limit(1).Find(&org).Error
-		}
-		if err != nil {
-			return nil, err
-		}
-		due.Slug = org.Slug
-		_, reads, err := keyReads(s.DB, d.OrgID, due.Endpoint.KeyID)
-		if err != nil {
-			return nil, err
-		}
-		due.Live = due.Endpoint.ID != 0 && reads && due.Endpoint.DisabledAt == nil && due.Event.ID != 0
+		due.Live = due.Endpoint.ID != 0 && reads[[2]int64{d.OrgID, due.Endpoint.KeyID}] && due.Endpoint.DisabledAt == nil && due.Event.ID != 0
 		out = append(out, due)
 	}
 	return out, nil
@@ -110,12 +147,36 @@ func (s *WebhookStore) GiveUpDelivery(org, id, endpoint int64, code int, why str
 }
 
 // Deliveries are an endpoint's deliveries, newest first.
-func (s *WebhookStore) Deliveries(org, endpoint int64) ([]store.WebhookDelivery, error) {
+func (s *WebhookStore) Deliveries(org, endpoint int64, page paging.Page) ([]store.WebhookDelivery, string, error) {
 	if _, err := s.Webhook(org, endpoint); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	var out []store.WebhookDelivery
-	return out, s.InOrg(org).Where("endpoint_id = ?", endpoint).Order("id desc").Limit(500).Find(&out).Error
+	at, err := page.At(1)
+	if err != nil {
+		return nil, "", err
+	}
+	q := s.InOrg(org).Where("endpoint_id = ?", endpoint)
+	if at[0] > 0 {
+		q = q.Where("id < ?", at[0])
+	}
+	rows := []store.WebhookDelivery{}
+	if err := q.Order("id desc").Limit(page.Size() + 1).Find(&rows).Error; err != nil {
+		return nil, "", err
+	}
+	if len(rows) <= page.Size() {
+		return rows, "", nil
+	}
+	rows = rows[:page.Size()]
+	return rows, paging.Cursor(rows[len(rows)-1].ID), nil
+}
+
+// DeliveriesKept is how long a settled delivery is kept to be listed.
+const DeliveriesKept = 30 * 24 * time.Hour
+
+// PruneDeliveries forgets settled deliveries older than DeliveriesKept, in every
+// organisation; what is still being tried stays.
+func (s *WebhookStore) PruneDeliveries(now time.Time) error {
+	return s.DB.Where("status <> ? and created_at < ?", store.DeliveryPending, now.Add(-DeliveriesKept)).Delete(&store.WebhookDelivery{}).Error
 }
 
 // testDue is what sending a test to an endpoint needs: the endpoint, its keys and its

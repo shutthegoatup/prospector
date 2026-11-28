@@ -440,8 +440,8 @@ export interface paths {
         };
         /**
          * What was sent to an endpoint
-         * @description Its deliveries, newest first, the last 500: each event's type, the `webhook-id` every
-         *     attempt carried, and how it went. One that fails is tried again, further apart each
+         * @description Its deliveries, newest first, a page at a time: each event's type, the `webhook-id`
+         *     every attempt carried, and how it went. A settled one is kept for 30 days. One that fails is tried again, further apart each
          *     time, for three days; then it is given up and the endpoint stopped. So is one that
          *     answers 410 Gone. Only a signed-in owner.
          */

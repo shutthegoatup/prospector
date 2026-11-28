@@ -27,7 +27,7 @@ import (
 // the store has to take its organisation first, and is tried below as another one.
 var acrossOrganisations = map[string]bool{
 	// The deliverer's sweep for what is due, in every organisation.
-	"ClaimDue":   true,
+	"ClaimDue": true, "PruneDeliveries": true,
 	"CreateUser": true, "InviteUser": true, "SetPassword": true, "ChangePassword": true, "UserByEmail": true,
 	"Login": true, "NewSession": true, "AddProof": true, "SessionFor": true, "SessionUser": true, "Logout": true,
 	"ResetToken": true, "InviteToken": true, "PasswordTokenUser": true, "RedeemPasswordToken": true,
