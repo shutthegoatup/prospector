@@ -229,6 +229,9 @@ func (s *WebhookStore) DeleteWebhook(org, id int64, actor string) error {
 		if err := tx.Where("org_id = ? and endpoint_id = ?", org, id).Delete(&store.EndpointKey{}).Error; err != nil {
 			return err
 		}
+		if err := tx.Where("org_id = ? and endpoint_id = ?", org, id).Delete(&store.WebhookDelivery{}).Error; err != nil {
+			return err
+		}
 		return s.Log(tx, org, 0, nil, actor, store.ActEndpointDrop, &e.URL)
 	})
 }

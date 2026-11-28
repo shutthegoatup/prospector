@@ -41,6 +41,7 @@ type Deliverer struct {
 	Now    func() time.Time
 	Jitter func() float64
 	wg     sync.WaitGroup
+	pruned time.Time
 }
 
 func (d *Deliverer) now() time.Time {
@@ -192,8 +193,18 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, "it took nothing for three days: "+why)
 }
 
-// Round sends what is due now, a batch at a time, and says how many it settled.
+// pruneEvery is how often a Round forgets old deliveries.
+const pruneEvery = time.Hour
+
+// Round sends what is due now, a batch at a time, and says how many it settled. Once an
+// hour it also forgets deliveries settled long ago.
 func (d *Deliverer) Round(ctx context.Context) int {
+	if now := d.now(); now.Sub(d.pruned) >= pruneEvery {
+		if err := d.Store.PruneDeliveries(now); err != nil {
+			log.Printf("webhooks: forgetting old deliveries: %v", err)
+		}
+		d.pruned = now
+	}
 	settled := 0
 	for ctx.Err() == nil {
 		due, err := d.Store.ClaimDue(d.now(), lease, batch)
