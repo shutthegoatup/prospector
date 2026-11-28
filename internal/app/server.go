@@ -55,6 +55,8 @@ type App struct {
 	sending sync.WaitGroup
 	// deliverer sends the webhooks due; serve starts it, so test Apps send none.
 	deliverer *webhooks.Deliverer
+	// hookClient reaches webhook endpoints; nil is internal/egress's, so tests stand in their own.
+	hookClient *http.Client
 	// How long a request's body may take to arrive, and its answer to be written;
 	// zero means bodyLimit and answerLimit.
 	readLimit, writeLimit time.Duration
@@ -146,6 +148,14 @@ func publicURL(raw string) (string, error) {
 		return "", fmt.Errorf("PROSPECTOR_URL should look like https://prospector.example.com, not %q", raw)
 	}
 	return u.Scheme + "://" + u.Host, nil
+}
+
+// hookHTTP reaches webhook endpoints: only public addresses, unless a test stands in.
+func (a *App) hookHTTP() *http.Client {
+	if a.hookClient != nil {
+		return a.hookClient
+	}
+	return egress.Client(egress.Options{Timeout: 20 * time.Second})
 }
 
 // hookProviders are the services that post to /hooks/{name}.
@@ -597,7 +607,7 @@ func serve(a *App, addr string) error {
 	// Asked once, it stops listening for signals, so asking again stops it at once.
 	context.AfterFunc(asked, stop)
 	// Webhooks due go out, here or from another server; one cut short goes again later.
-	a.deliverer = &webhooks.Deliverer{Store: &a.s.WebhookStore, Client: egress.Client(egress.Options{Timeout: 20 * time.Second}), Base: a.base}
+	a.deliverer = &webhooks.Deliverer{Store: &a.s.WebhookStore, Client: a.hookHTTP(), Base: a.base}
 	a.deliverer.Run(asked, 5*time.Second)
 	return a.serveUntil(asked, ln, stopWithin)
 }

@@ -454,6 +454,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/o/{org}/api/v1/webhooks/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send an endpoint a test
+         * @description Posts a `webhook.test` event to the endpoint now, signed as every delivery is, and
+         *     says what came back. It isn't kept with the deliveries or tried again, and works on a
+         *     stopped endpoint too, to check it before sending to it again. Only a signed-in owner.
+         */
+        post: operations["testWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/o/{org}/api/v1/webhooks/{id}/secret": {
         parameters: {
             query?: never;
@@ -4315,6 +4341,14 @@ export interface components {
             /** Format: date-time */
             delivered_at: string | null;
         };
+        WebhookTested: {
+            /** @description Whether it answered with a 2xx. */
+            taken: boolean;
+            /** @description The status it answered with; 0 when it couldn't be reached. */
+            code: number;
+            /** @description How long it took to answer, in milliseconds. */
+            ms: number;
+        };
         /** @description `whsec_` and the base64 of the key, as Standard Webhooks' libraries take it. */
         WebhookSecretText: string;
         KeyChanged: {
@@ -6235,6 +6269,37 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    testWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What came back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTested"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["NotJSON"];
             429: components["responses"]["Throttled"];
             500: components["responses"]["ServerError"];
         };

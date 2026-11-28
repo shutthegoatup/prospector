@@ -22,6 +22,7 @@ const cardClass = "rail rounded-[14px] border-2 border-ink bg-card";
 const exampleURL = "https://crm.example.com/hooks/prospector";
 const standardWebhooks = "https://www.standardwebhooks.com/";
 const deliveriesShown = 10;
+const testEvent = "webhook.test";
 const bodiless = { "Content-Type": "application/json" };
 
 const standardLink = (c: ReactNode[]) => (
@@ -78,6 +79,8 @@ const m = defineMessages({
     description: "Under an endpoint's secret",
   },
   secret: { defaultMessage: "Signing secret", id: "zoMTdr", description: "What a screen reader calls an endpoint's secret" },
+  sendTest: { defaultMessage: "Send a test", id: "5XKwdB", description: "Button posting a test event to an endpoint now" },
+  unreached: { defaultMessage: "Not taken: it couldn't be reached.", id: "W6bDmv", description: "After a test, when the endpoint couldn't be reached at all" },
 });
 
 const v = {
@@ -111,6 +114,21 @@ const v = {
     defaultMessage: "trying again {when} · {code}",
     id: "bhywpy",
     description: "A delivery that failed and will be tried again. {when} is when, {code} the HTTP status",
+  }),
+  testTaken: defineMessage<{ code: number; seconds: number }>({
+    defaultMessage: "Taken: it answered {code} in {seconds, number} seconds.",
+    id: "LH1e3m",
+    description: "After a test the endpoint took. {code} is the HTTP status, {seconds} how long it took",
+  }),
+  testRefused: defineMessage<{ code: number }>({
+    defaultMessage: "Not taken: it answered {code}. Check it verifies with this endpoint's secret.",
+    id: "8BNnEB",
+    description: "After a test the endpoint refused as unauthorised. {code} is the HTTP status",
+  }),
+  testFailed: defineMessage<{ code: number }>({
+    defaultMessage: "Not taken: it answered {code}.",
+    id: "PcamfU",
+    description: "After a test the endpoint didn't take. {code} is the HTTP status",
   }),
   removeAsk: defineMessage<{ url: string }>({
     defaultMessage: "Stop sending to {url} for good?",
@@ -313,10 +331,50 @@ function EndpointCard({ e, kinds = [], onSecret }: { e?: Endpoint; kinds?: Event
             </div>
             <Failed errors={[change.error, drop.error, rotate.error]} />
           </form>
+          <SendTest id={e.id} />
           {open && <Deliveries id={e.id} />}
         </div>
       )}
     </details>
+  );
+}
+
+function SendTest({ id }: { id: number }) {
+  const say = useIntl().formatMessage;
+  const { org } = useSession();
+  const test = $api.useMutation("post", "/o/{org}/api/v1/webhooks/{id}/test");
+  const got = test.data;
+  const said =
+    got &&
+    (got.taken
+      ? say(v.testTaken, { code: got.code, seconds: got.ms / 1000 })
+      : got.code === 0
+        ? say(m.unreached)
+        : got.code === 401 || got.code === 403
+          ? say(v.testRefused, { code: got.code })
+          : say(v.testFailed, { code: got.code }));
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-dashed border-border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <ActionButton quiet size="sm" type="button" disabled={test.isPending} onClick={() => test.mutate({ params: { path: { org, id } }, headers: bodiless })}>
+          {say(m.sendTest)}
+        </ActionButton>
+        {said && (
+          <p className={cn("text-sm font-semibold", got.taken ? "text-[var(--ok)]" : "text-[var(--stop)]")} role="status">
+            {said}
+          </p>
+        )}
+      </div>
+      <Meta>
+        <FormattedMessage
+          defaultMessage="Posts a {event} event now, signed as every delivery is, and says what came back. It isn't kept with the deliveries or tried again."
+          id="tQ+VPg"
+          description="Under the Send a test button. {event} is the event's name, webhook.test"
+          values={{ event: <code>{testEvent}</code> }}
+        />
+      </Meta>
+      <Failed errors={[test.error]} />
+    </div>
   );
 }
 

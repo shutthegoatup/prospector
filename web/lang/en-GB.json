@@ -559,6 +559,10 @@
     "defaultMessage": "Never contact",
     "description": "Label of the organisation's list of who is never to be contacted"
   },
+  "5XKwdB": {
+    "defaultMessage": "Send a test",
+    "description": "Button posting a test event to an endpoint now"
+  },
   "5YGxNE": {
     "defaultMessage": "History",
     "description": "Small heading over what has happened with the company"
@@ -766,6 +770,10 @@
   "85X/7s": {
     "defaultMessage": "As above, one per line. Agents on a task for this offering check these in place of the organisation's own.",
     "description": "Under an offering's list of what agents look for"
+  },
+  "8BNnEB": {
+    "defaultMessage": "Not taken: it answered {code}. Check it verifies with this endpoint's secret.",
+    "description": "After a test the endpoint refused as unauthorised. {code} is the HTTP status"
   },
   "8Ijl1I": {
     "defaultMessage": "suggested",
@@ -1719,6 +1727,10 @@
     "defaultMessage": "Self-host in four commands.",
     "description": "Heading of the front page's section on self-hosting"
   },
+  "LH1e3m": {
+    "defaultMessage": "Taken: it answered {code} in {seconds, number} seconds.",
+    "description": "After a test the endpoint took. {code} is the HTTP status, {seconds} how long it took"
+  },
   "LMExaj": {
     "defaultMessage": "Start onboarding",
     "description": "Button on a won deal's card to begin onboarding the company"
@@ -2062,6 +2074,10 @@
   "PaLl0s": {
     "defaultMessage": "No agent has checked this yet.",
     "description": "Beside a criterion no agent has checked"
+  },
+  "PcamfU": {
+    "defaultMessage": "Not taken: it answered {code}.",
+    "description": "After a test the endpoint didn't take. {code} is the HTTP status"
   },
   "PdSfEa": {
     "defaultMessage": "looked",
@@ -2594,6 +2610,10 @@
   "W5kGDV": {
     "defaultMessage": "{state, select, stopping {stopping} waiting {waiting for its endpoint} running {running} finished {finished} stopped {stopped} failed {failed} other {{state}}}",
     "description": "Where an agent's run on a search is. {state} is one of stopping, waiting, running, finished, stopped, failed"
+  },
+  "W6bDmv": {
+    "defaultMessage": "Not taken: it couldn't be reached.",
+    "description": "After a test, when the endpoint couldn't be reached at all"
   },
   "WDiXzK": {
     "defaultMessage": "Email (optional)",
@@ -4346,6 +4366,10 @@
   "tNT4bP": {
     "defaultMessage": "Connect Claude Code",
     "description": "Title over shell commands that connect Claude Code (a product's name) to Prospector"
+  },
+  "tQ+VPg": {
+    "defaultMessage": "Posts a {event} event now, signed as every delivery is, and says what came back. It isn't kept with the deliveries or tried again.",
+    "description": "Under the Send a test button. {event} is the event's name, webhook.test"
   },
   "tRWcdn": {
     "defaultMessage": "Copy prompt",

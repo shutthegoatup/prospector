@@ -120,13 +120,9 @@ func (d *Deliverer) signatures(due Due, at time.Time, body []byte) (string, erro
 	return strings.Join(out, " "), nil
 }
 
-// send makes one attempt and says what came of it: the status it answered with, or why
-// it couldn't be asked, and how long it asked to be left.
-func (d *Deliverer) send(ctx context.Context, due Due) (code int, why string, retryAfter time.Duration) {
-	body, err := json.Marshal(d.payloadOf(due))
-	if err != nil {
-		return 0, err.Error(), 0
-	}
+// send posts body as due's delivery and says what came of it: the status it answered
+// with, or why it couldn't be asked, and how long it asked to be left.
+func (d *Deliverer) send(ctx context.Context, due Due, body []byte) (code int, why string, retryAfter time.Duration) {
 	at := d.now()
 	sigs, err := d.signatures(due, at, body)
 	if err != nil {
@@ -175,7 +171,11 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	if !due.Live {
 		return d.Store.Cancel(due.OrgID, due.ID, "its endpoint was stopped or removed, its key revoked, or its event erased")
 	}
-	code, why, asked := d.send(ctx, due)
+	body, err := json.Marshal(d.payloadOf(due))
+	if err != nil {
+		return err
+	}
+	code, why, asked := d.send(ctx, due, body)
 	switch {
 	case why == "":
 		return d.Store.Delivered(due.OrgID, due.ID, code, d.now())
@@ -232,3 +232,31 @@ func (d *Deliverer) Run(ctx context.Context, every time.Duration) {
 }
 
 func (d *Deliverer) Wait() { d.wg.Wait() }
+
+// Tested is what came of a test sent to an endpoint.
+type Tested struct {
+	// Code is the status it answered with, 0 when it couldn't be reached.
+	Code  int
+	Taken bool
+	Took  time.Duration
+}
+
+// TestEvent is the type a test is sent as.
+const TestEvent = "webhook.test"
+
+// Test posts a webhook.test event to an endpoint now, signed as every delivery is, and
+// says what came back. It is neither kept with the deliveries nor tried again.
+func (d *Deliverer) Test(ctx context.Context, org, id int64) (Tested, error) {
+	due, err := d.Store.testDue(org, id)
+	if err != nil {
+		return Tested{}, err
+	}
+	body, err := json.Marshal(payload{Type: TestEvent, Timestamp: d.now().UTC(),
+		Data: eventData{Organisation: due.Slug, Action: TestEvent, Links: map[string]string{}}})
+	if err != nil {
+		return Tested{}, err
+	}
+	began := time.Now()
+	code, why, _ := d.send(ctx, due, body)
+	return Tested{Code: code, Taken: why == "", Took: time.Since(began)}, nil
+}
