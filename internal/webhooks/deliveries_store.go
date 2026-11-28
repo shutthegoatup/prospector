@@ -74,27 +74,27 @@ func (s *WebhookStore) ClaimDue(now time.Time, lease time.Duration, n int) ([]Du
 	return out, nil
 }
 
-func (s *WebhookStore) settle(org, id int64, updates map[string]any) error {
+func (s *WebhookStore) settleDelivery(org, id int64, updates map[string]any) error {
 	return s.DB.Model(&store.WebhookDelivery{}).Where("org_id = ? and id = ?", org, id).Updates(updates).Error
 }
 
 // Delivered records a delivery the endpoint took.
-func (s *WebhookStore) Delivered(org, id int64, code int, at time.Time) error {
-	return s.settle(org, id, map[string]any{"status": store.DeliveryDelivered, "last_code": code, "last_error": "", "delivered_at": at})
+func (s *WebhookStore) DeliveryTaken(org, id int64, code int, at time.Time) error {
+	return s.settleDelivery(org, id, map[string]any{"status": store.DeliveryDelivered, "last_code": code, "last_error": "", "delivered_at": at})
 }
 
 // Retry records an attempt that failed and when the next is.
-func (s *WebhookStore) Retry(org, id int64, code int, why string, next time.Time) error {
-	return s.settle(org, id, map[string]any{"last_code": code, "last_error": why, "next_at": next})
+func (s *WebhookStore) RetryDelivery(org, id int64, code int, why string, next time.Time) error {
+	return s.settleDelivery(org, id, map[string]any{"last_code": code, "last_error": why, "next_at": next})
 }
 
 // Cancel drops a delivery that may no longer go.
-func (s *WebhookStore) Cancel(org, id int64, why string) error {
-	return s.settle(org, id, map[string]any{"status": store.DeliveryCancelled, "last_error": why})
+func (s *WebhookStore) CancelDelivery(org, id int64, why string) error {
+	return s.settleDelivery(org, id, map[string]any{"status": store.DeliveryCancelled, "last_error": why})
 }
 
 // GiveUp fails a delivery for good and stops its endpoint, for why, which the owner sees.
-func (s *WebhookStore) GiveUp(org, id, endpoint int64, code int, why string) error {
+func (s *WebhookStore) GiveUpDelivery(org, id, endpoint int64, code int, why string) error {
 	return s.DB.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&store.WebhookDelivery{}).Where("org_id = ? and id = ?", org, id).
 			Updates(map[string]any{"status": store.DeliveryFailed, "last_code": code, "last_error": why}).Error; err != nil {

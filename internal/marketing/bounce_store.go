@@ -9,11 +9,11 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-// postmark is the provider the bounce hook's keys are for.
-const postmark = "postmark"
+// Postmark is the provider the bounce hook's keys are for, and its name in /hooks/{provider}.
+const Postmark = "postmark"
 
 // NewBounceHook adds a secret for the organisation's bounce webhook and gives it back
-// the once. One it had already goes on signing in for store.HookKeyOverlap, so bounces
+// the once. One it had already goes on signing in for store.KeyOverlap, so bounces
 // Postmark posts while its settings are changed over aren't refused.
 func (s *OutreachStore) NewBounceHook(org int64, actor string) (string, error) {
 	secret := store.RandomToken(32)
@@ -22,14 +22,8 @@ func (s *OutreachStore) NewBounceHook(org int64, actor string) (string, error) {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
-		if err := tx.Where("org_id = ? and provider = ? and expires_at <= ?", org, postmark, now).Delete(&store.HookKey{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&store.HookKey{}).Where("org_id = ? and provider = ? and expires_at is null", org, postmark).
-			Update("expires_at", now.Add(store.HookKeyOverlap)).Error; err != nil {
-			return err
-		}
-		if err := tx.Create(&store.HookKey{OrgID: org, Provider: postmark, Kid: store.RandomToken(8), Hash: store.HashToken(secret), CreatedAt: now}).Error; err != nil {
+		fresh := &store.HookKey{OrgID: org, Provider: Postmark, Hash: store.HashToken(secret)}
+		if err := store.RotateKeys(tx, fresh, now, "org_id = ? and provider = ?", org, Postmark); err != nil {
 			return err
 		}
 		return s.Log(tx, org, 0, nil, actor, store.ActWebhookNew, nil)
@@ -39,7 +33,7 @@ func (s *OutreachStore) NewBounceHook(org int64, actor string) (string, error) {
 // DropBounceHook stops taking bounces: every secret the hook had stops signing in.
 func (s *OutreachStore) DropBounceHook(org int64, actor string) error {
 	return s.DB.Transaction(func(tx *gorm.DB) error {
-		keys := tx.Where("org_id = ? and provider = ?", org, postmark).Delete(&store.HookKey{})
+		keys := tx.Where("org_id = ? and provider = ?", org, Postmark).Delete(&store.HookKey{})
 		if keys.Error != nil || keys.RowsAffected == 0 {
 			return keys.Error
 		}
@@ -49,7 +43,7 @@ func (s *OutreachStore) DropBounceHook(org int64, actor string) error {
 
 func (s *OutreachStore) HasBounceHook(org int64) bool {
 	var n int64
-	return s.DB.Model(&store.HookKey{}).Where("org_id = ? and provider = ? and (expires_at is null or expires_at > ?)", org, postmark, time.Now()).
+	return s.DB.Model(&store.HookKey{}).Where("org_id = ? and provider = ? and (expires_at is null or expires_at > ?)", org, Postmark, time.Now()).
 		Count(&n).Error == nil && n > 0
 }
 
@@ -63,7 +57,7 @@ func (s *OutreachStore) BounceHookOrg(slug, secret string) (*store.Org, bool) {
 	}
 	now, given := time.Now(), []byte(store.HashToken(secret))
 	var keys []store.HookKey
-	if s.DB.Where("org_id = ? and provider = ?", o.ID, postmark).Find(&keys).Error != nil {
+	if s.DB.Where("org_id = ? and provider = ?", o.ID, Postmark).Find(&keys).Error != nil {
 		return nil, false
 	}
 	match := 0

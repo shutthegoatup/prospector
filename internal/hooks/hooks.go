@@ -13,9 +13,9 @@ import (
 	"github.com/shutthegoatup/prospector/internal/cleantext"
 )
 
-// MaxBody is the most a provider may post. The body is read whole before it can be
+// maxBody is the most a provider may post. The body is read whole before it can be
 // verified, so it is bounded first.
-const MaxBody = 1 << 20
+const maxBody = 1 << 20
 
 // A Provider is a service that posts to /hooks/{its name}.
 type Provider interface {
@@ -58,7 +58,7 @@ func Handler(providers map[string]Provider, receipts Receipts) http.HandlerFunc 
 			http.NotFound(w, r)
 			return
 		}
-		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBody))
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 		if err != nil {
 			if _, tooBig := errors.AsType[*http.MaxBytesError](err); tooBig {
 				http.Error(w, "that is more than a webhook sends", http.StatusRequestEntityTooLarge)
@@ -75,8 +75,12 @@ func Handler(providers map[string]Provider, receipts Receipts) http.HandlerFunc 
 		}
 		clean, _ := cleantext.DropNULEscapes(body, true)
 		handle := func() error { return p.Handle(r.Context(), org, r, clean) }
-		if id, ok := p.(Identified); ok && receipts != nil && id.EventID(clean) != "" {
-			_, err = receipts.Receive(org, name, id.EventID(clean), handle)
+		var event string
+		if id, ok := p.(Identified); ok && receipts != nil {
+			event = id.EventID(clean)
+		}
+		if event != "" {
+			_, err = receipts.Receive(org, name, event, handle)
 		} else {
 			err = handle()
 		}

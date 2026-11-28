@@ -21,16 +21,19 @@ import (
 // maxEndpoints bounds what one organisation sets up.
 const maxEndpoints = 20
 
-// Overlap is how long a replaced secret still signs, beside the new one.
-const Overlap = 24 * time.Hour
-
 type WebhookStore struct{ *store.Core }
 
-// newSecret is a signing secret as Standard Webhooks' libraries take it.
-func newSecret() string {
+// newSecret is a signing secret as Standard Webhooks' libraries take it, and as it is
+// kept: sealed under the server's keys.
+func (s *WebhookStore) newSecret() (plain, sealed string, err error) {
+	if s.Keyring == nil {
+		return "", "", say.New("a webhook's secret has to be kept sealed, and this server has no PROSPECTOR_SECRET_KEYS")
+	}
 	b := make([]byte, 32)
 	_, _ = rand.Read(b)
-	return "whsec_" + base64.StdEncoding.EncodeToString(b)
+	plain = "whsec_" + base64.StdEncoding.EncodeToString(b)
+	sealed, err = s.Keyring.Seal(plain)
+	return plain, sealed, err
 }
 
 // checkURL refuses an address that isn't https on the public internet. A name is
@@ -121,9 +124,6 @@ func (s *WebhookStore) Webhook(org, id int64) (*store.WebhookEndpoint, error) {
 
 // AddWebhook sets up an endpoint and gives back its secret, which isn't shown again.
 func (s *WebhookStore) AddWebhook(org, key int64, rawURL string, events []string, actor string) (*store.WebhookEndpoint, string, error) {
-	if s.Keyring == nil {
-		return nil, "", say.New("a webhook's secret has to be kept sealed, and this server has no PROSPECTOR_SECRET_KEYS")
-	}
 	u, err := checkURL(rawURL)
 	if err != nil {
 		return nil, "", err
@@ -132,8 +132,7 @@ func (s *WebhookStore) AddWebhook(org, key int64, rawURL string, events []string
 	if err != nil {
 		return nil, "", err
 	}
-	secret := newSecret()
-	sealed, err := s.Keyring.Seal(secret)
+	secret, sealed, err := s.newSecret()
 	if err != nil {
 		return nil, "", err
 	}
@@ -155,7 +154,7 @@ func (s *WebhookStore) AddWebhook(org, key int64, rawURL string, events []string
 		if err := tx.Create(&e).Error; err != nil {
 			return err
 		}
-		if err := tx.Create(&store.EndpointKey{OrgID: org, EndpointID: e.ID, Kid: store.RandomToken(8), Secret: sealed, CreatedAt: e.CreatedAt}).Error; err != nil {
+		if err := store.AddKey(tx, &store.EndpointKey{OrgID: org, EndpointID: e.ID, Secret: sealed}, e.CreatedAt); err != nil {
 			return err
 		}
 		return s.Log(tx, org, 0, nil, actor, store.ActEndpointNew, &u)
@@ -235,13 +234,9 @@ func (s *WebhookStore) DeleteWebhook(org, id int64, actor string) error {
 }
 
 // RotateWebhookSecret gives an endpoint a new secret; the one it replaces signs too for
-// Overlap. It gives back the new one, which isn't shown again.
+// store.KeyOverlap. It gives back the new one, which isn't shown again.
 func (s *WebhookStore) RotateWebhookSecret(org, id int64, actor string) (string, error) {
-	if s.Keyring == nil {
-		return "", say.New("a webhook's secret has to be kept sealed, and this server has no PROSPECTOR_SECRET_KEYS")
-	}
-	secret := newSecret()
-	sealed, err := s.Keyring.Seal(secret)
+	secret, sealed, err := s.newSecret()
 	if err != nil {
 		return "", err
 	}
@@ -250,15 +245,8 @@ func (s *WebhookStore) RotateWebhookSecret(org, id int64, actor string) (string,
 		if err != nil {
 			return err
 		}
-		now := time.Now()
-		until := now.Add(Overlap)
-		if err := tx.Where("org_id = ? and endpoint_id = ? and expires_at <= ?", org, id, now).Delete(&store.EndpointKey{}).Error; err != nil {
-			return err
-		}
-		if err := tx.Model(&store.EndpointKey{}).Where("org_id = ? and endpoint_id = ? and expires_at is null", org, id).Update("expires_at", until).Error; err != nil {
-			return err
-		}
-		if err := tx.Create(&store.EndpointKey{OrgID: org, EndpointID: id, Kid: store.RandomToken(8), Secret: sealed, CreatedAt: now}).Error; err != nil {
+		fresh := &store.EndpointKey{OrgID: org, EndpointID: id, Secret: sealed}
+		if err := store.RotateKeys(tx, fresh, time.Now(), "org_id = ? and endpoint_id = ?", org, id); err != nil {
 			return err
 		}
 		return s.Log(tx, org, 0, nil, actor, store.ActEndpointKey, &e.URL)

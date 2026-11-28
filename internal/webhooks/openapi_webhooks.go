@@ -19,7 +19,7 @@ type WebhooksAPI struct {
 }
 
 func endpointOut(e store.WebhookEndpoint, names map[int64]string) api.WebhookEndpoint {
-	return api.WebhookEndpoint{Id: e.ID, Url: e.URL, Key: e.KeyID, KeyName: names[e.KeyID], Events: slicesx.NonNil(e.EventList()),
+	return api.WebhookEndpoint{Id: e.ID, Url: e.URL, Key: e.KeyID, KeyName: names[e.KeyID], Events: e.EventList(),
 		CreatedBy: e.CreatedBy, CreatedAt: e.CreatedAt, DisabledAt: e.DisabledAt, DisabledWhy: e.DisabledWhy}
 }
 

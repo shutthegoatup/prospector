@@ -52,7 +52,7 @@ func (d *Deliverer) now() time.Time {
 
 // Sign is a Standard Webhooks signature, "v1," and the HMAC-SHA256 of
 // "{id}.{timestamp}.{body}" under the secret, base64.
-func Sign(secret, id string, at time.Time, body []byte) (string, error) {
+func sign(secret, id string, at time.Time, body []byte) (string, error) {
 	key, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(secret, "whsec_"))
 	if err != nil {
 		return "", fmt.Errorf("a webhook secret that isn't one: %w", err)
@@ -108,7 +108,7 @@ func (d *Deliverer) signatures(due Due, at time.Time, body []byte) (string, erro
 		if err != nil {
 			return "", err
 		}
-		sig, err := Sign(secret, due.MessageID, at, body)
+		sig, err := sign(secret, due.MessageID, at, body)
 		if err != nil {
 			return "", err
 		}
@@ -169,7 +169,7 @@ func (d *Deliverer) next(n int, at time.Time, asked time.Duration) time.Time {
 // settle records what came of one attempt.
 func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	if !due.Live {
-		return d.Store.Cancel(due.OrgID, due.ID, "its endpoint was stopped or removed, its key revoked, or its event erased")
+		return d.Store.CancelDelivery(due.OrgID, due.ID, "its endpoint was stopped or removed, its key revoked, or its event erased")
 	}
 	body, err := json.Marshal(d.payloadOf(due))
 	if err != nil {
@@ -181,15 +181,15 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	}
 	switch {
 	case why == "":
-		return d.Store.Delivered(due.OrgID, due.ID, code, d.now())
+		return d.Store.DeliveryTaken(due.OrgID, due.ID, code, d.now())
 	case code == http.StatusGone:
-		return d.Store.GiveUp(due.OrgID, due.ID, due.EndpointID, code, "it answered 410 Gone")
+		return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, "it answered 410 Gone")
 	}
 	at := d.now()
 	if next := d.next(due.Attempts, at, asked); next.Before(due.RetryUntil) {
-		return d.Store.Retry(due.OrgID, due.ID, code, why, next)
+		return d.Store.RetryDelivery(due.OrgID, due.ID, code, why, next)
 	}
-	return d.Store.GiveUp(due.OrgID, due.ID, due.EndpointID, code, "it took nothing for three days: "+why)
+	return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, "it took nothing for three days: "+why)
 }
 
 // Round sends what is due now, a batch at a time, and says how many it settled.
@@ -244,8 +244,8 @@ type Tested struct {
 	Took  time.Duration
 }
 
-// TestEvent is the type a test is sent as.
-const TestEvent = "webhook.test"
+// testEvent is the type a test is sent as.
+const testEvent = "webhook.test"
 
 // Test posts a webhook.test event to an endpoint now, signed as every delivery is, and
 // says what came back. It is neither kept with the deliveries nor tried again.
@@ -254,8 +254,8 @@ func (d *Deliverer) Test(ctx context.Context, org, id int64) (Tested, error) {
 	if err != nil {
 		return Tested{}, err
 	}
-	body, err := json.Marshal(payload{Type: TestEvent, Timestamp: d.now().UTC(),
-		Data: eventData{Organisation: due.Slug, Action: TestEvent, Links: map[string]string{}}})
+	body, err := json.Marshal(payload{Type: testEvent, Timestamp: d.now().UTC(),
+		Data: eventData{Organisation: due.Slug, Action: testEvent, Links: map[string]string{}}})
 	if err != nil {
 		return Tested{}, err
 	}

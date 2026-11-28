@@ -396,7 +396,7 @@ var saysNothingBack = map[string]bool{
 	// Need a key and an https address the fuzzing's words aren't; TestAWebhookStaysInItsOrganisation tries them.
 	"AddWebhook": true, "ChangeWebhook": true, "RotateWebhookSecret": true, "DeleteWebhook": true,
 	// Settle a delivery ClaimDue handed out; webhook_delivery_test.go sends and settles them.
-	"Delivered": true, "Retry": true, "Cancel": true, "GiveUp": true,
+	"DeliveryTaken": true, "RetryDelivery": true, "CancelDelivery": true, "GiveUpDelivery": true,
 	"Mark": true, "MarkAs": true, "Claim": true, "Withheld": true, "Update": true,
 	// Needs a task read for it; TestAnotherOrganisationCantClaimThroughATaskItWasHanded tries it.
 	"ClaimNext": true,
