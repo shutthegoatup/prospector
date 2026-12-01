@@ -80,6 +80,7 @@ var orgExportHolds = map[string]string{
 	"enrichers":            "enrichment_vendors",
 	"enrich_usages":        "not exported: how many lookups each vendor was asked this month, which only its limit needs",
 	"agent_runs":           "not exported: counts, a lease and why each run ended; what a run did is in history, as the built-in agent's events",
+	"outreach_claims":      "not exported: says which member is working a company for the next few minutes, and lapses by itself",
 }
 
 // Where one person's export carries each table that points at a contact.

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { defineMessage, defineMessages, FormattedMessage, useIntl, type MessageDescriptor } from "react-intl";
 import { Link, useSearch } from "@tanstack/react-router";
 import type { components } from "@/api";
@@ -135,7 +135,52 @@ const v = {
     id: "X6CYIK",
     description: "After Details on a card when the research flagged something",
   }),
+  youreOn: defineMessage<{ company: string; n: number }>({
+    defaultMessage: "You're on {company} · {n, plural, one {# min} other {# min}} left",
+    id: "3njXAh",
+    description: "Across the top of a card whose company you claimed by acting on it, so teammates leave it; {n} is the minutes until the claim lapses",
+  }),
+  youreOnFor: defineMessage<{ company: string; offering: string; n: number }>({
+    defaultMessage: "You're on {company} for {offering} · {n, plural, one {# min} other {# min}} left",
+    id: "z1OEO8",
+    description:
+      "As 'You're on {company}', for a company claimed for one of several things the organisation sells; {offering} is its name, {n} the minutes until the claim lapses",
+  }),
+  theyreOn: defineMessage<{ who: string; n: number }>({
+    defaultMessage: "{who} is on this · {n, plural, =0 {just now} one {# min ago} other {# min ago}}",
+    id: "39Vs8d",
+    description: "On a card a teammate is working, greyed at the bottom of Today; {who} is the teammate, {n} the minutes since they started",
+  }),
+  elsewhereFor: defineMessage<{ who: string; company: string; offering: string }>({
+    defaultMessage: "{who} is on {company} for {offering}",
+    id: "iCkGSK",
+    description: "On a card free to take, when a teammate is working the same company for something else the organisation sells, named {offering}",
+  }),
+  elsewhereOwn: defineMessage<{ who: string; company: string }>({
+    defaultMessage: "{who} is on {company} for your own offering",
+    id: "2sPNrf",
+    description: "On a card free to take, when a teammate is working the same company for what the organisation itself sells",
+  }),
 };
+
+const claimWords = defineMessages({
+  letGo: { defaultMessage: "Let go", id: "2QnhYI", description: "Button ending your claim on a company, so teammates' Today shows it again" },
+  takeAnyway: {
+    defaultMessage: "Take it anyway",
+    id: "Cvh2G7",
+    description: "Button on a card a teammate is working, taking the company from them, as when they have walked away",
+  },
+  othersOnThese: { defaultMessage: "Others are on these", id: "ZCrYfv", description: "Divider on Today above the cards teammates are working right now" },
+  refresh: { defaultMessage: "Refresh", id: "vlUP1i", description: "Button loading Today again after someone else marked a card first" },
+});
+
+const alreadyMarked = "/api/problems/already_marked";
+const claimed = "/api/problems/claimed";
+
+const minutes = (ms: number) => Math.max(0, Math.round(ms / 60000));
+
+// theirs is a card a teammate is working, which the server puts after the rest.
+const theirs = (c?: DueCard) => !!c?.claim && !c.claim.mine;
 
 const stepLabels = defineMessages({
   call: { defaultMessage: "Calls", id: "9EV7uU", description: "Filter on the Today page: calls to make" },
@@ -217,13 +262,13 @@ export function TodayPage() {
   const [focus, setFocus] = useState(0);
   const [now, setNow] = useState(() => new Date());
 
-  // A page left open stays current, as the server's page does, unless someone is typing.
+  // A page left open stays current, teammates' claims and marks included, unless someone is typing.
   useEffect(() => {
     const timer = setInterval(() => {
       if (typing()) return;
       setNow(new Date());
       client.invalidateQueries();
-    }, 60000);
+    }, 30000);
     return () => clearInterval(timer);
   }, [client]);
 
@@ -274,6 +319,10 @@ export function TodayPage() {
     add(m.addOnLinkedIn, counts.linkedin ?? 0, step("linkedin"));
     add(m.reviewResearched, s.review, page("/o/$org/research"));
   }
+
+  // Claims count down from the later of the page's clock and the list's last load, which
+  // a claim refreshes, so a new one starts at its full time even while someone types.
+  const seen = new Date(Math.max(now.getTime(), list.dataUpdatedAt));
 
   const marked = async (next: number) => {
     await client.invalidateQueries();
@@ -344,7 +393,16 @@ export function TodayPage() {
           )}
           <div id="today-cards" className="flex flex-col gap-4">
             {cards.map((c, i) => (
-              <TodayCard key={`${c.step}-${c.id}`} c={c} index={i} focused={focus === c.id} onMarked={marked} />
+              <Fragment key={`${c.step}-${c.id}`}>
+                {theirs(c) && !theirs(cards[i - 1]) && (
+                  <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
+                    <span className="h-0.5 flex-1 bg-border" />
+                    {say(claimWords.othersOnThese)}
+                    <span className="h-0.5 flex-1 bg-border" />
+                  </div>
+                )}
+                <TodayCard c={c} index={i} now={seen} focused={focus === c.id} onMarked={marked} />
+              </Fragment>
             ))}
           </div>
           {shown > cards.length && <Meta>{say(v.showing, { shown: cards.length, total: shown })}</Meta>}
@@ -453,7 +511,19 @@ function opening(url?: string) {
 
 // TodayCard is one thing due, or its outline while the list loads: the name and company,
 // and the details bar. What it asks of you depends on its step, and comes with it.
-function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index: number; focused?: boolean; onMarked?: (next: number) => void }) {
+function TodayCard({
+  c,
+  index,
+  now,
+  focused = false,
+  onMarked,
+}: {
+  c?: DueCard;
+  index: number;
+  now?: Date;
+  focused?: boolean;
+  onMarked?: (next: number) => void;
+}) {
   const say = useIntl().formatMessage;
   const { org, sales } = useSession();
   const refresh = useRefresh();
@@ -461,6 +531,15 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
   const text = useRef<HTMLTextAreaElement>(null);
   const change = $api.useMutation("patch", "/o/{org}/api/v1/contacts/{id}");
   const mark = $api.useMutation("post", "/o/{org}/api/v1/marks", { onSuccess: () => onMarked?.(c?.next ?? 0) });
+  // A refused claim means a teammate got there first: load the list again to show it.
+  const claim = $api.useMutation("post", "/o/{org}/api/v1/claims", { onSuccess: () => refresh(), onError: (e) => e.type === claimed && refresh() });
+  const letGo = $api.useMutation("delete", "/o/{org}/api/v1/claims/{id}", { onSuccess: () => refresh() });
+
+  // Acting on a card (ringing, copying, opening) claims its company for a while, so
+  // teammates' Today moves it down; a conversation's next step is its owner's anyway.
+  const claimable = sales && !!c?.company_id && c.step !== "next";
+  const take = (takeOver = false) => claimable && claim.mutate({ params: { path: { org } }, body: { contact_id: c.id, take_over: takeOver } });
+  const at = now ?? new Date(0);
 
   useEffect(() => {
     if (focused) self.current?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -468,6 +547,33 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
 
   const save = (field: keyof ContactChange, value: string, again = false) =>
     c && change.mutate({ params: { path: { org, id: c.id } }, body: { [field]: value } as ContactChange }, { onSuccess: again ? () => refresh() : undefined });
+
+  if (c?.claim && theirs(c)) {
+    return (
+      // The card rule in globals.css sets every card's background, past any class.
+      <RailCard ref={self} state="" index={index} style={{ background: "var(--muted)" }}>
+        <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <span className="tag font-mono text-[11px] font-medium uppercase tracking-wider">{say(stepCards[c.step])}</span>
+              <h2 className="mt-1.5 font-heading text-xl font-bold leading-tight tracking-tight">{c.name}</h2>
+              <p className="mt-0.5 truncate text-sm text-muted-foreground">
+                {c.company}
+                {dot}
+                {say(v.theyreOn, { who: actor(c.claim.by), n: minutes(at.getTime() - Date.parse(c.claim.since)) })}
+              </p>
+            </div>
+            {sales && (
+              <ActionButton size="sm" quiet disabled={claim.isPending} onClick={() => take(true)}>
+                {say(claimWords.takeAnyway)}
+              </ActionButton>
+            )}
+          </div>
+          <Failed errors={[claim.error]} />
+        </div>
+      </RailCard>
+    );
+  }
 
   let body: ReactNode;
   if (c) {
@@ -481,8 +587,8 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
           size="sm"
           quiet={!primary}
           data-shortcut={shortcut(step)}
-          disabled={mark.isPending}
-          onClick={() => mark.mutate({ params: { path: { org } }, body: { contact_id: c.id, step } })}
+          disabled={mark.isPending || mark.error?.type === alreadyMarked}
+          onClick={() => c.step !== "next" && mark.mutate({ params: { path: { org } }, body: { contact_id: c.id, step, from_card: c.step } })}
         >
           {say(label)}
         </ActionButton>
@@ -512,6 +618,7 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
               <a
                 className="font-mono text-2xl font-medium tracking-tight text-foreground underline decoration-primary decoration-4 underline-offset-4 hover:decoration-coral"
                 href={"tel:" + c.tel}
+                onClick={() => take()}
               >
                 {c.number}
               </a>
@@ -545,7 +652,16 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
           <>
             {draft("note", 5)}
             <Actions>
-              <CopyButton size="sm" label={c.open_label} text={drafted} onCopy={() => opening(c.open_url)} data-shortcut={keys.open} />
+              <CopyButton
+                size="sm"
+                label={c.open_label}
+                text={drafted}
+                onCopy={() => {
+                  opening(c.open_url);
+                  take();
+                }}
+                data-shortcut={keys.open}
+              />
               {markButton("linkedin", m.added)}
               {markButton("hold", m.skip)}
               <span className="ml-auto">
@@ -561,7 +677,15 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
             <Meta>{c.meta}</Meta>
             {draft("message", 10)}
             <Actions>
-              <CopyButton size="sm" label={c.open_label} text={drafted} onCopy={() => opening(c.open_url)} />
+              <CopyButton
+                size="sm"
+                label={c.open_label}
+                text={drafted}
+                onCopy={() => {
+                  opening(c.open_url);
+                  take();
+                }}
+              />
               {markButton("email", m.sent)}
               {markButton("replied", m.replied)}
             </Actions>
@@ -620,7 +744,7 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
             <Meta>{c.meta}</Meta>
             <Quote>{c.text}</Quote>
             <Actions>
-              <CopyButton size="sm" label={say(m.copy)} text={c.copy} />
+              <CopyButton size="sm" label={say(m.copy)} text={c.copy} onCopy={() => take()} />
               {markButton(c.step, m.sent)}
               {markButton("replied", m.replied)}
               {c.step === "email" && markButton("accepted", m.acceptedInstead)}
@@ -632,6 +756,23 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
 
   return (
     <RailCard ref={self} state={c?.state ?? ""} held={c?.held} index={index} className={focused ? "ring-2 ring-primary" : undefined}>
+      {c?.claim?.mine && (
+        <div className="flex flex-wrap items-center gap-x-3 border-b-2 border-ink bg-primary/20 px-5 py-1.5 font-mono text-xs sm:px-6">
+          <span className="flex-1">
+            {c.offering
+              ? say(v.youreOnFor, { company: c.company, offering: c.offering, n: minutes(Date.parse(c.claim.until) - at.getTime()) })
+              : say(v.youreOn, { company: c.company, n: minutes(Date.parse(c.claim.until) - at.getTime()) })}
+          </span>
+          <button
+            type="button"
+            className="min-h-9 cursor-pointer underline underline-offset-2 hover:text-mark"
+            disabled={letGo.isPending}
+            onClick={() => c.claim && letGo.mutate({ params: { path: { org, id: c.claim.id } } })}
+          >
+            {say(claimWords.letGo)}
+          </button>
+        </div>
+      )}
       <div className="flex flex-col gap-4 px-5 py-5 sm:px-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -697,8 +838,22 @@ function TodayCard({ c, index, focused = false, onMarked }: { c?: DueCard; index
             ))}
           </div>
         )}
+        {c?.elsewhere.map((e) => (
+          <Meta key={e.by + e.offering}>
+            {e.offering
+              ? say(v.elsewhereFor, { who: actor(e.by), company: c.company, offering: e.offering })
+              : say(v.elsewhereOwn, { who: actor(e.by), company: c.company })}
+          </Meta>
+        ))}
         {body}
-        <Failed errors={[change.error, mark.error]} />
+        <Failed errors={[change.error, mark.error, claim.error, letGo.error]} />
+        {mark.error?.type === alreadyMarked && (
+          <div>
+            <ActionButton size="sm" quiet onClick={() => refresh()}>
+              {say(claimWords.refresh)}
+            </ActionButton>
+          </div>
+        )}
       </div>
       <details className="group border-t border-border/70 bg-muted">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-2.5 font-mono text-xs text-muted-foreground hover:text-foreground sm:px-6">

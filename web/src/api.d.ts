@@ -2001,10 +2001,63 @@ export interface paths {
          * @description The request sent, the accept, the message, email or follow-up sent, the call, a reply
          *     or a decline, or putting them on hold. A key's mark shows as the agent's, with its
          *     note, on Today and in the company's history; a person marking the same step again
-         *     takes it back. Someone suggested and not yet picked has had nothing happen.
+         *     takes it back. Someone suggested and not yet picked has had nothing happen. A mark
+         *     made `from_card`, as Today's are, is refused (`already_marked`) once anyone has
+         *     marked anything that card offers, so two people can't both act on one card.
+         *     Marking ends your claim on their company for the offering they are reached for.
          */
         post: operations["markOutcome"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/o/{org}/api/v1/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say you are working someone's company
+         * @description Claims their company, for the offering they are reached for, for fifteen minutes,
+         *     so everyone else's Today shows its people last, saying who is on it. Claiming again
+         *     renews it. Someone else's live claim is refused (`claimed`) unless `take_over`.
+         *     Someone with no company can't be claimed.
+         */
+        post: operations["claimCompany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/o/{org}/api/v1/claims/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Let go of a company you claimed
+         * @description Only your own claim; its company is free for anyone at once.
+         */
+        delete: operations["letGoOfClaim"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3549,6 +3602,12 @@ export interface components {
              * @description The person's id.
              */
             id: number;
+            /** @description What they are reached for; empty for the organisation's own. */
+            offering: string;
+            /** @description Whoever is working their company for this offering; absent when nobody is, and for a next step. */
+            claim?: components["schemas"]["OutreachClaim"];
+            /** @description Others working their company for other offerings. */
+            elsewhere: components["schemas"]["ClaimElsewhere"][];
             /** @enum {string} */
             step: "call" | "accepted" | "email" | "followup" | "linkedin" | "next";
             /** @description Who it goes to. */
@@ -3658,6 +3717,38 @@ export interface components {
             date?: string;
             /** @description How you know, such as `Ada said he replied`. */
             note?: string;
+            /**
+             * @description The step of the Today card it is marked from, which must offer this mark. Refused if anyone has marked that card already.
+             * @enum {string}
+             */
+            from_card?: "call" | "accepted" | "email" | "followup" | "linkedin";
+        };
+        OutreachClaim: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            company_id: number;
+            /**
+             * Format: int64
+             * @description 0 is the organisation's own.
+             */
+            offering_id: number;
+            /** @description Who is on it. */
+            by: string;
+            /** @description Whether it is yours, from this sign-in or key. */
+            mine: boolean;
+            /** Format: date-time */
+            since: string;
+            /**
+             * Format: date-time
+             * @description When it lapses unless renewed.
+             */
+            until: string;
+        };
+        ClaimElsewhere: {
+            by: string;
+            /** @description What they are working the company for. */
+            offering: string;
         };
         PersonNew: {
             name: string;
@@ -4132,7 +4223,7 @@ export interface components {
          *     reading it.
          * @enum {string}
          */
-        ProblemType: "about:blank" | "/api/problems/signed_out" | "/api/problems/session_limited" | "/api/problems/wrong_login" | "/api/problems/throttled" | "/api/problems/link_used" | "/api/problems/must_change_password" | "/api/problems/sso_required";
+        ProblemType: "about:blank" | "/api/problems/signed_out" | "/api/problems/session_limited" | "/api/problems/wrong_login" | "/api/problems/throttled" | "/api/problems/link_used" | "/api/problems/must_change_password" | "/api/problems/sso_required" | "/api/problems/claimed" | "/api/problems/already_marked";
         /**
          * @description `openai` is any OpenAI-compatible endpoint; `anthropic` is Claude through Anthropic's own API.
          * @enum {string}
@@ -9210,6 +9301,77 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             415: components["responses"]["NotJSON"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    claimCompany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: int64
+                     * @description The person you are about to reach.
+                     */
+                    contact_id: number;
+                    /** @description Take the company from whoever holds it. */
+                    take_over?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Your claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutreachClaim"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            415: components["responses"]["NotJSON"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    letGoOfClaim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+                id: components["parameters"]["id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Let go. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["Throttled"];
             500: components["responses"]["ServerError"];
         };

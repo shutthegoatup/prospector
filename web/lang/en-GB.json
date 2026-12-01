@@ -339,6 +339,10 @@
     "defaultMessage": "Members at your domains must sign in this way",
     "description": "Checkbox to require single sign-on"
   },
+  "2QnhYI": {
+    "defaultMessage": "Let go",
+    "description": "Button ending your claim on a company, so teammates' Today shows it again"
+  },
   "2SyN4n": {
     "defaultMessage": "Value",
     "description": "Label of the field for what a deal is worth"
@@ -371,6 +375,10 @@
     "defaultMessage": "Send LinkedIn messages",
     "description": "In the Do now panel, beside a count of LinkedIn messages to send"
   },
+  "2sPNrf": {
+    "defaultMessage": "{who} is on {company} for your own offering",
+    "description": "On a card free to take, when a teammate is working the same company for what the organisation itself sells"
+  },
   "2skwfE": {
     "defaultMessage": "For your sign-in across every organisation. Changing it signs out your other sessions.",
     "description": "Under the heading of the settings page's Your password section"
@@ -402,6 +410,10 @@
   "38qEvi": {
     "defaultMessage": "This form can't send from here at the moment.",
     "description": "Beside the enquiry form's button when the server won't take it"
+  },
+  "39Vs8d": {
+    "defaultMessage": "{who} is on this · {n, plural, =0 {just now} one {# min ago} other {# min ago}}",
+    "description": "On a card a teammate is working, greyed at the bottom of Today; {who} is the teammate, {n} the minutes since they started"
   },
   "3CZtXe": {
     "defaultMessage": "Set {variable} to this app's address first: it is where the provider sends people back.",
@@ -438,6 +450,10 @@
   "3kx7Ri": {
     "defaultMessage": "To review",
     "description": "A company's verdict for an offering: still to be looked at"
+  },
+  "3njXAh": {
+    "defaultMessage": "You're on {company} · {n, plural, one {# min} other {# min}} left",
+    "description": "Across the top of a card whose company you claimed by acting on it, so teammates leave it; {n} is the minutes until the claim lapses"
   },
   "3qEhNr": {
     "defaultMessage": "What it says, as plain text. Your postal address is added at the foot, and for marketing an unsubscribe link.",
@@ -927,6 +943,10 @@
     "defaultMessage": "{n, plural, one {# day} other {# days}} without a reply",
     "description": "In the outreach sequence: when the follow-up email comes. {n} is the days set in the Organisation section"
   },
+  "AVgnNC": {
+    "defaultMessage": "Several of you on one list? Whoever rings or copies first has that company for fifteen minutes, and everyone else's Today moves it to the bottom, saying who is on it.",
+    "description": "On the front page, about the Today page shared by a team: acting on someone claims their company for a while. Today is the name of a page in the app"
+  },
   "AjPv3Q": {
     "defaultMessage": "Start the renewal deal",
     "description": "Button to start a deal to renew a subscription"
@@ -1086,6 +1106,10 @@
   "Ct7x4z": {
     "defaultMessage": "Open a company and record what they are on.",
     "description": "Under 'No subscriptions yet'"
+  },
+  "Cvh2G7": {
+    "defaultMessage": "Take it anyway",
+    "description": "Button on a card a teammate is working, taking the company from them, as when they have walked away"
   },
   "D7MX2J": {
     "defaultMessage": "{n, plural, one {# step} other {# steps}} due today",
@@ -2879,6 +2903,10 @@
     "defaultMessage": "Only {org}'s own.",
     "description": "In the What you sell section when the organisation sells nothing but its own offering. {org} is its name"
   },
+  "ZCrYfv": {
+    "defaultMessage": "Others are on these",
+    "description": "Divider on Today above the cards teammates are working right now"
+  },
   "ZQ5Y/A": {
     "defaultMessage": "No date",
     "description": "In place of a next step's date when it has none"
@@ -3570,6 +3598,10 @@
   "iAm3Gz": {
     "defaultMessage": "Stop taking bounces and spam complaints from Postmark? Addresses already listed stay listed.",
     "description": "Asked before stopping Postmark's reports"
+  },
+  "iCkGSK": {
+    "defaultMessage": "{who} is on {company} for {offering}",
+    "description": "On a card free to take, when a teammate is working the same company for something else the organisation sells, named {offering}"
   },
   "iCmTO/": {
     "defaultMessage": "Settings",
@@ -4571,6 +4603,10 @@
     "defaultMessage": "Withdraw",
     "description": "Button withdrawing a customer's access to their page"
   },
+  "vlUP1i": {
+    "defaultMessage": "Refresh",
+    "description": "Button loading Today again after someone else marked a card first"
+  },
   "vpHsZz": {
     "defaultMessage": "Stop being an owner of {org}? Only another owner can make you one again.",
     "description": "Asked before an owner makes themselves a member. {org} is the organisation's name"
@@ -4830,6 +4866,10 @@
   "yxe9Ac": {
     "defaultMessage": "Continue with {provider}",
     "description": "Button to sign in through a provider. {provider} is its name, such as Google"
+  },
+  "z1OEO8": {
+    "defaultMessage": "You're on {company} for {offering} · {n, plural, one {# min} other {# min}} left",
+    "description": "As 'You're on {company}', for a company claimed for one of several things the organisation sells; {offering} is its name, {n} the minutes until the claim lapses"
   },
   "z1RTXa": {
     "defaultMessage": "Remove this onboarding and its steps? Use this for one started by mistake.",

@@ -28,6 +28,8 @@ var ProblemTitles = map[api.ProblemType]*say.Text{
 	api.ProblemTypeLinkUsed:           say.New("Link no longer works"),
 	api.ProblemTypeMustChangePassword: say.New("Choose your own password"),
 	api.ProblemTypeSsoRequired:        say.New("Single sign-on required"),
+	api.ProblemTypeClaimed:            say.New("Someone is working this company"),
+	api.ProblemTypeAlreadyMarked:      say.New("Already marked"),
 }
 
 func WriteProblem(w http.ResponseWriter, r *http.Request, status int, detail say.Sayer) {

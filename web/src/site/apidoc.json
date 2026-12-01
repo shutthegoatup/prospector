@@ -4278,6 +4278,228 @@
    ],
    "ops": [
     {
+     "anchor": "op-claimCompany",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/claims",
+     "summary": "Say you are working someone's company",
+     "about": [
+      {
+       "text": "Claims their company, for the offering they are reached for, for fifteen minutes, so everyone else's Today shows its people last, saying who is on it. Claiming again renews it. Someone else's live claim is refused ("
+      },
+      {
+       "text": "claimed",
+       "code": true
+      },
+      {
+       "text": ") unless "
+      },
+      {
+       "text": "take_over",
+       "code": true
+      },
+      {
+       "text": ". Someone with no company can't be claimed."
+      }
+     ],
+     "scope": "outcomes:write",
+     "params": [],
+     "body": {
+      "fields": [
+       {
+        "name": "contact_id",
+        "type": {
+         "name": "integer"
+        },
+        "about": [
+         {
+          "text": "The person you are about to reach."
+         }
+        ],
+        "required": true
+       },
+       {
+        "name": "take_over",
+        "type": {
+         "name": "boolean"
+        },
+        "about": [
+         {
+          "text": "Take the company from whoever holds it."
+         }
+        ]
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "200",
+       "about": "Your claim.",
+       "type": {
+        "name": "OutreachClaim",
+        "link": "#schema-OutreachClaim"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "409",
+       "bad": true,
+       "about": "It clashes with what is already here; asking again won't help until one of the two changes.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "415",
+       "bad": true,
+       "about": "A browser's body must be `application/json`, or what the operation names.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/claims \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"contact_id\": 1, \"take_over\": true}'"
+    },
+    {
+     "anchor": "op-letGoOfClaim",
+     "method": "DELETE",
+     "tone": "is-coral",
+     "path": "/o/{org}/api/v1/claims/{id}",
+     "summary": "Let go of a company you claimed",
+     "about": [
+      {
+       "text": "Only your own claim; its company is free for anyone at once."
+      }
+     ],
+     "scope": "outcomes:write",
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [],
+       "required": true
+      }
+     ],
+     "responses": [
+      {
+       "code": "204",
+       "about": "Let go."
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X DELETE https://prospector.invalid/o/your-org/api/v1/claims/{id} \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
      "anchor": "op-agentDue",
      "method": "GET",
      "tone": "is-green",
@@ -4391,7 +4613,21 @@
      "summary": "Record what happened with someone in outreach",
      "about": [
       {
-       "text": "The request sent, the accept, the message, email or follow-up sent, the call, a reply or a decline, or putting them on hold. A key's mark shows as the agent's, with its note, on Today and in the company's history; a person marking the same step again takes it back. Someone suggested and not yet picked has had nothing happen."
+       "text": "The request sent, the accept, the message, email or follow-up sent, the call, a reply or a decline, or putting them on hold. A key's mark shows as the agent's, with its note, on Today and in the company's history; a person marking the same step again takes it back. Someone suggested and not yet picked has had nothing happen. A mark made "
+      },
+      {
+       "text": "from_card",
+       "code": true
+      },
+      {
+       "text": ", as Today's are, is refused ("
+      },
+      {
+       "text": "already_marked",
+       "code": true
+      },
+      {
+       "text": ") once anyone has marked anything that card offers, so two people can't both act on one card. Marking ends your claim on their company for the offering they are reached for."
       }
      ],
      "scope": "outcomes:write",
@@ -4434,6 +4670,17 @@
         "about": [
          {
           "text": "YYYY-MM-DD it happened; today if left out."
+         }
+        ]
+       },
+       {
+        "name": "from_card",
+        "type": {
+         "name": "string"
+        },
+        "about": [
+         {
+          "text": "The step of the Today card it is marked from, which must offer this mark. Refused if anyone has marked that card already."
          }
         ]
        },
@@ -4538,7 +4785,7 @@
        }
       }
      ],
-     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/marks \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"contact_id\": 1, \"step\": \"…\", \"date\": \"…\", \"note\": \"…\"}'"
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/marks \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"contact_id\": 1, \"step\": \"…\", \"date\": \"…\", \"from_card\": \"…\"}'"
     },
     {
      "anchor": "op-listToday",
@@ -23785,6 +24032,34 @@
    ]
   },
   {
+   "anchor": "schema-ClaimElsewhere",
+   "name": "ClaimElsewhere",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "by",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "offering",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "What they are working the company for."
+      }
+     ],
+     "required": true
+    }
+   ]
+  },
+  {
    "anchor": "schema-CompanyOverview",
    "name": "CompanyOverview",
    "about": [],
@@ -24977,6 +25252,19 @@
      "required": true
     },
     {
+     "name": "elsewhere",
+     "type": {
+      "name": "ClaimElsewhere[]",
+      "link": "#schema-ClaimElsewhere"
+     },
+     "about": [
+      {
+       "text": "Others working their company for other offerings."
+      }
+     ],
+     "required": true
+    },
+    {
      "name": "email",
      "type": {
       "name": "string"
@@ -25092,6 +25380,18 @@
      "about": [
       {
        "text": "For a call, the number to ring."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "offering",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "What they are reached for; empty for the organisation's own."
       }
      ],
      "required": true
@@ -25255,6 +25555,17 @@
      },
      "about": [],
      "required": true
+    },
+    {
+     "name": "claim",
+     "type": {
+      "name": ""
+     },
+     "about": [
+      {
+       "text": "Whoever is working their company for this offering; absent when nobody is, and for a next step."
+      }
+     ]
     }
    ]
   },
@@ -26545,6 +26856,17 @@
      ]
     },
     {
+     "name": "from_card",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "The step of the Today card it is marked from, which must offer this mark. Refused if anyone has marked that card already."
+      }
+     ]
+    },
+    {
      "name": "note",
      "type": {
       "name": "string"
@@ -27714,6 +28036,86 @@
    ]
   },
   {
+   "anchor": "schema-OutreachClaim",
+   "name": "OutreachClaim",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "by",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "Who is on it."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "company_id",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "mine",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether it is yours, from this sign-in or key."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "offering_id",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "0 is the organisation's own."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "since",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "until",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [
+      {
+       "text": "When it lapses unless renewed."
+      }
+     ],
+     "required": true
+    }
+   ]
+  },
+  {
    "anchor": "schema-PendingDetail",
    "name": "PendingDetail",
    "about": [],
@@ -28211,7 +28613,9 @@
     "/api/problems/throttled",
     "/api/problems/link_used",
     "/api/problems/must_change_password",
-    "/api/problems/sso_required"
+    "/api/problems/sso_required",
+    "/api/problems/claimed",
+    "/api/problems/already_marked"
    ],
    "fields": []
   },
@@ -32272,6 +32676,31 @@
    "about": [
     {
      "text": "403: this organisation requires its single sign-on. Load one of its pages to go through it."
+    }
+   ]
+  },
+  {
+   "anchor": "problem-claimed",
+   "type": "/api/problems/claimed",
+   "about": [
+    {
+     "text": "409: someone else is working that company. Leave it, or claim it again with "
+    },
+    {
+     "text": "take_over",
+     "code": true
+    },
+    {
+     "text": "."
+    }
+   ]
+  },
+  {
+   "anchor": "problem-already_marked",
+   "type": "/api/problems/already_marked",
+   "about": [
+    {
+     "text": "409: someone marked that step first. Load the list again."
     }
    ]
   }

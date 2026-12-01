@@ -20,6 +20,7 @@ import (
 const (
 	drafting = "a draft being written; once sent, its own record (agreement_events, or the campaign's recipients) holds it"
 	queue    = "the sending queue: each recipient's row is its record"
+	claims   = "who is working a company for the next few minutes, which lapses by itself; what they did there is marked"
 	asWas    = "puts rows back as they were, their history with them"
 )
 
@@ -30,6 +31,7 @@ var leavesNoHistory = map[string]string{
 	"ChangeAgreement": drafting, "PutAgreementFields": drafting, "PutAgreementFile": drafting, "AddRecipient": drafting, "ChangeRecipient": drafting,
 	"RemoveRecipient": drafting, "ChangeCampaign": drafting,
 	"TrySeal":      "a trial seal of a draft, which keeps nothing",
+	"ClaimCompany": claims, "LetGoOfClaim": claims, "ClaimDone": claims,
 	"RenameKey":    "follows an agent's rename, which SaveAgentRow logs",
 	"AddEnquiry":   "logged on its company; spam, or one from no company held here, is a row in Enquiries with nothing to hang an entry on",
 	"MailFailed":   "a bounce or complaint is kept on the suppression list and the mail it came back from",

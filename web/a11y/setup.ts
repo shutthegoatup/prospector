@@ -49,6 +49,20 @@ setup("an organisation with something on every page", async ({ request }) => {
     }),
   );
 
+  // Today with a company Robin is working and one a dialler's key is: both kinds of claimed card.
+  const due = ok(await api.GET("/o/{org}/api/v1/today", { params })).items.filter((c) => c.company_id && c.step !== "next");
+  const [robins, diallers] = [due[0]!, due.find((c) => c.company_id !== due[0]!.company_id)!];
+  expect(diallers, "two companies due on Today to claim").toBeDefined();
+  ok(await api.POST("/o/{org}/api/v1/claims", { params, body: { contact_id: robins.id } }));
+  const dialler = ok(await api.POST("/o/{org}/api/v1/keys", { params, body: { name: seed.claimer.name, scopes: ["outcomes:write"] } }));
+  const claimed = await request.post(`/o/${org.slug}/api/v1/claims`, {
+    headers: { Authorization: `Bearer ${dialler.secret}` },
+    data: { contact_id: diallers.id },
+  });
+  expect(claimed.status(), await claimed.text()).toBe(200);
+  // Its claim outlives it; a used key would put its random prefix on the Agents page.
+  ok(await api.DELETE("/o/{org}/api/v1/keys/{id}", { params: { path: { org: org.slug, id: dialler.key.id } } }));
+
   // Postmark connected, and an address it has reported as bouncing for good.
   const hook = ok(await api.POST("/o/{org}/api/v1/mail-server/bounce-hook", { params }));
   const bounced = await request.post("/hooks/postmark", {

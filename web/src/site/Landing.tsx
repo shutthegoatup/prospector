@@ -135,6 +135,13 @@ const m = defineMessages({
     id: "9wLRa3",
     description: "Fourth in the list of what the Today page shows first: connection requests to send on LinkedIn",
   },
+  todayTeam: {
+    defaultMessage:
+      "Several of you on one list? Whoever rings or copies first has that company for fifteen minutes, and everyone else's Today moves it to the bottom, saying who is on it.",
+    id: "AVgnNC",
+    description:
+      "On the front page, about the Today page shared by a team: acting on someone claims their company for a while. Today is the name of a page in the app",
+  },
   keyOpen: { defaultMessage: "open and copy the note", id: "P37KKy", description: "What the keyboard shortcut o does in the LinkedIn queue" },
   keyAdded: { defaultMessage: "added", id: "FS8zJF", description: "What the keyboard shortcut a does in the LinkedIn queue: marks the person as added" },
   keySkip: { defaultMessage: "skip", id: "o09nP+", description: "What the keyboard shortcut s does in the LinkedIn queue" },
@@ -567,6 +574,7 @@ export function Landing() {
                   </span>
                 ))}
               </div>
+              <p className="mt-5">{say(m.todayTeam)}</p>
             </Step>
             <Step
               tone="coral"

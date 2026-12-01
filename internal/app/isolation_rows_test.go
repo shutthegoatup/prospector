@@ -89,6 +89,10 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		t.Fatal(err)
 	}
 	customer := &onboarding.CustomerAccess{Grant: grant, Org: *first, Onboarding: plan, Contact: *ann}
+	outreach := store.OutreachClaim{OrgID: first.ID, CompanyID: company.ID, Holder: "user:1", Actor: "Owner One", ClaimedAt: now, ExpiresAt: now.Add(time.Hour)}
+	if err := s.DB.Create(&outreach).Error; err != nil {
+		t.Fatal(err)
+	}
 
 	answer := func(v any, err error) any {
 		if err != nil {
@@ -175,6 +179,13 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		{"CustomerSteps", 0, func(s *Store, org int64) any { return len(must(s.CustomerSteps(org, customer))) }},
 		{"CustomerSetStep", changes, func(s *Store, org int64) any { return s.CustomerSetStep(org, customer, step.ID, true) }},
 		{"RedeemCustomerLink", changes, func(s *Store, org int64) any { return answer(s.RedeemCustomerLink(org, customer, link)) }},
+		{"LiveClaims", 0, func(s *Store, org int64) any { return len(must(s.LiveClaims(org, now))) }},
+		{"ClaimCompany", false, func(s *Store, org int64) any {
+			_, taken, err := s.ClaimCompany(org, company.ID, 0, "user:2", "Owner Two", true, now)
+			return err == nil && taken
+		}},
+		{"LetGoOfClaim", changes, func(s *Store, org int64) any { return s.LetGoOfClaim(org, outreach.ID, outreach.Holder) }},
+		{"ClaimDone", changes, func(s *Store, org int64) any { return s.ClaimDone(org, company.ID, 0, outreach.Holder) }},
 	}
 	ready := map[string]func(s *Store) error{
 		// Only a campaign with nothing left to send can be finished.
