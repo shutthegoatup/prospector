@@ -1840,7 +1840,7 @@ func (s *ResearchStore) AgentMark(org int64, who store.Actor, in MarkIn) error {
 	if date == "" {
 		date = store.Today()
 	}
-	return s.CRM.MarkAs(org, in.ContactID, in.Step, date, who, strings.TrimSpace(in.Note))
+	return s.CRM.MarkAs(org, in.ContactID, in.Step, date, who, strings.TrimSpace(in.Note), in.IfUnmarked)
 }
 
 // AgentMarks is, per contact and step, the agent behind the latest mark, so a

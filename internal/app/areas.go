@@ -21,7 +21,7 @@ var opArea = map[string]string{
 	"StartRun": identity.AreaSales, "StopRun": identity.AreaSales,
 	"CreateTask": identity.AreaSales, "ChangeTask": identity.AreaSales, "AskTask": identity.AreaSales, "ChangeTaskRequest": identity.AreaSales,
 	"AgentAddCompany": identity.AreaSales, "AgentAddFact": identity.AreaSales, "AgentAddContact": identity.AreaSales, "AgentDraft": identity.AreaSales, "AgentAddEnquiry": identity.AreaSupport, "AgentImport": store.AreaAny, "AgentSnapshot": store.AreaAny,
-	"AddPerson": identity.AreaSales, "ChangeContact": identity.AreaSales, "MarkOutcome": identity.AreaSales, "PickContact": identity.AreaSales, "ReviewCompany": identity.AreaSales, "AddRole": identity.AreaSales, "JudgeRole": identity.AreaSales, "DecideSuggestion": identity.AreaSales,
+	"AddPerson": identity.AreaSales, "ChangeContact": identity.AreaSales, "MarkOutcome": identity.AreaSales, "ClaimCompany": identity.AreaSales, "LetGoOfClaim": identity.AreaSales, "PickContact": identity.AreaSales, "ReviewCompany": identity.AreaSales, "AddRole": identity.AreaSales, "JudgeRole": identity.AreaSales, "DecideSuggestion": identity.AreaSales,
 	"AddNote": identity.AreaSales, "FinishRequest": identity.AreaSales, "DeleteNote": identity.AreaSales,
 	"ConverseEnquiry": store.AreaAny, "AddSuppression": store.AreaAny, "RemoveSuppression": identity.AreaSales,
 	"CreateCampaign": identity.AreaSales, "ChangeCampaign": identity.AreaSales, "RemoveCampaign": identity.AreaSales,

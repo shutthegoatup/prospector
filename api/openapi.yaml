@@ -3486,7 +3486,10 @@ paths:
         The request sent, the accept, the message, email or follow-up sent, the call, a reply
         or a decline, or putting them on hold. A key's mark shows as the agent's, with its
         note, on Today and in the company's history; a person marking the same step again
-        takes it back. Someone suggested and not yet picked has had nothing happen.
+        takes it back. Someone suggested and not yet picked has had nothing happen. With
+        `if_unmarked`, a step someone has already marked is refused (`already_marked`)
+        rather than marked again. Marking ends your claim on their company for the offering
+        they are reached for.
       security:
         - session: []
         - bearer: ["outcomes:write"]
@@ -3511,6 +3514,67 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /o/{org}/api/v1/claims:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: claimCompany
+      tags: [today]
+      summary: Say you are working someone's company
+      description: |
+        Claims their company, for the offering they are reached for, for fifteen minutes,
+        so everyone else's Today shows its people last, saying who is on it. Claiming again
+        renews it. Someone else's live claim is refused (`claimed`) unless `take_over`.
+        Someone with no company can't be claimed.
+      security:
+        - session: []
+        - bearer: ["outcomes:write"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [contact_id]
+              properties:
+                contact_id: { type: integer, format: int64, description: The person you are about to reach. }
+                take_over: { type: boolean, description: "Take the company from whoever holds it." }
+      responses:
+        "200":
+          description: Your claim.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OutreachClaim" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /o/{org}/api/v1/claims/{id}:
+    parameters:
+      - $ref: "#/components/parameters/org"
+      - $ref: "#/components/parameters/id"
+    delete:
+      operationId: letGoOfClaim
+      tags: [today]
+      summary: Let go of a company you claimed
+      description: Only your own claim; its company is free for anyone at once.
+      security:
+        - session: []
+        - bearer: ["outcomes:write"]
+      responses:
+        "204": { description: Let go. }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
 
@@ -5738,9 +5802,18 @@ components:
     DueCard:
       type: object
       required: [id, step, name, title, company, company_id, fit, draft_by, held, state, next, people, badges, meta, text, copy, open_url, open_label,
-        number, tel, about, script, email, phone, linkedin, tz, call_notes, flags, sources, stage, next_step, next_date]
+        number, tel, about, script, email, phone, linkedin, tz, call_notes, flags, sources, stage, next_step, next_date, offering, elsewhere]
       properties:
         id: { type: integer, format: int64, description: The person's id. }
+        offering: { type: string, description: "What they are reached for; empty for the organisation's own." }
+        claim:
+          allOf: [{ $ref: "#/components/schemas/OutreachClaim" }]
+          x-go-type-skip-optional-pointer: false
+          description: "Whoever is working their company for this offering; absent when nobody is, and for a next step."
+        elsewhere:
+          type: array
+          items: { $ref: "#/components/schemas/ClaimElsewhere" }
+          description: Others working their company for other offerings.
         step: { type: string, enum: [call, accepted, email, followup, linkedin, next] }
         name: { type: string, description: Who it goes to. }
         title: { type: string }
@@ -5834,6 +5907,26 @@ components:
         step: { type: string, enum: [linkedin, accepted, email, followup, call, replied, declined, hold], description: "`linkedin` is the request sent." }
         date: { type: string, description: "YYYY-MM-DD it happened; today if left out." }
         note: { type: string, description: "How you know, such as `Ada said he replied`." }
+        if_unmarked: { type: boolean, description: "Refuse it if someone has marked this step already, as Today does." }
+
+    OutreachClaim:
+      type: object
+      required: [id, company_id, offering_id, by, mine, since, until]
+      properties:
+        id: { type: integer, format: int64 }
+        company_id: { type: integer, format: int64 }
+        offering_id: { type: integer, format: int64, description: "0 is the organisation's own." }
+        by: { type: string, description: Who is on it. }
+        mine: { type: boolean, description: "Whether it is yours, from this sign-in or key." }
+        since: { type: string, format: date-time }
+        until: { type: string, format: date-time, description: "When it lapses unless renewed." }
+
+    ClaimElsewhere:
+      type: object
+      required: [by, offering]
+      properties:
+        by: { type: string }
+        offering: { type: string, description: What they are working the company for. }
 
     PersonNew:
       type: object
@@ -6309,7 +6402,9 @@ components:
         - /api/problems/link_used
         - /api/problems/must_change_password
         - /api/problems/sso_required
-      x-enum-varnames: [Untyped, SignedOut, SessionLimited, WrongLogin, Throttled, LinkUsed, MustChangePassword, SsoRequired]
+        - /api/problems/claimed
+        - /api/problems/already_marked
+      x-enum-varnames: [Untyped, SignedOut, SessionLimited, WrongLogin, Throttled, LinkUsed, MustChangePassword, SsoRequired, Claimed, AlreadyMarked]
       x-enum-descriptions:
         - Nothing to do but show `detail`.
         - "401: no session or key. Sign in."
@@ -6319,6 +6414,8 @@ components:
         - "410: a reset link that is used, out of date or replaced. Ask for another."
         - "403: still on a password someone else saw. Choose your own (`changePassword`) before anything else."
         - "403: this organisation requires its single sign-on. Load one of its pages to go through it."
+        - "409: someone else is working that company. Leave it, or claim it again with `take_over`."
+        - "409: someone marked that step first. Load the list again."
 
     AgentKind:
       type: string

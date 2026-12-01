@@ -9,7 +9,6 @@ import (
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/request"
-	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -59,7 +58,7 @@ func dueCardOut(c Card, lang string) api.DueCard {
 		Meta: cardMeta(c).In(lang), Text: c.Text, Copy: c.Copy, OpenUrl: profileHref(c.Contact), OpenLabel: openLabel(c.Contact).In(lang),
 		Number: c.Number, Tel: c.Tel, About: c.About, Script: []api.ScriptLine{}, Email: store.Deref(c.Email), Phone: store.Deref(c.Phone),
 		Linkedin: store.Deref(c.Linkedin), Tz: store.Deref(c.Tz), CallNotes: store.Deref(c.CallNotes), Flags: store.Deref(c.Flags), Sources: slicesx.NonNil(c.SourceList),
-		Stage: c.Stage, NextStep: c.NextStep, NextDate: store.Deref(c.NextDate)}
+		Stage: c.Stage, NextStep: c.NextStep, NextDate: store.Deref(c.NextDate), Offering: c.Offering, Claim: c.Claim, Elsewhere: slicesx.NonNil(c.Elsewhere)}
 	if c.CompanyID != nil {
 		out.CompanyId = *c.CompanyID
 	}
@@ -83,6 +82,9 @@ func (s apiServer) ListToday(ctx context.Context, in api.ListTodayRequestObject)
 		return nil, err
 	}
 	cards, counts := Today(s.a.dueByStep(q, now), voice, now, s.a.s.NoMailDomains())
+	if err := s.a.withClaims(q, cards, now); err != nil {
+		return nil, err
+	}
 	filter := string(in.Params.Step)
 	if filter != "" && !in.Params.Step.Valid() {
 		return nil, say.New("step is call, accepted, email, followup, linkedin or next")
@@ -123,14 +125,6 @@ func (s apiServer) GetTodaySummary(ctx context.Context, _ api.GetTodaySummaryReq
 	}
 	return api.GetTodaySummary200JSONResponse{Enquiries: d.Enquiries, Deals: d.Deals, Subscriptions: d.Subs, OnboardingSteps: d.Steps, Review: d.Review,
 		Week: api.Week{Touches: d.Week.Touches, Replies: d.Week.Replies, Meetings: d.Week.Meetings, Researched: d.Week.Researched}}, nil
-}
-
-func (s apiServer) MarkOutcome(ctx context.Context, in api.MarkOutcomeRequestObject) (api.MarkOutcomeResponseObject, error) {
-	q := request.ReqFrom(ctx)
-	if err := s.a.s.AgentMark(q.Org.ID, request.Worker(q), research.MarkIn{ContactID: in.Body.ContactId, Step: string(in.Body.Step), Date: in.Body.Date, Note: in.Body.Note}); err != nil {
-		return nil, err
-	}
-	return api.MarkOutcome200JSONResponse{Ok: true}, nil
 }
 
 // dealStages are a deal's stages as the status line names them.

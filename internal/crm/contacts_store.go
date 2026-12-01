@@ -59,10 +59,16 @@ func (s *CRMStore) Due(org int64, step string, now time.Time, set store.OrgSetti
 }
 
 func (s *CRMStore) Mark(org, id int64, step, date, actor string) error {
-	return s.MarkAs(org, id, step, date, store.Actor{Name: actor}, "")
+	return s.MarkAs(org, id, step, date, store.Actor{Name: actor}, "", false)
 }
 
-func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, note string) error {
+// AlreadyMarked refuses a mark asked for only while the step was open, which someone
+// marked in the meantime.
+type AlreadyMarked struct{ *say.Text }
+
+// MarkAs records a step for someone. With ifUnmarked it refuses a step already marked,
+// so two people working the same list can't both mark one call.
+func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, note string, ifUnmarked bool) error {
 	column, ok := Marks[step]
 	if !ok {
 		return say.Errorf("unknown step %q", step)
@@ -82,8 +88,17 @@ func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, not
 		if step == "replied" && c.Stage == "" {
 			updates["stage"] = store.Stages[0].Key
 		}
-		if err := tx.Model(&c).Updates(updates).Error; err != nil {
-			return err
+		q := tx.Model(&c)
+		if ifUnmarked {
+			// In the update itself, so of two marks at once the second finds it taken.
+			q = q.Where(column + " is null")
+		}
+		res := q.Updates(updates)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return alreadyMarked(tx, org, id, step)
 		}
 		value := date
 		if note != "" {
@@ -91,6 +106,14 @@ func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, not
 		}
 		return s.LogAs(tx, org, id, c.CompanyID, who, store.Marked.Of(step), &value)
 	})
+}
+
+func alreadyMarked(tx *gorm.DB, org, id int64, step string) error {
+	var last store.Event
+	if err := tx.Where("org_id = ? and contact_id = ? and action = ?", org, id, store.Marked.Of(step).String()).Order("at desc, id desc").First(&last).Error; err != nil {
+		return AlreadyMarked{say.New("someone has already marked this")}
+	}
+	return AlreadyMarked{say.Errorf("%s has already marked this", store.AgentName(last.User))}
 }
 
 func (s *CRMStore) Update(org, id int64, field, value, actor string) error {

@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/cleantext"
 
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -75,6 +76,9 @@ type Card struct {
 	Step                                                string
 	Held                                                bool
 	AgentMarks                                          map[string]string
+	Offering                                            string
+	Claim                                               *api.OutreachClaim
+	Elsewhere                                           []api.ClaimElsewhere
 }
 
 var (
@@ -328,7 +332,14 @@ func Today(byStep map[string][]store.Contact, v request.Voice, now time.Time, no
 		counts[s.Key] = len(byStep[s.Key])
 	}
 	sort.SliceStable(cards, func(i, j int) bool { return todayRank(cards[i]) < todayRank(cards[j]) })
+	linkNext(cards)
+	return cards, counts
+}
+
+// linkNext points each card at the next one due at its step.
+func linkNext(cards []Card) {
 	for i := range cards {
+		cards[i].Next = 0
 		for _, n := range cards[i+1:] {
 			if n.Step == cards[i].Step {
 				cards[i].Next = n.ID
@@ -336,8 +347,17 @@ func Today(byStep map[string][]store.Contact, v request.Voice, now time.Time, no
 			}
 		}
 	}
-	return cards, counts
 }
+
+// othersLast moves the cards someone else has claimed below the rest, keeping each
+// group's order, and links each card to the next again so marking one moves on to
+// someone free.
+func othersLast(cards []Card) {
+	sort.SliceStable(cards, func(i, j int) bool { return !heldByOther(cards[i]) && heldByOther(cards[j]) })
+	linkNext(cards)
+}
+
+func heldByOther(c Card) bool { return c.Claim != nil && !c.Claim.Mine }
 
 // safeHref lets only web links through, so a stored javascript: link (from an agent
 // or a teammate) can never run when clicked.

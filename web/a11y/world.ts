@@ -20,4 +20,6 @@ export const seed = {
   onboardingSteps: "Kick-off call\nSend the welcome pack\nFirst review",
   agent: { name: "Scout", base_url: "https://llm.example/v1", model: "local", api_key: "a11y-not-a-key" },
   agreement: { name: "Master services" },
+  // A key that claims a company, standing in for a teammate working it.
+  claimer: { name: "dialler" },
 };
