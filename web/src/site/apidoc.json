@@ -4613,21 +4613,21 @@
      "summary": "Record what happened with someone in outreach",
      "about": [
       {
-       "text": "The request sent, the accept, the message, email or follow-up sent, the call, a reply or a decline, or putting them on hold. A key's mark shows as the agent's, with its note, on Today and in the company's history; a person marking the same step again takes it back. Someone suggested and not yet picked has had nothing happen. With "
+       "text": "The request sent, the accept, the message, email or follow-up sent, the call, a reply or a decline, or putting them on hold. A key's mark shows as the agent's, with its note, on Today and in the company's history; a person marking the same step again takes it back. Someone suggested and not yet picked has had nothing happen. A mark made "
       },
       {
-       "text": "if_unmarked",
+       "text": "from_card",
        "code": true
       },
       {
-       "text": ", a step someone has already marked is refused ("
+       "text": ", as Today's are, is refused ("
       },
       {
        "text": "already_marked",
        "code": true
       },
       {
-       "text": ") rather than marked again. Marking ends your claim on their company for the offering they are reached for."
+       "text": ") once anyone has marked anything that card offers, so two people can't both act on one card. Marking ends your claim on their company for the offering they are reached for."
       }
      ],
      "scope": "outcomes:write",
@@ -4674,13 +4674,13 @@
         ]
        },
        {
-        "name": "if_unmarked",
+        "name": "from_card",
         "type": {
-         "name": "boolean"
+         "name": "string"
         },
         "about": [
          {
-          "text": "Refuse it if someone has marked this step already, as Today does."
+          "text": "The step of the Today card it is marked from, which must offer this mark. Refused if anyone has marked that card already."
          }
         ]
        },
@@ -4785,7 +4785,7 @@
        }
       }
      ],
-     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/marks \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"contact_id\": 1, \"step\": \"…\", \"date\": \"…\", \"if_unmarked\": true}'"
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/marks \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"contact_id\": 1, \"step\": \"…\", \"date\": \"…\", \"from_card\": \"…\"}'"
     },
     {
      "anchor": "op-listToday",
@@ -26856,13 +26856,13 @@
      ]
     },
     {
-     "name": "if_unmarked",
+     "name": "from_card",
      "type": {
-      "name": "boolean"
+      "name": "string"
      },
      "about": [
       {
-       "text": "Refuse it if someone has marked this step already, as Today does."
+       "text": "The step of the Today card it is marked from, which must offer this mark. Refused if anyone has marked that card already."
       }
      ]
     },

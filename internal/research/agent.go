@@ -337,8 +337,8 @@ type MarkIn struct {
 	Step      string `json:"step" jsonschema:"linkedin (request sent), accepted, email, followup, call, replied, declined or hold"`
 	Date      string `json:"date,omitempty" jsonschema:"YYYY-MM-DD it happened; today if empty"`
 	Note      string `json:"note,omitempty" jsonschema:"how you know, e.g. 'Allan said he replied rudely'"`
-	// IfUnmarked refuses a step someone has marked already: Today asks it, agents can't.
-	IfUnmarked bool `json:"-"`
+	// FromCard is the Today card marked from, refused once anyone has marked it; agents send none.
+	FromCard string `json:"-"`
 }
 
 func NormalURL(raw string) string {

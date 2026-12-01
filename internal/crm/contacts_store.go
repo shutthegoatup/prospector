@@ -1,6 +1,7 @@
 package crm
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -59,19 +60,33 @@ func (s *CRMStore) Due(org int64, step string, now time.Time, set store.OrgSetti
 }
 
 func (s *CRMStore) Mark(org, id int64, step, date, actor string) error {
-	return s.MarkAs(org, id, step, date, store.Actor{Name: actor}, "", false)
+	return s.MarkAs(org, id, step, date, store.Actor{Name: actor}, "", "")
 }
 
-// AlreadyMarked refuses a mark asked for only while the step was open, which someone
-// marked in the meantime.
+// AlreadyMarked refuses a mark made from a Today card that someone had already marked.
 type AlreadyMarked struct{ *say.Text }
 
-// MarkAs records a step for someone. With ifUnmarked it refuses a step already marked,
-// so two people working the same list can't both mark one call.
-func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, note string, ifUnmarked bool) error {
+// CardMarks are the marks each Today card offers. Any of them settles the card, so a
+// second person's mark from the same card is refused, whichever button they pressed.
+var CardMarks = map[string][]string{
+	"call":     {"call", "replied", "declined"},
+	"linkedin": {"linkedin", "hold"},
+	"accepted": {"email", "replied"},
+	"email":    {"email", "replied", "accepted"},
+	"followup": {"followup", "replied"},
+}
+
+// MarkAs records a step for someone. Marked from a Today card (fromCard, its step), it
+// is refused once anyone has marked that card, so two people working the same list
+// can't both act on one person.
+func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, note string, fromCard string) error {
 	column, ok := Marks[step]
 	if !ok {
 		return say.Errorf("unknown step %q", step)
+	}
+	settled, ok := CardMarks[fromCard]
+	if fromCard != "" && (!ok || !slices.Contains(settled, step)) {
+		return say.Errorf("a %s card doesn't mark %s", fromCard, step)
 	}
 	if err := MarkDate(date, time.Now()); err != nil {
 		return err
@@ -89,16 +104,16 @@ func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, not
 			updates["stage"] = store.Stages[0].Key
 		}
 		q := tx.Model(&c)
-		if ifUnmarked {
+		for _, m := range settled {
 			// In the update itself, so of two marks at once the second finds it taken.
-			q = q.Where(column + " is null")
+			q = q.Where(Marks[m] + " is null")
 		}
 		res := q.Updates(updates)
 		if res.Error != nil {
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return alreadyMarked(tx, org, id, step)
+			return alreadyMarked(tx, org, id, settled)
 		}
 		value := date
 		if note != "" {
@@ -108,9 +123,13 @@ func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, not
 	})
 }
 
-func alreadyMarked(tx *gorm.DB, org, id int64, step string) error {
+func alreadyMarked(tx *gorm.DB, org, id int64, steps []string) error {
+	actions := make([]string, len(steps))
+	for i, st := range steps {
+		actions[i] = store.Marked.Of(st).String()
+	}
 	var last store.Event
-	if err := tx.Where("org_id = ? and contact_id = ? and action = ?", org, id, store.Marked.Of(step).String()).Order("at desc, id desc").First(&last).Error; err != nil {
+	if err := tx.Where("org_id = ? and contact_id = ? and action in ?", org, id, actions).Order("at desc, id desc").First(&last).Error; err != nil {
 		return AlreadyMarked{say.New("someone has already marked this")}
 	}
 	return AlreadyMarked{say.Errorf("%s has already marked this", store.AgentName(last.User))}

@@ -206,6 +206,7 @@
   "Why you're calling": "Why you're calling",
   "Would 20 minutes next week be worth it?": "Would 20 minutes next week be worth it?",
   "Wrong email or password": "Wrong email or password",
+  "a %s card doesn't mark %s": "a %s card doesn't mark %s",
   "a campaign goes through a mail server you sign in to, with a username and password, on port 587, 465 or 2525; not straight to a recipient's server on port 25": "a campaign goes through a mail server you sign in to, with a username and password, on port 587, 465 or 2525; not straight to a recipient's server on port 25",
   "a campaign goes through your organisation's own mail server, so an owner sets one in Settings first; the server's own is for sign-in mail": "a campaign goes through your organisation's own mail server, so an owner sets one in Settings first; the server's own is for sign-in mail",
   "a campaign goes to %q or %q": "a campaign goes to %q or %q",

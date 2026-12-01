@@ -58,7 +58,7 @@ func (s apiServer) LetGoOfClaim(ctx context.Context, in api.LetGoOfClaimRequestO
 
 func (s apiServer) MarkOutcome(ctx context.Context, in api.MarkOutcomeRequestObject) (api.MarkOutcomeResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	err := s.a.s.AgentMark(q.Org.ID, request.Worker(q), research.MarkIn{ContactID: in.Body.ContactId, Step: string(in.Body.Step), Date: in.Body.Date, Note: in.Body.Note, IfUnmarked: in.Body.IfUnmarked})
+	err := s.a.s.AgentMark(q.Org.ID, request.Worker(q), research.MarkIn{ContactID: in.Body.ContactId, Step: string(in.Body.Step), Date: in.Body.Date, Note: in.Body.Note, FromCard: string(in.Body.FromCard)})
 	if marked, ok := errors.AsType[crm.AlreadyMarked](err); ok {
 		return nil, typed{http.StatusConflict, api.ProblemTypeAlreadyMarked, marked.Text, 0}
 	}

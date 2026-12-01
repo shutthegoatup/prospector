@@ -48,9 +48,9 @@ func TestAClaimMovesACompanyDownForEveryoneElse(t *testing.T) {
 	mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	grace := signInAs(t, srv, "grace@example.com", "correct horse battery")
 	base := srv.URL + "/o/alpha/api/v1/"
-	iris := toCall(t, s, o, "Iris Vane", "Corvane Boats", "+41 44 668 1800")
-	toCall(t, s, o, "Hannah Pryce", "Larkmoor Yachts", "+44 20 7946 0321")
-	toCall(t, s, o, "Tobias Wren", "Fjordline Saunas", "+47 22 12 34 56")
+	iris := toCall(t, s, o, "Iris Vane", "Corvane Boats", "+44 20 7946 0321")
+	toCall(t, s, o, "Hannah Pryce", "Larkmoor Yachts", "+44 20 7946 0322")
+	toCall(t, s, o, "Tobias Wren", "Fjordline Saunas", "+44 20 7946 0323")
 	if first := callCards(t, grace, base)[0]; first.Id != iris.ID {
 		t.Fatalf("Iris should be first before anyone claims her: %s", first.Name)
 	}
@@ -169,8 +169,8 @@ func TestAnotherOfferingsClaimLeavesTheCompanyFree(t *testing.T) {
 	grace := signInAs(t, srv, "grace@example.com", "correct horse battery")
 	base := srv.URL + "/o/alpha/api/v1/"
 	retainers := must(s.AddOffering(o.ID, store.Offering{Name: "Retainers"}, "Ada Lovelace"))
-	ours := toCall(t, s, o, "Iris Vane", "Corvane Boats", "+41 44 668 1800")
-	theirs := toCall(t, s, o, "Kit Moreau", "Corvane Boats", "+41 44 668 1801")
+	ours := toCall(t, s, o, "Iris Vane", "Corvane Boats", "+44 20 7946 0321")
+	theirs := toCall(t, s, o, "Kit Moreau", "Corvane Boats", "+44 20 7946 0324")
 	if err := s.DB.Model(&store.Contact{}).Where("id = ?", theirs.ID).Update("offering_id", retainers.ID).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -191,27 +191,37 @@ func TestAnotherOfferingsClaimLeavesTheCompanyFree(t *testing.T) {
 	}
 }
 
-func TestAMarkAskedOnlyIfUnmarkedIsRefusedOnceMarked(t *testing.T) {
+func TestACardMarkedByOneIsRefusedToTheNext(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	grace := signInAs(t, srv, "grace@example.com", "correct horse battery")
 	marks := srv.URL + "/o/alpha/api/v1/marks"
-	iris := toCall(t, s, o, "Iris Vane", "Corvane Boats", "+41 44 668 1800")
-	once := map[string]any{"contact_id": iris.ID, "step": "call", "if_unmarked": true}
+	iris := toCall(t, s, o, "Iris Vane", "Corvane Boats", "+44 20 7946 0321")
+	fromCall := func(step string) map[string]any {
+		return map[string]any{"contact_id": iris.ID, "step": step, "from_card": "call"}
+	}
 
-	if code, said := call(t, ada, "POST", marks, "application/json", once); code != http.StatusOK {
+	if code, said := call(t, ada, "POST", marks, "application/json", fromCall("call")); code != http.StatusOK {
 		t.Fatalf("the first mark: %d %s", code, said)
 	}
-	code, said := call(t, grace, "POST", marks, "application/json", once)
-	if code != http.StatusConflict || !strings.Contains(said, `"type":"/api/problems/already_marked"`) || !strings.Contains(said, "Ada Lovelace has already marked this") {
-		t.Fatalf("a second mark of the same call: %d %s", code, said)
+	for _, step := range []string{"call", "declined", "replied"} {
+		code, said := call(t, grace, "POST", marks, "application/json", fromCall(step))
+		if code != http.StatusConflict || !strings.Contains(said, `"type":"/api/problems/already_marked"`) || !strings.Contains(said, "Ada Lovelace has already marked this") {
+			t.Errorf("marking %s from a call card Ada had marked: %d %s", step, code, said)
+		}
+	}
+	if code, said := call(t, grace, "POST", marks, "application/json", map[string]any{"contact_id": iris.ID, "step": "call", "from_card": "linkedin"}); code != http.StatusBadRequest {
+		t.Errorf("a mark the card doesn't offer: %d %s", code, said)
 	}
 	if code, said := call(t, grace, "POST", marks, "application/json", map[string]any{"contact_id": iris.ID, "step": "call"}); code != http.StatusOK {
-		t.Errorf("marking again without if_unmarked, as correcting a date does: %d %s", code, said)
+		t.Errorf("marking again from no card, as correcting a date does: %d %s", code, said)
 	}
 	if n := eventsNamed(t, s, o.ID, store.Marked.Of("call")); n != 2 {
-		t.Errorf("the refused mark should leave no entry: %d", n)
+		t.Errorf("the refused marks should leave no entry: %d", n)
+	}
+	if n := eventsNamed(t, s, o.ID, store.Marked.Of("declined")); n != 0 {
+		t.Errorf("a refused decline left %d entries", n)
 	}
 }
 
@@ -224,9 +234,9 @@ func TestOfTwoMarksAtOnceOnlyOneIsTaken(t *testing.T) {
 		var wg sync.WaitGroup
 		var mu sync.Mutex
 		took, refused := 0, 0
-		for _, who := range []string{"Ada Lovelace", "Grace Hopper"} {
+		for who, step := range map[string]string{"Ada Lovelace": "call", "Grace Hopper": "declined"} {
 			wg.Go(func() {
-				err := s.AgentMark(o.ID, store.Actor{Name: who}, research.MarkIn{ContactID: c.ID, Step: "call", IfUnmarked: true})
+				err := s.AgentMark(o.ID, store.Actor{Name: who}, research.MarkIn{ContactID: c.ID, Step: step, FromCard: "call"})
 				mu.Lock()
 				defer mu.Unlock()
 				switch {

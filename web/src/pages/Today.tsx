@@ -544,7 +544,8 @@ function TodayCard({
 
   if (c?.claim && theirs(c)) {
     return (
-      <RailCard ref={self} state="" index={index}>
+      // The card rule in globals.css sets every card's background, past any class.
+      <RailCard ref={self} state="" index={index} style={{ background: "var(--muted)" }}>
         <div className="flex flex-col gap-3 px-5 py-4 sm:px-6">
           <div className="flex flex-wrap items-center gap-4">
             <div className="min-w-0 flex-1">
@@ -580,8 +581,8 @@ function TodayCard({
           size="sm"
           quiet={!primary}
           data-shortcut={shortcut(step)}
-          disabled={mark.isPending}
-          onClick={() => mark.mutate({ params: { path: { org } }, body: { contact_id: c.id, step, if_unmarked: true } })}
+          disabled={mark.isPending || mark.error?.type === alreadyMarked}
+          onClick={() => c.step !== "next" && mark.mutate({ params: { path: { org } }, body: { contact_id: c.id, step, from_card: c.step } })}
         >
           {say(label)}
         </ActionButton>

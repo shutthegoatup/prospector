@@ -2001,10 +2001,10 @@ export interface paths {
          * @description The request sent, the accept, the message, email or follow-up sent, the call, a reply
          *     or a decline, or putting them on hold. A key's mark shows as the agent's, with its
          *     note, on Today and in the company's history; a person marking the same step again
-         *     takes it back. Someone suggested and not yet picked has had nothing happen. With
-         *     `if_unmarked`, a step someone has already marked is refused (`already_marked`)
-         *     rather than marked again. Marking ends your claim on their company for the offering
-         *     they are reached for.
+         *     takes it back. Someone suggested and not yet picked has had nothing happen. A mark
+         *     made `from_card`, as Today's are, is refused (`already_marked`) once anyone has
+         *     marked anything that card offers, so two people can't both act on one card.
+         *     Marking ends your claim on their company for the offering they are reached for.
          */
         post: operations["markOutcome"];
         delete?: never;
@@ -3717,8 +3717,11 @@ export interface components {
             date?: string;
             /** @description How you know, such as `Ada said he replied`. */
             note?: string;
-            /** @description Refuse it if someone has marked this step already, as Today does. */
-            if_unmarked?: boolean;
+            /**
+             * @description The step of the Today card it is marked from, which must offer this mark. Refused if anyone has marked that card already.
+             * @enum {string}
+             */
+            from_card?: "call" | "accepted" | "email" | "followup" | "linkedin";
         };
         OutreachClaim: {
             /** Format: int64 */
