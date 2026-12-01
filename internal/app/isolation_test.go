@@ -403,7 +403,7 @@ var saysNothingBack = map[string]bool{
 	"Mark": true, "MarkAs": true, "Claim": true, "Withheld": true, "Update": true,
 	// Needs a task read for it; TestAnotherOrganisationCantClaimThroughATaskItWasHanded tries it.
 	"ClaimNext": true,
-	// Need a claim held by a named member; TestAClaimStaysInItsOrganisation tries them.
+	// Need a claim held by a named member; TestRunsAndMailsStayInTheirOrganisation tries them.
 	"ClaimCompany": true, "LetGoOfClaim": true, "ClaimDone": true, "LiveClaims": true,
 	// Answers with how many contacts it put in place.
 	"ReplaceContacts": true,

@@ -65,8 +65,8 @@ func TestAClaimMovesACompanyDownForEveryoneElse(t *testing.T) {
 	if last.Id != iris.ID || last.Claim == nil || last.Claim.Mine || last.Claim.By != "Ada Lovelace" {
 		t.Fatalf("someone else's claim should put Iris last, saying who: %+v", theirs)
 	}
-	if theirs[len(theirs)-2].Next != iris.ID || last.Next != 0 {
-		t.Errorf("marking the last free card should move on to the claimed one, and that to none: %+v", theirs)
+	if theirs[0].Next != theirs[1].Id || theirs[len(theirs)-2].Next != 0 || last.Next != 0 {
+		t.Errorf("marking a free card should move on only to another free one: %+v", theirs)
 	}
 	mine := callCards(t, ada, base)
 	if mine[0].Id != iris.ID || mine[0].Claim == nil || !mine[0].Claim.Mine {
@@ -132,33 +132,6 @@ func TestAClaimLapsesByItself(t *testing.T) {
 	}
 	if _, _, err := s.ClaimCompany(o.ID, company+1000, 0, "user:2", "Grace", false, later); !errors.As(err, new(store.NotFound)) {
 		t.Errorf("claiming a company that isn't here: %v", err)
-	}
-}
-
-func TestAClaimStaysInItsOrganisation(t *testing.T) {
-	t.Parallel()
-	s := tempStore(t)
-	alpha, beta := mustOrg(t, s, "alpha"), mustOrg(t, s, "beta")
-	c := must(s.QuickAddPerson(alpha, crm.QuickAdd{Name: "Iris Vane", Company: "Corvane Boats"}, "Ada Lovelace"))
-	company, now := *c.CompanyID, time.Now()
-	claim, _, err := s.ClaimCompany(alpha.ID, company, 0, "user:1", "Ada", false, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := s.ClaimCompany(beta.ID, company, 0, "user:1", "Ada", true, now); !errors.As(err, new(store.NotFound)) {
-		t.Errorf("another organisation claiming alpha's company: %v", err)
-	}
-	if err := s.LetGoOfClaim(beta.ID, claim.ID, "user:1"); !errors.As(err, new(store.NotFound)) {
-		t.Errorf("another organisation letting go of alpha's claim: %v", err)
-	}
-	if err := s.ClaimDone(beta.ID, company, 0, "user:1"); err != nil {
-		t.Fatal(err)
-	}
-	if live := must(s.LiveClaims(beta.ID, now)); len(live) != 0 {
-		t.Errorf("another organisation sees alpha's claims: %+v", live)
-	}
-	if live := must(s.LiveClaims(alpha.ID, now)); len(live) != 1 || live[0].Holder != "user:1" {
-		t.Errorf("alpha's claim should be untouched: %+v", live)
 	}
 }
 

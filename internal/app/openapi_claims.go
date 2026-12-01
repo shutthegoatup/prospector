@@ -43,7 +43,7 @@ func (s apiServer) ClaimCompany(ctx context.Context, in api.ClaimCompanyRequestO
 		return nil, err
 	}
 	if !taken {
-		return nil, typed{http.StatusConflict, api.ProblemTypeClaimed, say.Errorf("%s is working this company", claim.Actor), 0}
+		return nil, typed{http.StatusConflict, api.ProblemTypeClaimed, say.Errorf("%s is working this company", store.AgentName(claim.Actor)), 0}
 	}
 	return api.ClaimCompany200JSONResponse(claimOut(claim, holder)), nil
 }

@@ -1,8 +1,12 @@
 package crm
 
 import (
+	"errors"
 	"time"
 
+	"gorm.io/gorm"
+
+	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -16,21 +20,34 @@ func (s *CRMStore) ClaimCompany(org, company, offering int64, holder, actor stri
 	if takeOver {
 		stands = "true"
 	}
+	// Lapsed claims go as new ones come, so no one's name is kept past its use.
+	if err := s.InOrg(org).Where("expires_at <= ?", now).Delete(&store.OutreachClaim{}).Error; err != nil {
+		return claim, false, err
+	}
 	args := map[string]any{"org": org, "company": company, "offering": offering, "holder": holder, "actor": actor, "now": now, "until": now.Add(ClaimFor)}
-	res := s.DB.Raw(`insert into outreach_claims (org_id, company_id, offering_id, holder, actor, claimed_at, expires_at)
-		select @org, @company, @offering, @holder, @actor, @now, @until
-		where exists (select 1 from companies where id = @company and org_id = @org)
-		on conflict (org_id, company_id, offering_id) do update set holder = excluded.holder, actor = excluded.actor, expires_at = excluded.expires_at,
-			claimed_at = case when outreach_claims.holder = excluded.holder and outreach_claims.expires_at > @now then outreach_claims.claimed_at else excluded.claimed_at end
-		where `+stands+`
-		returning *`, args).Scan(&claim)
-	if res.Error != nil || res.RowsAffected == 1 {
-		return claim, res.Error == nil, res.Error
+	// The claim that stood may go before it is read back; then asking again takes it.
+	for range 3 {
+		claim = store.OutreachClaim{}
+		res := s.DB.Raw(`insert into outreach_claims (org_id, company_id, offering_id, holder, actor, claimed_at, expires_at)
+			select @org, @company, @offering, @holder, @actor, @now, @until
+			where exists (select 1 from companies where id = @company and org_id = @org)
+			on conflict (org_id, company_id, offering_id) do update set holder = excluded.holder, actor = excluded.actor, expires_at = excluded.expires_at,
+				claimed_at = case when outreach_claims.holder = excluded.holder and outreach_claims.expires_at > @now then outreach_claims.claimed_at else excluded.claimed_at end
+			where `+stands+`
+			returning *`, args).Scan(&claim)
+		if res.Error != nil || res.RowsAffected == 1 {
+			return claim, res.Error == nil, res.Error
+		}
+		err = s.InOrg(org).Where("company_id = ? and offering_id = ? and expires_at > ?", company, offering, now).First(&claim).Error
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return claim, false, err
+		}
+		var n int64
+		if err := s.InOrg(org).Model(&store.Company{}).Where("id = ?", company).Count(&n).Error; err != nil || n == 0 {
+			return claim, false, store.Missing(err, "no company %d in this organisation", company)
+		}
 	}
-	if err := s.InOrg(org).Where("company_id = ? and offering_id = ?", company, offering).First(&claim).Error; err != nil {
-		return claim, false, store.Missing(err, "no company %d in this organisation", company)
-	}
-	return claim, false, nil
+	return claim, false, store.Conflict{Text: say.New("that company changed hands as you asked: try again")}
 }
 
 // LetGoOfClaim ends one of holder's own claims.

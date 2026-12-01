@@ -623,6 +623,7 @@
   "that address belongs to someone who was erased on request, so nothing is sent to it": "that address belongs to someone who was erased on request, so nothing is sent to it",
   "that address is on the list not to be mailed": "that address is on the list not to be mailed",
   "that address isn't at a domain this organisation has shown is its own": "that address isn't at a domain this organisation has shown is its own",
+  "that company changed hands as you asked: try again": "that company changed hands as you asked: try again",
   "that couldn't be saved: it clashes with something already here": "that couldn't be saved: it clashes with something already here",
   "that couldn't be saved: it holds a character that can't be stored": "that couldn't be saved: it holds a character that can't be stored",
   "that cursor isn't one this list gave out: leave it out to start from the beginning": "that cursor isn't one this list gave out: leave it out to start from the beginning",

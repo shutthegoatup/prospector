@@ -175,6 +175,7 @@ const claimWords = defineMessages({
 });
 
 const alreadyMarked = "/api/problems/already_marked";
+const claimed = "/api/problems/claimed";
 
 const minutes = (ms: number) => Math.max(0, Math.round(ms / 60000));
 
@@ -319,6 +320,10 @@ export function TodayPage() {
     add(m.reviewResearched, s.review, page("/o/$org/research"));
   }
 
+  // Claims count down from the later of the page's clock and the list's last load, which
+  // a claim refreshes, so a new one starts at its full time even while someone types.
+  const seen = new Date(Math.max(now.getTime(), list.dataUpdatedAt));
+
   const marked = async (next: number) => {
     await client.invalidateQueries();
     if (next) setFocus(next);
@@ -396,7 +401,7 @@ export function TodayPage() {
                     <span className="h-0.5 flex-1 bg-border" />
                   </div>
                 )}
-                <TodayCard c={c} index={i} now={now} focused={focus === c.id} onMarked={marked} />
+                <TodayCard c={c} index={i} now={seen} focused={focus === c.id} onMarked={marked} />
               </Fragment>
             ))}
           </div>
@@ -526,7 +531,8 @@ function TodayCard({
   const text = useRef<HTMLTextAreaElement>(null);
   const change = $api.useMutation("patch", "/o/{org}/api/v1/contacts/{id}");
   const mark = $api.useMutation("post", "/o/{org}/api/v1/marks", { onSuccess: () => onMarked?.(c?.next ?? 0) });
-  const claim = $api.useMutation("post", "/o/{org}/api/v1/claims", { onSuccess: () => refresh() });
+  // A refused claim means a teammate got there first: load the list again to show it.
+  const claim = $api.useMutation("post", "/o/{org}/api/v1/claims", { onSuccess: () => refresh(), onError: (e) => e.type === claimed && refresh() });
   const letGo = $api.useMutation("delete", "/o/{org}/api/v1/claims/{id}", { onSuccess: () => refresh() });
 
   // Acting on a card (ringing, copying, opening) claims its company for a while, so

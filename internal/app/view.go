@@ -336,12 +336,13 @@ func Today(byStep map[string][]store.Contact, v request.Voice, now time.Time, no
 	return cards, counts
 }
 
-// linkNext points each card at the next one due at its step.
+// linkNext points each card at the next one due at its step, and a free card only at
+// another free one, so marking it never moves on to a teammate's.
 func linkNext(cards []Card) {
 	for i := range cards {
 		cards[i].Next = 0
 		for _, n := range cards[i+1:] {
-			if n.Step == cards[i].Step {
+			if n.Step == cards[i].Step && heldByOther(n) == heldByOther(cards[i]) {
 				cards[i].Next = n.ID
 				break
 			}
