@@ -3,7 +3,7 @@ module github.com/shutthegoatup/prospector
 go 1.27.4
 
 require (
-	github.com/anthropics/anthropic-sdk-go/v2 v2.15.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.18.0
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/digitorus/pdfsign v1.0.0
 	github.com/getkin/kin-openapi v0.153.0
@@ -11,7 +11,7 @@ require (
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-pdf/fpdf v0.9.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/nyaruka/phonenumbers/v2 v2.1.0
 	github.com/oapi-codegen/runtime v1.9.1
 	github.com/pdfcpu/pdfcpu v0.16.4
