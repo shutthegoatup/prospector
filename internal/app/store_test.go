@@ -38,7 +38,7 @@ func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 // readFixtures parses testdata/, invented companies and people only.
 func readFixtures(t *testing.T) *privacy.ImportPayload {
 	t.Helper()
-	p, err := privacy.ReadRepo("testdata", "example.co")
+	p, err := privacy.ReadRepo("../privacy/testdata", "example.co")
 	if err != nil {
 		t.Fatal(err)
 	}
