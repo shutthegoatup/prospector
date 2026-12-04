@@ -147,7 +147,7 @@ func statusOf(err error) int {
 		return http.StatusNotFound
 	case errors.Is(err, signing.ErrTampered):
 		return http.StatusInternalServerError
-	case errors.Is(err, store.ErrErased), errors.As(err, &clash), store.BreaksRule(err):
+	case errors.Is(err, store.ErrErased), errors.As(err, &clash), store.BreaksRule(err), signingState(err):
 		return http.StatusConflict
 	case ours(err):
 		return http.StatusInternalServerError
@@ -194,4 +194,15 @@ func challenge(w http.ResponseWriter, r *http.Request, code int, reason, scope s
 	}
 	w.Header().Set("WWW-Authenticate", header)
 	request.WriteProblem(w, r, code, detail)
+}
+
+// signingState is a refusal that turns on where an agreement stands, not on what was
+// asked: it isn't out, it isn't their turn, they have already answered, its time ran out.
+func signingState(err error) bool {
+	for _, e := range []error{signing.ErrNotSent, signing.ErrNotYourTurn, signing.ErrAlreadyDone, signing.ErrExpiredToSig} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
 }

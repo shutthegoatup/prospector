@@ -56,7 +56,7 @@ func newAPIServer(a *App) apiServer {
 		Endpoints:   &a.s.WebhookStore,
 		Sender:      a.webhookDeliverer(),
 		CRMAPI:      crm.CRMAPI{Records: &a.s.CRMStore},
-		SigningAPI:  signing.SigningAPI{Store: &a.s.AgreementStore},
+		SigningAPI:  signing.SigningAPI{Store: &a.s.AgreementStore, App: a},
 		Enquiries:   &a.s.EnquiryStore, Mail: a,
 		OnboardingAPI: onboarding.OnboardingAPI{Steps: &a.s.OnboardingStore, Customers: &a.s.CustomerStore, App: a},
 		MarketingAPI:  marketing.MarketingAPI{Campaigns: &a.s.OutreachStore, Suppression: &a.s.SuppressionStore, App: a},
@@ -189,7 +189,7 @@ func (a *App) apiScope(scopes map[string][]string) api.StrictMiddlewareFunc {
 			switch {
 			// One that names no key scope is for people signed in, never a key.
 			case q.Key != nil && (keyless[op] || len(need) == 0):
-				refuseKeys(w, r)
+				refuseKeys(w, r, op)
 				return nil, nil
 			case q.Key != nil && !slices.ContainsFunc(need, q.Key.Has):
 				challenge(w, r, http.StatusForbidden, "insufficient_scope", need[0], say.Errorf("this key lacks the %s scope", strings.Join(need, " or ")))

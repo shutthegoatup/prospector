@@ -128,6 +128,7 @@ var Scopes = []struct {
 	{"campaigns:write", say.New("write campaigns, see who they would go to, and keep the list of addresses marketing mail never goes to")},
 	{"campaigns:send", say.New("send a campaign to everyone in conversation or at a customer, through your own mail server, and cancel or resume one")},
 	{"agreements:write", say.New("start agreements for companies, upload their documents, and set out who signs them and where; nothing is sent")},
+	{"agreements:send", say.New("send agreements for signature through your own mail server, email a signer their link again, and withdraw one; no key ever signs")},
 	{"customers:invite", say.New("email a customer a link to their onboarding steps, through your mail server, and withdraw it")},
 	{"contacts:write", say.New("add people straight to outreach and change their details and where their conversation stands")},
 	{"research:review", say.New("qualify and reject companies, for the organisation or for one thing it sells, pick suggested people for outreach and accept or dismiss details agents found: the review a person otherwise does")},

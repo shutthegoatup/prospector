@@ -20,7 +20,8 @@ import (
 
 func AgreementOut(a store.Agreement) api.Agreement {
 	return api.Agreement{Id: a.ID, CompanyId: a.CompanyID, Name: a.Name, Status: api.AgreementStatus(a.Status), FileName: a.FileName,
-		FileSize: a.FileSize, FileHash: a.FileHash, PageCount: a.PageCount, Round: a.Round, InOrder: a.InOrder, CreatedBy: a.CreatedBy, UpdatedBy: a.UpdatedBy, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
+		FileSize: a.FileSize, FileHash: a.FileHash, PageCount: a.PageCount, Round: a.Round, InOrder: a.InOrder, CreatedBy: a.CreatedBy, UpdatedBy: a.UpdatedBy, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+		SentAt: a.SentAt, SentBy: a.SentBy, ExpiresAt: a.ExpiresAt, Subject: a.Subject, Message: a.Message, SealedHash: a.SealedHash, SealProblem: a.SealProblem, CompletedAt: a.CompletedAt}
 }
 
 func (s SigningAPI) ListAgreements(ctx context.Context, in api.ListAgreementsRequestObject) (api.ListAgreementsResponseObject, error) {
@@ -55,10 +56,23 @@ func (s SigningAPI) GetAgreement(ctx context.Context, in api.GetAgreementRequest
 	if err != nil {
 		return nil, err
 	}
-	a := AgreementOut(p.Agreement)
+	a, lang := AgreementOut(p.Agreement), request.LanguageFrom(ctx)
 	out := api.AgreementOverview{Id: a.Id, CompanyId: a.CompanyId, Name: a.Name, Status: api.AgreementOverviewStatus(a.Status), FileName: a.FileName, FileSize: a.FileSize,
 		FileHash: a.FileHash, PageCount: a.PageCount, Round: a.Round, InOrder: a.InOrder, CreatedBy: a.CreatedBy, UpdatedBy: a.UpdatedBy, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
-		Company: p.Company.Name, Problem: p.Problem, People: []api.Invitable{}, Members: []api.Invitable{}}
+		SentAt: a.SentAt, SentBy: a.SentBy, ExpiresAt: a.ExpiresAt, Subject: a.Subject, Message: a.Message, SealedHash: a.SealedHash, SealProblem: a.SealProblem, CompletedAt: a.CompletedAt,
+		Company: p.Company.Name, Problem: p.Problem, People: []api.Invitable{}, Members: []api.Invitable{}, Missing: []string{}, Consent: ConsentText.In(lang)}
+	for _, m := range p.Missing {
+		out.Missing = append(out.Missing, m.In(lang))
+	}
+	if why := s.App.CanSendAgreements(q.Org); why != nil {
+		out.CantSend = say.ErrorIn(why, lang)
+	}
+	for _, r := range p.Parties {
+		if q.User != nil && r.UserID != nil && *r.UserID == q.User.ID && r.Role == RecipientSigner {
+			out.MyRecipient = r.ID
+			out.MyTurn = r.Status == store.SignerDue && p.Agreement.Status == store.AgreementSent
+		}
+	}
 	for _, c := range p.People {
 		if !p.On(c.ID, 0) {
 			out.People = append(out.People, api.Invitable{Id: c.ID, Name: store.DisplayName(c), Email: strings.TrimSpace(store.Deref(c.Email))})
@@ -84,20 +98,49 @@ func (s SigningAPI) ChangeAgreement(ctx context.Context, in api.ChangeAgreementR
 	return api.ChangeAgreement200JSONResponse(AgreementOut(*a)), nil
 }
 
+// recipientsOut are recipients as the API gives them, each with why the last mail to
+// them hasn't gone, if it hasn't.
+func (s SigningAPI) recipientsOut(ctx context.Context, org, id int64, rs []Party) ([]api.AgreementRecipient, error) {
+	problems, err := s.Store.MailProblems(org, id)
+	if err != nil {
+		return nil, err
+	}
+	lang := request.LanguageFrom(ctx)
+	out := make([]api.AgreementRecipient, 0, len(rs))
+	for _, r := range rs {
+		o := recipientOut(r)
+		if why, ok := problems[r.ID]; ok {
+			o.MailProblem = why.In(lang)
+		}
+		out = append(out, o)
+	}
+	return out, nil
+}
+
 func recipientOut(r Party) api.AgreementRecipient {
+	// Once sent, who it went to is as it was sent: frozen, and kept when they're detached.
+	name, email := r.Name, r.Email
+	if r.SentEmail != "" {
+		name, email = r.SentName, r.SentEmail
+	}
 	return api.AgreementRecipient{Id: r.ID, AgreementId: r.AgreementID, Position: r.Position, Role: api.AgreementRecipientRole(r.Role),
-		ContactId: r.ContactID, MemberId: r.UserID, Name: r.Name, Email: r.Email, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt}
+		ContactId: r.ContactID, MemberId: r.UserID, Name: name, Email: email, CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt,
+		Status: api.AgreementRecipientStatus(r.Status), SignedAt: r.SignedAt, TypedName: r.TypedName, SignedVia: r.SignedVia, DeclineReason: r.DeclineReason}
 }
 
 // party is one recipient with who they are, as the list gives them.
-func (s SigningAPI) party(org, id, recipient int64) (api.AgreementRecipient, error) {
+func (s SigningAPI) party(ctx context.Context, org, id, recipient int64) (api.AgreementRecipient, error) {
 	all, err := s.Store.AgreementRecipients(org, id)
 	if err != nil {
 		return api.AgreementRecipient{}, err
 	}
 	for _, r := range all {
 		if r.ID == recipient {
-			return recipientOut(r), nil
+			out, err := s.recipientsOut(ctx, org, id, []Party{r})
+			if err != nil {
+				return api.AgreementRecipient{}, err
+			}
+			return out[0], nil
 		}
 	}
 	return api.AgreementRecipient{}, store.NoSuch("no recipient %d on agreement %d", recipient, id)
@@ -113,8 +156,9 @@ func (s SigningAPI) ListAgreementRecipients(ctx context.Context, in api.ListAgre
 		return nil, err
 	}
 	out := api.ListAgreementRecipients200JSONResponse{Headers: api.ListAgreementRecipients200ResponseHeaders{Link: request.NextLink(ctx, next)}}
-	out.Body.Items, out.Body.NextCursor = slicesx.Map(page, recipientOut), next
-	return out, nil
+	out.Body.NextCursor = next
+	out.Body.Items, err = s.recipientsOut(ctx, request.ReqFrom(ctx).Org.ID, in.Id, page)
+	return out, err
 }
 
 func (s SigningAPI) AddAgreementRecipient(ctx context.Context, in api.AddAgreementRecipientRequestObject) (api.AddAgreementRecipientResponseObject, error) {
@@ -126,7 +170,7 @@ func (s SigningAPI) AddAgreementRecipient(ctx context.Context, in api.AddAgreeme
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.party(q.Org.ID, in.Id, r.ID)
+	out, err := s.party(ctx, q.Org.ID, in.Id, r.ID)
 	return api.AddAgreementRecipient201JSONResponse(out), err
 }
 
@@ -143,7 +187,7 @@ func (s SigningAPI) ChangeAgreementRecipient(ctx context.Context, in api.ChangeA
 	if _, err := s.Store.ChangeRecipient(q.Org.ID, in.Id, in.Recipient, role, in.Body.Position); err != nil {
 		return nil, err
 	}
-	out, err := s.party(q.Org.ID, in.Id, in.Recipient)
+	out, err := s.party(ctx, q.Org.ID, in.Id, in.Recipient)
 	return api.ChangeAgreementRecipient200JSONResponse(out), err
 }
 
@@ -155,7 +199,7 @@ func (s SigningAPI) RemoveAgreementRecipient(ctx context.Context, in api.RemoveA
 }
 
 func fieldOut(f store.AgreementField) api.AgreementField {
-	out := api.AgreementField{Id: f.ID, Round: f.Round, RecipientId: f.RecipientID, Page: f.Page, Kind: api.AgreementFieldKind(f.Kind)}
+	out := api.AgreementField{Id: f.ID, Round: f.Round, RecipientId: f.RecipientID, Page: f.Page, Kind: api.AgreementFieldKind(f.Kind), Label: f.Label, Value: f.Value}
 	out.X, out.Y, out.W, out.H = float32(f.X), float32(f.Y), float32(f.W), float32(f.H)
 	return out
 }
@@ -180,7 +224,7 @@ func (s SigningAPI) PutAgreementFields(ctx context.Context, in api.PutAgreementF
 	}
 	fields := make([]store.AgreementField, 0, len(in.Body.Items))
 	for _, f := range in.Body.Items {
-		fields = append(fields, store.AgreementField{RecipientID: f.RecipientId, Page: f.Page, Kind: string(f.Kind), X: float64(f.X), Y: float64(f.Y), W: float64(f.W), H: float64(f.H)})
+		fields = append(fields, store.AgreementField{RecipientID: f.RecipientId, Page: f.Page, Kind: string(f.Kind), X: float64(f.X), Y: float64(f.Y), W: float64(f.W), H: float64(f.H), Label: f.Label})
 	}
 	kept, err := s.Store.PutAgreementFields(request.ReqFrom(ctx).Org.ID, in.Id, fields)
 	if err != nil {
@@ -230,4 +274,13 @@ func (s SigningAPI) GetAgreementDocument(ctx context.Context, in api.GetAgreemen
 }
 
 // SigningAPI is the signing product's operations, which apiServer embeds.
-type SigningAPI struct{ Store *AgreementStore }
+type SigningAPI struct {
+	Store *AgreementStore
+	App   signingApp
+}
+
+// signingApp is what signing asks of the app: whether an organisation's agreements can
+// be sent from this server.
+type signingApp interface {
+	CanSendAgreements(o *store.Org) error
+}

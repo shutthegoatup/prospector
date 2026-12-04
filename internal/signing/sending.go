@@ -53,7 +53,7 @@ func (s *AgreementStore) sendable(o *store.Org, a *store.Agreement, sentBy strin
 		return err
 	}
 	if len(missingParts) > 0 {
-		return say.Errorf("it isn't ready to send: %s", strings.Join(missingParts, " "))
+		return say.Errorf("it isn't ready to send: %s", missingParts[0])
 	}
 	for _, text := range []string{o.Name, a.Name, sentBy} {
 		if err := drawable(text); err != nil {
@@ -517,7 +517,7 @@ func (s *AgreementStore) VoidAgreement(org, id int64, reason, actor string) (*st
 func (s *AgreementStore) MemberSign(o *store.Org, id int64, u *store.User, in SignIn, from Who) (*store.Agreement, error) {
 	var rec store.AgreementRecipient
 	if err := s.InOrg(o.ID).Where("agreement_id = ? and user_id = ? and role = ?", id, u.ID, RecipientSigner).First(&rec).Error; err != nil {
-		return nil, store.Missing(err, "you aren't one of this agreement's signers")
+		return nil, store.Missing(err, "no place on agreement %d is yours to sign", id)
 	}
 	return s.sign(o.ID, id, rec.ID, in, Who{IP: from.IP, Browser: from.Browser, Via: "typed name · Prospector sign-in", Actor: u.Name})
 }
@@ -526,7 +526,7 @@ func (s *AgreementStore) MemberSign(o *store.Org, id int64, u *store.User, in Si
 func (s *AgreementStore) MemberDecline(o *store.Org, id int64, u *store.User, reason string, from Who) (*store.Agreement, error) {
 	var rec store.AgreementRecipient
 	if err := s.InOrg(o.ID).Where("agreement_id = ? and user_id = ? and role = ?", id, u.ID, RecipientSigner).First(&rec).Error; err != nil {
-		return nil, store.Missing(err, "you aren't one of this agreement's signers")
+		return nil, store.Missing(err, "no place on agreement %d is yours to sign", id)
 	}
 	return s.decline(o.ID, id, rec.ID, reason, Who{IP: from.IP, Browser: from.Browser, Actor: u.Name})
 }

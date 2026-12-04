@@ -180,11 +180,11 @@ const m = defineMessages({
     id: "xcOSPc",
     description: "Text of the front page's card about deals",
   },
-  agreementsTitle: { defaultMessage: "Agreements, ready to sign", id: "em6+Ov", description: "Heading of a feature card on the front page" },
+  agreementsTitle: { defaultMessage: "Agreements, sent and signed", id: "C7K1te", description: "Heading of a feature card on the front page" },
   agreementsText: {
     defaultMessage:
-      "Upload the contract as a PDF. It is kept exactly as uploaded and checked against its hash on every download. Choose who signs and in what order, and drag their fields onto the pages. Sending for signature comes next.",
-    id: "j9C4ax",
+      "Upload the contract as a PDF, kept exactly as uploaded and checked against its hash. Choose who signs, in order or together, and drag their fields onto the pages. Each signer gets a link by email through your own mail server, enters a code we email them and types their name; the signed PDF is sealed with your organisation's key, with a certificate of who signed and when.",
+    id: "rE8mw4",
     description: "Text of the front page's card about agreements",
   },
   subscriptionsTitle: { defaultMessage: "Subscriptions and their notice", id: "XvcPD6", description: "Heading of a feature card on the front page" },
@@ -277,6 +277,11 @@ const m = defineMessages({
     defaultMessage: "Set out who signs an agreement and place their fields",
     id: "zDd24Z",
     description: "What an API key with the agreements:write scope can do",
+  },
+  canSendAgreements: {
+    defaultMessage: "Send an agreement for signature, email a signer their link again, and withdraw it",
+    id: "p6lNOY",
+    description: "What an API key with the agreements:send scope can do",
   },
   canReply: { defaultMessage: "Email a reply to someone who wrote in", id: "Amq20g", description: "What an API key with the enquiries:reply scope can do" },
   canInvite: {
@@ -417,6 +422,7 @@ const keyCan: [keyof typeof m, string][] = [
   ["canTriage", "enquiries:triage"],
   ["canCustomers", "customers:write"],
   ["canAgreements", "agreements:write"],
+  ["canSendAgreements", "agreements:send"],
   ["canReply", "enquiries:reply"],
   ["canInvite", "customers:invite"],
   ["canCampaigns", "campaigns:send"],

@@ -15,6 +15,10 @@
     "defaultMessage": "Older →",
     "description": "Button to the next page of the research page's list"
   },
+  "+GNDCr": {
+    "defaultMessage": "e.g. I accept the terms",
+    "description": "Placeholder of the label of a tick box a signer ticks"
+  },
   "+OCmsc": {
     "defaultMessage": "Server",
     "description": "Label of the mail server's host name"
@@ -59,6 +63,10 @@
     "defaultMessage": "Only email incorporated companies (UK PECR)",
     "description": "Checkbox: email only incorporated companies, as the UK's Privacy and Electronic Communications Regulations allow"
   },
+  "+vdg+U": {
+    "defaultMessage": "Signed, being sealed",
+    "description": "Where an agreement stands: everyone signed, the sealed copy is being made"
+  },
   "+xZN/W": {
     "defaultMessage": "Place for {name}:",
     "description": "Before the buttons for the kinds of field to place on an agreement. {name} is the signer they are for"
@@ -90,6 +98,10 @@
   "/Tjak5": {
     "defaultMessage": "Start a draft above, then see who it would go to.",
     "description": "Hint when an organisation has no campaigns"
+  },
+  "/UeFy9": {
+    "defaultMessage": "{n} · {name}",
+    "description": "One of an agreement's signers. {n} is their place in the order, {name} their name"
   },
   "/Ui2kK": {
     "defaultMessage": "Webhooks",
@@ -295,6 +307,10 @@
     "defaultMessage": "Loading…",
     "description": "Read out by a screen reader while a page's data is on its way"
   },
+  "1pwTmN": {
+    "defaultMessage": "Sign now",
+    "description": "Button opening an agreement for the signed-in member to sign, when it is their turn"
+  },
   "1tBHRP": {
     "defaultMessage": "One queue a day.",
     "description": "Second line of the front page's main headline"
@@ -314,6 +330,10 @@
   "28uPqG": {
     "defaultMessage": "The call script's pitch line for people reached for it. Empty uses the organisation's.",
     "description": "Under an offering's pitch line"
+  },
+  "2BVlEs": {
+    "defaultMessage": "{n, plural, one {# day} other {# days}}",
+    "description": "A choice of how long an agreement can be signed for"
   },
   "2CydC5": {
     "defaultMessage": "Add someone with + Add person, or let an agent suggest people.",
@@ -435,6 +455,10 @@
     "defaultMessage": "Delete this enquiry from {email} for good?",
     "description": "Asked before deleting an enquiry. {email} is the enquirer's address"
   },
+  "3VAlJo": {
+    "defaultMessage": "Out for signature",
+    "description": "Where an agreement stands: sent, waiting for signatures"
+  },
   "3Y2DHq": {
     "defaultMessage": "member · reads only",
     "description": "A member's role in the team list: a member with no area of work"
@@ -466,6 +490,10 @@
   "3qEhNr": {
     "defaultMessage": "What it says, as plain text. Your postal address is added at the foot, and for marketing an unsubscribe link.",
     "description": "Placeholder in the empty box for a campaign mail's text"
+  },
+  "3sKvTj": {
+    "defaultMessage": "declined",
+    "description": "Beside an agreement's signer who declined to sign it"
   },
   "3v16yg": {
     "defaultMessage": "Each stretch of an agent's changes. An agent that is only reading doesn't show.",
@@ -591,6 +619,10 @@
     "defaultMessage": "Never contact",
     "description": "Label of the organisation's list of who is never to be contacted"
   },
+  "5WtYo0": {
+    "defaultMessage": "Signed and sealed",
+    "description": "Where an agreement stands: everyone signed and it is sealed"
+  },
   "5XKwdB": {
     "defaultMessage": "Send a test",
     "description": "Button posting a test event to an endpoint now"
@@ -667,6 +699,10 @@
     "defaultMessage": "Sent. Someone will write back to you.",
     "description": "Beside the enquiry form's button once the message is sent"
   },
+  "6GOkHh": {
+    "defaultMessage": "Withdraw",
+    "description": "Button withdrawing an agreement out for signature"
+  },
   "6H+N3d": {
     "defaultMessage": "Add and check",
     "description": "Button adding an agent and checking it can run"
@@ -727,6 +763,10 @@
     "defaultMessage": "Renewal under way in Conversations",
     "description": "Link to the renewal deal of a subscription on the deals board"
   },
+  "6lxtYI": {
+    "defaultMessage": "You aren't one of this agreement's signers.",
+    "description": "On the signing page, to a member who has no place on the agreement"
+  },
   "6q5dsX": {
     "defaultMessage": "Heads of procurement at UK kitchen makers with their own showrooms. About twenty, with the page that shows each one's role.",
     "description": "Example brief in the empty box for a new task"
@@ -754,6 +794,10 @@
   "7F4Sps": {
     "defaultMessage": "No steps written yet",
     "description": "When the organisation has written no onboarding steps"
+  },
+  "7Kdu7O": {
+    "defaultMessage": "Everyone has signed: it's being sealed.",
+    "description": "Under an agreement every signer has signed, while its sealed copy is made"
   },
   "7Pd4MO": {
     "defaultMessage": "What it is sent",
@@ -806,6 +850,10 @@
   "7v4UCq": {
     "defaultMessage": "Page {n} of {pages}",
     "description": "Between the buttons of a long list: which page this is"
+  },
+  "7vkPU5": {
+    "defaultMessage": "Declined",
+    "description": "Where an agreement stands: a signer declined to sign it"
   },
   "8+qEML": {
     "defaultMessage": "Every qualified company has a contact",
@@ -963,6 +1011,10 @@
     "defaultMessage": "name",
     "description": "Placeholder in the field for a new member's name"
   },
+  "A9RYeq": {
+    "defaultMessage": "Signed by everyone and sealed {day} · SHA-256 {hash}…",
+    "description": "Under an agreement every signer has signed and that is sealed. {day} is when, {hash} the start of the sealed copy's fingerprint"
+  },
   "ADTSld": {
     "defaultMessage": "· {title}",
     "description": "After a person's name: their job title"
@@ -994,6 +1046,10 @@
   "AVgnNC": {
     "defaultMessage": "Several of you on one list? Whoever rings or copies first has that company for fifteen minutes, and everyone else's Today moves it to the bottom, saying who is on it.",
     "description": "On the front page, about the Today page shared by a team: acting on someone claims their company for a while. Today is the name of a page in the app"
+  },
+  "AbBstT": {
+    "defaultMessage": "Withdraw {name}? Nobody can sign it after, and the signers already sent it are told. Why, for them (optional):",
+    "description": "Asked before withdrawing an agreement out for signature, with a box for a reason. {name} is the agreement's name"
   },
   "AjPv3Q": {
     "defaultMessage": "Start the renewal deal",
@@ -1095,9 +1151,17 @@
     "defaultMessage": "{turns, plural, one {# turn} other {# turns}} · {calls, plural, one {# tool call} other {# tool calls}} · {added, plural, one {# thing} other {# things}} added",
     "description": "What an agent's run on a task did: its turns with the model, its tool calls and how many things it added"
   },
+  "C2P62f": {
+    "defaultMessage": "Send for signature",
+    "description": "Button sending an agreement for signature"
+  },
   "C6/+rt": {
     "defaultMessage": "Your own offering",
     "description": "In the field picking which offering a new task is for: the organisation's own"
+  },
+  "C7K1te": {
+    "defaultMessage": "Agreements, sent and signed",
+    "description": "Heading of a feature card on the front page"
   },
   "C7e7R8": {
     "defaultMessage": "Add someone from LinkedIn, or check Research for companies waiting on you.",
@@ -1487,6 +1551,10 @@
     "defaultMessage": "Deals are sales work, so here you read it.",
     "description": "On the conversations page, to someone not in sales: why they can read the deals but not change them"
   },
+  "H8b2Cr": {
+    "defaultMessage": "Their mail hasn't gone: {why}",
+    "description": "Beside an agreement's signer whose last mail wasn't sent. {why} is the reason"
+  },
   "HCSvrN": {
     "defaultMessage": "Connects with a key",
     "description": "Tag on the card of the organisation's own agent, which connects with an API key"
@@ -1547,6 +1615,10 @@
     "defaultMessage": "You won't get these again",
     "description": "Heading after unsubscribing"
   },
+  "HnJYue": {
+    "defaultMessage": "{kind, select, text {Text} other {Tick box}} · page {page} · {name}",
+    "description": "Above the label of a text field or tick box an agreement's signer fills in. {page} is its page, {name} the signer's name"
+  },
   "Ho/O7f": {
     "defaultMessage": "Nothing recorded.",
     "description": "When a company has no subscriptions"
@@ -1599,6 +1671,10 @@
     "defaultMessage": "Create task",
     "description": "Button to create a new task"
   },
+  "IfOV3n": {
+    "defaultMessage": "Say what the {kind, select, text {text field} other {tick box}} on page {page} is for.",
+    "description": "In the list of what an agreement needs before it can be sent. {page} is a page number"
+  },
   "IgLv+t": {
     "defaultMessage": "To review",
     "description": "Filter on the research page: companies waiting to be qualified or rejected"
@@ -1638,6 +1714,10 @@
   "JBdCBL": {
     "defaultMessage": "None yet.",
     "description": "In place of agents' recent work or activity when there is none"
+  },
+  "JDWbGi": {
+    "defaultMessage": "“{reason}”",
+    "description": "A signer's reason for declining an agreement, quoted"
   },
   "JEshDK": {
     "defaultMessage": "Send a campaign to everyone in conversation or at a customer, through your own mail server, each with an unsubscribe link",
@@ -1798,6 +1878,10 @@
   "KzAALb": {
     "defaultMessage": "{n, plural, one {# call} other {# calls}} outside office hours right now",
     "description": "In the Later panel: calls to make once it is office hours where the person is"
+  },
+  "L1AxAA": {
+    "defaultMessage": "Once sent, the PDF and its fields are frozen. Each signer outside the organisation gets a link; to sign they enter a code we email them and type their name. Members sign signed in. Signers who share a place in the order sign together. You can withdraw it until the last one signs.",
+    "description": "Under the Send panel of an agreement: what sending does"
   },
   "L3fhRh": {
     "defaultMessage": "Delete",
@@ -2047,6 +2131,10 @@
     "defaultMessage": "{per, select, year {{figure} a year} month {{figure} a month} other {{figure} a {per}}}",
     "description": "A subscription's price. {figure} is the amount with its currency, {per} the period (year or month)"
   },
+  "O6EDXk": {
+    "defaultMessage": "Nothing to sign here now. Where it stands is on the company's page.",
+    "description": "On the signing page of an agreement the member has signed, or that ended"
+  },
   "O9LCAi": {
     "defaultMessage": "Its signing secret, shown only now:",
     "description": "Above an endpoint's new secret"
@@ -2099,9 +2187,9 @@
     "defaultMessage": "The first {n} are shown. The API lists them all.",
     "description": "Under a draft campaign's list of recipients when only some are shown"
   },
-  "OdIgb0": {
-    "defaultMessage": "Before it can be sent",
-    "description": "Heading of the list of what an agreement needs before it can be sent"
+  "OceNt5": {
+    "defaultMessage": "Sent again ✓",
+    "description": "Once an agreement's signer has been emailed their link again"
   },
   "Ol3f5y": {
     "defaultMessage": "{tool} for agents",
@@ -2127,6 +2215,10 @@
     "defaultMessage": "The details that keep a list clean.",
     "description": "Heading of the front page's section on details for small teams"
   },
+  "P0wJAD": {
+    "defaultMessage": "Everyone has signed, but sealing failed and is being tried again: {why}",
+    "description": "Under an agreement every signer has signed whose sealing failed. {why} is the reason"
+  },
   "P2V68J": {
     "defaultMessage": "Not tracked",
     "description": "Where answering an enquiry stands, when nobody has said"
@@ -2146,6 +2238,10 @@
   "PO4dho": {
     "defaultMessage": "{seq} · {who, select, them {them} other {us}} ·",
     "description": "Before an onboarding step's name: its number, and whose it is to do, the customer's (them) or ours (us)"
+  },
+  "PQDdiw": {
+    "defaultMessage": "Please sign: {name}",
+    "description": "The usual subject of the mail an agreement is sent with. {name} is the agreement's name"
   },
   "PQiQfm": {
     "defaultMessage": "Decline to sign",
@@ -2258,10 +2354,6 @@
   "QIaU9I": {
     "defaultMessage": "Everything this organisation holds here, in one file: companies, people, facts, enquiries, history, settings and who has access. It holds no passwords, keys or sign-on secrets.",
     "description": "In the Your data section, above the button to download it"
-  },
-  "QIll+I": {
-    "defaultMessage": "Sending it for signature comes in the next release. Until then nothing here leaves {brand}.",
-    "description": "Under the list of what an agreement needs before it can be sent. {brand} is the product's name, Prospector"
   },
   "QOH77B": {
     "defaultMessage": "Sign out",
@@ -2418,6 +2510,10 @@
   "SO6qGo": {
     "defaultMessage": "Export",
     "description": "Button to download everything held about a person"
+  },
+  "SQ8Yhc": {
+    "defaultMessage": "signed {day}",
+    "description": "Beside an agreement's signer who has signed. {day} is when"
   },
   "SSIErc": {
     "defaultMessage": "Ask {vendor} later",
@@ -2639,6 +2735,10 @@
     "defaultMessage": "Tries",
     "description": "Column heading: how many times a delivery was tried"
   },
+  "UrXcoT": {
+    "defaultMessage": "Message",
+    "description": "Label of the note to the signers an agreement is sent with"
+  },
   "UtYZXR": {
     "defaultMessage": "Team",
     "description": "Heading of the settings page's section of the organisation's members"
@@ -2766,6 +2866,10 @@
   "WTQZoW": {
     "defaultMessage": "{kind} for someone no longer signing",
     "description": "Tooltip on a field placed on an agreement's page whose signer was taken off. {kind} is the kind of field, such as Signature"
+  },
+  "WUIe6c": {
+    "defaultMessage": "What the signer fills in",
+    "description": "Heading of the labels for the text fields and tick boxes a signer fills in"
   },
   "WWGyJJ": {
     "defaultMessage": "Erase",
@@ -2895,6 +2999,10 @@
     "defaultMessage": "{done} of {total, plural, one {# of your steps is} other {# of your steps are}} done. Mark each one when you have done it.",
     "description": "How many of a customer's own onboarding steps are done"
   },
+  "XpkrA/": {
+    "defaultMessage": "Download the signed copy",
+    "description": "Link to download an agreement's signed and sealed PDF"
+  },
   "XvcPD6": {
     "defaultMessage": "Subscriptions and their notice",
     "description": "Heading of a feature card on the front page"
@@ -2978,6 +3086,14 @@
   "YalWPe": {
     "defaultMessage": "Kind",
     "description": "Label of the choice of what kind of endpoint an agent reaches"
+  },
+  "Yb8NCR": {
+    "defaultMessage": "gets a copy · {name}",
+    "description": "Someone who gets a copy of an agreement once it is signed. {name} is their name"
+  },
+  "Yfg+NC": {
+    "defaultMessage": "Open for",
+    "description": "Label of how many days an agreement can be signed for"
   },
   "YhpmCA": {
     "defaultMessage": "No companies match",
@@ -3131,6 +3247,10 @@
     "defaultMessage": "Agents & API",
     "description": "Sidebar: the page of AI agents and API keys"
   },
+  "aw0QKb": {
+    "defaultMessage": "Sent {day} by {who} · open until {until}",
+    "description": "Under an agreement out for signature. {day} is when it was sent, {who} who sent it, {until} the last day it can be signed"
+  },
   "awkoz5": {
     "defaultMessage": "No emails to verify",
     "description": "Heading on the research page when no contact's email is a guess"
@@ -3174,6 +3294,10 @@
   "bhywpy": {
     "defaultMessage": "trying again {when} · {code}",
     "description": "A delivery that failed and will be tried again. {when} is when, {code} the HTTP status"
+  },
+  "bkV332": {
+    "defaultMessage": "To the company",
+    "description": "Link from the signing page back to the agreement's company"
   },
   "bl7mMD": {
     "defaultMessage": "Due",
@@ -3223,6 +3347,10 @@
     "defaultMessage": "Your steps and theirs, dated from the start. The customer gets a page of their own steps from an emailed link, no password, and marks theirs done. Late steps come back to Today.",
     "description": "Text of the front page's card about onboarding. Today is the name of a page in the app"
   },
+  "c99bLr": {
+    "defaultMessage": "✓ Everything is placed.",
+    "description": "In the Send panel, when an agreement has all it needs to be sent"
+  },
   "cB+Ak2": {
     "defaultMessage": "LinkedIn connection request",
     "description": "First step of the outreach sequence"
@@ -3230,10 +3358,6 @@
   "cBzW8J": {
     "defaultMessage": "Off: answer without thinking first",
     "description": "Beside the box that turns an agent's thinking off"
-  },
-  "cEBHnw": {
-    "defaultMessage": "{status, select, draft {draft} other {{status}}} · by {who}",
-    "description": "Beside an agreement's name. {status} is where it stands (draft), {who} who started it"
   },
   "cHEmjo": {
     "defaultMessage": "What they said back, pasted from your mail. Nothing is sent.",
@@ -3447,10 +3571,6 @@
     "defaultMessage": "Bounces and spam complaints",
     "description": "Heading of the settings section that connects Postmark's reports of mail that came back"
   },
-  "em6+Ov": {
-    "defaultMessage": "Agreements, ready to sign",
-    "description": "Heading of a feature card on the front page"
-  },
   "enFDdr": {
     "defaultMessage": "last change {when}",
     "description": "In a stretch of an agent's work still going: when it last changed something. {when} is how long ago, such as 5 min ago"
@@ -3482,6 +3602,10 @@
   "f4Q2nK": {
     "defaultMessage": "no key saved: it isn't asked",
     "description": "On a data vendor's card when it has no API key"
+  },
+  "f9JBqH": {
+    "defaultMessage": "{company} · {status}",
+    "description": "Under the title of the page a member signs on. {company} is the agreement's company, {status} where it stands"
   },
   "fAYYkN": {
     "defaultMessage": "touches",
@@ -3526,6 +3650,10 @@
   "fya6ll": {
     "defaultMessage": "Add",
     "description": "Button adding an endpoint"
+  },
+  "fz4f5u": {
+    "defaultMessage": "It can't be changed now. Where each signer stands is on the company's page.",
+    "description": "On the page of an agreement that has been sent"
   },
   "fzP2kj": {
     "defaultMessage": "Say who you're looking for and an agent goes to find them. What agents, jobs and imports find waits here: nothing reaches outreach until someone qualifies it and picks a contact. Every fact keeps the link it came from.",
@@ -3723,6 +3851,10 @@
     "defaultMessage": "Nothing is sent anywhere yet.",
     "description": "In the Webhooks section when no endpoint is set up"
   },
+  "i/T0/u": {
+    "defaultMessage": "Sign an agreement",
+    "description": "Title of the page a member signs an agreement on"
+  },
   "i1YhL/": {
     "defaultMessage": "Change",
     "description": "On an endpoint's card: opens what can be changed about it"
@@ -3783,13 +3915,29 @@
     "defaultMessage": "Work email",
     "description": "Label of the email field on the single sign-on page"
   },
+  "iXOpD6": {
+    "defaultMessage": "It isn't your turn to sign yet: you're emailed when it is.",
+    "description": "On the signing page, to a member whose turn to sign hasn't come"
+  },
+  "iY24Re": {
+    "defaultMessage": "waiting",
+    "description": "Beside an agreement's signer whose turn hasn't come yet"
+  },
   "iYWqCK": {
     "defaultMessage": "Client ID",
     "description": "Label of the client ID the provider gave for single sign-on"
   },
+  "iapBt+": {
+    "defaultMessage": "Subject",
+    "description": "Label of the subject of the mail an agreement is sent with"
+  },
   "ieSwqc": {
     "defaultMessage": "For the Postmark server your mail goes through.",
     "description": "Under the Connect Postmark button"
+  },
+  "ipAjp5": {
+    "defaultMessage": "Withdrawn: it can't be signed now.",
+    "description": "Under an agreement the organisation withdrew"
   },
   "iq/mRr": {
     "defaultMessage": "From a company name to a signed deal, in three pages.",
@@ -3814,10 +3962,6 @@
   "j941lb": {
     "defaultMessage": "{status, select, finished {finished} stopped {stopped} failed {failed} other {{status}}}: {reason}",
     "description": "How an agent's run on a task ended: finished, stopped or failed. {reason} is why it stopped, in the run's own words"
-  },
-  "j9C4ax": {
-    "defaultMessage": "Upload the contract as a PDF. It is kept exactly as uploaded and checked against its hash on every download. Choose who signs and in what order, and drag their fields onto the pages. Sending for signature comes next.",
-    "description": "Text of the front page's card about agreements"
   },
   "j9HJpA": {
     "defaultMessage": "{day} · {time}",
@@ -3866,6 +4010,10 @@
   "jfr19z": {
     "defaultMessage": "owner",
     "description": "A member's role in the team list: an owner of the organisation"
+  },
+  "jiPHt6": {
+    "defaultMessage": "{status} · by {who}",
+    "description": "Beside an agreement's name. {status} is where it stands, such as Draft, {who} who started it"
   },
   "jizAtl": {
     "defaultMessage": "An OpenAI-compatible endpoint or Anthropic, a model and a key. It works the tasks you hand it, with search and the tools you allow.",
@@ -4067,6 +4215,10 @@
     "defaultMessage": "Send again",
     "description": "Button to start sending to an endpoint that was stopped"
   },
+  "mcxJ32": {
+    "defaultMessage": "Ran out of time",
+    "description": "Where an agreement stands: its time to be signed ran out"
+  },
   "mfLMho": {
     "defaultMessage": "Set next steps",
     "description": "In the Do now panel, beside a count of conversations needing a next step"
@@ -4135,6 +4287,10 @@
     "defaultMessage": "How it went",
     "description": "Column heading: whether a delivery was taken"
   },
+  "ngzHRa": {
+    "defaultMessage": "Its time ran out on {day}.",
+    "description": "Under an agreement whose time to be signed ran out. {day} is when"
+  },
   "nhv3JJ": {
     "defaultMessage": "Add an agent",
     "description": "Heading of the ways to add an agent"
@@ -4186,6 +4342,10 @@
   "o09nP+": {
     "defaultMessage": "skip",
     "description": "What the keyboard shortcut s does in the LinkedIn queue"
+  },
+  "o28bXh": {
+    "defaultMessage": "Who signs it",
+    "description": "What a screen reader calls the list of an agreement's signers"
   },
   "o8wiUL": {
     "defaultMessage": "Claude, ChatGPT, the gateway…",
@@ -4251,6 +4411,10 @@
     "defaultMessage": "{first} {company} {org} are filled in. {linkedIn} allows 300 characters.",
     "description": "Under the connection note template. {first}, {company} and {org} are the placeholders a note can hold, written as they are typed; {linkedIn} is the network's name"
   },
+  "p6lNOY": {
+    "defaultMessage": "Send an agreement for signature, email a signer their link again, and withdraw it",
+    "description": "What an API key with the agreements:send scope can do"
+  },
   "p98CtA": {
     "defaultMessage": "← Previous",
     "description": "Button back to the previous page of a list"
@@ -4295,10 +4459,6 @@
     "defaultMessage": "Pricing",
     "description": "Front page navigation link to the pricing section"
   },
-  "peu3qk": {
-    "defaultMessage": "✓ Every signer has a signature field.",
-    "description": "When an agreement has all it needs before it can be sent"
-  },
   "phA2AA": {
     "defaultMessage": "Call",
     "description": "Last step of the outreach sequence: a phone call"
@@ -4318,6 +4478,14 @@
   "pnotm2": {
     "defaultMessage": "messages sent by agents",
     "description": "Beside a large number 0 on the front page: no messages are sent by agents"
+  },
+  "pvDwOV": {
+    "defaultMessage": "Open until {day}",
+    "description": "On an agreement out for signature: the last day it can be signed. {day} is the date"
+  },
+  "q+LAfd": {
+    "defaultMessage": "Send link again",
+    "description": "Button emailing an agreement's signer their link again"
   },
   "q+kFC6": {
     "defaultMessage": "Dead end",
@@ -4379,6 +4547,10 @@
     "defaultMessage": "Rather run it yourself?",
     "description": "Small heading of the front page's section on self-hosting"
   },
+  "rE8mw4": {
+    "defaultMessage": "Upload the contract as a PDF, kept exactly as uploaded and checked against its hash. Choose who signs, in order or together, and drag their fields onto the pages. Each signer gets a link by email through your own mail server, enters a code we email them and types their name; the signed PDF is sealed with your organisation's key, with a certificate of who signed and when.",
+    "description": "Text of the front page's card about agreements"
+  },
   "rJg0SS": {
     "defaultMessage": "Then",
     "description": "Small heading: what happens after adding someone with the bookmarklet"
@@ -4415,6 +4587,10 @@
     "defaultMessage": "Never contact",
     "description": "In the panel of what a search left out: people refused as on the never-contact list"
   },
+  "raHIIi": {
+    "defaultMessage": "Withdrawn",
+    "description": "Where an agreement stands: withdrawn by the organisation before it was signed"
+  },
   "rgzXkp": {
     "defaultMessage": "{done} of {total} · started {on}",
     "description": "How many of an onboarding's steps are done, and when it started. {on} is a date"
@@ -4422,6 +4598,10 @@
   "rj/2HQ": {
     "defaultMessage": "Who you sell to, who's off-limits, how to judge fit",
     "description": "Placeholder in the empty agent guidance field"
+  },
+  "rmemNk": {
+    "defaultMessage": "Draft",
+    "description": "Where an agreement stands: not sent yet"
   },
   "robldb": {
     "defaultMessage": "This agreement was withdrawn",
@@ -4579,6 +4759,10 @@
     "defaultMessage": "New organisation",
     "description": "Label and placeholder of the box to name a new organisation"
   },
+  "tb2Z3D": {
+    "defaultMessage": "{status} · sent by {who}",
+    "description": "On an agreement that has been sent. {status} is where it stands, {who} who sent it"
+  },
   "tcIdgR": {
     "defaultMessage": "ended",
     "description": "A subscription's status: it has ended"
@@ -4703,6 +4887,10 @@
     "defaultMessage": "{who} · {did, select, pickup {picked it up} other {last change}} {when}",
     "description": "On a task: the agent that last worked on it, and when. {who} is the agent; {did} says whether it only picked the task up; {when} is how long ago, such as 5 min ago, or a date"
   },
+  "uxEp/S": {
+    "defaultMessage": "Declined: it can't be signed now.",
+    "description": "Under an agreement a signer declined"
+  },
   "uzH+V4": {
     "defaultMessage": "Next →",
     "description": "Button on to the next page of a list"
@@ -4722,6 +4910,10 @@
   "v0HOOZ": {
     "defaultMessage": "Conversations: a board from replied to won",
     "description": "Alt text of a screenshot of the app's Conversations board"
+  },
+  "v1WfBa": {
+    "defaultMessage": "e.g. Job title",
+    "description": "Placeholder of the label of a text field a signer fills in"
   },
   "v3fBNO": {
     "defaultMessage": "The task couldn't be read.",
@@ -4891,6 +5083,10 @@
     "defaultMessage": "Save",
     "description": "Button saving a data vendor's settings"
   },
+  "x4q7vt": {
+    "defaultMessage": "Send",
+    "description": "Heading of the panel an agreement is sent for signature from"
+  },
   "x6tAYp": {
     "defaultMessage": "Something it should do",
     "description": "Choice in the enquiry form: asking for a feature"
@@ -4999,6 +5195,10 @@
     "defaultMessage": "scheduled",
     "description": "A subscription's status: not started yet"
   },
+  "y8p9/B": {
+    "defaultMessage": "Sent",
+    "description": "Heading of the panel showing where an agreement that went out stands"
+  },
   "yA+4cV": {
     "defaultMessage": "Tasks",
     "description": "Title and heading of the page listing tasks for agents"
@@ -5062,6 +5262,10 @@
   "yxe9Ac": {
     "defaultMessage": "Continue with {provider}",
     "description": "Button to sign in through a provider. {provider} is its name, such as Google"
+  },
+  "z0BcQm": {
+    "defaultMessage": "their turn",
+    "description": "Beside an agreement's signer whose turn it is to sign"
   },
   "z1OEO8": {
     "defaultMessage": "You're on {company} for {offering} · {n, plural, one {# min} other {# min}} left",

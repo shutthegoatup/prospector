@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import { defineMessage, defineMessages, type MessageDescriptor, useIntl } from "react-intl";
 import type { components } from "@/api";
@@ -6,7 +6,8 @@ import { $api } from "@/client";
 import { ActionButton, Eyebrow, Failed, Meta, Pill, type Tone, usePageTitle, useRefresh } from "@/components/app";
 import { standingText, SubscriptionUpdate, termText, thenLabel, thens } from "@/components/app/subscription";
 import { Placeholders, Text } from "@/components/app/skeleton";
-import { actor, stamp, today } from "@/lib/format";
+import { actor, dated, stamp, today } from "@/lib/format";
+import { statusNames } from "@/components/app/agreement-status";
 import { cn } from "@/lib/utils";
 import { Pager, StageTag, usePages } from "@/pages/Companies";
 import { OnboardingCard } from "@/pages/Onboarding";
@@ -211,9 +212,9 @@ const v = {
     description: "A subscription's price. {figure} is the amount with its currency, {per} the period (year or month)",
   }),
   statusBy: defineMessage<{ status: string; who: string }>({
-    defaultMessage: "{status, select, draft {draft} other {{status}}} · by {who}",
-    id: "cEBHnw",
-    description: "Beside an agreement's name. {status} is where it stands (draft), {who} who started it",
+    defaultMessage: "{status} · by {who}",
+    id: "jiPHt6",
+    description: "Beside an agreement's name. {status} is where it stands, such as Draft, {who} who started it",
   }),
   fileLine: defineMessage<{ name: string; kb: number; hash: string }>({
     defaultMessage: "{name} · {kb} KB · SHA-256 {hash}…",
@@ -898,6 +899,173 @@ function SubscriptionLine({ s }: { s: Subscription }) {
   );
 }
 
+const signing = defineMessages({
+  sealing: {
+    defaultMessage: "Everyone has signed: it's being sealed.",
+    id: "7Kdu7O",
+    description: "Under an agreement every signer has signed, while its sealed copy is made",
+  },
+  declined: { defaultMessage: "Declined: it can't be signed now.", id: "uxEp/S", description: "Under an agreement a signer declined" },
+  voided: { defaultMessage: "Withdrawn: it can't be signed now.", id: "ipAjp5", description: "Under an agreement the organisation withdrew" },
+  theirTurn: { defaultMessage: "their turn", id: "z0BcQm", description: "Beside an agreement's signer whose turn it is to sign" },
+  waiting: { defaultMessage: "waiting", id: "iY24Re", description: "Beside an agreement's signer whose turn hasn't come yet" },
+  declinedPill: { defaultMessage: "declined", id: "3sKvTj", description: "Beside an agreement's signer who declined to sign it" },
+  resend: { defaultMessage: "Send link again", id: "q+LAfd", description: "Button emailing an agreement's signer their link again" },
+  resent: { defaultMessage: "Sent again ✓", id: "OceNt5", description: "Once an agreement's signer has been emailed their link again" },
+  signNow: { defaultMessage: "Sign now", id: "1pwTmN", description: "Button opening an agreement for the signed-in member to sign, when it is their turn" },
+  download: { defaultMessage: "Download the signed copy", id: "XpkrA/", description: "Link to download an agreement's signed and sealed PDF" },
+  withdraw: { defaultMessage: "Withdraw", id: "6GOkHh", description: "Button withdrawing an agreement out for signature" },
+  signers: { defaultMessage: "Who signs it", id: "o28bXh", description: "What a screen reader calls the list of an agreement's signers" },
+});
+
+const signingLines = {
+  sent: defineMessage<{ day: string; who: string; until: string }>({
+    defaultMessage: "Sent {day} by {who} · open until {until}",
+    id: "aw0QKb",
+    description: "Under an agreement out for signature. {day} is when it was sent, {who} who sent it, {until} the last day it can be signed",
+  }),
+  sealProblem: defineMessage<{ why: string }>({
+    defaultMessage: "Everyone has signed, but sealing failed and is being tried again: {why}",
+    id: "P0wJAD",
+    description: "Under an agreement every signer has signed whose sealing failed. {why} is the reason",
+  }),
+  completed: defineMessage<{ day: string; hash: string }>({
+    defaultMessage: "Signed by everyone and sealed {day} · SHA-256 {hash}…",
+    id: "A9RYeq",
+    description: "Under an agreement every signer has signed and that is sealed. {day} is when, {hash} the start of the sealed copy's fingerprint",
+  }),
+  expired: defineMessage<{ day: string }>({
+    defaultMessage: "Its time ran out on {day}.",
+    id: "ngzHRa",
+    description: "Under an agreement whose time to be signed ran out. {day} is when",
+  }),
+  signer: defineMessage<{ n: number; name: string }>({
+    defaultMessage: "{n} · {name}",
+    id: "/UeFy9",
+    description: "One of an agreement's signers. {n} is their place in the order, {name} their name",
+  }),
+  copy: defineMessage<{ name: string }>({
+    defaultMessage: "gets a copy · {name}",
+    id: "Yb8NCR",
+    description: "Someone who gets a copy of an agreement once it is signed. {name} is their name",
+  }),
+  signedOn: defineMessage<{ day: string }>({
+    defaultMessage: "signed {day}",
+    id: "SQ8Yhc",
+    description: "Beside an agreement's signer who has signed. {day} is when",
+  }),
+  quoted: defineMessage<{ reason: string }>({
+    defaultMessage: "“{reason}”",
+    id: "JDWbGi",
+    description: "A signer's reason for declining an agreement, quoted",
+  }),
+  mailProblem: defineMessage<{ why: string }>({
+    defaultMessage: "Their mail hasn't gone: {why}",
+    id: "H8b2Cr",
+    description: "Beside an agreement's signer whose last mail wasn't sent. {why} is the reason",
+  }),
+  withdrawWhy: defineMessage<{ name: string }>({
+    defaultMessage: "Withdraw {name}? Nobody can sign it after, and the signers already sent it are told. Why, for them (optional):",
+    id: "AbBstT",
+    description: "Asked before withdrawing an agreement out for signature, with a box for a reason. {name} is the agreement's name",
+  }),
+};
+
+const signerTone: Record<string, Tone> = { signed: "ok", due: "warn", declined: "stop", waiting: "", "": "" };
+
+// SignStatus is an agreement that went out: who signs and where each stands, and what
+// can be done about it now.
+function SignStatus({ a }: { a: Agreement }) {
+  const say = useIntl().formatMessage;
+  const { org, sales } = useSession();
+  const refresh = useRefresh();
+  const path = { params: { path: { org, id: a.id } } };
+  const recipients = $api.useQuery("get", "/o/{org}/api/v1/agreements/{id}/recipients", { params: { path: { org, id: a.id }, query: { limit: 200 } } });
+  const overview = $api.useQuery("get", "/o/{org}/api/v1/agreements/{id}", path);
+  const voiding = $api.useMutation("post", "/o/{org}/api/v1/agreements/{id}/void", { onSuccess: refresh });
+  const resend = $api.useMutation("post", "/o/{org}/api/v1/agreements/{id}/recipients/{recipient}/resend");
+  const [resent, setResent] = useState(0);
+  const items = recipients.data?.items ?? [];
+  const until = a.expires_at ? dated(a.expires_at) : "";
+  const pill = (r: (typeof items)[number]) => {
+    if (r.status === "signed") return r.signed_at ? say(signingLines.signedOn, { day: dated(r.signed_at) }) : say(statusNames.completed);
+    if (r.status === "due") return say(signing.theirTurn);
+    if (r.status === "declined") return say(signing.declinedPill);
+    return say(signing.waiting);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <Meta>
+        {a.status === "sent" && say(signingLines.sent, { day: a.sent_at ? dated(a.sent_at) : "", who: a.sent_by, until })}
+        {a.status === "sealing" && (a.seal_problem ? say(signingLines.sealProblem, { why: a.seal_problem }) : say(signing.sealing))}
+        {a.status === "completed" && say(signingLines.completed, { day: a.completed_at ? dated(a.completed_at) : "", hash: a.sealed_hash.slice(0, 12) })}
+        {a.status === "declined" && say(signing.declined)}
+        {a.status === "voided" && say(signing.voided)}
+        {a.status === "expired" && say(signingLines.expired, { day: until })}
+      </Meta>
+      <ol aria-label={say(signing.signers)} className="flex list-none flex-col overflow-hidden rounded-lg border border-border p-0">
+        {items.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 last:border-0">
+            <span className="flex flex-col">
+              {r.role === "signer" ? (
+                <b>{say(signingLines.signer, { n: r.position, name: r.name })}</b>
+              ) : (
+                <span className="font-mono text-xs text-muted-foreground">{say(signingLines.copy, { name: r.name })}</span>
+              )}
+              <span className="font-mono text-xs text-muted-foreground">{r.email}</span>
+            </span>
+            <span className="flex flex-wrap items-center gap-2">
+              {r.role === "signer" && <Pill tone={signerTone[r.status ?? ""] ?? ""}>{pill(r)}</Pill>}
+              {r.status === "declined" && r.decline_reason && (
+                <span className="font-mono text-xs text-muted-foreground">{say(signingLines.quoted, { reason: r.decline_reason })}</span>
+              )}
+              {r.mail_problem && <span className="font-mono text-xs text-[var(--stop)]">{say(signingLines.mailProblem, { why: r.mail_problem })}</span>}
+              {sales && a.status === "sent" && r.status === "due" && !r.member_id && (
+                <ActionButton
+                  quiet
+                  size="xs"
+                  disabled={resent === r.id || resend.isPending}
+                  onClick={() => resend.mutate({ params: { path: { org, id: a.id, recipient: r.id } } }, { onSuccess: () => setResent(r.id) })}
+                >
+                  {say(resent === r.id ? signing.resent : signing.resend)}
+                </ActionButton>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap items-center gap-2">
+        {overview.data?.my_turn && (
+          <ActionButton size="xs" asChild>
+            <Link to="/o/$org/agreements/$id/sign" params={{ org, id: a.id }}>
+              {say(signing.signNow)}
+            </Link>
+          </ActionButton>
+        )}
+        {a.status === "completed" && (
+          <a href={`/o/${org}/api/v1/agreements/${a.id}/sealed`} className="font-mono text-xs text-mark underline">
+            {say(signing.download)}
+          </a>
+        )}
+        {sales && (a.status === "sent" || (a.status === "sealing" && a.seal_problem !== "")) && (
+          <ActionButton
+            quiet
+            size="xs"
+            className="text-[var(--stop)]"
+            onClick={() => {
+              const reason = window.prompt(say(signingLines.withdrawWhy, { name: a.name }));
+              if (reason !== null) voiding.mutate({ ...path, body: { reason } });
+            }}
+          >
+            {say(signing.withdraw)}
+          </ActionButton>
+        )}
+      </div>
+      <Failed errors={[recipients.error, voiding.error, resend.error]} />
+    </div>
+  );
+}
+
 function fileLine(say: Say, a: Agreement) {
   if (!a.file_hash) return say(m.noDocument);
   return say(v.fileLine, { name: a.file_name, kb: Math.floor((a.file_size + 1023) / 1024), hash: a.file_hash.slice(0, 12) });
@@ -918,9 +1086,10 @@ function Agreements({ c }: { c: Overview }) {
         <div key={a.id} className="mt-1 flex flex-col gap-2 rounded-lg border border-border p-3 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <b>{a.name}</b>
-            <span className="font-mono text-xs text-muted-foreground">{say(v.statusBy, { status: a.status, who: actor(a.created_by) })}</span>
+            <span className="font-mono text-xs text-muted-foreground">{say(v.statusBy, { status: say(statusNames[a.status]), who: actor(a.created_by) })}</span>
           </div>
           <Meta>{fileLine(say, a)}</Meta>
+          {a.status !== "draft" && <SignStatus a={a} />}
           <div className="flex flex-wrap items-center gap-2">
             {a.file_hash && sales && a.status === "draft" ? (
               <ActionButton size="xs" asChild>
