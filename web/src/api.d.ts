@@ -4223,7 +4223,7 @@ export interface components {
          *     reading it.
          * @enum {string}
          */
-        ProblemType: "about:blank" | "/api/problems/signed_out" | "/api/problems/session_limited" | "/api/problems/wrong_login" | "/api/problems/throttled" | "/api/problems/link_used" | "/api/problems/must_change_password" | "/api/problems/sso_required" | "/api/problems/claimed" | "/api/problems/already_marked";
+        ProblemType: "about:blank" | "/api/problems/signed_out" | "/api/problems/session_limited" | "/api/problems/wrong_login" | "/api/problems/throttled" | "/api/problems/link_used" | "/api/problems/must_change_password" | "/api/problems/sso_required" | "/api/problems/claimed" | "/api/problems/already_marked" | "/api/problems/signer_out" | "/api/problems/code_needed";
         /**
          * @description `openai` is any OpenAI-compatible endpoint; `anthropic` is Claude through Anthropic's own API.
          * @enum {string}

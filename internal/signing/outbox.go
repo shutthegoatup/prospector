@@ -62,11 +62,20 @@ func (s *AgreementStore) MailRecipient(m store.AgreementMail) (*store.AgreementR
 	return &r, s.InOrg(m.OrgID).Where("id = ?", m.RecipientID).First(&r).Error
 }
 
-// TidySigning, across organisations, frees mail a stopped server was sending, and
+// MaybeSent is why a signer's link mail a stopped server was sending isn't sent again:
+// the mail server may have taken it before the record of that was lost, and a second
+// link would go out unrecorded. A member sends it again, on purpose, if it never came.
+var MaybeSent = say.New("the server stopped while sending it, so it may have gone: send the link again if it didn't arrive")
+
+// TidySigning, across organisations, deals with mail a stopped server was sending, and
 // forgets signer sessions and links spent a day ago: they open nothing, and what they
-// did is in the agreement's record.
+// did is in the agreement's record. A notice cut off is sent again, as a second copy
+// of one does no harm; a signer's link is left for a member to send again.
 func (s *AgreementStore) TidySigning(now time.Time) {
-	_ = store.Logged(s.DB.Model(&store.AgreementMail{}).Where("status = ? and next_at < ?", store.MailSending, now.Add(-10*time.Minute)).Update("status", store.MailQueued))
+	lapsed := now.Add(-sendingLease)
+	_ = store.Logged(s.DB.Model(&store.AgreementMail{}).Where("status = ? and next_at < ? and kind = ?", store.MailSending, lapsed, store.MailLink).
+		Updates(map[string]any{"status": store.MailFailed, "error": MaybeSent.Error(), "tries": gorm.Expr("tries + 1")}))
+	_ = store.Logged(s.DB.Model(&store.AgreementMail{}).Where("status = ? and next_at < ? and kind <> ?", store.MailSending, lapsed, store.MailLink).Update("status", store.MailQueued))
 	_ = store.Logged(s.DB.Where("expires_at < ?", now.Add(-24*time.Hour)).Delete(&store.SignerSession{}))
 	_ = store.Logged(s.DB.Where("expires_at < ?", now.Add(-24*time.Hour)).Delete(&store.SignerLink{}))
 }

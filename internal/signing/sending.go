@@ -30,11 +30,13 @@ const (
 	resendsADay = 5
 )
 
+// The refusals a signer meets while an agreement is out, which a client acts on by
+// reading the agreement again.
 var (
-	errNotSent      = say.New("this agreement isn't out for signature")
-	errNotYourTurn  = say.New("it isn't your turn to sign this agreement yet")
-	errAlreadyDone  = say.New("you have already signed or declined this agreement")
-	errExpiredToSig = say.New("the time to sign this agreement has run out")
+	ErrNotSent      = say.New("this agreement isn't out for signature")
+	ErrNotYourTurn  = say.New("it isn't your turn to sign this agreement yet")
+	ErrAlreadyDone  = say.New("you have already signed or declined this agreement")
+	ErrExpiredToSig = say.New("the time to sign this agreement has run out")
 )
 
 // SendIn is what sending says to the signers.
@@ -286,9 +288,9 @@ func (s *AgreementStore) sign(org, id, recipient int64, in SignIn, who Who) (*st
 		switch r.Status {
 		case store.SignerDue:
 		case store.SignerWaiting:
-			return errNotYourTurn
+			return ErrNotYourTurn
 		default:
-			return errAlreadyDone
+			return ErrAlreadyDone
 		}
 		now := time.Now().UTC().Truncate(time.Microsecond)
 		var fields []store.AgreementField
@@ -310,7 +312,7 @@ func (s *AgreementStore) sign(org, id, recipient int64, in SignIn, who Who) (*st
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return errAlreadyDone
+			return ErrAlreadyDone
 		}
 		rid := r.ID
 		for _, e := range []store.AgreementEvent{
@@ -372,10 +374,10 @@ func moveOn(tx *gorm.DB, a *store.Agreement) error {
 // openToSign is whether an agreement can be signed now.
 func openToSign(a *store.Agreement) error {
 	if a.Status != store.AgreementSent {
-		return errNotSent
+		return ErrNotSent
 	}
 	if a.ExpiresAt != nil && time.Now().After(*a.ExpiresAt) {
-		return errExpiredToSig
+		return ErrExpiredToSig
 	}
 	return nil
 }
@@ -441,7 +443,7 @@ func (s *AgreementStore) decline(org, id, recipient int64, reason string, who Wh
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			return errAlreadyDone
+			return ErrAlreadyDone
 		}
 		if err := tx.Model(&store.Agreement{}).Where("org_id = ? and id = ? and status = ?", org, id, store.AgreementSent).Update("status", store.AgreementDeclined).Error; err != nil {
 			return err
@@ -486,11 +488,11 @@ func (s *AgreementStore) VoidAgreement(org, id int64, reason, actor string) (*st
 		case a.Status == store.AgreementSealing:
 			return say.New("everyone has signed: it is being sealed, and can't be withdrawn")
 		default:
-			return errNotSent
+			return ErrNotSent
 		}
 		res := tx.Model(&store.Agreement{}).Where("org_id = ? and id = ? and status = ?", org, id, a.Status).Updates(map[string]any{"status": store.AgreementVoided, "updated_by": actor})
 		if res.Error != nil || res.RowsAffected == 0 {
-			return errors.Join(res.Error, errNotSent)
+			return errors.Join(res.Error, ErrNotSent)
 		}
 		detail := "Withdrawn by " + actor
 		if reason != "" {

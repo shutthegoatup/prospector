@@ -49,5 +49,5 @@
       "rules": { "formatjs/no-literal-string-in-jsx": "off" }
     }
   ],
-  "ignorePatterns": ["web/src/api.d.ts", "web/src/components/ui/**", "web/dist/**"]
+  "ignorePatterns": ["web/src/api.d.ts", "web/src/signer-api.d.ts", "web/src/components/ui/**", "web/dist/**"]
 }

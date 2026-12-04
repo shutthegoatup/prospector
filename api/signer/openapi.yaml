@@ -1,0 +1,370 @@
+openapi: 3.0.3
+info:
+  title: Prospector signing
+  version: "1"
+  description: |
+    What someone outside an organisation uses to sign an agreement they were sent. They
+    have no account: a link mailed to them opens a session in one browser, and a code
+    emailed to the same address proves it. Every operation after opening goes by that
+    session's cookie, which names one recipient of one agreement. No API key or member
+    session reaches these, and none of the organisation's operations take this cookie.
+servers:
+  - url: /
+security:
+  - signer: []
+tags:
+  - name: signing
+    description: Signing an agreement from an emailed link.
+paths:
+  /s/api/v1/open:
+    post:
+      operationId: openSigning
+      tags: [signing]
+      summary: Open a session from a mailed link
+      description: |
+        Sets the session cookie. Opening changes nothing else, since mail scanners follow
+        links too: until the code is given, only who sent it and what it is called show.
+        A browser that has already given its code for the same person keeps its session.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [link]
+              additionalProperties: false
+              properties:
+                link: { type: string, maxLength: 200, description: "The token at the end of the mailed link." }
+      responses:
+        "200":
+          description: The session, set as a cookie, and what it can see.
+          headers:
+            Set-Cookie: { schema: { type: string }, description: "The `signer` session, for /s/ only." }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Signing" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /s/api/v1/signing:
+    get:
+      operationId: getSigning
+      tags: [signing]
+      summary: What this session can see and do
+      description: Before the code is given, only who sent it, what it is called and where the code would go.
+      responses:
+        "200":
+          description: The signing.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Signing" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /s/api/v1/code:
+    post:
+      operationId: sendSigningCode
+      tags: [signing]
+      summary: Email a code to the address the agreement was sent to
+      description: One a minute at most, ten a day from a link. It lasts ten minutes, and a new one replaces it.
+      responses:
+        "200":
+          description: Where it went, partly hidden.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sent_to]
+                properties:
+                  sent_to: { type: string }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/NotSent" }
+  /s/api/v1/code/check:
+    post:
+      operationId: checkSigningCode
+      tags: [signing]
+      summary: Give the emailed code back
+      description: Five tries a code; a code that has run out takes asking for a new one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              additionalProperties: false
+              properties:
+                code: { type: string, maxLength: 20 }
+      responses:
+        "200":
+          description: The signing, now proven.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Signing" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /s/api/v1/document:
+    get:
+      operationId: getSigningDocument
+      tags: [signing]
+      summary: The document as it was sent
+      description: Once the code is given. The first download from a browser goes in the agreement's record.
+      responses:
+        "200":
+          description: The PDF, checked against the hash it was sent with.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /s/api/v1/sealed:
+    get:
+      operationId: getSealedDocument
+      tags: [signing]
+      summary: The signed and sealed copy, once everyone has signed
+      description: Once the code is given, for a signer or someone sent a copy, for 90 days after it was sealed.
+      responses:
+        "200":
+          description: The sealed PDF, with its certificate as the last page.
+          headers:
+            Content-Disposition: { schema: { type: string } }
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /s/api/v1/sign:
+    post:
+      operationId: signAgreement
+      tags: [signing]
+      summary: Sign
+      description: |
+        Only while it is this signer's turn. What the page showed as the wording of
+        consent is what `consent` agrees to; the certificate keeps it in English.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignIn" }
+      responses:
+        "200":
+          description: The signing, signed.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Signing" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "500": { $ref: "#/components/responses/ServerError" }
+  /s/api/v1/decline:
+    post:
+      operationId: declineAgreement
+      tags: [signing]
+      summary: Decline to sign
+      description: The agreement ends, and whoever sent it is told, with the reason given.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                reason: { type: string, maxLength: 1000 }
+      responses:
+        "200":
+          description: The signing, declined.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Signing" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "410": { $ref: "#/components/responses/Gone" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+components:
+  securitySchemes:
+    signer:
+      type: apiKey
+      in: cookie
+      name: signer
+      description: A browser's signing session, opened from a mailed link.
+  responses:
+    BadRequest:
+      description: The request can't be done as sent; `detail` says what to change.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: "`signer_out`: this browser has no signing session, or it has run out. Open the mailed link again."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: "`code_needed`: give the emailed code first. Untyped for a request from another site."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: Nothing here by that name, or nothing this session may see.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: Not now, as the agreement stands (not this signer's turn, already signed, ended); read it again with `getSigning`.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Gone:
+      description: "`link_used`: the link opens nothing: it ran out, or the agreement was withdrawn, declined or ended."
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotJSON:
+      description: A body must be `application/json`.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Throttled:
+      description: "`throttled`: a code went a moment ago, or as many as go in a day have."
+      headers:
+        Retry-After: { schema: { type: integer }, description: Seconds until asking again can work. }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ServerError:
+      description: The server couldn't finish; try again in a moment. `detail` never says more.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotSent:
+      description: The organisation's mail server didn't take the code; nothing was kept, and asking again isn't held back.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Problem:
+      type: object
+      description: |
+        What went wrong, as RFC 9457 lays it out, in the language the answer names in
+        `Content-Language`: the one chosen with `?lang=`, else the best of
+        `Accept-Language` Prospector has been translated into, else the language the
+        organisation that sent it speaks to its customers. Act on `type` and `status`.
+      required: [type, title, status]
+      additionalProperties: false
+      properties:
+        type: { $ref: "#/components/schemas/ProblemType" }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+    ProblemType:
+      type: string
+      description: The same problem types as the organisation's API, those a signer can meet.
+      enum:
+        - about:blank
+        - /api/problems/signer_out
+        - /api/problems/code_needed
+        - /api/problems/link_used
+        - /api/problems/throttled
+      x-enum-varnames: [Untyped, SignerOut, CodeNeeded, LinkUsed, Throttled]
+    SignIn:
+      type: object
+      required: [typed_name, consent]
+      additionalProperties: false
+      properties:
+        typed_name: { type: string, maxLength: 120, description: "The signer's full name, typed: their signature." }
+        consent: { type: boolean, description: "That they agree to sign electronically, in the wording the page shows." }
+        values:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [field, value]
+            additionalProperties: false
+            properties:
+              field: { type: integer, format: int64 }
+              value: { type: string, maxLength: 200, description: "Text typed in, or anything for a ticked box and empty for one left." }
+    Signing:
+      type: object
+      required: [org, agreement, sent_to, proven, state, consent, signers, fields]
+      properties:
+        org: { type: string, description: "Who sent it, as they were called when it was sent." }
+        agreement: { type: string }
+        sent_to: { type: string, description: "The address the code goes to, partly hidden." }
+        proven: { type: boolean, description: "Whether this browser has given the emailed code." }
+        state:
+          type: string
+          enum: [sign, waiting, signed, declined, sealing, completed, voided, expired, copy]
+          description: |
+            sign: it's their turn; waiting: others sign first; signed: they have; declined:
+            someone declined it; sealing: everyone has, and it is being sealed; completed:
+            the sealed copy is ready; voided and expired: it can't be signed; copy: they get
+            a copy only.
+        consent: { type: string, description: "What signing agrees to, word for word, in the answer's language." }
+        name: { type: string, description: "The name it was sent to; empty until the code is given." }
+        message: { type: string, description: "What the sender wrote; empty until the code is given." }
+        pages: { type: integer }
+        expires_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        signers:
+          type: array
+          description: Who signs, in their order, and whether they have; empty until the code is given.
+          items: { $ref: "#/components/schemas/SigningSigner" }
+        fields:
+          type: array
+          description: This signer's places on the document; empty until the code is given.
+          items: { $ref: "#/components/schemas/SigningField" }
+    SigningSigner:
+      type: object
+      required: [name, signed, you, position]
+      properties:
+        name: { type: string }
+        signed: { type: boolean }
+        you: { type: boolean }
+        position: { type: integer, description: "Signers sharing a position sign together." }
+    SigningField:
+      type: object
+      required: [id, page, kind, label, x, y, w, h]
+      properties:
+        id: { type: integer, format: int64 }
+        page: { type: integer }
+        kind: { type: string, enum: [signature, initials, name, date, text, tick] }
+        label: { type: string }
+        x: { type: number, format: double }
+        y: { type: number, format: double }
+        w: { type: number, format: double }
+        h: { type: number, format: double }

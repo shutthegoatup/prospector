@@ -1,11 +1,10 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-// oxlint-disable-next-line import/default -- Vite answers ?url with the emitted file's address.
-import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { defineMessage, defineMessages, useIntl } from "react-intl";
 import { Link, useParams } from "@tanstack/react-router";
 import type { components } from "@/api";
 import { $api, fetchClient } from "@/client";
 import { ActionButton, Eyebrow, Failed, Meta, PageHead, useRefresh, Whose } from "@/components/app";
+import { Canvas, type Sheet, sheetsOf } from "@/components/app/document";
 import { Bar, Loading, Placeholders, Text } from "@/components/app/skeleton";
 import { intl } from "@/i18n";
 import { useKeyedState } from "@/lib/keyed";
@@ -573,18 +572,9 @@ function Pages({
   useEffect(() => {
     let gone = false;
     (async () => {
-      const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
       const doc = await fetchClient.GET("/o/{org}/api/v1/agreements/{id}/document", { params: { path: { org, id } }, parseAs: "arrayBuffer" });
       if (doc.error || !doc.data) throw new Error(intl.formatMessage(m.notFetched));
-      const pdf = await pdfjs.getDocument({ data: new Uint8Array(doc.data) }).promise;
-      const width = Math.min(here.current?.clientWidth || 640, 760);
-      const pages: Sheet[] = [];
-      for (let n = 1; n <= pdf.numPages; n++) {
-        const page = await pdf.getPage(n);
-        const view = page.getViewport({ scale: 1 });
-        pages.push({ page, w: width, h: (width * view.height) / view.width });
-      }
+      const pages = await sheetsOf(doc.data, Math.min(here.current?.clientWidth || 640, 760));
       if (!gone) setSizes(pages);
     })().catch((err: unknown) => setProblem(err instanceof Error ? err.message : String(err)));
     return () => {
@@ -630,23 +620,6 @@ function Pages({
       ))}
     </div>
   );
-}
-
-type Sheet = { page: import("pdfjs-dist").PDFPageProxy; w: number; h: number };
-
-// Canvas draws one page, at the width it is shown and the screen's pixel density.
-function Canvas({ sheet }: { sheet: Sheet }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas) return;
-    const viewport = sheet.page.getViewport({ scale: (sheet.w / sheet.page.getViewport({ scale: 1 }).width) * devicePixelRatio });
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
-    const task = sheet.page.render({ canvas, viewport });
-    return () => task.cancel();
-  }, [sheet]);
-  return <canvas ref={ref} className="block w-full" />;
 }
 
 // FieldBox is one field over its page: dragged to move, by its corner to size, saved on release.

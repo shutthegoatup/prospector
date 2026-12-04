@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "types": "openapi-typescript api/openapi.yaml -o web/src/api.d.ts",
+    "types": "openapi-typescript api/openapi.yaml -o web/src/api.d.ts && openapi-typescript api/signer/openapi.yaml -o web/src/signer-api.d.ts",
     "check": "tsc --noEmit",
     "build": "npm run types && vite build",
     "test": "node --test web/src/*.test.ts",
@@ -11,7 +11,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "a11y": "playwright test",
-    "lint:api": "spectral lint api/openapi.yaml --ruleset api/.spectral.yaml"
+    "lint:api": "spectral lint api/openapi.yaml api/signer/openapi.yaml --ruleset api/.spectral.yaml"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",

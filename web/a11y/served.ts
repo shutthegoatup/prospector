@@ -20,6 +20,8 @@ export const served: [string, Served][] = [
   ["unsubscribing", { page: "unsubscribe", token: "t", done: false }],
   ["unsubscribed", { page: "unsubscribe", token: "t", done: true }],
   ["starting a first organisation", { page: "start" }],
+  // Until Send exists there is no real link to open: one that opens nothing is the state reachable.
+  ["a signer's link that has gone", { page: "sign", token: "not-a-token" }],
 ];
 
 // What those payloads put on a page as they are: names a page shows, never words of its own.

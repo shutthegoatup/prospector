@@ -1,6 +1,7 @@
 package request
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"slices"
@@ -67,7 +68,19 @@ func (l LocaleSet) Choose(chosen, acceptLanguage, fallback string) string {
 const LangCookie = "lang"
 
 // LanguageOf is the language to answer r in.
-func LanguageOf(r *http.Request) string { return LanguageFor(r, "") }
+func LanguageOf(r *http.Request) string {
+	fallback, _ := r.Context().Value(fallbackKey{}).(string)
+	return LanguageFor(r, fallback)
+}
+
+type fallbackKey struct{}
+
+// Outsider is r made on an organisation's behalf by someone outside it with no sign-in,
+// such as a signer: answered, when they pick no language and their browser asks for
+// none Prospector has, in lang, the one the organisation speaks to its customers.
+func Outsider(r *http.Request, lang string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), fallbackKey{}, lang))
+}
 
 // LanguageFor is the language to answer r in: one picked with ?lang=, then the
 // signed-in member's own, then the best of their browser's, then fallback, which is

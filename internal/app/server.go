@@ -26,6 +26,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
+	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
@@ -55,6 +56,9 @@ type App struct {
 	sending sync.WaitGroup
 	// deliverer sends the webhooks due; serve starts it, so test Apps send none.
 	deliverer *webhooks.Deliverer
+	// signer sends agreements' mail and seals them; serve starts it, so test Apps run
+	// rounds of their own (signingWorker).
+	signer *signing.Worker
 	// hookClient reaches webhook endpoints; nil is internal/egress's, so tests stand in their own.
 	hookClient *http.Client
 	// How long a request's body may take to arrive, and its answer to be written;
@@ -349,6 +353,7 @@ func (a *App) Routes() http.Handler {
 
 	a.apiRoutes(mux)
 	a.routeAPI(mux)
+	a.routeSigning(mux)
 	a.wellKnownRoutes(mux)
 
 	sameOrigin := http.NewCrossOriginProtection()
@@ -618,6 +623,9 @@ func serve(a *App, addr string) error {
 	// Webhooks due go out, here or from another server; one cut short goes again later.
 	a.deliverer = a.webhookDeliverer()
 	a.deliverer.Run(asked, 5*time.Second)
+	// Agreements' mail goes, and those everyone has signed are sealed, here or elsewhere.
+	a.signer = a.signingWorker()
+	a.signer.Run(asked, 5*time.Second)
 	return a.serveUntil(asked, ln, stopWithin)
 }
 
@@ -647,6 +655,9 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 		a.sending.Wait()
 		if a.deliverer != nil {
 			a.deliverer.Wait()
+		}
+		if a.signer != nil {
+			a.signer.Wait()
 		}
 		close(sent)
 	}()
