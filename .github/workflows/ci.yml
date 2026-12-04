@@ -148,10 +148,57 @@ jobs:
           test -n "$names"
           go test -vet=off -count=1 -run "^($names)\$" $pkgs
 
+  # Every page through axe (WCAG 2.2 AA) in Chromium, loaded, loading and failed, and
+  # checked for English left untranslated, against the built server: npm run a11y.
+  a11y:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: prospector
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PROSPECTOR_TEST_PG: postgres://postgres:test@localhost:5432/prospector?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      # A Go cache for this job alone, saved every run. setup-go's own is keyed on go.sum
+      # only and kept by whichever job finishes first, which has compiled the least.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ github.job }}-${{ hashFiles('go.sum') }}-
+            go-${{ github.job }}-
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Build the web app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Check the pages
+        run: npm run a11y
+
   # The one check main requires: everything above passed.
   test:
     if: always()
-    needs: [web, lint, tests]
+    needs: [web, lint, tests, a11y]
     runs-on: ubuntu-latest
     env:
       NEEDS: ${{ toJSON(needs) }}
