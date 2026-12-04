@@ -19,7 +19,7 @@ import (
 )
 
 // The public site's pages are React, rendered when the app is built (web/prerender.mjs)
-// into web/dist/app: the front page and the /api reference. Search engines and readers
+// into web/dist: the front page and the /api reference. Search engines and readers
 // without script get the whole page; the server adds only what it knows as it answers.
 
 var assetRef = regexp.MustCompile(`((?:src|href)="/assets/[^"?]+)"`)
@@ -41,7 +41,7 @@ func versioned(b []byte) []byte {
 // files so a browser can keep them until the next release.
 func builtPage(name string, edit func([]byte) []byte) func() ([]byte, error) {
 	return sync.OnceValues(func() ([]byte, error) {
-		b, err := fs.ReadFile(assetFS, "app/"+name)
+		b, err := fs.ReadFile(assetFS, name)
 		if err != nil {
 			return nil, err
 		}

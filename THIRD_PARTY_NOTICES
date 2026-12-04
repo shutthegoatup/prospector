@@ -1,4 +1,4 @@
-The styles in web/public/css/{shadcn-tailwind,tw-animate}.css come from
+The styles in web/src/styles/{shadcn-tailwind,tw-animate}.css come from
 shadcn-templ (https://github.com/axadrn/shadcn-templ), a port of shadcn/ui, under this licence:
 
 MIT License
@@ -32,9 +32,9 @@ Open Font License, Version 1.1; the full text is in web/public/fonts/OFL.txt and
 with them.
 
 
-web/dist/app/chunks/pdf.js bundles, and web/dist/js/pdf.worker.min.mjs is, pdf.js
+web/dist/app/chunks/pdf.js bundles, and web/dist/app/pdf.worker.min-<hash>.mjs is, pdf.js
 (https://github.com/mozilla/pdf.js, Copyright Mozilla Foundation and contributors),
-under the Apache License, Version 2.0; the full text is in web/dist/js/pdf.js.LICENSE.txt
+under the Apache License, Version 2.0; the full text is in web/public/js/pdf.js.LICENSE.txt
 and is served with them.
 
 

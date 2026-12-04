@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -383,7 +384,11 @@ func TestAnAgreementIsPreparedOnItsOwnPage(t *testing.T) {
 		}
 		return res.Header.Get("Content-Security-Policy")
 	}
-	for _, u := range []string{page, srv + "/assets/js/pdf.worker.min.mjs"} {
+	worker, _ := fs.Glob(assetFS, pdfWorker)
+	if len(worker) != 1 {
+		t.Fatalf("pdf.js's worker: %v", worker)
+	}
+	for _, u := range []string{page, srv + "/assets/" + worker[0]} {
 		if got := policy(member, u); got != strings.Replace(contentPolicy, "script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';", 1) {
 			t.Errorf("%s has the policy %q", u, got)
 		}
