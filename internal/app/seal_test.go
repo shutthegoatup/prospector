@@ -30,15 +30,15 @@ func TestAnAgreementsEventsShowAnyChangeAfterTheFact(t *testing.T) {
 	add := func(kind, detail string) {
 		t.Helper()
 		if err := s.DB.Transaction(func(tx *gorm.DB) error {
-			_, err := recordAgreementEvent(tx, store.AgreementEvent{OrgID: o.ID, AgreementID: 7, Round: 1, Kind: kind, Actor: "Ada Lovelace", Detail: detail, IP: "203.0.113.5"})
+			_, err := store.RecordAgreementEvent(tx, store.AgreementEvent{OrgID: o.ID, AgreementID: 7, Round: 1, Kind: kind, Actor: "Ada Lovelace", Detail: detail, IP: "203.0.113.5"})
 			return err
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	add(EventSent, "to 2 signers")
-	add(EventOpened, "")
-	add(EventSigned, "as Hannah Pryce")
+	add(store.EventSent, "to 2 signers")
+	add(store.EventOpened, "")
+	add(store.EventSigned, "as Hannah Pryce")
 	events := must(s.AgreementEvents(o.ID, 7))
 	if len(events) != 3 || events[0].Prev != "" || events[1].Prev != events[0].Hash || events[2].Prev != events[1].Hash {
 		t.Fatalf("the chain: %+v", events)
@@ -46,7 +46,7 @@ func TestAnAgreementsEventsShowAnyChangeAfterTheFact(t *testing.T) {
 
 	// Two writers adding after the same event can't both succeed.
 	fork := events[2]
-	fork.ID, fork.Kind = 0, EventDeclined
+	fork.ID, fork.Kind = 0, store.EventDeclined
 	if err := s.DB.Create(&fork).Error; err == nil {
 		t.Error("a second event after the same one was kept")
 	}

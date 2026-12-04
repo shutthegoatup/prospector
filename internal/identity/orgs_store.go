@@ -254,6 +254,9 @@ func (s *IdentityStore) RemoveMember(org, user int64, actor string) (*store.User
 		if err := tx.Delete(&m).Error; err != nil {
 			return err
 		}
+		if err := WithdrawForLeaver(tx, org, user, actor); err != nil {
+			return err
+		}
 		if err := DropRecipients(tx, tx.Where("org_id = ? and user_id = ?", org, user)); err != nil {
 			return err
 		}

@@ -198,6 +198,51 @@ func DropRecipients(tx *gorm.DB, matching *gorm.DB) error {
 	return tx.Where("id in ?", gone).Delete(&store.AgreementRecipient{}).Error
 }
 
+// EraseFromAgreements marks a person erased on every agreement that went to them, which
+// keeps their part as the agreement's record and out of exports. One still out for
+// signature is withdrawn: it can't be completed without them. Run before DropRecipients,
+// which detaches them.
+func EraseFromAgreements(tx *gorm.DB, org, contact int64, actor string) error {
+	var on []store.AgreementRecipient
+	if err := tx.Where("org_id = ? and contact_id = ?", org, contact).Find(&on).Error; err != nil {
+		return err
+	}
+	for _, r := range on {
+		var a store.Agreement
+		err := tx.Where("org_id = ? and id = ?", org, r.AgreementID).First(&a).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) || err == nil && a.Status == AgreementDraft {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := tx.Model(&store.AgreementRecipient{}).Where("org_id = ? and id = ?", org, r.ID).Update("erased", true).Error; err != nil {
+			return err
+		}
+		if err := store.VoidSent(tx, org, a.ID, "Withdrawn: someone on it was erased on their request", actor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// WithdrawForLeaver withdraws every agreement still out that a member who is leaving has
+// yet to sign: they can no longer sign in, and it can't be completed without them. Run
+// before DropRecipients, which detaches them.
+func WithdrawForLeaver(tx *gorm.DB, org, user int64, actor string) error {
+	var pending []store.AgreementRecipient
+	if err := tx.Where("org_id = ? and user_id = ? and role = ? and status in ?", org, user, "signer", []string{store.SignerWaiting, store.SignerDue}).
+		Find(&pending).Error; err != nil {
+		return err
+	}
+	for _, r := range pending {
+		if err := store.VoidSent(tx, org, r.AgreementID, "Withdrawn: "+r.SentName+", who was to sign it, left the organisation", actor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Unstorable is the database turning the data down: a row that breaks one of its rules,
 // such as a name already taken, or a character Postgres won't store (classes 22 and
 // 23). Trying again with the same request can't help.

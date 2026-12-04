@@ -53,6 +53,9 @@ func (s *PrivacyStore) ErasePerson(org, id int64, actor string) error {
 		if err := onboarding.DropCustomerGrants(tx, org, tx.Where("org_id = ? and contact_id = ?", org, id), false); err != nil {
 			return err
 		}
+		if err := identity.EraseFromAgreements(tx, org, id, actor); err != nil {
+			return err
+		}
 		if err := identity.DropRecipients(tx, tx.Where("org_id = ? and contact_id = ?", org, id)); err != nil {
 			return err
 		}

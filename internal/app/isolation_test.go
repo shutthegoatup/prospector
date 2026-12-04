@@ -52,6 +52,14 @@ var acrossOrganisations = map[string]bool{
 	"LapsedRuns": true, "CampaignsSending": true, "FreeStaleMail": true, "Users": true,
 	// The search indexes, built at start-up for everyone's rows.
 	"IndexSearch": true,
+	// A signer has only the token in their link or cookie; the session it finds names
+	// its organisation, and the rest take that session.
+	"OpenSigning": true, "SigningBySession": true, "SigningCode": true, "ProveSigning": true, "SignerSigns": true,
+	"SignerDeclines": true, "SignerDocument": true, "SigningView": true,
+	// The signing loop's sweeps over every organisation, and what it does with the rows
+	// they found, which name their organisation.
+	"ExpireAgreements": true, "AgreementsSealing": true, "QueuedAgreementMail": true, "TidySigning": true,
+	"ClaimAgreementMail": true, "AgreementMailFailed": true, "MailRecipient": true, "NoteSealProblem": true,
 }
 
 // theirs marks what the first organisation holds, so it shows if it turns up elsewhere.
@@ -328,7 +336,7 @@ func seedFirst(t *testing.T, s *Store) *store.Org {
 				return err
 			}
 			return s.DB.Transaction(func(tx *gorm.DB) error {
-				_, err := recordAgreementEvent(tx, store.AgreementEvent{OrgID: first.ID, AgreementID: a.ID, Round: 1, Kind: EventSent, Actor: "Owner One", Detail: theirs + " sent", IP: "203.0.113.9"})
+				_, err := store.RecordAgreementEvent(tx, store.AgreementEvent{OrgID: first.ID, AgreementID: a.ID, Round: 1, Kind: store.EventSent, Actor: "Owner One", Detail: theirs + " sent", IP: "203.0.113.9"})
 				return err
 			})
 		},
@@ -405,6 +413,9 @@ var saysNothingBack = map[string]bool{
 	"ClaimNext": true,
 	// Need a claim held by a named member; TestRunsAndMailsStayInTheirOrganisation tries them.
 	"ClaimCompany": true, "LetGoOfClaim": true, "ClaimDone": true, "LiveClaims": true,
+	// Need an agreement out for signature, or signed by everyone; TestRunsAndMailsStayInTheirOrganisation tries them.
+	"ResendLink": true, "VoidAgreement": true, "MemberSign": true, "MemberDecline": true,
+	"SealSigned": true, "KeepSealed": true, "SealedDocument": true,
 	// Answers with how many contacts it put in place.
 	"ReplaceContacts": true,
 	// A key and certificate of its own, made on first use; seal_test.go checks another organisation gets its own.
