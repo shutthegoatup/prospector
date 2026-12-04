@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { parse, TYPE } from "@formatjs/icu-messageformat-parser";
 
 const locales = JSON.parse(await readFile("locales.json", "utf8"));
-const formatjs = (...args) => execFileSync("node_modules/.bin/formatjs", args, { stdio: "inherit" });
+const formatjs = (...args) => execFileSync("../node_modules/.bin/formatjs", args, { stdio: "inherit" });
 const source = `lang/${locales.source}.json`;
 
 await mkdir("lang", { recursive: true });

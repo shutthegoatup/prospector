@@ -1,10 +1,21 @@
 // Package web hands the Go side what the web build and the server share.
 package web
 
-import _ "embed"
+import (
+	"embed"
+	"io/fs"
+)
 
 // Locales is locales.json: the languages Prospector speaks, which the web build
 // compiles catalogues for and the server chooses among.
 //
 //go:embed locales.json
 var Locales []byte
+
+// dist holds a committed .gitkeep, so Go builds before the web build has filled it.
+//
+//go:embed all:dist
+var dist embed.FS
+
+// Dist is what the web build writes, served under /assets/.
+var Dist, _ = fs.Sub(dist, "dist")

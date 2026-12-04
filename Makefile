@@ -1,0 +1,35 @@
+.PHONY: build web generate test lint a11y clean
+
+# The version CI runs.
+GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+
+build: web
+	go build -o prospector ./cmd/prospector
+
+web: node_modules
+	npm run build
+
+node_modules: package-lock.json
+	npm ci --no-audit --no-fund
+	@touch node_modules
+
+generate:
+	go generate ./api
+
+# Needs PROSPECTOR_TEST_PG (see CLAUDE.md).
+test: web
+	go test ./...
+
+lint: node_modules
+	npm run lint
+	npm run format:check
+	npm run lint:api
+	$(GOLANGCI_LINT) run ./...
+
+# Needs PROSPECTOR_TEST_PG, like the tests.
+a11y: web
+	npm run a11y
+
+clean:
+	rm -rf prospector web/site-build web/src/lang
+	find web/dist -mindepth 1 ! -name .gitkeep -delete

@@ -17,13 +17,15 @@
 node_modules/
 .playwright-mcp/
 /web/site-build/
-# Written by the web build (npm run build in web/), which goreleaser and the Dockerfile run.
-/assets/app/
-/assets/js/
+# Written by the web build (npm run build), which goreleaser and the Dockerfile run.
+/web/dist/*
+!/web/dist/.gitkeep
+# Where the build wrote before web/dist, in checkouts that still have it.
+/assets/
 # Compiled from web/lang by the web build.
 /web/src/lang/
-# Written by npm run a11y in web/.
+# Written by npm run a11y.
 /web/a11y/.signed-in.json
 /web/a11y/.reader.json
-/web/test-results/
-/web/playwright-report/
+/test-results/
+/playwright-report/

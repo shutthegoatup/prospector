@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { org } from "./world.ts";
 
 // What axe can't see: where the keyboard goes, and what the tab is called.
-test.use({ storageState: "a11y/.signed-in.json" });
+test.use({ storageState: "web/a11y/.signed-in.json" });
 
 test("the first Tab offers a way past the sidebar to the page", async ({ page }) => {
   await page.goto(`/o/${org.slug}/today`);

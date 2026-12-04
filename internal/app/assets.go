@@ -7,22 +7,23 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"path"
 	"strings"
 
-	"github.com/shutthegoatup/prospector/assets"
+	"github.com/shutthegoatup/prospector/web"
 )
 
-var assetFS = assets.FS
+var assetFS = web.Dist
 
 // webBuilt reports whether the binary was built after the web app, which writes these.
 func webBuilt(fsys fs.FS) error {
 	for _, name := range []string{"app/index.html", "app/site.en-GB.html", "app/site.js", "app/api.html", "js/pdf.worker.min.mjs"} {
 		if _, err := fs.Stat(fsys, name); err != nil {
-			return fmt.Errorf("built without the web app (no assets/%s): run `npm ci && npm run build` in web/, then build again", name)
+			return fmt.Errorf("built without the web app (no web/dist/%s): run `npm ci && npm run build`, then build again", name)
 		}
 	}
 	if scripts, _ := fs.Glob(fsys, "app/main-*.js"); len(scripts) == 0 {
-		return fmt.Errorf("built without the web app (no assets/app/main-*.js): run `npm ci && npm run build` in web/, then build again")
+		return fmt.Errorf("built without the web app (no web/dist/app/main-*.js): run `npm ci && npm run build`, then build again")
 	}
 	return nil
 }
@@ -30,9 +31,9 @@ func webBuilt(fsys fs.FS) error {
 // assetVersion busts caches for the unhashed files (output.css, the app) on each build.
 var assetVersion = func() string {
 	h := sha256.New()
-	err := fs.WalkDir(assetFS, ".", func(path string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(assetFS, ".", func(name string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			b, _ := assetFS.ReadFile(path)
+			b, _ := fs.ReadFile(assetFS, name)
 			h.Write(b)
 		}
 		return nil
@@ -46,7 +47,7 @@ var assetVersion = func() string {
 func assetHandler() http.Handler {
 	files := http.FileServer(http.FS(assetFS))
 	return http.StripPrefix("/assets/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, ".go") {
+		if name := path.Base(r.URL.Path); name != "." && strings.HasPrefix(name, ".") {
 			http.NotFound(w, r)
 			return
 		}

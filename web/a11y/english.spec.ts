@@ -8,7 +8,9 @@ import { base, member, org, reader, seed } from "./world.ts";
 // page are words that never went through react-intl. A page is checked once its file is
 // off .oxlintrc.json's list of those still to be translated (or kept English, as /api is).
 const untranslated = new Set<string>(
-  (JSON.parse(readFileSync(new URL("../.oxlintrc.json", import.meta.url), "utf8")) as { overrides: { files: string[] }[] }).overrides.flatMap((o) => o.files),
+  (JSON.parse(readFileSync(new URL("../../.oxlintrc.json", import.meta.url), "utf8")) as { overrides: { files: string[] }[] }).overrides.flatMap((o) =>
+    o.files.map((f) => f.replace(/^web\//, "")),
+  ),
 );
 const translated = (file: string) => !untranslated.has(file);
 
@@ -241,7 +243,7 @@ test.describe("served", () => {
 const nav = (route: Route) => route.request().url().endsWith("/api/v1/nav");
 
 test.describe("signed in", () => {
-  test.use({ storageState: "a11y/.signed-in.json" });
+  test.use({ storageState: "web/a11y/.signed-in.json" });
   test.skip(!translated("src/components/app/layout.tsx"), "layout.tsx is still to be translated");
   const at = `/o/${org.slug}/today`;
 
@@ -282,7 +284,7 @@ test.describe("signed in", () => {
 });
 
 test.describe("signed in, only reading", () => {
-  test.use({ storageState: "a11y/.reader.json" });
+  test.use({ storageState: "web/a11y/.reader.json" });
   test.skip(!translated("src/components/app/layout.tsx"), "layout.tsx is still to be translated");
 
   test("the sidebar", async ({ page: tab }) => {
@@ -337,7 +339,7 @@ for (const { name, files, path } of appPages) {
     test.skip(left.length > 0, `${left.join(", ")} still to be translated`);
 
     test.describe("as an owner", () => {
-      test.use({ storageState: "a11y/.signed-in.json" });
+      test.use({ storageState: "web/a11y/.signed-in.json" });
 
       test("loaded", async ({ page: tab }) => {
         await orgWords(tab);
@@ -365,7 +367,7 @@ for (const { name, files, path } of appPages) {
     });
 
     test.describe("as someone who only reads it", () => {
-      test.use({ storageState: "a11y/.reader.json" });
+      test.use({ storageState: "web/a11y/.reader.json" });
 
       test("loaded", async ({ page: tab }) => {
         await orgWords(tab);
