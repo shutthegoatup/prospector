@@ -365,12 +365,11 @@ make web                                                # npm ci && npm run buil
 make build                                              # or goreleaser build --snapshot --clean
 PROSPECTOR_TEST_PG=postgres://… go test ./...           # a Postgres it may create and drop databases on
 PROSPECTOR_TEST_PG=postgres://… PROSPECTOR_WRITE_APIDOC=1 go test -run TestTheAPIReferenceIsBuiltFromTheSpec ./internal/apidoc  # after editing the spec, for /api
-node web/build-css.mjs <node_modules with tailwindcss v4>   # or the standalone tailwindcss CLI
 ```
 
 The app inside an organisation is a React front end in `web/` (TanStack Router, its addresses `/o/<org>/today`, `/o/<org>/companies/<id>`, `/o/<org>/agreements/<id>/prepare` and so on); the server answers each of those addresses with the same page and the app reads and changes everything through the API. Sign-in, error pages, starting a first organisation, a customer's onboarding page and unsubscribing are React too, outside the sidebar; for the last few the server puts what the page shows in the shell. The front page and the `/api` reference are React in `web/src/site/`, rendered to HTML when the app is built so they read without script.
 
-`web/public/css/output.css` is committed, so building needs no Tailwind. The React app is not: build it (`npm run build` at the root, or `make web`) into `web/dist` before `go build` or `go test`, and again after changing `web/` or the spec. Goreleaser and the `Dockerfile` do this themselves; a binary built without it refuses to `serve`.
+The React app and its styles are not committed: build them (`npm run build` at the root, or `make web`) into `web/dist` before `go build` or `go test`, and again after changing `web/` or the spec. Goreleaser and the `Dockerfile` do this themselves; a binary built without it refuses to `serve`.
 
 The schema is in `migrations/`, applied by [goose](https://github.com/pressly/goose) each time the server starts: `baseline/schema.sql` is version 1, and every change after it is a numbered SQL file. A change to a model needs one; `TestTheMigrationsBuildWhatTheModelsSay` fails until the two agree.
 
