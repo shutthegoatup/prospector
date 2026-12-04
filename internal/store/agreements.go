@@ -22,11 +22,33 @@ type Agreement struct {
 	// Round counts the versions sent for signing; changes asked for start the next.
 	Round int `gorm:"not null;default:1" json:"round"`
 	// InOrder is whether signers sign one after another, in their order, or all at once.
-	InOrder   bool      `gorm:"not null;default:true" json:"in_order"`
-	CreatedBy string    `gorm:"not null;default:''" json:"created_by"`
-	UpdatedBy string    `gorm:"not null;default:''" json:"updated_by"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	// Signers who share a place in the order sign together, as a group.
+	InOrder bool `gorm:"not null;default:true" json:"in_order"`
+	// Set when it is sent: when, by whom, until when it can be signed, and what the
+	// organisation was called then, which its certificate shows.
+	SentAt     *time.Time `json:"sent_at"`
+	SentBy     string     `gorm:"not null;default:''" json:"sent_by"`
+	SentByUser int64      `gorm:"not null;default:0" json:"-"`
+	SentOrg    string     `gorm:"not null;default:''" json:"-"`
+	ExpiresAt  *time.Time `json:"expires_at"`
+	Subject    string     `gorm:"not null;default:''" json:"subject"`
+	Message    string     `gorm:"not null;default:''" json:"message"`
+	// SealedHash is the SHA-256 of the sealed PDF once everyone has signed.
+	SealedHash string `gorm:"not null;default:''" json:"sealed_hash"`
+	// SealProblem is why the last try at sealing it failed, while it waits to be sealed.
+	SealProblem string     `gorm:"not null;default:''" json:"seal_problem"`
+	CompletedAt *time.Time `json:"completed_at"`
+	CreatedBy   string     `gorm:"not null;default:''" json:"created_by"`
+	UpdatedBy   string     `gorm:"not null;default:''" json:"updated_by"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// AgreementSealed is a sealed agreement's PDF, kept apart so lists never carry it.
+type AgreementSealed struct {
+	AgreementID int64  `gorm:"primaryKey;autoIncrement:false"`
+	OrgID       int64  `gorm:"index;not null"`
+	Data        []byte `gorm:"not null;default:''"`
 }
 
 // AgreementFile is the document's bytes, one row to an agreement.
@@ -82,6 +104,19 @@ type AgreementRecipient struct {
 	UserID      *int64    `gorm:"index" json:"member_id"`
 	CreatedBy   string    `gorm:"not null;default:''" json:"created_by"`
 	CreatedAt   time.Time `json:"created_at"`
+	// What follows is set when the agreement is sent and as it is signed. SentName and
+	// SentEmail are who it went to, frozen then: the record of a sent agreement doesn't
+	// change when the person's details do, or when they are detached from it.
+	SentName      string     `gorm:"not null;default:''" json:"sent_name"`
+	SentEmail     string     `gorm:"not null;default:''" json:"sent_email"`
+	Status        string     `gorm:"not null;default:''" json:"status"`
+	SignedAt      *time.Time `json:"signed_at"`
+	TypedName     string     `gorm:"not null;default:''" json:"typed_name"`
+	SignedVia     string     `gorm:"not null;default:''" json:"signed_via"`
+	DeclineReason string     `gorm:"not null;default:''" json:"decline_reason"`
+	// Erased is someone erased on their request after it went out: kept as the
+	// agreement's record, left out of exports.
+	Erased bool `gorm:"not null;default:false" json:"-"`
 }
 
 // AgreementField is a place on a page that one signer fills in. X, Y, W and H are
@@ -99,4 +134,8 @@ type AgreementField struct {
 	Y           float64 `gorm:"not null;default:0" json:"y"`
 	W           float64 `gorm:"not null;default:0" json:"w"`
 	H           float64 `gorm:"not null;default:0" json:"h"`
+	// Label says what a text field or tick box asks of the signer.
+	Label string `gorm:"not null;default:''" json:"label"`
+	// Value is what the signer filled in, once they sign.
+	Value string `gorm:"not null;default:''" json:"value"`
 }

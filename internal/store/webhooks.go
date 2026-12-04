@@ -58,6 +58,12 @@ var EventTypes = []EventType{
 	{Name: "task.created", About: say.New("A research task was written."), actions: []Action{ActTaskNew}},
 	{Name: "task.done", About: say.New("A research task was finished."), actions: []Action{ActTaskDone}},
 	{Name: "agreement.added", About: say.New("An agreement was added."), actions: []Action{ActAgreementAdd}},
+	{Name: "agreement.sent", About: say.New("An agreement was sent for signature."), actions: []Action{ActAgreementSend}},
+	{Name: "agreement.signed", About: say.New("Someone signed an agreement."), actions: []Action{ActAgreementSign}},
+	{Name: "agreement.completed", About: say.New("Everyone signed an agreement and it was sealed."), actions: []Action{ActAgreementComplete}},
+	{Name: "agreement.declined", About: say.New("Someone declined to sign an agreement."), actions: []Action{ActAgreementDecline}},
+	{Name: "agreement.voided", About: say.New("An agreement out for signature was withdrawn."), actions: []Action{ActAgreementVoid}},
+	{Name: "agreement.expired", About: say.New("The time to sign an agreement ran out."), actions: []Action{ActAgreementExpire}},
 	{Name: "suppression.added", About: say.New("An address went on the list not to be mailed."), actions: []Action{ActSuppressionAdd}},
 	{Name: "campaign.sent", About: say.New("A campaign started sending."), actions: []Action{ActCampaignSend}},
 }

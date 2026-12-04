@@ -10,6 +10,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/onboarding"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/prospecting"
+	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -93,6 +94,41 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 	if err := s.DB.Create(&outreach).Error; err != nil {
 		t.Fatal(err)
 	}
+
+	// An agreement out for signature to Ann and a member, and one they have both signed,
+	// waiting to be sealed.
+	signer := must(s.CreateUser("owen@alpha.example", "Owen Owner", "correct horse battery"))
+	if err := s.AddMember(first.ID, signer.ID, "owner", "Owen Owner", "Owner One"); err != nil {
+		t.Fatal(err)
+	}
+	sendOne := func(name string) (*store.Agreement, map[int64]int64) {
+		t.Helper()
+		a := must(s.AddAgreement(first.ID, company.ID, name, "Owner One"))
+		must(s.PutAgreementFile(first.ID, a.ID, "terms.pdf", samplePDF, "Owner One"))
+		must(s.ChangeAgreement(first.ID, a.ID, nil, new(false), "Owner One"))
+		them := must(s.AddRecipient(first, a.ID, signing.RecipientSigner, &ann.ID, nil, "Owner One"))
+		us := must(s.AddRecipient(first, a.ID, signing.RecipientSigner, nil, &signer.ID, "Owner One"))
+		must(s.PutAgreementFields(first.ID, a.ID, []store.AgreementField{
+			{RecipientID: them.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05},
+			{RecipientID: us.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.3, W: 0.3, H: 0.05},
+		}))
+		return must(s.SendAgreement(first, a.ID, signing.SendIn{}, signer, "Owner One")), map[int64]int64{ann.ID: them.ID, signer.ID: us.ID}
+	}
+	out, outTo := sendOne("Pilot terms")
+	signed, _ := sendOne("Licence terms")
+	must(s.MemberSign(first, signed.ID, signer, signing.SignIn{Typed: "Owen Owner", Consent: true}, signing.Who{}))
+	var annSigning store.AgreementRecipient
+	if err := s.DB.Where("agreement_id = ? and contact_id = ?", signed.ID, ann.ID).First(&annSigning).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Model(&annSigning).Updates(map[string]any{"status": store.SignerSigned, "typed_name": "Ann Alpha", "signed_via": "typed name · email code"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Model(&store.Agreement{}).Where("id = ?", signed.ID).Update("status", store.AgreementSealing).Error; err != nil {
+		t.Fatal(err)
+	}
+	signed = must(s.Agreement(first.ID, signed.ID))
+	sealedCopy := must(s.SealDocument(first, samplePDF, nil, signing.Certificate{Org: first.Name, Agreement: signed.Name}))
 
 	answer := func(v any, err error) any {
 		if err != nil {
@@ -186,10 +222,39 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		}},
 		{"LetGoOfClaim", changes, func(s *Store, org int64) any { return s.LetGoOfClaim(org, outreach.ID, outreach.Holder) }},
 		{"ClaimDone", changes, func(s *Store, org int64) any { return s.ClaimDone(org, company.ID, 0, outreach.Holder) }},
+		{"ResendLink", changes, func(s *Store, org int64) any { return s.ResendLink(org, out.ID, outTo[ann.ID], "Owner One") }},
+		{"VoidAgreement", changes, func(s *Store, org int64) any { return answer(s.VoidAgreement(org, out.ID, "", "Owner One")) }},
+		{"MemberSign", changes, func(s *Store, org int64) any {
+			return answer(s.MemberSign(&store.Org{ID: org}, out.ID, signer, signing.SignIn{Typed: "Owen Owner", Consent: true}, signing.Who{}))
+		}},
+		{"MemberDecline", changes, func(s *Store, org int64) any {
+			return answer(s.MemberDecline(&store.Org{ID: org}, out.ID, signer, "", signing.Who{}))
+		}},
+		{"MailProblems", 0, func(s *Store, org int64) any { return len(must(s.MailProblems(org, out.ID))) }},
+		{"SealSigned", changes, func(s *Store, org int64) any {
+			o := *first
+			o.ID = org
+			return s.SealSigned(&o, *signed)
+		}},
+		{"KeepSealed", changes, func(s *Store, org int64) any { return s.KeepSealed(&store.Org{ID: org}, *signed, sealedCopy) }},
+		{"SealedDocument", 0, func(s *Store, org int64) any {
+			_, data, _ := s.SealedDocument(org, signed.ID)
+			return len(data)
+		}},
 	}
 	ready := map[string]func(s *Store) error{
 		// Only a campaign with nothing left to send can be finished.
 		"FinishIfDone": func(s *Store) error { return s.SkipMail(first.ID, queued.ID, "skipped") },
+		// A link can go again only a while after the last.
+		"ResendLink": func(s *Store) error {
+			return s.DB.Model(&store.AgreementMail{}).Where("agreement_id = ?", out.ID).Update("created_at", now.Add(-time.Hour)).Error
+		},
+		// The first organisation's mail to Ann failed once, so there is a problem to tell.
+		"MailProblems": func(s *Store) error {
+			return s.DB.Model(&store.AgreementMail{}).Where("agreement_id = ?", out.ID).Updates(map[string]any{"tries": 1, "error": "refused"}).Error
+		},
+		// Only a sealed agreement has a sealed copy to download.
+		"SealedDocument": func(s *Store) error { return s.KeepSealed(first, *signed, sealedCopy) },
 	}
 	try := func(name string, call func(s *Store, org int64) any, org int64) (got any, changed bool) {
 		on := s.through(s.DB.Begin())

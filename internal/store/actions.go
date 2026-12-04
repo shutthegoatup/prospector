@@ -111,6 +111,14 @@ var (
 
 	ActAgreementAdd    = named("agreement:add")
 	ActAgreementRemove = named("agreement:remove")
+	// What happens to an agreement once it goes out; its own record (agreement_events)
+	// says it in full, and the company's history in a line.
+	ActAgreementSend     = named("agreement:send")
+	ActAgreementSign     = named("agreement:sign")
+	ActAgreementComplete = named("agreement:complete")
+	ActAgreementDecline  = named("agreement:decline")
+	ActAgreementVoid     = named("agreement:void")
+	ActAgreementExpire   = named("agreement:expire")
 
 	ActSuppressionAdd    = named("suppression:add")
 	ActSuppressionRemove = named("suppression:remove")
