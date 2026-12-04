@@ -9,7 +9,7 @@ import { head, Landing } from "./Landing";
 
 export { pricing } from "./Landing";
 
-// What prerender.mjs writes into the built pages, rendered when the app is built: the
+// What web/vite/prerender.ts writes into the built pages, rendered when the app is built: the
 // front page once in each language, the reference once, in English like the spec.
 export function landing(locale: string, messages: Messages) {
   speak(locale, messages);
