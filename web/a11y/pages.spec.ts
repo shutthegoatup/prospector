@@ -115,6 +115,7 @@ test.describe("signed out", () => {
     ["a reset link that has gone", "/reset/not-a-token"],
     ["a customer without a link", "/c"],
     ["an unsubscribe link that has gone", "/u/not-a-token"],
+    ["a signer's page at its own address", "/s/not-a-token"],
   ] as const) {
     test(name, async ({ page: tab }) => {
       await tab.goto(path);

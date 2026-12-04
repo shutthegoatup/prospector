@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"mime"
 	"strings"
 	"time"
 
@@ -35,8 +36,34 @@ const (
 	CopyLife = 90 * 24 * time.Hour
 )
 
-// ErrNoSigning is a link or session that opens nothing.
-var ErrNoSigning = say.New("that link doesn't open anything: it may have run out or been withdrawn")
+var (
+	// ErrNoSigning is a link or session that opens nothing.
+	ErrNoSigning = say.New("that link doesn't open anything: it may have run out or been withdrawn")
+	// ErrCodeTooSoon and ErrCodesToday are a code asked for within codeGap of the last,
+	// and one more than a link may have in a day.
+	ErrCodeTooSoon = say.New("a code went a moment ago: give it a minute, then ask again")
+	ErrCodesToday  = say.New("that's as many codes as can go in a day: try again tomorrow")
+	// ErrCodeNotSent is a code the mail server didn't take; nothing was kept.
+	ErrCodeNotSent = say.New("the code couldn't be emailed just now: try again in a moment")
+	// ErrCodeFirst is a session yet to give back the code mailed to it.
+	ErrCodeFirst = say.New("enter the code we emailed you first")
+	// ConsentText is SigningConsent, for a signer to read in their own language; the
+	// certificate keeps it in English.
+	ConsentText = say.New(SigningConsent)
+)
+
+// CodeGap is how long to wait between codes, and SessionProven how long a browser that
+// gave its code stays able to sign.
+const (
+	CodeGap       = codeGap
+	SessionProven = sessionProven
+)
+
+// SealedName is the Content-Disposition a sealed copy downloads with.
+func SealedName(ag *store.Agreement) string {
+	name := strings.TrimSuffix(strings.TrimSuffix(ag.FileName, ".pdf"), ".PDF")
+	return mime.FormatMediaType("attachment", map[string]string{"filename": FileName(name + " (signed).pdf")})
+}
 
 // NewSignerLink makes a link for a recipient, inside the transaction that mails it,
 // returning its token, which is never stored.
@@ -97,6 +124,21 @@ func (s *AgreementStore) OpenSigning(link, current string) (string, *Signing, er
 	return token, g, nil
 }
 
+// LinkOrg is, across organisations, the organisation a mailed link is from, so its page
+// can be in the language that organisation speaks to its customers. It opens nothing
+// and records nothing.
+func (s *AgreementStore) LinkOrg(link string) (*store.Org, error) {
+	var l store.SignerLink
+	if link == "" || s.DB.Where("token_hash = ? and expires_at > ?", store.HashToken(link), time.Now()).First(&l).Error != nil {
+		return nil, ErrNoSigning
+	}
+	var o store.Org
+	if err := s.DB.First(&o, l.OrgID).Error; err != nil {
+		return nil, ErrNoSigning
+	}
+	return &o, nil
+}
+
 // SigningBySession is, across organisations, the session a browser's cookie names, if
 // it hasn't run out.
 func (s *AgreementStore) SigningBySession(token string) (*Signing, error) {
@@ -131,21 +173,21 @@ func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send
 		return "", res.Error
 	}
 	if res.RowsAffected == 0 {
-		return "", say.New("a code went a moment ago: give it a minute, then ask again")
+		return "", ErrCodeTooSoon
 	}
 	day := now.UTC().Format(time.DateOnly)
 	res = s.InOrg(g.Org.ID).Model(&store.SignerLink{}).Where("id = ? and not (codes_on = ? and codes >= ?)", g.Link.ID, day, codesADay).
 		Updates(map[string]any{"codes": gorm.Expr("case when codes_on = ? then codes + 1 else 1 end", day), "codes_on": day})
 	if res.Error != nil || res.RowsAffected == 0 {
 		_ = store.Logged(s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Update("code_hash", ""))
-		return "", errors.Join(res.Error, say.New("that's as many codes as can go in a day: try again tomorrow"))
+		return "", errors.Join(res.Error, ErrCodesToday)
 	}
 	// The record says a code went only once the mail server has taken it. One that
 	// didn't go leaves nothing to enter, and asking again isn't held back.
 	if send != nil {
 		if err := send(g.Recipient.SentEmail, code); err != nil {
 			_ = store.Logged(s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Updates(map[string]any{"code_hash": "", "code_sent_at": nil}))
-			return "", errors.Join(say.New("the code couldn't be emailed just now: try again in a moment"), err)
+			return "", errors.Join(ErrCodeNotSent, err)
 		}
 	}
 	err = s.DB.Transaction(func(tx *gorm.DB) error {
@@ -226,7 +268,7 @@ func codesFor(g *Signing) error {
 	switch g.Agreement.Status {
 	case store.AgreementSent:
 		if g.Agreement.ExpiresAt != nil && time.Now().After(*g.Agreement.ExpiresAt) {
-			return errExpiredToSig
+			return ErrExpiredToSig
 		}
 		return nil
 	case store.AgreementSealing, store.AgreementCompleted:
@@ -238,7 +280,7 @@ func codesFor(g *Signing) error {
 // proven is a session that has given its code back.
 func proven(g *Signing) error {
 	if !g.Session.Proven {
-		return say.New("enter the code we emailed you first")
+		return ErrCodeFirst
 	}
 	return codesFor(g)
 }

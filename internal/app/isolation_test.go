@@ -55,11 +55,12 @@ var acrossOrganisations = map[string]bool{
 	// A signer has only the token in their link or cookie; the session it finds names
 	// its organisation, and the rest take that session.
 	"OpenSigning": true, "SigningBySession": true, "SigningCode": true, "ProveSigning": true, "SignerSigns": true,
-	"SignerDeclines": true, "SignerDocument": true, "SigningView": true,
+	"SignerDeclines": true, "SignerDocument": true, "SigningView": true, "LinkOrg": true,
 	// The signing loop's sweeps over every organisation, and what it does with the rows
 	// they found, which name their organisation.
 	"ExpireAgreements": true, "AgreementsSealing": true, "QueuedAgreementMail": true, "TidySigning": true,
 	"ClaimAgreementMail": true, "AgreementMailFailed": true, "MailRecipient": true, "NoteSealProblem": true,
+	"WriteAgreementMail": true, "AgreementMailSent": true,
 }
 
 // theirs marks what the first organisation holds, so it shows if it turns up elsewhere.

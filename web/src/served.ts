@@ -1,8 +1,9 @@
 import { z } from "zod/mini";
 
 // A page the server has already decided comes in the shell's data-page, for the pages
-// with no API to ask: an error, starting a first organisation, a customer's onboarding
-// and an unsubscribe link. It is drawn in place of whatever the address would route to.
+// with no organisation's API to ask: an error, starting a first organisation, a
+// customer's onboarding, an unsubscribe link and a signer's link, which has an API of
+// its own. It is drawn in place of whatever the address would route to.
 
 const problem = z.object({ page: z.literal("problem"), code: z.number(), title: z.string(), message: z.string(), back: z.string() });
 
@@ -29,7 +30,11 @@ const customer = z.object({
   steps: z.array(customerStep),
 });
 
-export const servedSchema = z.discriminatedUnion("page", [problem, start, unsubscribe, customer]);
+// sign is a signer's page, from a link mailed to them. The page opens the link itself;
+// opening records nothing, and a code goes only when they ask for one.
+const sign = z.object({ page: z.literal("sign"), token: z.optional(z.string()) });
+
+export const servedSchema = z.discriminatedUnion("page", [problem, start, unsubscribe, customer, sign]);
 
 export type Served = z.infer<typeof servedSchema>;
 export type CustomerStep = z.infer<typeof customerStep>;

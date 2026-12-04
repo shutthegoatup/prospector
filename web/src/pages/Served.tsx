@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { defineMessage, defineMessages, useIntl } from "react-intl";
 import { $api } from "@/client";
 import { ActionButton, stop } from "@/components/app";
+import { Bar } from "@/components/app/skeleton";
 import { Problem, SignedOutPage, SignedOutTitle } from "@/components/app/signed-out";
 import { onDay } from "@/lib/format";
 import { failure } from "@/lib/sign-in";
@@ -111,6 +112,9 @@ const v = {
   }),
 };
 
+// The signer's page, with pdf.js behind it, is its own chunk: no other page needs it.
+const SignerPage = lazy(() => import("@/pages/Signer").then((p) => ({ default: p.SignerPage })));
+
 export function ServedPage({ page }: { page: Served }) {
   switch (page.page) {
     case "problem":
@@ -121,6 +125,12 @@ export function ServedPage({ page }: { page: Served }) {
       return <UnsubscribePage {...page} />;
     case "customer":
       return <CustomerPage {...page} />;
+    case "sign":
+      return (
+        <Suspense fallback={<SigningOpening />}>
+          <SignerPage token={page.token} />
+        </Suspense>
+      );
   }
 }
 
@@ -181,14 +191,14 @@ function StartPage() {
 
 // OutsidePage is a page for someone outside the organisation: none of the members'
 // layout, no sidebar, no links into the app.
-function OutsidePage({ title, children }: { title: string; children: ReactNode }) {
+export function OutsidePage({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
     document.title = title;
   }, [title]);
   return <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pb-16 pt-10">{children}</main>;
 }
 
-function Title({ children, mark = "." }: { children: ReactNode; mark?: string }) {
+export function Title({ children, mark = "." }: { children: ReactNode; mark?: string }) {
   return (
     <h1 className="font-heading text-3xl font-bold tracking-tight">
       {children}
@@ -197,8 +207,22 @@ function Title({ children, mark = "." }: { children: ReactNode; mark?: string })
   );
 }
 
-function Said({ children }: { children: ReactNode }) {
+export function Said({ children }: { children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
+}
+
+// SigningOpening is a signer's page before anything about the agreement has come.
+export function SigningOpening() {
+  return (
+    <main aria-busy className="mx-auto flex max-w-3xl flex-col gap-5 px-4 pb-16 pt-10">
+      <h1 className="font-heading text-3xl font-bold tracking-tight">
+        <Bar w="18ch" />
+      </h1>
+      <p className="text-sm text-muted-foreground">
+        <Bar w="40ch" />
+      </p>
+    </main>
+  );
 }
 
 // Post is a plain form: these pages work by the server's own routes, which answer with

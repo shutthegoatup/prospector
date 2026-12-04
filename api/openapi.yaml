@@ -6407,18 +6407,22 @@ components:
         - /api/problems/sso_required
         - /api/problems/claimed
         - /api/problems/already_marked
-      x-enum-varnames: [Untyped, SignedOut, SessionLimited, WrongLogin, Throttled, LinkUsed, MustChangePassword, SsoRequired, Claimed, AlreadyMarked]
+        - /api/problems/signer_out
+        - /api/problems/code_needed
+      x-enum-varnames: [Untyped, SignedOut, SessionLimited, WrongLogin, Throttled, LinkUsed, MustChangePassword, SsoRequired, Claimed, AlreadyMarked, SignerOut, CodeNeeded]
       x-enum-descriptions:
         - Nothing to do but show `detail`.
         - "401: no session or key. Sign in."
         - "401: this session began through another organisation's single sign-on. Sign in again."
         - "401: that email and password don't match an account."
         - "429: too many tries, or too many requests. Wait `Retry-After` seconds."
-        - "410: a reset link that is used, out of date or replaced. Ask for another."
+        - "410: a link that is used, out of date or replaced (a password reset), or one that opens no agreement to sign any more. Ask for another."
         - "403: still on a password someone else saw. Choose your own (`changePassword`) before anything else."
         - "403: this organisation requires its single sign-on. Load one of its pages to go through it."
         - "409: someone else is working that company. Leave it, or claim it again with `take_over`."
         - "409: someone marked that step first. Load the list again."
+        - "401: a signer's browser with no signing session, or one that has run out (`/s/api/v1`). Open the mailed link again."
+        - "403: a signer hasn't given the code emailed to them yet (`/s/api/v1`). Ask for one with `sendSigningCode`."
 
     AgentKind:
       type: string

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/api/signer"
 	"github.com/shutthegoatup/prospector/internal/request"
 )
 
@@ -54,6 +56,28 @@ func TestMain(m *testing.M) {
 		}
 	}
 	watchAPI = func(mux *http.ServeMux) api.ServeMux { return watched{mux, seen} }
+	// The signing API has its own spec, held to in the same way.
+	signerSpec, err := signer.GetSpec()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	signerOps := map[string]*openapi3.Operation{}
+	for path, item := range signerSpec.Paths.Map() {
+		for method, op := range item.Operations() {
+			signerOps[method+" "+path] = op
+		}
+	}
+	signerProblem := signerSpec.Components.Schemas["Problem"].Value
+	watchSigner = func(mux *http.ServeMux) signer.ServeMux {
+		return watched{mux, func(pattern string, status int, h http.Header, body []byte) {
+			if why := againstSpec(signerOps[pattern], signerProblem, status, h, body); why != "" {
+				answers.Lock()
+				answers.wrong[fmt.Sprintf("%s answered %d: %s", pattern, status, why)] = true
+				answers.Unlock()
+			}
+		}}
+	}
 	code := withDatabases(m.Run)
 	if len(answers.wrong) > 0 {
 		wrong := make([]string, 0, len(answers.wrong))
@@ -73,7 +97,13 @@ func TestEveryOperationNamesItsErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, item := range spec.Paths.Map() {
+	signerSpec, err := signer.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := spec.Paths.Map()
+	maps.Copy(paths, signerSpec.Paths.Map())
+	for path, item := range paths {
 		for method, op := range item.Operations() {
 			if op.Responses.Default() != nil {
 				t.Errorf("%s %s answers a default rather than naming its errors", method, path)

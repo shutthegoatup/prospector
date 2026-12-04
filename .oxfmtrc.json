@@ -8,6 +8,7 @@
     "internal/**",
     "renovate.json",
     "web/src/api.d.ts",
+    "web/src/signer-api.d.ts",
     "web/src/components/ui/**",
     "web/src/site/apidoc.json",
     "web/public/**",

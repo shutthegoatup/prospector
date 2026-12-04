@@ -28615,7 +28615,9 @@
     "/api/problems/must_change_password",
     "/api/problems/sso_required",
     "/api/problems/claimed",
-    "/api/problems/already_marked"
+    "/api/problems/already_marked",
+    "/api/problems/signer_out",
+    "/api/problems/code_needed"
    ],
    "fields": []
   },
@@ -32650,7 +32652,7 @@
    "type": "/api/problems/link_used",
    "about": [
     {
-     "text": "410: a reset link that is used, out of date or replaced. Ask for another."
+     "text": "410: a link that is used, out of date or replaced (a password reset), or one that opens no agreement to sign any more. Ask for another."
     }
    ]
   },
@@ -32701,6 +32703,45 @@
    "about": [
     {
      "text": "409: someone marked that step first. Load the list again."
+    }
+   ]
+  },
+  {
+   "anchor": "problem-signer_out",
+   "type": "/api/problems/signer_out",
+   "about": [
+    {
+     "text": "401: a signer's browser with no signing session, or one that has run out ("
+    },
+    {
+     "text": "/s/api/v1",
+     "code": true
+    },
+    {
+     "text": "). Open the mailed link again."
+    }
+   ]
+  },
+  {
+   "anchor": "problem-code_needed",
+   "type": "/api/problems/code_needed",
+   "about": [
+    {
+     "text": "403: a signer hasn't given the code emailed to them yet ("
+    },
+    {
+     "text": "/s/api/v1",
+     "code": true
+    },
+    {
+     "text": "). Ask for one with "
+    },
+    {
+     "text": "sendSigningCode",
+     "code": true
+    },
+    {
+     "text": "."
     }
    ]
   }
