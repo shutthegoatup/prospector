@@ -135,16 +135,14 @@ jobs:
       # go vet is the lint job's (golangci's govet); run again here it is most of the build.
       - name: Test
         run: |
-          # internal/app's Test functions are shared out, and the first shard runs the
-          # other packages under internal/ whole: tests anywhere else would never run.
-          others=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -vxE 'github.com/shutthegoatup/prospector/internal/.+' || true)
-          if [ -n "$others" ]; then echo "tests outside internal/ aren't run here: $others"; exit 1; fi
-          if [ "$SHARD" = 0 ]; then go test -vet=off -count=1 $(go list ./internal/... | grep -vx 'github.com/shutthegoatup/prospector/internal/app'); fi
-          listed=$(go test -vet=off -list . ./internal/app)
+          # Every package's Test functions are shared out by name, each shard running every
+          # third. A name two packages share runs on its shard in both.
+          pkgs=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v /node_modules/)
+          listed=$(go test -vet=off -list . $pkgs)
           if echo "$listed" | grep -Ev '^(Test|ok )'; then echo "only Test functions are run here"; exit 1; fi
-          names=$(echo "$listed" | grep '^Test' | sort | awk -v n=3 -v i="$SHARD" 'NR % n == i' | paste -sd'|')
+          names=$(echo "$listed" | grep '^Test' | sort -u | awk -v n=3 -v i="$SHARD" 'NR % n == i' | paste -sd'|')
           test -n "$names"
-          go test -vet=off -count=1 -run "^($names)\$" ./internal/app
+          go test -vet=off -count=1 -run "^($names)\$" $pkgs
 
   # The one check main requires: everything above passed.
   test:

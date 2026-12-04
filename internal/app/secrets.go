@@ -1,15 +1,11 @@
 package app
 
 import (
-	"crypto/hkdf"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
-	"strconv"
-	"strings"
 
 	"gorm.io/gorm"
 
@@ -25,47 +21,11 @@ const (
 
 var purposes = []store.Purpose{store.Sealing, attempts, identity.Sessions, identity.ApiKeys}
 
-const keySize = 32
-
-// parseKeys reads PROSPECTOR_SECRET_KEYS: comma-separated "<version>:<64 hex>" entries.
-// Empty means no keys, and a nil keyring.
-func parseKeys(spec string) (*store.Keyring, error) {
-	if strings.TrimSpace(spec) == "" {
-		return nil, nil
-	}
-	k := &store.Keyring{ByKID: map[string]store.SecretKey{}}
-	for entry := range strings.SplitSeq(spec, ",") {
-		version, material, ok := strings.Cut(strings.TrimSpace(entry), ":")
-		if !ok {
-			return nil, errors.New(`PROSPECTOR_SECRET_KEYS: an entry looks like "<version>:<64 hex characters>"`)
-		}
-		v, err := strconv.Atoi(version)
-		if err != nil || v < 0 || strconv.Itoa(v) != version {
-			// The entry isn't quoted: written the wrong way round, its version is the key.
-			return nil, errors.New(`PROSPECTOR_SECRET_KEYS: a version is a plain whole number, as in "1:<64 hex characters>"`)
-		}
-		if _, twice := k.ByKID[version]; twice {
-			return nil, fmt.Errorf("PROSPECTOR_SECRET_KEYS: version %d is given twice", v)
-		}
-		// Not wrapped: the error would quote the key.
-		master, err := hex.DecodeString(material)
-		if err != nil || len(master) != keySize {
-			return nil, fmt.Errorf("PROSPECTOR_SECRET_KEYS: version %d must be %d hex characters", v, 2*keySize)
-		}
-		key := store.SecretKey{Kid: version, Derived: map[store.Purpose][]byte{}}
-		for _, p := range purposes {
-			if key.Derived[p], err = hkdf.Key(sha256.New, master, nil, string(p), keySize); err != nil {
-				return nil, err
-			}
-		}
-		k.Versions = append(k.Versions, key)
-		k.ByKID[version] = key
-	}
-	return k, nil
-}
+// parseKeys reads PROSPECTOR_SECRET_KEYS, deriving a key for each of the server's purposes.
+func parseKeys(spec string) (*store.Keyring, error) { return store.ParseKeys(spec, purposes) }
 
 func newSecretKey() string {
-	b := make([]byte, keySize)
+	b := make([]byte, store.KeySize)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
 }

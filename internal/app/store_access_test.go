@@ -93,7 +93,7 @@ func TestOnlyStoresTouchTheDatabaseInsideInternal(t *testing.T) {
 			continue
 		}
 		// The core itself, and the test fixtures that make databases.
-		if strings.HasSuffix(name, "_test.go") || pkg == "store" || pkg == "dbtest" {
+		if strings.HasSuffix(name, "_test.go") || pkg == "store" || pkg == "dbtest" || pkg == "storetest" {
 			continue
 		}
 		f, err := parser.ParseFile(fset, name, nil, 0)
