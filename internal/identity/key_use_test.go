@@ -1,4 +1,4 @@
-package app
+package identity_test
 
 import (
 	"testing"

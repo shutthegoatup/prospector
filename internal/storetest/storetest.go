@@ -53,9 +53,9 @@ func Main(m *testing.M, ready ...func(*store.Core)) {
 	os.Exit(code)
 }
 
-// Core is an empty, migrated database for the test, with a keyring to seal under, closed
-// and given back when the test ends.
-func Core(t testing.TB) *store.Core {
+// Core is an empty, migrated database for the test, with a keyring to seal under and to
+// do the other jobs in purposes, closed and given back when the test ends.
+func Core(t testing.TB, purposes ...store.Purpose) *store.Core {
 	t.Helper()
 	c, err := open(server.Borrow(t))
 	if err != nil {
@@ -65,7 +65,7 @@ func Core(t testing.TB) *store.Core {
 	if db, err := c.DB.DB(); err == nil {
 		db.SetMaxOpenConns(10)
 	}
-	if c.Keyring, err = store.ParseKeys("1:"+strings.Repeat("0a", store.KeySize), []store.Purpose{store.Sealing}); err != nil {
+	if c.Keyring, err = store.ParseKeys("1:"+strings.Repeat("0a", store.KeySize), append([]store.Purpose{store.Sealing}, purposes...)); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeCore(c) })

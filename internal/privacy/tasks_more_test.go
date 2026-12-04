@@ -1,4 +1,4 @@
-package app
+package privacy_test
 
 import (
 	"encoding/json"
