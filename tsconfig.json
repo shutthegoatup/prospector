@@ -17,6 +17,6 @@
     },
     "resolveJsonModule": true
   },
-  "include": ["web/src", "web/a11y", "playwright.config.ts", "vite.config.ts"],
+  "include": ["web/src", "web/a11y", "web/vite", "playwright.config.ts", "vite.config.ts"],
   "exclude": ["web/src/**/*.test.ts"]
 }

@@ -4,7 +4,7 @@ import { RawIntlProvider } from "react-intl";
 import { intl, speak, type Messages } from "@/i18n";
 import { EnquiryForm } from "./Landing";
 
-// Only the site's share of each catalogue (i18n.mjs), each its own chunk.
+// Only the site's share of each catalogue (web/vite/messages.ts), each its own chunk.
 const catalogs = import.meta.glob<Messages>("../lang/site/*.json", { import: "default" });
 
 // The front page is built as HTML; this script only brings its enquiry form, and the
@@ -21,7 +21,7 @@ if (site && mount) {
     intake = "";
   }
   if (intake) {
-    // The page was built in its language (prerender.mjs); the form speaks it too, or
+    // The page was built in its language (web/vite/prerender.ts); the form speaks it too, or
     // English if its messages can't be fetched.
     const lang = document.documentElement.lang;
     const messages = await catalogs[`../lang/site/${lang}.json`]?.().catch(() => undefined);
