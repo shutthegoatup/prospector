@@ -1,4 +1,4 @@
-package app
+package crm_test
 
 import (
 	"testing"

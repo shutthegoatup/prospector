@@ -1,4 +1,4 @@
-package app
+package marketing_test
 
 import (
 	"testing"
