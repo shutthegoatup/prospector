@@ -54,7 +54,7 @@ test("the server's pages are found", () => {
 });
 
 test.describe("signed in", () => {
-  test.use({ storageState: "a11y/.signed-in.json" });
+  test.use({ storageState: "web/a11y/.signed-in.json" });
 
   for (const { name, path } of pages) {
     test(name, async ({ page: tab }) => {

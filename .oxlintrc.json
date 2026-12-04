@@ -45,9 +45,9 @@
   "jsPlugins": ["eslint-plugin-formatjs"],
   "overrides": [
     {
-      "files": ["src/site/ApiReference.tsx"],
+      "files": ["web/src/site/ApiReference.tsx"],
       "rules": { "formatjs/no-literal-string-in-jsx": "off" }
     }
   ],
-  "ignorePatterns": ["src/api.d.ts", "src/components/ui/**", "site-build/**"]
+  "ignorePatterns": ["web/src/api.d.ts", "web/src/components/ui/**", "web/site-build/**", "web/dist/**"]
 }

@@ -95,8 +95,8 @@ func TestTheAppIsOneShellAtEveryPage(t *testing.T) {
 	if res, _ := get(t, client, srv.URL+"/assets/"+chunks[0]); res.StatusCode != http.StatusOK || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Errorf("a page's chunk: %d %s", res.StatusCode, res.Header.Get("Cache-Control"))
 	}
-	if res, _ := get(t, client, srv.URL+"/assets/embed.go"); res.StatusCode != http.StatusNotFound {
-		t.Errorf("the assets package's own source is served: %d", res.StatusCode)
+	if res, _ := get(t, client, srv.URL+"/assets/.gitkeep"); res.StatusCode != http.StatusNotFound {
+		t.Errorf("web/dist's placeholder is served: %d", res.StatusCode)
 	}
 
 	// Every page the server serves the shell at is routed in the app too.

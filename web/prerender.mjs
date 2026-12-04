@@ -1,5 +1,5 @@
 // Writes the public site's pages, rendered by React when the app is built, into the
-// embedded assets/app: the front page in each language (site.<locale>.html) and the
+// embedded web/dist/app: the front page in each language (site.<locale>.html) and the
 // /api reference (api.html), which is in English like the spec it is built from.
 // Search engines, link previews and readers without script get the whole page; the
 // front page's script only adds its enquiry form.
@@ -47,7 +47,7 @@ for (const locale of [locales.source, ...locales.translated, ...locales.pseudo])
   const front = landing(locale, messages);
   // The prices are hosted terms, and stay English: only the English description says them.
   await writeFile(
-    `../assets/app/site.${locale}.html`,
+    `dist/app/site.${locale}.html`,
     page(
       locale,
       head(attr(front.title), attr(locale === locales.source ? `${front.description} ${pricing}` : front.description), ["output"]) +
@@ -59,7 +59,7 @@ for (const locale of [locales.source, ...locales.translated, ...locales.pseudo])
 }
 
 await writeFile(
-  "../assets/app/api.html",
+  "dist/app/api.html",
   page(
     "en",
     head(
@@ -71,4 +71,4 @@ await writeFile(
     apiReference(),
   ),
 );
-console.log("wrote assets/app/site.<locale>.html and assets/app/api.html");
+console.log("wrote web/dist/app/site.<locale>.html and web/dist/app/api.html");

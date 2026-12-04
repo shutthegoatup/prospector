@@ -12,7 +12,7 @@ function ok<T>({ data, error, response }: { data?: T; error?: unknown; response:
 setup("a member who only reads", async ({ request }) => {
   const signedIn = await request.post("/api/v1/session", { data: { email: reader.email, password: reader.password } });
   expect(signedIn.status()).toBe(200);
-  await request.storageState({ path: "a11y/.reader.json" });
+  await request.storageState({ path: "web/a11y/.reader.json" });
 });
 
 // Signs in, then gives the organisation something on every page, through the API as the
@@ -20,7 +20,7 @@ setup("a member who only reads", async ({ request }) => {
 setup("an organisation with something on every page", async ({ request }) => {
   const signedIn = await request.post("/api/v1/session", { data: { email: member.email, password: member.password } });
   expect(signedIn.status()).toBe(200);
-  const state = await request.storageState({ path: "a11y/.signed-in.json" });
+  const state = await request.storageState({ path: "web/a11y/.signed-in.json" });
   const cookie = state.cookies.map((c) => `${c.name}=${c.value}`).join("; ");
   const api = createClient<paths>({ baseUrl: base, headers: { "Content-Type": "application/json", cookie } });
   const params = { path: { org: org.slug } };

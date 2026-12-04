@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 160,
+  "ignorePatterns": [
+    "*.md",
+    "api/**",
+    "docs/**",
+    "internal/**",
+    "renovate.json",
+    "web/src/api.d.ts",
+    "web/src/components/ui/**",
+    "web/src/site/apidoc.json",
+    "web/public/**",
+    "web/site-build/**",
+    "web/dist/**"
+  ]
+}

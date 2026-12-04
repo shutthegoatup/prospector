@@ -31,7 +31,7 @@ func TestTheAPIReferenceIsBuiltFromTheSpec(t *testing.T) {
 	}
 	got, err := os.ReadFile(docViewFile)
 	if err != nil || !bytes.Equal(got, want) {
-		t.Fatalf("%s is out of step with the spec: run PROSPECTOR_WRITE_APIDOC=1 go test -run TestTheAPIReferenceIsBuiltFromTheSpec, then npm run build in web/", docViewFile)
+		t.Fatalf("%s is out of step with the spec: run PROSPECTOR_WRITE_APIDOC=1 go test -run TestTheAPIReferenceIsBuiltFromTheSpec, then npm run build", docViewFile)
 	}
 }
 

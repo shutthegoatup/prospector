@@ -13,10 +13,10 @@
     "allowImportingTsExtensions": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./web/src/*"]
     },
     "resolveJsonModule": true
   },
-  "include": ["src", "a11y", "playwright.config.ts", "vite.config.ts", "vite.site.config.ts", "vite.form.config.ts"],
-  "exclude": ["src/**/*.test.ts"]
+  "include": ["web/src", "web/a11y", "playwright.config.ts", "vite.config.ts"],
+  "exclude": ["web/src/**/*.test.ts"]
 }

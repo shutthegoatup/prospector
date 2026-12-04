@@ -3,16 +3,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "types": "openapi-typescript ../api/openapi.yaml -o src/api.d.ts",
+    "types": "openapi-typescript api/openapi.yaml -o web/src/api.d.ts",
     "check": "tsc --noEmit",
-    "i18n": "node i18n.mjs",
-    "build": "npm run types && npm run i18n && npm run check && npm test && node build.mjs && vite build && vite build -c vite.form.config.ts && vite build -c vite.site.config.ts && node prerender.mjs",
-    "test": "node --test src/*.test.ts",
+    "i18n": "cd web && node i18n.mjs",
+    "build": "npm run types && npm run i18n && npm run check && npm test && vite build && vite build --mode form && vite build --mode site && cd web && node build.mjs && node prerender.mjs",
+    "test": "node --test web/src/*.test.ts",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "a11y": "playwright test",
-    "lint:api": "spectral lint ../api/openapi.yaml --ruleset ../api/.spectral.yaml"
+    "lint:api": "spectral lint api/openapi.yaml --ruleset api/.spectral.yaml"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",

@@ -34,21 +34,21 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
       - name: Build the web app; generated code is committed
         run: |
           go generate ./api
-          npm ci --prefix web --no-audit --no-fund
-          npm run build --prefix web
+          npm ci --no-audit --no-fund
+          npm run build
           git diff --exit-code
       - name: Lint and check formatting
         run: |
-          npm run lint --prefix web
-          npm run format:check --prefix web
-          npm run lint:api --prefix web
+          npm run lint
+          npm run format:check
+          npm run lint:api
 
   # go vet, staticcheck, errcheck and the rest, with gofmt and goimports (.golangci.yml).
-  # It needs no built app: the embed finds the committed CSS.
+  # It needs no built app: the embed finds the placeholder in web/dist.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -76,7 +76,7 @@ jobs:
         run: |
           # Its own exit status first: a deadcode that failed to load prints nothing either.
           out=$(go run golang.org/x/tools/cmd/deadcode@v0.53.0 -test ./...)
-          dead=$(printf '%s\n' "$out" | grep -v -e '^web/node_modules/' -e '^$' || true)
+          dead=$(printf '%s\n' "$out" | grep -v -e '^node_modules/' -e '^$' || true)
           if [ -n "$dead" ]; then echo "$dead"; exit 1; fi
 
   # The tests, split across runners by name: each runs every third.
@@ -120,12 +120,12 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
       # The tests read the built app.
       - name: Build the web app
         run: |
-          npm ci --prefix web --no-audit --no-fund
-          npm run build --prefix web
+          npm ci --no-audit --no-fund
+          npm run build
       # A throwaway database needn't survive a crash, and syncing every commit to disk
       # is most of what a test spends.
       - name: Don't make the test database durable
@@ -193,7 +193,7 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Tag the next patch version
         id: tag

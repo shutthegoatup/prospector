@@ -41,7 +41,7 @@ linters:
   exclusions:
     paths:
       - api/api.gen.go
-      - web/node_modules
+      - node_modules
     rules:
       # A test's request needs no context of its own to cancel.
       - path: _test\.go

@@ -1,5 +1,6 @@
 *.sqlite*
 Dockerfile
-web/node_modules
-assets/app
-assets/js
+node_modules
+web/dist
+!web/dist/.gitkeep
+web/site-build
