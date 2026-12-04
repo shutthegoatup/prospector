@@ -5,8 +5,7 @@
   "scripts": {
     "types": "openapi-typescript api/openapi.yaml -o web/src/api.d.ts",
     "check": "tsc --noEmit",
-    "i18n": "cd web && node i18n.mjs",
-    "build": "npm run types && npm run i18n && npm run check && npm test && vite build && vite build --mode form && vite build --mode site && cd web && node prerender.mjs",
+    "build": "npm run types && vite build",
     "test": "node --test web/src/*.test.ts",
     "lint": "oxlint",
     "format": "oxfmt",

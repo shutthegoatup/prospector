@@ -12,7 +12,6 @@
     "web/src/site/apidoc.json",
     "web/public/**",
     "web/src/styles/**",
-    "web/site-build/**",
     "web/dist/**"
   ]
 }
