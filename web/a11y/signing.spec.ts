@@ -82,6 +82,8 @@ test.describe("a signer outside the organisation", () => {
     });
 
     await test.step("once signed", async () => {
+      // Typing their name is the signature: the box starts empty.
+      await tab.locator('input[autocomplete="name"]').fill(seed.people[0]!.name);
       await tab.getByRole("checkbox").last().check();
       await tab.getByRole("button", { name: "Sign", exact: true }).click();
       await expect(tab.getByRole("checkbox")).toHaveCount(0);

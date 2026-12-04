@@ -318,7 +318,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description `throttled`: a code went a moment ago, or as many as go in a day have. */
+        /** @description `throttled`: a code went a moment ago, as many as go in a day have, or this address has asked too often. */
         Throttled: {
             headers: {
                 /** @description Seconds until asking again can work. */
@@ -338,7 +338,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The organisation's mail server didn't take the code; nothing was kept, and asking again isn't held back. */
+        /** @description The mail server didn't take the code; nothing was kept, and asking again isn't held back. */
         NotSent: {
             headers: {
                 [name: string]: unknown;
@@ -387,6 +387,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
             410: components["responses"]["Gone"];
             415: components["responses"]["NotJSON"];
+            429: components["responses"]["Throttled"];
             500: components["responses"]["ServerError"];
         };
     };

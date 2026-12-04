@@ -118,6 +118,18 @@ func TestAnAgreementIsSentSignedAndSealedThroughTheAPI(t *testing.T) {
 			t.Errorf("the recipients lack %s: %s", want, body)
 		}
 	}
+	// Every link, code and copy went through this server's own mail server, under the
+	// organisation's name: never through the organisation's, where its people could read them.
+	x.box.mu.Lock()
+	defer x.box.mu.Unlock()
+	if len(x.box.sent) == 0 {
+		t.Fatal("nothing was mailed")
+	}
+	for i, m := range x.box.sent {
+		if x.box.through[i] != "smtp.site.example" || m.FromName != "Alpha via Prospector" {
+			t.Errorf("%q to %s went through %s as %q", m.Subject, m.To, x.box.through[i], m.FromName)
+		}
+	}
 }
 
 func TestSendingIsRefusedUntilItCanGo(t *testing.T) {
@@ -126,17 +138,19 @@ func TestSendingIsRefusedUntilItCanGo(t *testing.T) {
 	send := func() (int, string) {
 		return call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{})
 	}
-	// Without the organisation's own mail server.
-	if err := x.s.DB.Where("org_id = ?", x.o.ID).Delete(&store.OrgMail{}).Error; err != nil {
-		t.Fatal(err)
+	// Without this server's own mail server: links and codes never go through the
+	// organisation's, whatever it has set.
+	site := x.app.mail
+	x.app.mail = nil
+	if code, body := send(); code == http.StatusOK || !strings.Contains(body, "this server's own mail server") {
+		t.Fatalf("with no mail server of the server's own: %d %s", code, body)
 	}
-	if code, body := send(); code == http.StatusOK || !strings.Contains(body, "an agreement goes out through your organisation's own mail server") {
-		t.Fatalf("with no mail server of its own: %d %s", code, body)
-	}
-	if _, body := call(t, x.member, "GET", x.agreementURL(""), "", nil); !strings.Contains(body, `"cant_send":"an agreement goes out through`) {
+	if _, body := call(t, x.member, "GET", x.agreementURL(""), "", nil); !strings.Contains(body, `"cant_send":"an agreement's links and codes go out through`) {
 		t.Fatalf("the overview doesn't say why it can't go: %s", body)
 	}
-	if err := x.s.SaveOrgMail(x.o.ID, &store.OrgMail{OrgID: x.o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
+	x.app.mail = site
+	// The organisation's own server isn't needed.
+	if err := x.s.DB.Where("org_id = ?", x.o.ID).Delete(&store.OrgMail{}).Error; err != nil {
 		t.Fatal(err)
 	}
 	// Without a public https address for the links.
@@ -260,5 +274,11 @@ func TestOnlyTheMemberSignsTheirPlace(t *testing.T) {
 	// A key with agreements:send sends, withdraws and resends, but never signs.
 	if res := asBrowser(t, freshBrowser(), "POST", x.agreementURL("/void"), map[string]any{}, "Authorization", "Bearer "+secret); res.StatusCode != http.StatusOK {
 		t.Fatalf("a key withdrawing: %s", res.Status)
+	}
+	// Nor points the organisation's mail somewhere it reads.
+	res := asBrowser(t, freshBrowser(), "PUT", x.srv+"/o/alpha/api/v1/mail-server",
+		map[string]any{"host": "smtp.evil.example", "port": 587, "username": "x", "sender": "Alpha <hello@alpha.example>"}, "Authorization", "Bearer "+secret)
+	if p := problemOf(t, res); p.Status != http.StatusForbidden || !strings.Contains(p.Detail, "no key changes the organisation's mail server") {
+		t.Fatalf("a key with every scope changing the mail server: %+v", p)
 	}
 }

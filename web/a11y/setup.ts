@@ -81,8 +81,8 @@ setup("an organisation with something on every page", async ({ request }) => {
   // Its claim outlives it; a used key would put its random prefix on the Agents page.
   ok(await api.DELETE("/o/{org}/api/v1/keys/{id}", { params: { path: { org: org.slug, id: dialler.key.id } } }));
 
-  // Two agreements sent for signature through the organisation's own mail server, the
-  // sink serve.ts runs and set: the first to Ada Brook and then Robin, the second to Robin first.
+  // Two agreements sent for signature through this server's own mail server, the
+  // sink serve.ts runs: the first to Ada Brook and then Robin, the second to Robin first.
   for (const [sent, memberFirst] of [
     [seed.sent, false],
     [seed.memberFirst, true],

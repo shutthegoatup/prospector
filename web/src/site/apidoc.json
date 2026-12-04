@@ -109,7 +109,7 @@
   },
   {
    "name": "mail:configure",
-   "what": "set the organisation's outgoing mail server, its username and password",
+   "what": "read the organisation's outgoing mail server; only an owner, signed in, changes it",
    "owner": true
   },
   {
@@ -14032,7 +14032,7 @@
      "summary": "Send a draft for signature",
      "about": [
       {
-       "text": "Freezes who it goes to and where each signs, and emails the signers whose turn it is a link, through the organisation's own mail server: the first place in the order, or every signer when they sign in any order. Signers who share a place sign together, and the next place is emailed once all of them have signed. Signers outside the organisation sign with a code emailed to them and their typed name; members sign signed in. Refused while anything is missing, without the organisation's own mail server and this server's public https address, when anyone on it can't be mailed (the never-contact list), when a name couldn't be drawn on the sealed copy, or when a trial seal fails."
+       "text": "Freezes who it goes to and where each signs, and emails the signers whose turn it is a link: the first place in the order, or every signer when they sign in any order. Signers who share a place sign together, and the next place is emailed once all of them have signed. Signers outside the organisation sign with a code emailed to them and their typed name; members sign signed in. Links and codes go through this server's own mail server, under the organisation's name, never the organisation's: whoever can read what the organisation sends mustn't see them. Refused while anything is missing, without this server's own mail server and its public https address, when anyone on it can't be mailed (the never-contact list), when a name couldn't be drawn on the sealed copy, or when a trial seal fails."
       }
      ],
      "scope": "agreements:send",
@@ -18578,7 +18578,7 @@
      "summary": "Set the organisation's outgoing mail server",
      "about": [
       {
-       "text": "SMTP over TLS, on port 587, 465, 2525 or 25. An empty host stops using one. An empty password keeps the one saved, unless the host or username changes. For a member, only an owner."
+       "text": "SMTP over TLS, on port 587, 465, 2525 or 25. An empty host stops using one. An empty password keeps the one saved, unless the host or username changes. Only an owner, signed in: the mail server decides who can read what the organisation sends, so no key changes it, whatever its scopes."
       }
      ],
      "scope": "mail:configure",

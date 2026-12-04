@@ -183,8 +183,8 @@ const m = defineMessages({
   agreementsTitle: { defaultMessage: "Agreements, sent and signed", id: "C7K1te", description: "Heading of a feature card on the front page" },
   agreementsText: {
     defaultMessage:
-      "Upload the contract as a PDF, kept exactly as uploaded and checked against its hash. Choose who signs, in order or together, and drag their fields onto the pages. Each signer gets a link by email through your own mail server, enters a code we email them and types their name; the signed PDF is sealed with your organisation's key, with a certificate of who signed and when.",
-    id: "rE8mw4",
+      "Upload the contract as a PDF, kept exactly as uploaded and checked against its hash. Choose who signs, in order or together, and drag their fields onto the pages. Each signer gets a link by email, enters a code we email them and types their name: we send both, never your mail server, so nobody reading your mail can sign in their place; the signed PDF is sealed with your organisation's key, with a certificate of who signed and when.",
+    id: "APRNK3",
     description: "Text of the front page's card about agreements",
   },
   subscriptionsTitle: { defaultMessage: "Subscriptions and their notice", id: "XvcPD6", description: "Heading of a feature card on the front page" },

@@ -503,7 +503,6 @@
   "set %s": "%s ingesteld",
   "set an enquiry's %s": "%s van een aanvraag ingesteld",
   "set the deal's %s": "%s van de deal ingesteld",
-  "set the organisation's outgoing mail server, its username and password": "de uitgaande mailserver van de organisatie instellen, met gebruikersnaam en wachtwoord",
   "set up single sign-on: the provider, its client secret, the email domains it speaks for and whether it is required": "single sign-on instellen: de provider, het clientgeheim, de e-maildomeinen waarvoor het geldt en of het verplicht is",
   "sign in, or send an API key: Authorization: Bearer pk_…": "log in, of stuur een API-sleutel mee: Authorization: Bearer pk_…",
   "signed out": "uitgelogd",

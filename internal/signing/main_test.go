@@ -3,6 +3,7 @@ package signing_test
 import (
 	"bytes"
 	"fmt"
+	"strings"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
@@ -71,13 +72,18 @@ type site struct {
 
 func newSite(t *testing.T) *site {
 	t.Helper()
-	s := tempStore(t)
-	o := must(s.CreateOrg("alpha", "Alpha"))
-	ada := must(s.CreateUser("ada@alpha.example", "Ada Lovelace", "correct horse battery"))
+	return siteOn(t, tempStore(t), "alpha")
+}
+
+// siteOn is a site for an organisation slug on s, beside any others on it.
+func siteOn(t *testing.T, s *Store, slug string) *site {
+	t.Helper()
+	o := must(s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:]))
+	ada := must(s.CreateUser("ada@"+slug+".example", "Ada Lovelace", "correct horse battery"))
 	if err := s.AddMember(o.ID, ada.ID, "owner", "Ada Lovelace", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Title: "Head of Operations", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
 	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
 	must(s.PutAgreementFile(o.ID, a.ID, "terms.pdf", testPDF(2), "Ada Lovelace"))
 	x := &site{s: s, o: o, ada: ada, hannah: hannah, a: a, signers: map[string]store.AgreementRecipient{}}

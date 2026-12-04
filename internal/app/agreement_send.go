@@ -1,30 +1,21 @@
 package app
 
 import (
-	"errors"
-
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
 var (
-	errAgreementMail       = say.New("an agreement goes out through your organisation's own mail server, so an owner sets one in Settings first; the server's own is for sign-in mail")
-	errAgreementSubmission = say.New("an agreement goes out through a mail server you sign in to, with a username and password, on port 587, 465 or 2525; not straight to a recipient's server on port 25")
-	errAgreementBase       = say.New("a signer's link needs this server's public https address (PROSPECTOR_URL)")
+	errAgreementMail = say.New("an agreement's links and codes go out through this server's own mail server (SMTP_ADDR), which isn't set")
+	errAgreementBase = say.New("a signer's link needs this server's public https address (PROSPECTOR_URL)")
 )
 
 // CanSendAgreements is why this server can't send an organisation's agreements for
-// signature: they go through the organisation's own mail server, as campaigns do, with
-// links to this server's public https address.
-func (a *App) CanSendAgreements(o *store.Org) error {
-	via, err := a.campaignMail(o.ID)
-	if errors.Is(err, errCampaignSubmission) {
-		return errAgreementSubmission
-	}
-	if err != nil {
-		return err
-	}
-	if via == nil {
+// signature. Their mail goes through this server's own mail server, under the
+// organisation's name, never the organisation's: whoever can read what the organisation
+// sends must not see a signer's link or code. Links are to its public https address.
+func (a *App) CanSendAgreements(_ *store.Org) error {
+	if a.mail == nil {
 		return errAgreementMail
 	}
 	if a.secureBase() == nil {

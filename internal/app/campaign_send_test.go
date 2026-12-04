@@ -22,11 +22,13 @@ import (
 type postbox struct {
 	mu   sync.Mutex
 	sent []mailer.Message
+	// through is the server each of sent went through, by host.
+	through []string
 	// answer, when set, decides how a mail to that address goes.
 	answer func(to string) error
 }
 
-func (p *postbox) send(_ context.Context, _ mailer.Server, m mailer.Message) error {
+func (p *postbox) send(_ context.Context, via mailer.Server, m mailer.Message) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.answer != nil {
@@ -35,6 +37,7 @@ func (p *postbox) send(_ context.Context, _ mailer.Server, m mailer.Message) err
 		}
 	}
 	p.sent = append(p.sent, m)
+	p.through = append(p.through, via.Host)
 	return nil
 }
 

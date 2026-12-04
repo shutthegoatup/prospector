@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { smtpSink } from "./smtp-sink.ts";
-import { base, mailbox, member, org, port, reader, seed, smtpPort } from "./world.ts";
+import { base, mailbox, member, org, port, reader, smtpPort } from "./world.ts";
 
 const server = process.env.PROSPECTOR_TEST_PG;
 if (!server) {
@@ -23,12 +23,13 @@ database.pathname = `/${name}`;
 const dir = mkdtempSync(join(tmpdir(), "prospector-a11y-"));
 const bin = join(dir, "prospector");
 // A public address and a mail server, so the pages that need them (a forgotten password,
-// single sign-on, the front page's form) are there; nothing listens for the mail.
+// single sign-on, the front page's form, signing) are there. The mail server is the sink
+// below: an agreement's links and codes go through it, and land in mailbox.
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   DATABASE_URL: database.href,
   PROSPECTOR_URL: base,
-  SMTP_ADDR: "127.0.0.1:2525",
+  SMTP_ADDR: `127.0.0.1:${smtpPort}`,
   MAIL_FROM: "Prospector <a11y@prospector.example>",
 };
 const root = new URL("../..", import.meta.url).pathname;
@@ -49,26 +50,12 @@ try {
   cli(["org", "add", org.slug, org.name, `--owner=${member.email}`]);
   cli(["user", "add", reader.email, reader.name], reader.password + "\n");
   cli(["member", "add", org.slug, reader.email, "member"]);
-  // The organisation's own mail server is the sink on this machine, which only the operator
-  // may name (the API refuses it), so it goes straight into the run's own database.
-  const { host, username, sender } = seed.mailServer;
-  execFileSync(
-    "psql",
-    [
-      database.href,
-      "-qc",
-      `insert into org_mails (org_id, host, port, username, password, sender, updated_at)
-       select id, '${host}', ${smtpPort}, '${username}', '', '${sender}', now() from orgs where slug = '${org.slug}'`,
-    ],
-    { stdio: "inherit" },
-  );
 } catch (err) {
   cleanUp();
   throw err;
 }
 
-// The organisation's own mail server, which setup.ts points it at: agreements go out
-// through it, and their links and codes land in mailbox.
+// This server's own mail server: agreements' links and codes land in mailbox.
 const sink = smtpSink(smtpPort, mailbox);
 const serving = spawn(bin, ["serve", `127.0.0.1:${port}`], { env, stdio: "inherit" });
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => serving.kill(signal));

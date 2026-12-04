@@ -1035,6 +1035,10 @@
     "defaultMessage": "Qualify",
     "description": "Button to mark a company as worth pursuing"
   },
+  "APRNK3": {
+    "defaultMessage": "Upload the contract as a PDF, kept exactly as uploaded and checked against its hash. Choose who signs, in order or together, and drag their fields onto the pages. Each signer gets a link by email, enters a code we email them and types their name: we send both, never your mail server, so nobody reading your mail can sign in their place; the signed PDF is sealed with your organisation's key, with a certificate of who signed and when.",
+    "description": "Text of the front page's card about agreements"
+  },
   "ATkIdV": {
     "defaultMessage": "An MCP server, such as a gateway's federated /mcp. It's sent the endpoint's key only when it's on the same address.",
     "description": "Under the field for the MCP server an agent gets its tools from"
@@ -4546,10 +4550,6 @@
   "rCr15Q": {
     "defaultMessage": "Rather run it yourself?",
     "description": "Small heading of the front page's section on self-hosting"
-  },
-  "rE8mw4": {
-    "defaultMessage": "Upload the contract as a PDF, kept exactly as uploaded and checked against its hash. Choose who signs, in order or together, and drag their fields onto the pages. Each signer gets a link by email through your own mail server, enters a code we email them and types their name; the signed PDF is sealed with your organisation's key, with a certificate of who signed and when.",
-    "description": "Text of the front page's card about agreements"
   },
   "rJg0SS": {
     "defaultMessage": "Then",

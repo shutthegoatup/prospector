@@ -228,11 +228,14 @@ func countSigners(ps []Party) int {
 	return n
 }
 
-// recipientsIn are an agreement's recipients with who they are, read inside a transaction.
-func recipientsIn(tx *gorm.DB, org, id int64) ([]Party, error) {
+// recipientsIn are an agreement's recipients with who they are now, read on db (inside a
+// transaction where it matters). A contact's name is the person alone, as the app shows
+// them everywhere: what a contact's record holds can carry their title after it
+// ("Ada Brook, Head of Operations"), and sending freezes this as their name on the record.
+func recipientsIn(db *gorm.DB, org, id int64) ([]Party, error) {
 	out := []Party{}
-	err := tx.Table("agreement_recipients").
-		Select("agreement_recipients.*, coalesce(users.name, contacts.person, '') as name, coalesce(users.email, contacts.email, '') as email").
+	err := db.Table("agreement_recipients").
+		Select("agreement_recipients.*, coalesce(users.name, nullif(contacts.person, ''), contacts.first, '') as name, coalesce(users.email, contacts.email, '') as email").
 		Joins("left join contacts on contacts.id = agreement_recipients.contact_id and contacts.org_id = agreement_recipients.org_id").
 		Joins("left join users on users.id = agreement_recipients.user_id").
 		Where("agreement_recipients.org_id = ? and agreement_recipients.agreement_id = ?", org, id).
@@ -240,6 +243,9 @@ func recipientsIn(tx *gorm.DB, org, id int64) ([]Party, error) {
 		Scan(&out).Error
 	for i := range out {
 		out[i].Email = strings.TrimSpace(out[i].Email)
+		if out[i].UserID == nil {
+			out[i].Name = strings.TrimSpace(store.NameCut.Split(out[i].Name, 2)[0])
+		}
 	}
 	return out, err
 }
@@ -437,6 +443,8 @@ func (s *AgreementStore) decline(org, id, recipient int64, reason string, who Wh
 		if err := openToSign(a); err != nil {
 			return err
 		}
+		// Waiting as well as due: someone whose turn hasn't come can't sign yet, but can say
+		// now that they won't, rather than make everyone before them sign for nothing.
 		res := tx.Model(&store.AgreementRecipient{}).Where("org_id = ? and agreement_id = ? and id = ? and status in ?", org, id, recipient, []string{store.SignerDue, store.SignerWaiting}).
 			Updates(map[string]any{"status": store.SignerDeclined, "decline_reason": reason})
 		if res.Error != nil {

@@ -1,7 +1,7 @@
 // Who and what the accessibility run's server holds: invented, on .example domains.
 export const port = Number(process.env.A11Y_PORT ?? 8791);
 export const base = `http://127.0.0.1:${port}`;
-// The mail server the organisation sends through: serve.ts listens here and writes each
+// This server's own mail server, which signing mail goes through: serve.ts listens here and writes each
 // message it takes to mailbox, one JSON object a line, so a spec can follow a link or a code.
 export const smtpPort = Number(process.env.A11Y_SMTP_PORT ?? port + 100);
 export const mailbox = new URL("./.mailbox.jsonl", import.meta.url);
@@ -28,7 +28,6 @@ export const seed = {
   // as Ada; the second goes to Robin first, so it is always his turn on it.
   sent: { name: "Pilot terms", message: "Here are the pilot terms we discussed.", file: "terms.pdf" },
   memberFirst: { name: "Service terms", message: "Over to you first." },
-  mailServer: { host: "127.0.0.1", username: "a11y", sender: "Alpha Widgets <hello@alpha.example>" },
   // A key that claims a company, standing in for a teammate working it.
   claimer: { name: "dialler" },
 };

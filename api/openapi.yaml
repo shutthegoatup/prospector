@@ -25,7 +25,7 @@ info:
     for someone's email, phone or profile; `people:privacy` to export everything held on a
     person and erase them on their request; `settings:write` to change the organisation's
     settings and its enrichment vendors; `team:write` to add and remove members and change
-    their roles and areas; `mail:configure` to set the organisation's outgoing mail server;
+    their roles and areas; `mail:configure` to read the organisation's outgoing mail server;
     `sso:configure` to set up single sign-on and its domains; `org:export` to download
     everything the organisation holds. A signed-in member may do all of these except
     configuring agents, deleting enquiries, exporting and erasing people, changing settings,
@@ -3331,12 +3331,14 @@ paths:
       summary: Send a draft for signature
       description: |
         Freezes who it goes to and where each signs, and emails the signers whose turn it is
-        a link, through the organisation's own mail server: the first place in the order, or
-        every signer when they sign in any order. Signers who share a place sign together,
-        and the next place is emailed once all of them have signed. Signers outside the
-        organisation sign with a code emailed to them and their typed name; members sign
-        signed in. Refused while anything is missing, without the organisation's own mail
-        server and this server's public https address, when anyone on it can't be mailed
+        a link: the first place in the order, or every signer when they sign in any order.
+        Signers who share a place sign together, and the next place is emailed once all of
+        them have signed. Signers outside the organisation sign with a code emailed to them
+        and their typed name; members sign signed in. Links and codes go through this
+        server's own mail server, under the organisation's name, never the organisation's:
+        whoever can read what the organisation sends mustn't see them. Refused while
+        anything is missing, without this server's own mail server and its public https
+        address, when anyone on it can't be mailed
         (the never-contact list), when a name couldn't be drawn on the sealed copy, or when a
         trial seal fails.
       security:
@@ -5126,7 +5128,9 @@ paths:
       summary: Set the organisation's outgoing mail server
       description: |
         SMTP over TLS, on port 587, 465, 2525 or 25. An empty host stops using one. An empty
-        password keeps the one saved, unless the host or username changes. For a member, only an owner.
+        password keeps the one saved, unless the host or username changes. Only an owner,
+        signed in: the mail server decides who can read what the organisation sends, so no
+        key changes it, whatever its scopes.
       security:
         - session: []
         - bearer: ["mail:configure"]
@@ -7399,7 +7403,7 @@ components:
               type: array
               items: { type: string }
               description: What a draft still lacks before it can be sent.
-            cant_send: { type: string, description: "Why this server can't send this organisation's agreements (its own mail server, the public https address); empty when it can." }
+            cant_send: { type: string, description: "Why this server can't send this organisation's agreements (this server's own mail server, its public https address); empty when it can." }
             my_turn: { type: boolean, description: "Whether it's the signed-in member's turn to sign it." }
             my_recipient: { type: integer, format: int64, description: "The signed-in member's own place on it as a signer; 0 for none." }
             consent: { type: string, description: "What signing agrees to, word for word, in the reader's language; the certificate prints it in English." }

@@ -74,9 +74,12 @@ type SignerLink struct {
 	ExpiresAt   time.Time `gorm:"not null"`
 	// Codes is how many codes have been mailed from this link on the day CodesOn: a link
 	// sent again starts afresh, so someone who wastes one link's codes can't lock its signer out.
-	Codes     int    `gorm:"not null;default:0"`
-	CodesOn   string `gorm:"not null;default:''"`
-	CreatedAt time.Time
+	Codes   int    `gorm:"not null;default:0"`
+	CodesOn string `gorm:"not null;default:''"`
+	// CodeSentAt is when this link last had a code mailed, whichever browser asked: codes
+	// go a minute apart from a link, so opening it again and again sends nothing faster.
+	CodeSentAt *time.Time
+	CreatedAt  time.Time
 }
 
 // SignerSession is one browser a link was opened in, stored as its cookie's hash. Proven

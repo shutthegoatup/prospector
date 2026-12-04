@@ -139,7 +139,7 @@ var Scopes = []struct {
 	{"agents:configure", say.New("add, change and delete Prospector's own agents, their endpoints, keys and tools")},
 	{"settings:write", say.New("change the organisation's settings: its name and colour, waits and wording, the guidance sent to every agent, never-contact list, what it looks for, enquiry sites, onboarding steps, currency, postal address and whether to email only incorporated companies")},
 	{"team:write", say.New("add people to the team, change their roles and areas, and take them out: as strong as an owner, since it can make one")},
-	{"mail:configure", say.New("set the organisation's outgoing mail server, its username and password")},
+	{"mail:configure", say.New("read the organisation's outgoing mail server; only an owner, signed in, changes it")},
 	{"sso:configure", say.New("set up single sign-on: the provider, its client secret, the email domains it speaks for and whether it is required")},
 	{"org:export", say.New("download everything the organisation holds in one file")},
 }

@@ -275,8 +275,9 @@ func drawCertificate(c Certificate) ([]byte, error) {
 		p.SetY(-48)
 		p.SetFont(textFont.name, "", 7.5)
 		p.SetTextColor(94, 86, 70)
-		p.MultiCell(0, 10, "This PDF is sealed with a digital signature made with "+c.Org+"'s key in Prospector. Any change after sealing breaks the seal; "+
-			"a PDF reader's signature panel shows whether it is intact. These are simple electronic signatures: an emailed code or a sign-in, and a typed name. "+
+		p.MultiCell(0, 10, "This PDF is sealed with a digital signature made with the key Prospector keeps for "+c.Org+". Any change after sealing breaks the seal; "+
+			"a PDF reader's signature panel shows whether it is intact. These are simple electronic signatures: a code Prospector emailed to the signer's address, "+
+			"or a sign-in to Prospector, and a typed name. "+
 			fmt.Sprintf("Prospector didn't read the document's contents. Certificate layout %d.", certificateLayout), "", "L", false)
 	})
 	p.AddPage()

@@ -110,20 +110,24 @@ export function SignPage() {
   const places = fields.data.items
     .filter((f) => f.recipient_id === me.id)
     .map(({ id: fieldId, page, kind, label, x, y, w, h }) => ({ id: fieldId, page, kind, label: label ?? "", x, y, w, h }));
+  // As wide as the document's pages, so the message and the form line up with them; the
+  // heading stays as wide as while it loads.
   return (
     <>
       {head}
-      {a.message && <blockquote className="mb-4 whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 text-sm">{a.message}</blockquote>}
-      <SignForm
-        places={places}
-        load={load}
-        sentName={me.name}
-        consent={a.consent}
-        busy={sign.isPending || decline.isPending}
-        error={error}
-        onSign={(x: Signed) => sign.mutate({ ...path, body: { typed_name: x.typed, consent: true, values: x.values } }, { onSuccess: done, onError: failed })}
-        onDecline={(reason) => decline.mutate({ ...path, body: { reason } }, { onSuccess: done, onError: failed })}
-      />
+      <div className="flex max-w-3xl flex-col gap-4">
+        {a.message && <blockquote className="whitespace-pre-wrap rounded-lg bg-muted px-3 py-2 text-sm">{a.message}</blockquote>}
+        <SignForm
+          places={places}
+          load={load}
+          sentName={me.name}
+          consent={a.consent}
+          busy={sign.isPending || decline.isPending}
+          error={error}
+          onSign={(x: Signed) => sign.mutate({ ...path, body: { typed_name: x.typed, consent: true, values: x.values } }, { onSuccess: done, onError: failed })}
+          onDecline={(reason) => decline.mutate({ ...path, body: { reason } }, { onSuccess: done, onError: failed })}
+        />
+      </div>
     </>
   );
 }

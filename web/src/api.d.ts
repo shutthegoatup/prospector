@@ -1922,12 +1922,14 @@ export interface paths {
         /**
          * Send a draft for signature
          * @description Freezes who it goes to and where each signs, and emails the signers whose turn it is
-         *     a link, through the organisation's own mail server: the first place in the order, or
-         *     every signer when they sign in any order. Signers who share a place sign together,
-         *     and the next place is emailed once all of them have signed. Signers outside the
-         *     organisation sign with a code emailed to them and their typed name; members sign
-         *     signed in. Refused while anything is missing, without the organisation's own mail
-         *     server and this server's public https address, when anyone on it can't be mailed
+         *     a link: the first place in the order, or every signer when they sign in any order.
+         *     Signers who share a place sign together, and the next place is emailed once all of
+         *     them have signed. Signers outside the organisation sign with a code emailed to them
+         *     and their typed name; members sign signed in. Links and codes go through this
+         *     server's own mail server, under the organisation's name, never the organisation's:
+         *     whoever can read what the organisation sends mustn't see them. Refused while
+         *     anything is missing, without this server's own mail server and its public https
+         *     address, when anyone on it can't be mailed
          *     (the never-contact list), when a name couldn't be drawn on the sealed copy, or when a
          *     trial seal fails.
          */
@@ -3008,7 +3010,9 @@ export interface paths {
         /**
          * Set the organisation's outgoing mail server
          * @description SMTP over TLS, on port 587, 465, 2525 or 25. An empty host stops using one. An empty
-         *     password keeps the one saved, unless the host or username changes. For a member, only an owner.
+         *     password keeps the one saved, unless the host or username changes. Only an owner,
+         *     signed in: the mail server decides who can read what the organisation sends, so no
+         *     key changes it, whatever its scopes.
          */
         put: operations["saveMailServer"];
         post?: never;
@@ -5210,7 +5214,7 @@ export interface components {
             problem: string;
             /** @description What a draft still lacks before it can be sent. */
             missing: string[];
-            /** @description Why this server can't send this organisation's agreements (its own mail server, the public https address); empty when it can. */
+            /** @description Why this server can't send this organisation's agreements (this server's own mail server, its public https address); empty when it can. */
             cant_send: string;
             /** @description Whether it's the signed-in member's turn to sign it. */
             my_turn: boolean;

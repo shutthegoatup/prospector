@@ -30,16 +30,35 @@ const (
 // one each: every step claims what it does first.
 type Worker struct {
 	Store *AgreementStore
-	// Mail is an organisation's own mail server, nil when it has none. Never the host's:
-	// signing mail goes from the organisation, as its other service mail does.
-	Mail func(org int64) (*mailer.Server, error)
+	// Mail is this server's own mail server, nil when it has none. Never an organisation's:
+	// whoever can read what the organisation sends must not see a signer's link or code, or
+	// they could sign in the signer's place. Mail goes out under the organisation's name.
+	Mail *mailer.Server
 	Send mailer.SendFunc
 	// Base is the server's public address, which links are on; with none, nothing is sent.
 	Base string
 	// Now stands in for the clock in tests; nil is the real one.
 	Now func() time.Time
 	wg  sync.WaitGroup
+
+	mu sync.Mutex
+	// sealWait is when an agreement whose sealing failed is tried again, and how many
+	// times it has failed: a seal that keeps failing is tried less and less often.
+	sealWait map[int64]sealTry
 }
+
+type sealTry struct {
+	failed int
+	next   time.Time
+}
+
+const (
+	// sealBackoffMost is the longest a failing seal waits before it is tried again.
+	sealBackoffMost = time.Hour
+	// mailOrgsAtOnce is how many organisations' mail goes at once in a round, each
+	// organisation's one mail after another, so one slow batch holds nobody else's up.
+	mailOrgsAtOnce = 4
+)
 
 func (w *Worker) now() time.Time {
 	if w.Now != nil {
@@ -48,26 +67,39 @@ func (w *Worker) now() time.Time {
 	return time.Now()
 }
 
-// Run does a round every so often until ctx ends; Wait waits for it to stop.
+// Run keeps agreements moving until ctx ends; Wait waits for it to stop. Mail has its own
+// loop, so sealing and ending agreements never wait behind a mail server taking its time.
 func (w *Worker) Run(ctx context.Context, every time.Duration) {
-	w.wg.Go(func() {
-		t := time.NewTicker(every)
-		defer t.Stop()
-		for {
-			w.Round(ctx)
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
+	loop := func(step func(context.Context)) {
+		w.wg.Go(func() {
+			t := time.NewTicker(every)
+			defer t.Stop()
+			for {
+				step(ctx)
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
 			}
-		}
-	})
+		})
+	}
+	loop(w.Upkeep)
+	loop(w.SendMail)
 }
 
 func (w *Worker) Wait() { w.wg.Wait() }
 
-// Round is one go: safe beside another server doing the same.
+// Round is one go of both, upkeep first, so the copies a seal queues go in the same round:
+// safe beside another server doing the same.
 func (w *Worker) Round(ctx context.Context) {
+	w.Upkeep(ctx)
+	w.SendMail(ctx)
+}
+
+// Upkeep tidies spent links, ends agreements whose time ran out and seals those everyone
+// has signed.
+func (w *Worker) Upkeep(context.Context) {
 	now := w.now()
 	w.Store.TidySigning(now)
 	if err := w.Store.ExpireAgreements(now); err != nil {
@@ -78,25 +110,83 @@ func (w *Worker) Round(ctx context.Context) {
 		log.Printf("agreements to seal: %v", err)
 	}
 	for _, ag := range sealing {
+		if !w.sealDue(ag.ID, now) {
+			continue
+		}
 		if err := w.seal(ag); err != nil {
 			log.Printf("sealing agreement %d: %v", ag.ID, err)
 			w.Store.NoteSealProblem(ag, err)
+			w.sealFailed(ag.ID, now)
+			continue
 		}
+		w.mu.Lock()
+		delete(w.sealWait, ag.ID)
+		w.mu.Unlock()
 	}
-	// Read after sealing, so the copies a seal queued go in the same round.
+}
+
+// sealDue is whether an agreement waiting to be sealed is to be tried now.
+func (w *Worker) sealDue(id int64, now time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	t, ok := w.sealWait[id]
+	return !ok || !now.Before(t.next)
+}
+
+// sealFailed puts off the next try at sealing: a minute, then twice as long each time it
+// fails again, an hour at most.
+func (w *Worker) sealFailed(id int64, now time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.sealWait == nil {
+		w.sealWait = map[int64]sealTry{}
+	}
+	t := w.sealWait[id]
+	t.failed++
+	t.next = now.Add(min(time.Minute<<min(t.failed-1, 10), sealBackoffMost))
+	w.sealWait[id] = t
+}
+
+// SendMail sends the agreement mail that is due: each organisation's in turn, a few
+// organisations at once.
+func (w *Worker) SendMail(ctx context.Context) {
 	queued, err := w.Store.QueuedAgreementMail(w.now())
 	if err != nil {
 		log.Printf("agreement mail due: %v", err)
 	}
+	byOrg := map[int64][]store.AgreementMail{}
+	var orgs []int64
 	for _, m := range queued {
-		if ctx.Err() != nil {
-			return
+		if _, ok := byOrg[m.OrgID]; !ok {
+			orgs = append(orgs, m.OrgID)
 		}
-		w.send(ctx, m)
+		byOrg[m.OrgID] = append(byOrg[m.OrgID], m)
 	}
+	slots := make(chan struct{}, mailOrgsAtOnce)
+	var wg sync.WaitGroup
+	for _, org := range orgs {
+		slots <- struct{}{}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			for _, m := range byOrg[org] {
+				if ctx.Err() != nil {
+					return
+				}
+				w.send(ctx, m)
+			}
+		})
+	}
+	wg.Wait()
 }
 
-func (w *Worker) seal(ag store.Agreement) error {
+// seal seals an agreement everyone has signed. Whatever goes wrong, a panic in the PDF
+// libraries included, is a seal that failed, tried again later: never a server that stops.
+func (w *Worker) seal(ag store.Agreement) (err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			err = say.Errorf("sealing it failed unexpectedly: %v", p)
+		}
+	}()
 	o, err := w.Store.Identity.OrgByID(ag.OrgID)
 	if err != nil {
 		return err
@@ -108,7 +198,7 @@ func (w *Worker) seal(ag store.Agreement) error {
 // whom it was for can't be mailed any more.
 var errNoMailToSend = errors.New("nothing to send any more")
 
-var errNoServer = say.New("the organisation's own mail server, or this server's public address, has gone")
+var errNoServer = say.New("this server's own mail server, or its public address, has gone")
 
 // send claims a queued mail, writes it and sends it. What has to follow it (a link's
 // event in the record) is recorded once the mail server has taken it.
@@ -116,7 +206,14 @@ func (w *Worker) send(ctx context.Context, m store.AgreementMail) {
 	if !w.Store.ClaimAgreementMail(m) {
 		return
 	}
-	err := w.writeAndSend(ctx, m)
+	err := func() (err error) {
+		defer func() {
+			if p := recover(); p != nil {
+				err = say.Errorf("writing it failed unexpectedly: %v", p)
+			}
+		}()
+		return w.writeAndSend(ctx, m)
+	}()
 	if err == nil {
 		return
 	}
@@ -149,11 +246,7 @@ func (w *Worker) writeAndSend(ctx context.Context, m store.AgreementMail) error 
 	if m.Kind != store.MailDeclined && o.Settings.Listed(r.SentEmail, "") != nil {
 		return errNoMailToSend
 	}
-	via, err := w.Mail(o.ID)
-	if err != nil {
-		return err
-	}
-	if via == nil || w.Base == "" {
+	if w.Mail == nil || w.Base == "" {
 		return errNoServer
 	}
 	// The link is made, and the mail written, first; it is sent with no transaction open,
@@ -162,7 +255,7 @@ func (w *Worker) writeAndSend(ctx context.Context, m store.AgreementMail) error 
 	if err != nil {
 		return err
 	}
-	if err := w.Send(ctx, *via, msg); err != nil {
+	if err := w.Send(ctx, *w.Mail, msg); err != nil {
 		return err
 	}
 	return w.Store.AgreementMailSent(o, ag, r, m, kind, event)
@@ -270,7 +363,7 @@ func (s *AgreementStore) WriteAgreementMail(base string, o *store.Org, ag *store
 		if _, err := mail.ParseAddress(to); err != nil {
 			return errNoMailToSend
 		}
-		msg.To = to
+		msg.To, msg.FromName = to, FromName(ag.SentOrg, lang)
 		if m.Kind != store.MailDeclined {
 			var sender store.User
 			if ag.SentByUser != 0 && tx.First(&sender, ag.SentByUser).Error == nil {
@@ -302,9 +395,12 @@ func (s *AgreementStore) AgreementMailSent(o *store.Org, ag *store.Agreement, r 
 	})
 }
 
+// FromName is whose signing mail is: the organisation's, sent by Prospector.
+func FromName(org, lang string) string { return say.Errorf("%s via Prospector", org).In(lang) }
+
 // CodeMail is the mail carrying a code a signer asked for, in lang.
 func CodeMail(ag store.Agreement, to, code, lang string) mailer.Message {
-	return mailer.Message{To: to, Subject: say.Errorf("Your code to sign %[1]s: %[2]s", ag.Name, code).In(lang),
+	return mailer.Message{To: to, FromName: FromName(ag.SentOrg, lang), Subject: say.Errorf("Your code to sign %[1]s: %[2]s", ag.Name, code).In(lang),
 		Body: say.Errorf("Your code to sign %[1]s, from %[2]s, is:\n\n%[3]s\n\nIt lasts ten minutes. If you didn't ask for it, you can ignore this mail.\n",
 			ag.Name, ag.SentOrg, code).In(lang)}
 }
