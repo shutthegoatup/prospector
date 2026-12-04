@@ -24,6 +24,12 @@ import (
 // keyless are operations no key makes, whatever its scopes: a key that could make or
 // widen keys could give itself any scope.
 var keyless = map[string]bool{"CreateKey": true, "ChangeKey": true, "RevokeKey": true, "CreateOrg": true,
+	// Signing is a person's own act: a key never signs or declines, for anyone.
+	"SignAgreementAsMember": true, "DeclineAgreementAsMember": true,
+	// The mail server decides where the organisation's mail goes, and who can read it:
+	// only someone signed in changes it.
+	"SaveMailServer": true,
+	// Webhooks are an owner's, signed in.
 	"ListWebhooks": true, "GetWebhook": true, "CreateWebhook": true, "ChangeWebhook": true, "DeleteWebhook": true, "RotateWebhookSecret": true, "ListWebhookDeliveries": true, "TestWebhook": true}
 
 func (s apiServer) GetConnect(ctx context.Context, _ api.GetConnectRequestObject) (api.GetConnectResponseObject, error) {
@@ -183,8 +189,19 @@ func (s apiServer) ListAgentActivity(ctx context.Context, in api.ListAgentActivi
 }
 
 // refuseKeys answers an operation no key may make.
-func refuseKeys(w http.ResponseWriter, r *http.Request) {
-	request.WriteProblem(w, r, http.StatusForbidden, say.New("no key can make, change or revoke a key: an owner does that, signed in"))
+func refuseKeys(w http.ResponseWriter, r *http.Request, op string) {
+	var why *say.Text
+	switch op {
+	case "CreateKey", "ChangeKey", "RevokeKey":
+		why = say.New("no key can make, change or revoke a key: an owner does that, signed in")
+	case "SignAgreementAsMember", "DeclineAgreementAsMember":
+		why = say.New("no key signs or declines an agreement: the member it is for does, signed in")
+	case "SaveMailServer":
+		why = say.New("no key changes the organisation's mail server: an owner does that, signed in")
+	default:
+		why = say.New("no key can do this: someone does it signed in")
+	}
+	request.WriteProblem(w, r, http.StatusForbidden, why)
 }
 
 var mcpTools = []struct {

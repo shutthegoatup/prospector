@@ -1,6 +1,10 @@
 // Who and what the accessibility run's server holds: invented, on .example domains.
 export const port = Number(process.env.A11Y_PORT ?? 8791);
 export const base = `http://127.0.0.1:${port}`;
+// This server's own mail server, which signing mail goes through: serve.ts listens here and writes each
+// message it takes to mailbox, one JSON object a line, so a spec can follow a link or a code.
+export const smtpPort = Number(process.env.A11Y_SMTP_PORT ?? port + 100);
+export const mailbox = new URL("./.mailbox.jsonl", import.meta.url);
 export const member = { email: "robin@prospector.example", name: "Robin Ash", password: "a11y-correct-horse-battery" };
 export const org = { slug: "alpha", name: "Alpha Widgets" };
 // A member who does neither area's work, so every page shows them what only reading is.
@@ -20,6 +24,10 @@ export const seed = {
   onboardingSteps: "Kick-off call\nSend the welcome pack\nFirst review",
   agent: { name: "Scout", base_url: "https://llm.example/v1", model: "local", api_key: "a11y-not-a-key" },
   agreement: { name: "Master services" },
+  // Sent for signature: the first goes to Ada Brook, then Robin, and the a11y run signs it
+  // as Ada; the second goes to Robin first, so it is always his turn on it.
+  sent: { name: "Pilot terms", message: "Here are the pilot terms we discussed.", file: "terms.pdf" },
+  memberFirst: { name: "Service terms", message: "Over to you first." },
   // A key that claims a company, standing in for a teammate working it.
   claimer: { name: "dialler" },
 };

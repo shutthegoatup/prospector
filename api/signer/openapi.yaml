@@ -49,6 +49,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "410": { $ref: "#/components/responses/Gone" }
         "415": { $ref: "#/components/responses/NotJSON" }
+        "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
   /s/api/v1/signing:
     get:
@@ -261,7 +262,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Throttled:
-      description: "`throttled`: a code went a moment ago, or as many as go in a day have."
+      description: "`throttled`: a code went a moment ago, as many as go in a day have, or this address has asked too often."
       headers:
         Retry-After: { schema: { type: integer }, description: Seconds until asking again can work. }
       content:
@@ -273,7 +274,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     NotSent:
-      description: The organisation's mail server didn't take the code; nothing was kept, and asking again isn't held back.
+      description: The mail server didn't take the code; nothing was kept, and asking again isn't held back.
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

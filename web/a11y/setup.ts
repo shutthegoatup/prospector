@@ -9,6 +9,24 @@ function ok<T>({ data, error, response }: { data?: T; error?: unknown; response:
   return data as T;
 }
 
+// pdf is a document of blank pages, as the Go tests make theirs: enough to place fields
+// on, draw and seal.
+function pdf(pages: number) {
+  let out = "%PDF-1.7\n";
+  const offsets: number[] = [];
+  const obj = (body: string) => {
+    offsets.push(out.length);
+    out += `${offsets.length} 0 obj\n${body}\nendobj\n`;
+  };
+  obj("<< /Type /Catalog /Pages 2 0 R >>");
+  obj(`<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${3 + i} 0 R`).join(" ")}] /Count ${pages} >>`);
+  for (let i = 0; i < pages; i++) obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>");
+  const xref = out.length;
+  out += `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n` + offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+  out += `trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}
+
 setup("a member who only reads", async ({ request }) => {
   const signedIn = await request.post("/api/v1/session", { data: { email: reader.email, password: reader.password } });
   expect(signedIn.status()).toBe(200);
@@ -62,6 +80,34 @@ setup("an organisation with something on every page", async ({ request }) => {
   expect(claimed.status(), await claimed.text()).toBe(200);
   // Its claim outlives it; a used key would put its random prefix on the Agents page.
   ok(await api.DELETE("/o/{org}/api/v1/keys/{id}", { params: { path: { org: org.slug, id: dialler.key.id } } }));
+
+  // Two agreements sent for signature through this server's own mail server, the
+  // sink serve.ts runs: the first to Ada Brook and then Robin, the second to Robin first.
+  for (const [sent, memberFirst] of [
+    [seed.sent, false],
+    [seed.memberFirst, true],
+  ] as const) {
+    const a = ok(await api.POST("/o/{org}/api/v1/agreements", { params, body: { company, name: sent.name } }));
+    const at = { params: { path: { org: org.slug, id: a.id } } };
+    const uploaded = await request.put(`/o/${org.slug}/api/v1/agreements/${a.id}/document?name=${seed.sent.file}`, {
+      data: pdf(2),
+      headers: { "Content-Type": "application/pdf" },
+    });
+    expect(uploaded.status(), await uploaded.text()).toBe(200);
+    const overview = ok(await api.GET("/o/{org}/api/v1/agreements/{id}", at));
+    const ada = overview.people.find((p) => p.email === seed.people[0]!.email)!.id;
+    const robin = overview.members.find((p) => p.email === member.email)!.id;
+    const signers: { contact?: number; member?: number }[] = memberFirst ? [{ member: robin }, { contact: ada }] : [{ contact: ada }, { member: robin }];
+    const ids: number[] = [];
+    for (const who of signers) ids.push(ok(await api.POST("/o/{org}/api/v1/agreements/{id}/recipients", { ...at, body: { role: "signer", ...who } })).id);
+    ok(
+      await api.PUT("/o/{org}/api/v1/agreements/{id}/fields", {
+        ...at,
+        body: { items: ids.map((id, i) => ({ recipient_id: id, page: 1, kind: "signature" as const, x: 0.1, y: 0.1 + 0.2 * i, w: 0.3, h: 0.05 })) },
+      }),
+    );
+    ok(await api.POST("/o/{org}/api/v1/agreements/{id}/send", { ...at, body: { message: sent.message } }));
+  }
 
   // Postmark connected, and an address it has reported as bouncing for good.
   const hook = ok(await api.POST("/o/{org}/api/v1/mail-server/bounce-hook", { params }));

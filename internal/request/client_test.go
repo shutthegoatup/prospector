@@ -41,3 +41,16 @@ func TestAnAddressIsTakenFromAProxyOnlyNearby(t *testing.T) {
 		}
 	}
 }
+
+// A proxy that adds a line of its own, rather than joining the client's, still gives the
+// address it saw: the client's own line, first, is only a claim.
+func TestTheLastForwardedLineIsTheProxys(t *testing.T) {
+	t.Parallel()
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "10.0.0.2:4000"
+	r.Header.Add("X-Forwarded-For", "192.0.2.66")
+	r.Header.Add("X-Forwarded-For", "198.51.100.9")
+	if got := ClientIP(r); got != "198.51.100.9" {
+		t.Errorf("two forwarded lines: %q, want the proxy's 198.51.100.9", got)
+	}
+}

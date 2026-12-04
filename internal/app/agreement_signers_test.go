@@ -118,7 +118,7 @@ func TestFieldsLieOnTheDocumentForItsSigners(t *testing.T) {
 		return call(t, member, "PUT", fields, "application/json", map[string]any{"items": fs})
 	}
 
-	if missing := must(s.Readiness(o.ID, *must(s.Agreement(o.ID, a.ID)))); len(missing) != 1 || !strings.Contains(missing[0], "Hannah Pryce") {
+	if missing := must(s.Readiness(o.ID, *must(s.Agreement(o.ID, a.ID)))); len(missing) != 1 || !strings.Contains(missing[0].Error(), "Hannah Pryce") {
 		t.Errorf("before any fields, it lacks %v", missing)
 	}
 	for why, f := range map[string]map[string]any{

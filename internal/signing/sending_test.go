@@ -249,7 +249,7 @@ func TestASignersCodeCantBeGuessed(t *testing.T) {
 		t.Error("the right code was taken after five wrong ones")
 	}
 	// The link still opens, and a new code (a minute on) works.
-	if err := x.s.DB.Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Update("code_sent_at", time.Now().Add(-2*time.Minute)).Error; err != nil {
+	if err := x.s.DB.Model(&store.SignerLink{}).Where("id = ?", g.Link.ID).Update("code_sent_at", time.Now().Add(-2*time.Minute)).Error; err != nil {
 		t.Fatal(err)
 	}
 	code = must(x.s.SigningCode(must(x.s.SigningBySession(session)), session, "", "", nil))

@@ -32,7 +32,10 @@ type PersonExport struct {
 	Deals         []store.Deal               `json:"deals"`
 	Access        []store.CustomerGrant      `json:"onboarding_access"`
 	Agreements    []store.AgreementRecipient `json:"agreements_to_sign"`
-	History       []ExportEvent              `json:"history"`
+	// AgreementEvents are what each agreement's record says they did: when, from what
+	// address and in what browser.
+	AgreementEvents []store.AgreementEvent `json:"agreement_events"`
+	History         []ExportEvent          `json:"history"`
 }
 
 type ExportEvent struct {
@@ -43,7 +46,7 @@ type ExportEvent struct {
 }
 
 func (s *PrivacyStore) ExportPerson(org, id int64, actor string) (*PersonExport, error) {
-	out := &PersonExport{ExportedAt: time.Now().UTC(), Facts: []store.Fact{}, Enquiries: []store.Enquiry{}, Suggested: []store.Suggestion{}, Deals: []store.Deal{}, Access: []store.CustomerGrant{}, Agreements: []store.AgreementRecipient{}, History: []ExportEvent{}}
+	out := &PersonExport{ExportedAt: time.Now().UTC(), Facts: []store.Fact{}, Enquiries: []store.Enquiry{}, Suggested: []store.Suggestion{}, Deals: []store.Deal{}, Access: []store.CustomerGrant{}, Agreements: []store.AgreementRecipient{}, AgreementEvents: []store.AgreementEvent{}, History: []ExportEvent{}}
 	err := s.DB.Transaction(func(tx *gorm.DB) error {
 		c := &out.Person
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(c).Error; err != nil {
@@ -112,6 +115,15 @@ func (s *PrivacyStore) ExportPerson(org, id int64, actor string) (*PersonExport,
 		}
 		if err := tx.Where("org_id = ? and contact_id = ?", org, id).Order("id").Find(&out.Agreements).Error; err != nil {
 			return err
+		}
+		if len(out.Agreements) > 0 {
+			ids := make([]int64, len(out.Agreements))
+			for i, r := range out.Agreements {
+				ids[i] = r.ID
+			}
+			if err := tx.Where("org_id = ? and recipient_id in ?", org, ids).Order("agreement_id, id").Find(&out.AgreementEvents).Error; err != nil {
+				return err
+			}
 		}
 		var events []store.Event
 		if err := tx.Where("org_id = ? and contact_id = ?", org, id).Order("at, id").Find(&events).Error; err != nil {

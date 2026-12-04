@@ -503,7 +503,6 @@
   "set %s": "satte %s",
   "set an enquiry's %s": "satte en forespørgsels %s",
   "set the deal's %s": "satte handlens %s",
-  "set the organisation's outgoing mail server, its username and password": "angive organisationens udgående mailserver, dens brugernavn og adgangskode",
   "set up single sign-on: the provider, its client secret, the email domains it speaks for and whether it is required": "opsætte single sign-on: udbyderen, dens klienthemmelighed, de maildomæner, den gælder for, og om den er påkrævet",
   "sign in, or send an API key: Authorization: Bearer pk_…": "log ind, eller send en API-nøgle: Authorization: Bearer pk_…",
   "signed out": "logget ud",

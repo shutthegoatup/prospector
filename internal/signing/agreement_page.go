@@ -2,6 +2,7 @@ package signing
 
 import (
 	"github.com/shutthegoatup/prospector/internal/identity"
+	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -13,7 +14,7 @@ type PreparePage struct {
 	Parties   []Party
 	People    []store.Contact
 	Members   []identity.Member
-	Missing   []string
+	Missing   []*say.Text
 	Problem   string
 }
 
