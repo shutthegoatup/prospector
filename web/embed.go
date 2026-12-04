@@ -12,7 +12,8 @@ import (
 //go:embed locales.json
 var Locales []byte
 
-// dist holds a committed .gitkeep, so Go builds before the web build has filled it.
+// dist holds a committed .gitkeep, so Go builds before the web build has filled it;
+// the build empties dist and copies it back from public/.
 //
 //go:embed all:dist
 var dist embed.FS

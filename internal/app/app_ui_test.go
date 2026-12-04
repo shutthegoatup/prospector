@@ -95,6 +95,13 @@ func TestTheAppIsOneShellAtEveryPage(t *testing.T) {
 	if res, _ := get(t, client, srv.URL+"/assets/"+chunks[0]); res.StatusCode != http.StatusOK || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Errorf("a page's chunk: %d %s", res.StatusCode, res.Header.Get("Cache-Control"))
 	}
+	worker, _ := fs.Glob(assetFS, pdfWorker)
+	if len(worker) != 1 {
+		t.Fatalf("pdf.js's worker: %v", worker)
+	}
+	if res, _ := get(t, client, srv.URL+"/assets/"+worker[0]); res.StatusCode != http.StatusOK || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
+		t.Errorf("pdf.js's worker: %d %s", res.StatusCode, res.Header.Get("Cache-Control"))
+	}
 	if res, _ := get(t, client, srv.URL+"/assets/.gitkeep"); res.StatusCode != http.StatusNotFound {
 		t.Errorf("web/dist's placeholder is served: %d", res.StatusCode)
 	}

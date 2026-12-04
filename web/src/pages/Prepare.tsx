@@ -1,4 +1,6 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+// oxlint-disable-next-line import/default -- Vite answers ?url with the emitted file's address.
+import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { defineMessage, defineMessages, useIntl } from "react-intl";
 import { Link, useParams } from "@tanstack/react-router";
 import type { components } from "@/api";
@@ -572,7 +574,7 @@ function Pages({
     let gone = false;
     (async () => {
       const pdfjs = await import("pdfjs-dist");
-      pdfjs.GlobalWorkerOptions.workerSrc = "/assets/js/pdf.worker.min.mjs";
+      pdfjs.GlobalWorkerOptions.workerSrc = pdfWorker;
       const doc = await fetchClient.GET("/o/{org}/api/v1/agreements/{id}/document", { params: { path: { org, id } }, parseAs: "arrayBuffer" });
       if (doc.error || !doc.data) throw new Error(intl.formatMessage(m.notFetched));
       const pdf = await pdfjs.getDocument({ data: new Uint8Array(doc.data) }).promise;

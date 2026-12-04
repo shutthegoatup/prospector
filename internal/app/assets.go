@@ -15,15 +15,15 @@ import (
 
 var assetFS = web.Dist
 
+// pdfWorker is pdf.js's worker, which Vite names for its content.
+const pdfWorker = "app/pdf.worker.min-*.mjs"
+
 // webBuilt reports whether the binary was built after the web app, which writes these.
 func webBuilt(fsys fs.FS) error {
-	for _, name := range []string{"app/index.html", "app/site.en-GB.html", "app/site.js", "app/api.html", "js/pdf.worker.min.mjs"} {
-		if _, err := fs.Stat(fsys, name); err != nil {
+	for _, name := range []string{"index.html", "site.en-GB.html", "app/site.js", "api.html", "css/output.css", "app/main-*.js", pdfWorker} {
+		if found, _ := fs.Glob(fsys, name); len(found) == 0 {
 			return fmt.Errorf("built without the web app (no web/dist/%s): run `npm ci && npm run build`, then build again", name)
 		}
-	}
-	if scripts, _ := fs.Glob(fsys, "app/main-*.js"); len(scripts) == 0 {
-		return fmt.Errorf("built without the web app (no web/dist/app/main-*.js): run `npm ci && npm run build`, then build again")
 	}
 	return nil
 }
@@ -56,13 +56,14 @@ func assetHandler() http.Handler {
 			w.Header().Set("Content-Type", "font/woff2")
 		}
 		// A worker runs under the policy its own script came with, not its page's.
-		if r.URL.Path == "js/pdf.worker.min.mjs" {
+		worker, _ := path.Match(pdfWorker, r.URL.Path)
+		if worker {
 			w.Header().Set("Content-Security-Policy", pdfPolicy)
 		}
 		// Embedded files carry no date to revalidate against, so anything not cached
 		// for good is fetched again on every page. A font that changes gets a new name, and
-		// so does each of the app's chunks, named for its content when it is built.
-		if strings.HasPrefix(r.URL.Path, "fonts/") || strings.HasPrefix(r.URL.Path, "app/chunks/") || strings.HasPrefix(r.URL.Path, "app/main-") || r.URL.Query().Get("v") == assetVersion {
+		// so does each of the app's chunks and the worker, named for its content when it is built.
+		if worker || strings.HasPrefix(r.URL.Path, "fonts/") || strings.HasPrefix(r.URL.Path, "app/chunks/") || strings.HasPrefix(r.URL.Path, "app/main-") || r.URL.Query().Get("v") == assetVersion {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")

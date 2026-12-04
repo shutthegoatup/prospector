@@ -41,6 +41,10 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
           git diff --exit-code
+      - name: Type-check and run the unit tests
+        run: |
+          npm run check
+          npm test
       - name: Lint and check formatting
         run: |
           npm run lint
