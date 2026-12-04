@@ -47,7 +47,7 @@ var assetVersion = func() string {
 func assetHandler() http.Handler {
 	files := http.FileServer(http.FS(assetFS))
 	return http.StripPrefix("/assets/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(path.Base(r.URL.Path), ".") {
+		if name := path.Base(r.URL.Path); name != "." && strings.HasPrefix(name, ".") {
 			http.NotFound(w, r)
 			return
 		}

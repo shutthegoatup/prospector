@@ -19,7 +19,7 @@ const compiler = await compile(readFileSync(input, "utf8"), {
   onDependency: () => {},
   customCssResolver: async (id) => (id === "tailwindcss" ? require.resolve("tailwindcss/index.css") : undefined),
 });
-const sources = compiler.root === "none" ? compiler.sources : [{ base: here, pattern: "**/*", negated: false }, ...compiler.sources];
+const sources = compiler.root === "none" ? compiler.sources : [{ base: path.join(here, ".."), pattern: "**/*", negated: false }, ...compiler.sources];
 const css = compiler.build(new Scanner({ sources }).scan());
 writeFileSync(path.join(here, "public/css/output.css"), optimize(css, { minify: true }).code);
 console.log("wrote web/public/css/output.css");

@@ -20,6 +20,8 @@ node_modules/
 # Written by the web build (npm run build), which goreleaser and the Dockerfile run.
 /web/dist/*
 !/web/dist/.gitkeep
+# Where the build wrote before web/dist, in checkouts that still have it.
+/assets/
 # Compiled from web/lang by the web build.
 /web/src/lang/
 # Written by npm run a11y.
