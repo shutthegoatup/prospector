@@ -18,6 +18,8 @@ generate:
 
 # Needs PROSPECTOR_TEST_PG (see CLAUDE.md).
 test: web
+	npm run check
+	npm test
 	go test ./...
 
 lint: node_modules
@@ -31,5 +33,5 @@ a11y: web
 	npm run a11y
 
 clean:
-	rm -rf prospector web/site-build web/src/lang
+	rm -rf prospector web/src/lang node_modules/.vite
 	find web/dist -mindepth 1 ! -name .gitkeep -delete

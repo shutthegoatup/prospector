@@ -18,8 +18,8 @@ import (
 	"github.com/shutthegoatup/prospector/internal/request"
 )
 
-// The public site's pages are React, rendered when the app is built (web/prerender.mjs)
-// into web/dist/app: the front page and the /api reference. Search engines and readers
+// The public site's pages are React, rendered when the app is built (web/vite/prerender.ts)
+// into web/dist: the front page and the /api reference. Search engines and readers
 // without script get the whole page; the server adds only what it knows as it answers.
 
 var assetRef = regexp.MustCompile(`((?:src|href)="/assets/[^"?]+)"`)
@@ -37,11 +37,11 @@ func versioned(b []byte) []byte {
 	})
 }
 
-// builtPage reads a page Vite or prerender.mjs wrote, with the version on each of its
+// builtPage reads a page Vite wrote, with the version on each of its
 // files so a browser can keep them until the next release.
 func builtPage(name string, edit func([]byte) []byte) func() ([]byte, error) {
 	return sync.OnceValues(func() ([]byte, error) {
-		b, err := fs.ReadFile(assetFS, "app/"+name)
+		b, err := fs.ReadFile(assetFS, name)
 		if err != nil {
 			return nil, err
 		}
@@ -57,7 +57,7 @@ const siteScript = `<script type="module" src="/assets/app/site.js"></script>`
 
 type builtFront struct{ withForm, plain func() ([]byte, error) }
 
-// frontPages is the front page in each language prerender.mjs built it in.
+// frontPages is the front page in each language the build rendered it in.
 var frontPages = func() map[string]builtFront {
 	l := request.Locales
 	pages := map[string]builtFront{}
