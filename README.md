@@ -354,7 +354,7 @@ Erasing a person also deletes their enquiries, and an owner can delete any singl
 - `leads/outreach/*.md`: several prospects per file, under a `| Fit | Maker | Contact | LinkedIn | Email |` send list, each with a `**LinkedIn note (N)**` block.
 - `leads/outreach/sent-log.md`: people listed under a `## YYYY-MM-DD` heading are marked added on LinkedIn that day.
 
-`--own-domain=example.com` leaves links to your own site out of the source lists. The files in `testdata/` show the format, with invented companies and people.
+`--own-domain=example.com` leaves links to your own site out of the source lists. The files in `internal/privacy/testdata/` show the format, with invented companies and people.
 
 Re-importing refreshes text from the files but never clears a date or edit recorded in the app.
 
