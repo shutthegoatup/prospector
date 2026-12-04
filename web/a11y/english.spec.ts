@@ -96,7 +96,7 @@ const identifiers = [
   /\b(?:GET|POST|PUT|PATCH|DELETE) \S+/g,
   /\b[a-z]+(?:[:_][a-z]+)+\b/g,
   // A key's first characters, which tell keys apart.
-  /\bpk_\w+/g,
+  /\bpk_[\w-]+/g,
   /\{\w+\}/g,
   /\((?:must)\)/g,
   /\b(?:them|us):/g,
@@ -174,6 +174,11 @@ test("the check sees English", async ({ page: tab }) => {
     main.setAttribute("aria-label", "Plain label");
   });
   expect(new Set(english(await said(tab, "body")))).toEqual(new Set(["Plain label", "Plain placeholder", "Plain words"]));
+});
+
+// A key's first characters are base64url, so they can start with a dash.
+test("a key's first characters are not English", () => {
+  expect(english(["[ƞḗḗṽḗḗř ŭŭşḗḗḓ · ķḗḗẏ pk_-NWY… · ḿȧȧḓḗḗ ƀẏ Robin Ash]", "pk_Ab-Cd_9…"])).toEqual([]);
 });
 
 test.describe("signed out", () => {
