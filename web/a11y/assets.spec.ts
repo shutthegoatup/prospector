@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Response } from "@playwright/test";
+import { readdirSync } from "node:fs";
 
 import { org } from "./world.ts";
 
@@ -29,4 +30,12 @@ test("the app's scripts are named for their content and kept for good", async ({
     expect(path).toMatch(/-[A-Za-z0-9_-]{8}\.js$/);
     expect(cache, path).toContain("immutable");
   }
+});
+
+// The server keeps every chunk for good, so every one must be named for its content,
+// not only those the pages above happen to load.
+test("every chunk the build wrote is named for its content", () => {
+  const chunks = readdirSync(new URL("../dist/app/chunks", import.meta.url)).filter((f) => f.endsWith(".js"));
+  expect(chunks.length, "each page is a chunk of its own").toBeGreaterThanOrEqual(10);
+  for (const chunk of chunks) expect(chunk).toMatch(/-[A-Za-z0-9_-]{8}\.js$/);
 });

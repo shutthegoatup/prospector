@@ -7,7 +7,8 @@ import { apiReference, landing } from "./render";
 
 // The public pages as web/vite/prerender.ts writes them, in the app's own language.
 const doc = apidoc as Doc;
-const front = landing(locales.source, {}).html;
+const page = landing(locales.source, {});
+const front = page.html;
 const reference = apiReference();
 
 // The front page says what a key may do. It names only scopes that exist, and every
@@ -19,8 +20,10 @@ test("the front page tells the truth about keys", () => {
   for (const name of named) expect(scopes, `the front page names ${name}`).toContain(name);
   for (const sends of ["enquiries:reply", "customers:invite", "campaigns:send"]) expect(named, `a key with ${sends} sends mail`).toContain(sends);
   expect(named).toContain("settings:write");
-  expect(front).not.toContain("Send anything");
-  expect(front).not.toContain("organisation's settings or members");
+  for (const said of [page.title, page.description, front]) {
+    expect(said).not.toContain("Send anything");
+    expect(said).not.toContain("organisation's settings or members");
+  }
 });
 
 // The hosted plans: free for the first five users, £5 a user after, and a conversation
