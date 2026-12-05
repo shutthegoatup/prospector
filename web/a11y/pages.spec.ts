@@ -67,7 +67,8 @@ test.describe("signed in", () => {
       await tab.emulateMedia({ reducedMotion: "reduce" });
       await tab.route(`**${at("api/v1/")}**`, (route) => (nav(route) ? route.fallback() : undefined));
       await tab.goto(address);
-      await expect(tab.getByRole("status")).toHaveText("Loading…");
+      // The layout says so; a page may have a status of its own, such as a form's result.
+      await expect(tab.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(1);
       await expect(tab.locator("main [aria-busy=true]").first()).toBeAttached();
       await accessible(tab);
       expect(await tab.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -78,7 +79,7 @@ test.describe("signed in", () => {
       await tab.route(`**${at("api/v1/")}**`, (route) => (nav(route) ? route.fallback() : throttled(route)));
       await tab.goto(address);
       await expect(tab.getByRole("alert").first()).toBeVisible();
-      await expect(tab.getByRole("status")).toHaveText("");
+      await expect(tab.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0);
       await accessible(tab);
     });
   }
