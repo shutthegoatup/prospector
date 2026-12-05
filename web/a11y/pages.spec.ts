@@ -32,12 +32,9 @@ async function first(tab: Page, list: string) {
   return items[0]!.id;
 }
 
-// Every page inside an organisation: those the server lists in appPages, read from where
-// it lists them so a new one is checked without being added here, and one of each kind
-// of page about a single thing.
-const listed = [...readFileSync(new URL("../../internal/app/app_ui.go", import.meta.url), "utf8").matchAll(/^var appPages = \[\]string\{(.*)\}$/gm)]
-  .flatMap((m) => (m[1] ?? "").split(", "))
-  .map((p) => JSON.parse(p) as string);
+// Every page inside an organisation: those web/pages.json lists, so a new one is checked
+// without being added here, and one of each kind of page about a single thing.
+const listed = JSON.parse(readFileSync(new URL("../pages.json", import.meta.url), "utf8")) as string[];
 const pages: { name: string; path: (tab: Page) => Promise<string> }[] = [
   ...listed.map((p) => ({ name: at(p), path: async () => at(p) })),
   { name: "a company", path: async (tab: Page) => at(`companies/${await first(tab, "companies")}`) },
