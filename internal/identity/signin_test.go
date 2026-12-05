@@ -41,7 +41,7 @@ func TestLoginGuardForgetsAndCaps(t *testing.T) {
 	for range 40 {
 		logins.record("ada@example.com", false)
 	}
-	if wait := logins.wait("ada@example.com"); wait != MaxLoginWait {
+	if wait := logins.wait("ada@example.com"); wait != maxLoginWait {
 		t.Fatalf("the wait after 40 failures is %v", wait)
 	}
 	now = now.Add(forgetAfter + time.Second)
@@ -53,7 +53,7 @@ func TestLoginGuardForgetsAndCaps(t *testing.T) {
 	}
 
 	// A flood of other emails neither grows the map past its cap nor frees one that is waiting.
-	for range FreeAttempts {
+	for range freeAttempts {
 		logins.record("held@example.com", false)
 	}
 	for i := range maxTracked + 50 {

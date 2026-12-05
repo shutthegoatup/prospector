@@ -9,14 +9,11 @@ import (
 
 // hashSlots caps how many password hashes run at once, so a burst of sign-in
 // attempts can't take every core.
-var hashSlots = make(chan struct{}, HashesAtOnce)
-
-// HashesAtOnce is how many password hashes run at once.
-const HashesAtOnce = 4
+var hashSlots = make(chan struct{}, 4)
 
 const (
-	FreeAttempts = 5
-	MaxLoginWait = time.Minute
+	freeAttempts = 5
+	maxLoginWait = time.Minute
 	forgetAfter  = 15 * time.Minute
 	maxTracked   = 10000
 )
@@ -24,7 +21,7 @@ const (
 // LoginGuard slows repeated failed sign-ins to one email. It is keyed on the email
 // alone, known or not, because behind a proxy every request shares an address. That
 // would let someone guessing at an address keep its owner waiting too, so a browser
-// that has signed in before is counted on its own (see DeviceCookie).
+// that has signed in before is counted on its own (see deviceCookie).
 type LoginGuard struct {
 	mu    sync.Mutex
 	fails map[string]*failure
@@ -47,12 +44,12 @@ func (g *LoginGuard) clock() time.Time {
 // LoginKey is a hash so that a huge email field can't be held in memory.
 func LoginKey(email string) string { return store.HashToken(store.EmailKey(email)) }
 
-// loginWait doubles with each failure past the free ones, up to MaxLoginWait.
+// loginWait doubles with each failure past the free ones, up to maxLoginWait.
 func loginWait(failures int) time.Duration {
-	if failures < FreeAttempts {
+	if failures < freeAttempts {
 		return 0
 	}
-	return min(MaxLoginWait, time.Second<<min(failures-FreeAttempts, 10))
+	return min(maxLoginWait, time.Second<<min(failures-freeAttempts, 10))
 }
 
 // begin returns how long this attempt must wait, or 0 to let it through. Letting one
@@ -114,7 +111,7 @@ func (g *LoginGuard) dropIdle(now time.Time) {
 }
 
 const (
-	DeviceCookie = "device"
+	deviceCookie = "device"
 	deviceLife   = 365 * 24 * time.Hour
 )
 

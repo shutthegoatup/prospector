@@ -32,7 +32,7 @@ func (a *Auth) passwordSignIn(r *http.Request, email, password string) (token st
 	who, known := SignInBucket(email), false
 	// A browser can hold two: one from when the cookie was kept to /login, which a
 	// password change since has made worthless, and the one that took its place.
-	for _, c := range r.CookiesNamed(DeviceCookie) {
+	for _, c := range r.CookiesNamed(deviceCookie) {
 		if device, ok := a.Store.KnownDevice(email, c.Value); ok {
 			who, known = device, true
 			break
@@ -50,14 +50,14 @@ func (a *Auth) passwordSignIn(r *http.Request, email, password string) (token st
 		return "", nil, nil, 0, err
 	}
 	if !known {
-		device = a.DeviceCookie(r, u)
+		device = a.deviceCookie(r, u)
 	}
 	return token, u, device, 0, nil
 }
 
-// DeviceCookie vouches for this browser to u's account.
-func (a *Auth) DeviceCookie(r *http.Request, u *store.User) *http.Cookie {
-	return &http.Cookie{Name: DeviceCookie, Value: newDeviceToken(u), Path: "/", HttpOnly: true, Secure: a.App.Secure(r),
+// deviceCookie vouches for this browser to u's account.
+func (a *Auth) deviceCookie(r *http.Request, u *store.User) *http.Cookie {
+	return &http.Cookie{Name: deviceCookie, Value: newDeviceToken(u), Path: "/", HttpOnly: true, Secure: a.App.Secure(r),
 		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(deviceLife)}
 }
 
@@ -91,7 +91,7 @@ func (a *Auth) passwordChange(r *http.Request, u *store.User, current, next stri
 	}
 	// The old password vouched for this browser's device cookie; the new one does now.
 	if changed, err := a.Store.UserByEmail(u.Email); err == nil {
-		device = a.DeviceCookie(r, changed)
+		device = a.deviceCookie(r, changed)
 	}
 	return device, 0, nil
 }

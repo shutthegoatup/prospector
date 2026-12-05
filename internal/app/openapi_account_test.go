@@ -76,7 +76,7 @@ func TestSigningInAndOutThroughTheAPI(t *testing.T) {
 		switch c.Name {
 		case identity.SessionCookie:
 			sessionSet = c.HttpOnly && c.Path == "/"
-		case identity.DeviceCookie:
+		case deviceCookie:
 			deviceSet = c.HttpOnly && c.Path == "/"
 		}
 	}
@@ -128,7 +128,7 @@ func TestSigningInThroughTheAPIIsThrottled(t *testing.T) {
 	_, _, srv, _ := signedIn(t)
 	b := freshBrowser()
 	var res *http.Response
-	for range identity.FreeAttempts + 1 {
+	for range freeAttempts + 1 {
 		res = asBrowser(t, b, "POST", srv.URL+"/api/v1/session", api.SignIn{Email: "ada@example.com", Password: "wrong"})
 	}
 	if p := problemOf(t, res); res.StatusCode != http.StatusTooManyRequests || p.Type != api.ProblemTypeThrottled || res.Header.Get("Retry-After") == "" {
@@ -151,7 +151,7 @@ func TestABrowserWithAnOldDeviceCookieStillCountsByItself(t *testing.T) {
 		t.Fatal(err)
 	}
 	fresh := deviceToken(must(s.UserByEmail("ada@example.com")))
-	for range identity.FreeAttempts + 3 {
+	for range freeAttempts + 3 {
 		signInWith(http.DefaultClient, srv.URL, "ada@example.com", "a wrong guess")
 	}
 	try := func(devices ...string) int {
@@ -159,7 +159,7 @@ func TestABrowserWithAnOldDeviceCookieStillCountsByItself(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/session", strings.NewReader(`{"email": "ada@example.com", "password": "a password of her own"}`))
 		req.Header.Set("content-type", "application/json")
 		for _, d := range devices {
-			req.AddCookie(&http.Cookie{Name: identity.DeviceCookie, Value: d})
+			req.AddCookie(&http.Cookie{Name: deviceCookie, Value: d})
 		}
 		res, err := freshBrowser().Do(req)
 		if err != nil {
