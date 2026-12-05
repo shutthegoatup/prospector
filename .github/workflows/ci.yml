@@ -137,15 +137,12 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-      # After the build, which rewrites some tracked files. pgx looks for a socket folder each
-      # time it reads a URL, and the test cache keys on that folder's time too.
+      # After the build, which rewrites some tracked files.
       - name: Give the files the times of their commits
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq git-restore-mtime
           git restore-mtime
-          sudo mkdir -p /var/run/postgresql
-          sudo touch -d @0 /var/run/postgresql
       # A throwaway database needn't survive a crash, and syncing every commit to disk
       # is most of what a test spends.
       - name: Don't make the test database durable
@@ -156,6 +153,7 @@ jobs:
       - name: Test
         env:
           COUNT: ${{ github.event_name == 'schedule' && '-count=1' || '' }}
+          GODEBUG: gocachetest=1
         run: |
           # Each shard runs a third of the packages whole, and a third of internal/app's tests,
           # the longest by far. A hash of the name, not its place in a list, picks the shard, so
