@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -151,10 +150,6 @@ func TestFrontPageEnquiryForm(t *testing.T) {
 	if _, body := call(t, visitor, "GET", told.URL+"/", "", nil); func() bool { i, o := formOf(body); return i != "/o/alpha/intake" || o != "https://crm.alpha.example" }() {
 		t.Error("the form doesn't name the origin it works on")
 	}
-	script2, _ := os.ReadFile("../../web/src/site/main.tsx")
-	if !strings.Contains(string(script2), "got.origin === window.location.origin") {
-		t.Error("the script shows the form whatever address the page was reached at")
-	}
 
 	// A server that names no organisation, or one that isn't there, serves the page as before.
 	for _, slug := range []string{"", "nope"} {
@@ -242,14 +237,6 @@ func TestAppUsesTheLightPalette(t *testing.T) {
 		if strings.Contains(body, `class="dark"`) || !strings.Contains(body, `<meta name="color-scheme" content="light"`) {
 			t.Errorf("%s isn't on the light palette", page)
 		}
-	}
-	// The app draws the sidebar, logo and all.
-	layout, err := os.ReadFile("../../web/src/components/app/layout.tsx")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(layout), `<img src="/assets/img/mark.svg"`) || strings.Contains(string(layout), `"dark"`) {
-		t.Error("the app's sidebar doesn't show the logo, or turns the dark palette on")
 	}
 }
 

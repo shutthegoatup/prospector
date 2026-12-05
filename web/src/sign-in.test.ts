@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { failure, offered, withNext } from "./lib/sign-in.ts";
 
 test("a provider's link keeps where the person was going", () => {

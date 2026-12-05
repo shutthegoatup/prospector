@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { safeNext } from "./lib/next.ts";
 
 test("a path on this site is kept", () => {

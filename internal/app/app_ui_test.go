@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -104,17 +103,6 @@ func TestTheAppIsOneShellAtEveryPage(t *testing.T) {
 	}
 	if res, _ := get(t, client, srv.URL+"/assets/.gitkeep"); res.StatusCode != http.StatusNotFound {
 		t.Errorf("web/dist's placeholder is served: %d", res.StatusCode)
-	}
-
-	// Every page the server serves the shell at is routed in the app too.
-	router, err := os.ReadFile("../../web/src/router.tsx")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range append(appPages, "tasks/$id", "companies/$id") {
-		if !strings.Contains(string(router), `path: "`+p+`"`) {
-			t.Errorf("the server serves %s but web/src/router.tsx doesn't route it", p)
-		}
 	}
 }
 

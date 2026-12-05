@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { mustGoFirst, problemText, problemType, retryQuery } from "./problem.ts";
 
 test("a throttled read isn't tried again; another failure is, three times", () => {
