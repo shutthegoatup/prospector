@@ -54,6 +54,8 @@ type App struct {
 	later func(func())
 	// sending counts the mail still on its way out, which stopping waits for.
 	sending sync.WaitGroup
+	// loops are serve's background rounds, which stopping waits for.
+	loops sync.WaitGroup
 	// deliverer sends the webhooks due; serve starts it, so test Apps send none.
 	deliverer *webhooks.Deliverer
 	// signer sends agreements' mail and seals them; serve starts it, so test Apps run
@@ -610,27 +612,36 @@ func serve(a *App, addr string) error {
 	if err != nil {
 		return err
 	}
-	// Runs a stopped server left going are carried on, here or by another server.
-	go a.keepRunsGoing(context.Background(), 30*time.Second)
-	// Campaigns being sent go on being sent, here or by another server.
-	go a.keepSending(context.Background(), sendEvery)
-	go a.keepCheckingMail(context.Background(), 10*time.Minute)
 	log.Printf("listening on http://%s", addr)
 	// A release is installed by stopping this process, so every merge sends one of these.
 	asked, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	// Asked once, it stops listening for signals, so asking again stops it at once.
 	context.AfterFunc(asked, stop)
-	// Webhooks due go out, here or from another server; one cut short goes again later.
-	a.deliverer = a.webhookDeliverer()
-	a.deliverer.Run(asked, 5*time.Second)
-	// Agreements' mail goes, and those everyone has signed are sealed, here or elsewhere.
-	a.signer = a.signingWorker()
-	a.signer.Run(asked, 5*time.Second)
+	a.startWorkers(asked)
 	return a.serveUntil(asked, ln, stopWithin)
 }
 
-// stopWithin is how long requests in hand and mail on its way out are given to
-// finish. An agent's MCP stream never finishes by itself, so it is cut when this runs out.
+// startWorkers sets serve's background work going until ctx ends; serveUntil waits for it.
+func (a *App) startWorkers(ctx context.Context) {
+	a.runs.mu.Lock()
+	a.runs.ctx = ctx
+	a.runs.mu.Unlock()
+	// Runs a stopped server left going are carried on, here or by another server.
+	a.loops.Go(func() { a.keepRunsGoing(ctx, 30*time.Second) })
+	// Campaigns being sent go on being sent, here or by another server.
+	a.loops.Go(func() { a.keepSending(ctx, sendEvery) })
+	a.loops.Go(func() { a.keepCheckingMail(ctx, 10*time.Minute) })
+	// Webhooks due go out, here or from another server; one cut short goes again later.
+	a.deliverer = a.webhookDeliverer()
+	a.deliverer.Run(ctx, 5*time.Second)
+	// Agreements' mail goes, and those everyone has signed are sealed, here or elsewhere.
+	a.signer = a.signingWorker()
+	a.signer.Run(ctx, 5*time.Second)
+}
+
+// stopWithin is how long requests in hand, mail on its way out and background work
+// are given to finish. An agent's MCP stream never finishes by itself, so it is cut
+// when this runs out.
 const stopWithin = 10 * time.Second
 
 // serveUntil answers requests until asked is done, then takes no new ones and lets
@@ -650,8 +661,10 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 	if err := srv.Shutdown(grace); err != nil {
 		_ = srv.Close()
 	}
-	sent := make(chan struct{})
+	finished := make(chan struct{})
 	go func() {
+		a.loops.Wait()
+		a.runs.wg.Wait()
 		a.sending.Wait()
 		if a.deliverer != nil {
 			a.deliverer.Wait()
@@ -659,12 +672,12 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 		if a.signer != nil {
 			a.signer.Wait()
 		}
-		close(sent)
+		close(finished)
 	}()
 	select {
-	case <-sent:
+	case <-finished:
 	case <-grace.Done():
-		log.Print("stopped with mail still on its way out")
+		log.Print("stopped with work still in hand")
 	}
 	return nil
 }
