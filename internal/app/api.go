@@ -21,7 +21,7 @@ import (
 // apiRoutes holds the one route the spec doesn't: MCP, a protocol of its own.
 func (a *App) apiRoutes(mux *http.ServeMux) {
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		return a.mcpServer(reqOf(r))
+		return a.MCPServer(reqOf(r))
 	}, nil)
 	// The SDK ties each session to this id, so one key can't drive another key's session,
 	// and a key whose scopes change can't keep a session holding the old scopes' tools.
@@ -59,7 +59,7 @@ type builtMCP struct {
 // mcpServer is built once per API key, with only the tools its scopes allow. The
 // key is checked again on every request, so revoking it cuts off its sessions, and
 // a session answers only to the key that opened it.
-func (a *App) mcpServer(q *request.Req) *mcp.Server {
+func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if b, found := a.mcp[q.Key.ID]; found && b.scopes == q.Key.Scopes {
@@ -196,9 +196,9 @@ func (a *App) mcpServer(q *request.Req) *mcp.Server {
 	return s
 }
 
-// dropMCPServers makes new sessions pick up changed settings; open sessions keep
+// DropMCPServers makes new sessions pick up changed settings; open sessions keep
 // the instructions they were given when they connected.
-func (a *App) dropMCPServers() {
+func (a *App) DropMCPServers() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.mcp = nil

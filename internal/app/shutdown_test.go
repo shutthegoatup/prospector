@@ -110,7 +110,7 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
 	// The background rounds wait between them, as they do in a server.
-	r.a.sleep = nil
+	r.a.sleep, r.a.runner().Sleep = nil, nil
 	asked, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop)
 	var once sync.Once
@@ -127,7 +127,7 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	r.a.startWorkers(asked)
 	stopped := make(chan error, 1)
 	go func() { stopped <- r.a.serveUntil(asked, ln, time.Minute) }()
-	run := must(r.a.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	run := must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
 	select {
 	case <-turning:
 	case <-time.After(10 * time.Second):
@@ -147,15 +147,12 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	if err := r.s.DB.First(&got, run.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != store.RunWorking || got.EndedAt != nil || got.Owner != r.a.runOwner() {
+	if got.Status != store.RunWorking || got.EndedAt != nil || got.Owner != r.a.runner().Owner() {
 		t.Fatalf("a run its server stopped should be left for another to carry on: %+v", got)
 	}
 
-	r.a.launch(got)
-	r.a.runs.mu.Lock()
-	running := len(r.a.runs.cancel)
-	r.a.runs.mu.Unlock()
-	if running != 0 {
+	r.a.runner().Launch(got)
+	if r.a.runner().Running() != 0 {
 		t.Fatal("a stopping server started a run")
 	}
 }

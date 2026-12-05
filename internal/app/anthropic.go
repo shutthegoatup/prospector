@@ -46,8 +46,8 @@ var claudeFallbacks = []string{"claude-fable-5-2", "claude-fable-5-1", "claude-o
 // environment, profiles and base URL stay out of it, so an operator's credentials can
 // never go to an address an owner typed. Prospector's loop does its own waiting, so the
 // SDK doesn't retry.
-func (a *App) claudeClient(c *store.Agent, key string) anthropic.Client {
-	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithAPIKey(key), option.WithHTTPClient(a.agentHTTP()),
+func (r *Runner) claudeClient(c *store.Agent, key string) anthropic.Client {
+	opts := []option.RequestOption{option.WithoutEnvironmentDefaults(), option.WithAPIKey(key), option.WithHTTPClient(r.agentHTTP()),
 		option.WithMaxRetries(0), option.WithRequestTimeout(completionLimit)}
 	if c.BaseURL != "" {
 		opts = append(opts, option.WithBaseURL(c.BaseURL))
@@ -80,8 +80,8 @@ func claudeErr(err error) error {
 	return err
 }
 
-func (a *App) listClaudeModels(ctx context.Context, c *store.Agent, key string) ([]string, error) {
-	client := a.claudeClient(c, key)
+func (r *Runner) listClaudeModels(ctx context.Context, c *store.Agent, key string) ([]string, error) {
+	client := r.claudeClient(c, key)
 	pages := client.Models.ListAutoPaging(ctx, anthropic.ModelListParams{})
 	var out []string
 	for pages.Next() && len(out) < maxListed {
@@ -127,7 +127,7 @@ type claudeChat struct {
 	pending []anthropic.BetaContentBlockParamUnion
 }
 
-func (a *App) newClaudeChat(c *store.Agent, key string, tools []toolDef, system, opening string) *claudeChat {
+func (r *Runner) newClaudeChat(c *store.Agent, key string, tools []toolDef, system, opening string) *claudeChat {
 	params := anthropic.BetaMessageNewParams{
 		Model:     c.Model,
 		MaxTokens: claudeMaxTokens,
@@ -142,7 +142,7 @@ func (a *App) newClaudeChat(c *store.Agent, key string, tools []toolDef, system,
 		params.Betas = []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01}
 		params.Fallbacks = anthropic.BetaFallbacksParamOfDefault()
 	}
-	return &claudeChat{client: a.claudeClient(c, key), params: params}
+	return &claudeChat{client: r.claudeClient(c, key), params: params}
 }
 
 func (c *claudeChat) next(ctx context.Context) (*modelTurn, error) {

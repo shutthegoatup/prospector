@@ -473,7 +473,7 @@ func agentCommand(s *Store, rest []string) error {
 		default:
 			return say.Errorf("PROSPECTOR_AGENT_THINKING is off or on, not %q", thinking)
 		}
-		c, err := (&App{s: s}).saveAgent(context.Background(), o.ID, in, "cli")
+		c, err := (&App{s: s}).runner().SaveAgent(context.Background(), o.ID, in, "cli")
 		if err != nil {
 			return err
 		}

@@ -115,7 +115,7 @@ func (f *fakeEndpoint) auths() (models, tools []string) {
 
 func agentSite(t *testing.T, fake *fakeEndpoint) (*Store, *httptest.Server, *http.Client) {
 	t.Helper()
-	s, srv, ada, _ := mailSite(t, func(a *App) { a.agentClient = fake.srv.Client() })
+	s, srv, ada, _ := mailSite(t, func(a *App) { a.runner().Client = fake.srv.Client() })
 	return s, srv, ada
 }
 
@@ -249,7 +249,7 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 
 	// Another organisation's agent can be neither saved over nor deleted.
 	beta := mustOrg(t, s, "beta")
-	theirs := must((&App{s: s, agentClient: fake.srv.Client()}).saveAgent(context.Background(), beta.ID,
+	theirs := must(agentApp(s, fake.srv.Client()).runner().SaveAgent(context.Background(), beta.ID,
 		AgentSettingsIn{Name: "Theirs", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Grace Hopper"))
 	if code, body := add(map[string]any{"id": theirs.ID, "name": "Mine now", "model": "router/auto"}); code != http.StatusNotFound {
 		t.Fatalf("an owner saved over another organisation's agent: %d %s", code, body)
@@ -343,21 +343,28 @@ func TestOnlyOwnersSetUpTheAgentAndOnlyWithASecretKey(t *testing.T) {
 		t.Fatalf("a member saving the agent: %d", code)
 	}
 
-	a := &App{s: s, agentClient: fake.srv.Client()}
+	a := agentApp(s, fake.srv.Client())
 	s.Keyring = nil
-	if _, err := a.saveAgent(context.Background(), o.ID, AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey}, "ada"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") {
+	if _, err := a.runner().SaveAgent(context.Background(), o.ID, AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey}, "ada"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") {
 		t.Fatalf("a server with no secret key took an API key: %v", err)
 	}
+}
+
+// agentApp is an App whose agents reach the endpoints through client.
+func agentApp(s *Store, client *http.Client) *App {
+	a := &App{s: s}
+	a.runner().Client = client
+	return a
 }
 
 func TestTheAgentsClientRefusesThisMachine(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
-	_, err := (&App{}).listModels(context.Background(), fake.srv.URL+"/v1", agentTestKey)
+	_, err := (&Runner{}).listModels(context.Background(), fake.srv.URL+"/v1", agentTestKey)
 	if err == nil || !strings.Contains(err.Error(), "isn't a public address") {
 		t.Fatalf("the agent's client reached a loopback address: %v", err)
 	}
-	if _, err := (&App{}).listTools(context.Background(), fake.srv.URL+"/mcp", ""); err == nil {
+	if _, err := (&Runner{}).listTools(context.Background(), fake.srv.URL+"/mcp", ""); err == nil {
 		t.Fatal("the agent's client reached a loopback tool server")
 	}
 }
@@ -367,8 +374,8 @@ func TestAnAgentKeyMovesToANewSecretKey(t *testing.T) {
 	fake := newFakeEndpoint(t)
 	s, _, _ := agentSite(t, fake)
 	o := must(s.OrgBySlug("alpha"))
-	a := &App{s: s, agentClient: fake.srv.Client()}
-	if _, err := a.saveAgent(context.Background(), o.ID, AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "ada"); err != nil {
+	a := agentApp(s, fake.srv.Client())
+	if _, err := a.runner().SaveAgent(context.Background(), o.ID, AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "ada"); err != nil {
 		t.Fatal(err)
 	}
 	s.Keyring = mustKeys(t, "2:"+strings.Repeat("cd", 32)+",1:"+mailTestKey)
@@ -387,7 +394,7 @@ func TestAnAgentDeletedWhileSavingStaysDeleted(t *testing.T) {
 	r := newRunSetup(t, fake)
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
 	key := must(r.s.AgentKey(r.o.ID, c))
-	if err := r.a.deleteAgent(r.o.ID, c.ID, "Ada Lovelace"); err != nil {
+	if err := r.a.runner().DeleteAgent(r.o.ID, c.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	c.Model = "something else"
@@ -398,7 +405,7 @@ func TestAnAgentDeletedWhileSavingStaysDeleted(t *testing.T) {
 		t.Fatal("saving brought a deleted agent back")
 	}
 	// A key made by a first run while its settings were being checked isn't written over.
-	fresh := must(r.a.saveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Gateway", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Ada Lovelace"))
+	fresh := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Gateway", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Ada Lovelace"))
 	stale := *fresh
 	made := must(r.s.AgentKey(r.o.ID, fresh))
 	stale.Model = "qwen/qwen-small"

@@ -68,7 +68,7 @@ func newFakeWeb(t *testing.T, trusting *fakeEndpoint) *fakeWeb {
 func TestWebSearchAsksSearXNGForJSON(t *testing.T) {
 	t.Parallel()
 	web := newFakeWeb(t, nil)
-	a := &App{agentClient: web.srv.Client()}
+	a := &Runner{Client: web.srv.Client()}
 	got, err := a.webSearch(context.Background(), web.srv.URL+"/", "yacht configurator", 2)
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +95,7 @@ func TestWebSearchAsksSearXNGForJSON(t *testing.T) {
 
 func TestFetchPageReadsWhatABrowserWouldShow(t *testing.T) {
 	web := newFakeWeb(t, nil)
-	a := &App{pageClient: web.srv.Client()}
+	a := &Runner{PageClient: web.srv.Client()}
 	got, err := a.fetchPage(context.Background(), web.srv.URL+"/larkmoor")
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestFetchPageReadsWhatABrowserWouldShow(t *testing.T) {
 	// Pages are never read from this machine's network, even where the operator lets
 	// owners point endpoints at it: a page can send the model anywhere.
 	t.Setenv("PROSPECTOR_AGENT_ALLOW_PRIVATE", "1")
-	if _, err := (&App{}).fetchPage(context.Background(), "http://127.0.0.1:1/"); err == nil || !strings.Contains(err.Error(), "public address") {
+	if _, err := (&Runner{}).fetchPage(context.Background(), "http://127.0.0.1:1/"); err == nil || !strings.Contains(err.Error(), "public address") {
 		t.Fatalf("a private address: %v", err)
 	}
 	// A site limiting robots is an ordinary failure for the model, not a wait for the run.
@@ -141,9 +141,9 @@ func TestAnAgentSearchesAndReadsTheWebWithNoPaidService(t *testing.T) {
 	fake := newFakeEndpoint(t)
 	web := newFakeWeb(t, fake)
 	r := newRunSetup(t, fake)
-	r.a.pageClient = fake.srv.Client()
+	r.a.runner().PageClient = fake.srv.Client()
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
-	saved := must(r.a.saveAgent(context.Background(), r.o.ID, AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
+	saved := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: web.srv.URL}, "Ada Lovelace"))
 	if saved.SearchURL != web.srv.URL || saved.Problem != "" {
 		t.Fatalf("an agent given a SearXNG instance, with no tool server: %+v", saved)
@@ -163,7 +163,7 @@ func TestAnAgentSearchesAndReadsTheWebWithNoPaidService(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	run := r.finished(t, must(r.a.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if run.Status != RunFinished || run.Added != 1 {
 		t.Fatalf("a run on free search: %+v", run)
 	}
@@ -185,7 +185,7 @@ func TestAnAgentSearchesAndReadsTheWebWithNoPaidService(t *testing.T) {
 		w.Write([]byte(`{"results":[]}`))
 		return true
 	}
-	if got, err := r.a.webSearch(context.Background(), web.srv.URL, "https://made-up.example/about", 0); err != nil || strings.Contains(got, "made-up") {
+	if got, err := r.a.runner().webSearch(context.Background(), web.srv.URL, "https://made-up.example/about", 0); err != nil || strings.Contains(got, "made-up") {
 		t.Fatalf("no results: %q %v", got, err)
 	}
 
@@ -202,12 +202,12 @@ func TestASearchThatDoesntAnswerIsReportedOnSave(t *testing.T) {
 	r := newRunSetup(t, fake)
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
 	web.search = func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(http.StatusForbidden); return true }
-	saved := must(r.a.saveAgent(context.Background(), r.o.ID, AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
+	saved := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: web.srv.URL}, "Ada Lovelace"))
 	if !strings.Contains(saved.Problem, "Search:") || !strings.Contains(saved.Problem, "search.formats") || saved.SearchURL != web.srv.URL {
 		t.Fatalf("a search that won't answer in JSON should be saved and reported: %+v", saved)
 	}
-	if _, err := r.a.saveAgent(context.Background(), r.o.ID, AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
+	if _, err := r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: "ftp://searx.example"}, "Ada Lovelace"); err == nil {
 		t.Fatal("a search address that isn't https was taken")
 	}
@@ -237,7 +237,7 @@ func TestAToolServersWebSearchIsntTakenOver(t *testing.T) {
 	ext := must(mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(context.Background(), clientSide, nil))
 	defer ext.Close()
 	agent := &store.Agent{}
-	ts := &turnState{app: &App{}, run: &store.AgentRun{}, agent: agent, ext: ext, seen: map[string]bool{},
+	ts := &turnState{runner: &Runner{}, run: &store.AgentRun{}, agent: agent, ext: ext, seen: map[string]bool{},
 		offered: map[string]bool{webSearchTool: true}, builtin: map[string]bool{}}
 	for _, d := range webTools(agent) {
 		ts.builtin[d.Function.Name] = true

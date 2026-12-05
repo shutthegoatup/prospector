@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/prospector/internal/slicesx"
+	"github.com/shutthegoatup/prospector/internal/when"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -253,7 +254,7 @@ func percent(n, of int) string {
 }
 
 func runText(r research.Run, now time.Time) say.Sayer {
-	span := at(r.Start)
+	span := when.At(r.Start)
 	if mins := int(r.End.Sub(r.Start).Minutes()); mins > 0 {
 		span = say.Errorf("%s, %d min", span, mins)
 	}
@@ -283,5 +284,5 @@ func ago(t, now time.Time) say.Sayer {
 	case d < 24*time.Hour:
 		return say.Errorf("%d hours ago", int(d.Hours()))
 	}
-	return onDate(t)
+	return when.OnDate(t)
 }

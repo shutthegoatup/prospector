@@ -102,7 +102,7 @@ func claudeSetup(t *testing.T) (*runSetup, *fakeClaude, *fakeEndpoint) {
 	tools, claude := newFakeEndpoint(t), newFakeClaude(t)
 	tools.srv.Client().Transport.(*http.Transport).TLSClientConfig.RootCAs.AddCert(claude.srv.Certificate())
 	r := newRunSetup(t, tools)
-	c := must(r.a.saveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Claude", Kind: store.KindAnthropic, BaseURL: claude.srv.URL,
+	c := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Claude", Kind: store.KindAnthropic, BaseURL: claude.srv.URL,
 		APIKey: claudeTestKey, ToolsURL: tools.srv.URL + "/mcp", Tools: []string{searchTool}}, "Ada Lovelace"))
 	r.agent = c.ID
 	return r, claude, tools
@@ -130,7 +130,7 @@ func TestAClaudeAgentIsSetUpFromAnthropicsModelList(t *testing.T) {
 	if (store.Agent{Kind: store.KindOpenAI, APIKey: "sealed", Model: "gpt"}).Ready() {
 		t.Fatal("an OpenAI-compatible agent needs its endpoint")
 	}
-	if _, err := r.a.saveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Odd", Kind: "carrier-pigeon", BaseURL: "https://x.example/v1", APIKey: agentTestKey}, "Ada Lovelace"); err == nil {
+	if _, err := r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Odd", Kind: "carrier-pigeon", BaseURL: "https://x.example/v1", APIKey: agentTestKey}, "Ada Lovelace"); err == nil {
 		t.Fatal("an unknown kind was taken")
 	}
 }
@@ -149,7 +149,7 @@ func TestAClaudeAgentWorksATaskThroughAnthropicsAPI(t *testing.T) {
 		}
 		return 200, claudeTurn("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != RunFinished || got.Turns != 3 || got.Added != 1 || got.TokensIn != 3*1300 || got.TokensOut != 3*40 {
 		t.Fatalf("a run with Claude: %+v", got)
 	}
@@ -204,18 +204,18 @@ func TestAnAgentChangesKindOnlyWhenTold(t *testing.T) {
 	ctx := context.Background()
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
 	same := AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model, ToolsURL: c.ToolsURL, Tools: []string{searchTool}}
-	kept := must(r.a.saveAgent(ctx, r.o.ID, same, "Ada Lovelace"))
+	kept := must(r.a.runner().SaveAgent(ctx, r.o.ID, same, "Ada Lovelace"))
 	if kept.Kind != store.KindAnthropic || kept.Problem != "" {
 		t.Fatalf("a save that names no kind should keep the agent's own, and its key: %+v", kept)
 	}
 
 	toOpenAI := same
 	toOpenAI.Kind = store.KindOpenAI
-	if _, err := r.a.saveAgent(ctx, r.o.ID, toOpenAI, "Ada Lovelace"); err == nil || !strings.Contains(err.Error(), "API key") {
+	if _, err := r.a.runner().SaveAgent(ctx, r.o.ID, toOpenAI, "Ada Lovelace"); err == nil || !strings.Contains(err.Error(), "API key") {
 		t.Fatalf("a change of kind should need its key entered again: %v", err)
 	}
 	toOpenAI.BaseURL, toOpenAI.APIKey, toOpenAI.Model = tools.srv.URL+"/v1", agentTestKey, ""
-	moved := must(r.a.saveAgent(ctx, r.o.ID, toOpenAI, "Ada Lovelace"))
+	moved := must(r.a.runner().SaveAgent(ctx, r.o.ID, toOpenAI, "Ada Lovelace"))
 	stored := must(r.s.AgentByID(r.o.ID, r.agent))
 	if stored.Kind != store.KindOpenAI || slices.Contains(stored.ModelList(), defaultClaude) || moved.Kind != store.KindOpenAI {
 		t.Fatalf("the new kind should be stored, with the old endpoint's models gone: %+v", stored)
@@ -239,7 +239,7 @@ func TestAClaudeRunWaitsOutAnOverloadAnOutageAndADroppedConnection(t *testing.T)
 		}
 		return 200, claudeTurn("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != RunFinished || len(r.sleeps) != 3 {
 		t.Fatalf("a run should wait out an overload, an outage and a dropped connection, and go on past an empty answer: %+v, waited %v", got, r.sleeps)
 	}
@@ -261,7 +261,7 @@ func TestAClaudeRunWaitsOutItsLimitAndEndsOnAWrongModelOrARefusal(t *testing.T) 
 		}
 		return 200, claudeTurn("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != RunFinished || len(r.sleeps) != 1 || r.sleeps[0].Round(time.Second) != 45*time.Second {
 		t.Fatalf("a run should wait as long as Anthropic says, then carry on: %+v, waited %v", got, r.sleeps)
 	}
@@ -278,7 +278,7 @@ func TestAClaudeRunWaitsOutItsLimitAndEndsOnAWrongModelOrARefusal(t *testing.T) 
 			status = http.StatusOK
 		}
 		claude.reply = func(int) (int, string) { return status, reply }
-		got := r.finished(t, must(r.a.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+		got := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 		if got.Status != RunFailed || !strings.Contains(got.StopReason, reason) {
 			t.Fatalf("a run should end saying %q: %+v", reason, got)
 		}
@@ -291,7 +291,7 @@ func TestAClaudeAgentNeverUsesTheServersOwnAnthropicCredentials(t *testing.T) {
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "the-operators-token")
 	t.Setenv("ANTHROPIC_BASE_URL", "https://elsewhere.example")
 	t.Setenv("ANTHROPIC_CUSTOM_HEADERS", "X-Operator: secret")
-	a := &App{agentClient: claude.srv.Client()}
+	a := &Runner{Client: claude.srv.Client()}
 	claude.reply = func(int) (int, string) { return 200, claudeTurn() }
 	chat := a.newClaudeChat(&store.Agent{Kind: store.KindAnthropic, BaseURL: claude.srv.URL, Model: defaultClaude}, claudeTestKey, nil, "system", "hello")
 	if _, err := chat.next(context.Background()); err != nil {

@@ -72,7 +72,7 @@ func (s apiServer) ChangeSettings(ctx context.Context, in api.ChangeSettingsRequ
 		return nil, err
 	}
 	if len(changed) > 0 {
-		s.a.dropMCPServers()
+		s.a.DropMCPServers()
 	}
 	return api.ChangeSettings200JSONResponse(settingsOut(o)), nil
 }

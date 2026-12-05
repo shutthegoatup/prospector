@@ -122,11 +122,11 @@ func TestAnAgentWithThinkingOffAsksItsModelNotToThink(t *testing.T) {
 	first := must(r.s.AgentByID(r.o.ID, r.agent))
 	in := AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model, ToolsURL: first.ToolsURL,
 		Tools: first.AllowedTools(), ThinkingOff: true}
-	must(r.a.saveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"))
+	must(r.a.runner().SaveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"))
 	fake.chat = func(int, map[string]any) (int, string) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	if run := r.finished(t, must(r.a.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != RunFinished {
+	if run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != RunFinished {
 		t.Fatalf("the run: %+v", run)
 	}
 	fake.mu.Lock()
@@ -139,11 +139,11 @@ func TestAnAgentWithThinkingOffAsksItsModelNotToThink(t *testing.T) {
 
 	// An agent left to think sends nothing an endpoint might not know.
 	in.ThinkingOff = false
-	must(r.a.saveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"))
+	must(r.a.runner().SaveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"))
 	if err := r.s.SetRequestDone(r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	r.finished(t, must(r.a.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
+	r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
 	fake.mu.Lock()
 	body = fake.bodies[len(fake.bodies)-1]
 	fake.mu.Unlock()
@@ -151,7 +151,7 @@ func TestAnAgentWithThinkingOffAsksItsModelNotToThink(t *testing.T) {
 		t.Fatal("an agent that thinks was sent chat_template_kwargs")
 	}
 
-	if c := must(r.a.saveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Claude", Kind: store.KindAnthropic, APIKey: claudeTestKey,
+	if c := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Claude", Kind: store.KindAnthropic, APIKey: claudeTestKey,
 		Model: defaultClaude, ThinkingOff: true}, "Ada Lovelace")); c.ThinkingOff {
 		t.Fatal("thinking off was kept for an Anthropic agent, which ignores it")
 	}
