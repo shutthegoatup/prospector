@@ -177,9 +177,13 @@ var who = signing.Who{IP: "203.0.113.24", Browser: "Firefox on macOS"}
 func signs(name string) signing.SignIn { return signing.SignIn{Typed: name, Consent: true} }
 
 // testPDF is a well-formed PDF of blank A4 pages.
-func testPDF(pages int) []byte {
+func testPDF(pages int) []byte { return pdfOf("1.7", make([]string, pages)...) }
+
+// pdfOf is a PDF claiming version, with an A4 page for each entry of pages, carrying
+// that entry's extra keys.
+func pdfOf(version string, pages ...string) []byte {
 	var b bytes.Buffer
-	b.WriteString("%PDF-1.7\n")
+	b.WriteString("%PDF-" + version + "\n")
 	var offsets []int
 	obj := func(body string) {
 		offsets = append(offsets, b.Len())
@@ -190,9 +194,9 @@ func testPDF(pages int) []byte {
 	for i := range pages {
 		kids += fmt.Sprintf("%d 0 R ", 3+i)
 	}
-	obj(fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", kids, pages))
-	for range pages {
-		obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] >>")
+	obj(fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", kids, len(pages)))
+	for _, extra := range pages {
+		obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] " + extra + ">>")
 	}
 	xref := b.Len()
 	fmt.Fprintf(&b, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)

@@ -275,6 +275,21 @@ func TestSealedSecretsOutliveAKeyChange(t *testing.T) {
 	}
 }
 
+func TestAnAgreementSealingKeyIsKeptWhenTheServersKeyChanges(t *testing.T) {
+	t.Parallel()
+	s := tempStore(t)
+	o := mustOrg(t, s, "alpha")
+	key, _ := must2(s.SealKey(o))
+	s.Keyring = mustKeys(t, "2:"+newKey+",1:"+testKey)
+	if moved, err := s.Reseal(); err != nil || moved < 1 {
+		t.Fatalf("resealing: %d moved (%v)", moved, err)
+	}
+	s.Keyring = mustKeys(t, "2:"+newKey)
+	if after, _ := must2(s.SealKey(o)); !after.Equal(key) {
+		t.Error("the key changed when the server's key did")
+	}
+}
+
 func TestEachJobHasAKeyOfItsOwnDerivedFromTheMaster(t *testing.T) {
 	t.Parallel()
 	k := mustKeys(t, "1:"+oldKey)
