@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/cleantext"
 	"github.com/shutthegoatup/prospector/internal/egress"
 	"github.com/shutthegoatup/prospector/internal/hooks"
@@ -78,7 +79,7 @@ type App struct {
 	vendorClient *http.Client
 	vendorBase   string
 	// runs drives agents' runs; runner makes it.
-	runs     *Runner
+	runs     *agents.Runner
 	runsOnce sync.Once
 	// sleep stands in for waiting in tests; nil is the clock.
 	sleep func(ctx context.Context, d time.Duration) error
@@ -620,10 +621,10 @@ func serve(a *App, addr string) error {
 
 // runner is the app's agent runner, made when first asked for, as tests make Apps of
 // their own.
-func (a *App) runner() *Runner {
+func (a *App) runner() *agents.Runner {
 	a.runsOnce.Do(func() {
 		if a.runs == nil {
-			a.runs = &Runner{Store: &a.s.AgentStore, Orgs: &a.s.IdentityStore, App: a}
+			a.runs = &agents.Runner{Store: &a.s.AgentStore, Orgs: &a.s.IdentityStore, App: a}
 		}
 	})
 	return a.runs

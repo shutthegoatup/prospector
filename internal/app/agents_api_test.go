@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -72,7 +73,7 @@ func TestTheAPISaysWhatEachAgentsCardSays(t *testing.T) {
 		t.Fatal(err)
 	}
 	if connect.BaseUrl != testSite+"/o/alpha/" || connect.McpUrl != connect.BaseUrl+"mcp" || !connect.CanKeepKeys || len(connect.Scopes) != len(identity.Scopes) ||
-		len(connect.Tools) != len(mcpTools) || len(connect.Kinds) != len(AgentKinds) {
+		len(connect.Tools) != len(mcpTools) || len(connect.Kinds) != len(agents.AgentKinds) {
 		t.Errorf("how to connect: %s", body)
 	}
 }

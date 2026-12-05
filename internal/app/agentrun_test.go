@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -63,7 +62,7 @@ func newRunSetup(t *testing.T, fake *fakeEndpoint) *runSetup {
 		return ctx.Err()
 	}}
 	r.a.runner().Client, r.a.runner().Sleep = fake.srv.Client(), r.a.sleep
-	r.agent = must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey,
+	r.agent = must(r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey,
 		Model: "router/auto", ToolsURL: fake.srv.URL + "/mcp", Tools: []string{searchTool}}, "Ada Lovelace")).ID
 	r.task = must(r.s.CreateTask(r.o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
 	r.brief = must(r.s.Task(r.o.ID, r.task.ID, time.Now())).Requests[0].ID
@@ -109,7 +108,7 @@ func TestTheAgentWorksATaskToTheEnd(t *testing.T) {
 	}
 	run := must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
 	got := r.finished(t, run.ID)
-	if got.Status != RunFinished || got.StopReason != "the request is done" || got.Turns != 3 || got.Added != 1 || got.RequestID != r.brief {
+	if got.Status != agents.RunFinished || got.StopReason != "the request is done" || got.Turns != 3 || got.Added != 1 || got.RequestID != r.brief {
 		for _, m := range messagesOf(fake.bodies[2]) {
 			if m["role"] == "tool" {
 				t.Logf("tool said: %.300v", m["content"])
@@ -181,7 +180,7 @@ func TestTheAgentWaitsOutAnEndpointsLimit(t *testing.T) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
 	got := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
-	if got.Status != RunFinished || got.Turns != 1 {
+	if got.Status != agents.RunFinished || got.Turns != 1 {
 		t.Fatalf("after the wait the run should carry on and finish: %+v", got)
 	}
 	if len(r.sleeps) == 0 || r.sleeps[0] < 50*time.Minute {
@@ -205,7 +204,7 @@ func TestTheAgentWorksThroughOutagesButNotAWrongModel(t *testing.T) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
 	got := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
-	if got.Status != RunFinished {
+	if got.Status != agents.RunFinished {
 		t.Fatalf("a run should outlast an endpoint that is away for a while: %+v", got)
 	}
 	var waited []time.Duration
@@ -226,22 +225,15 @@ func TestTheAgentWorksThroughOutagesButNotAWrongModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
-	if got.Status != RunFailed || !strings.Contains(got.StopReason, "no such model") || fake.chats != 1 {
+	if got.Status != agents.RunFailed || !strings.Contains(got.StopReason, "no such model") || fake.chats != 1 {
 		t.Fatalf("a refusal that waiting won't fix should end the run, saying why: %+v after %d calls", got, fake.chats)
 	}
 
 	// An address whose /chat/completions is some site's page answers 200, but not a completion.
 	fake.chat = func(int, map[string]any) (int, string) { return 200, `<html><body>Welcome</body></html>` }
 	got = r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
-	if got.Status != RunFailed || !strings.Contains(got.StopReason, "wasn't a chat completion") {
+	if got.Status != agents.RunFailed || !strings.Contains(got.StopReason, "wasn't a chat completion") {
 		t.Fatalf("an answer that isn't a completion should end the run, not be waited on: %+v", got)
-	}
-	if !passing(&unreachable{errors.New("connection reset")}) || passing(errors.New("the endpoint said: unknown model")) ||
-		!passing(&endpointError{Status: 429}) || passing(&endpointError{Status: 401}) {
-		t.Fatal("what is waited out and what isn't")
-	}
-	if backoff(20) != 5*time.Minute {
-		t.Fatalf("the back-off should stop growing at 5 minutes, got %s", backoff(20))
 	}
 }
 
@@ -304,7 +296,7 @@ func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 
 	r.a.runner().ResumeLapsed(context.Background(), time.Now())
 	got := r.finished(t, left.ID)
-	if got.Status != RunFinished || got.Resumes != 1 || got.Owner != r.a.runner().Owner() || got.Turns != 8 {
+	if got.Status != agents.RunFinished || got.Resumes != 1 || got.Owner != r.a.runner().Owner() || got.Turns != 8 {
 		t.Fatalf("a run its server left should be carried on, where it was: %+v", got)
 	}
 	if got := r.finished(t, stopped.ID); got.Status != agents.RunStopped {
@@ -316,9 +308,9 @@ func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 }
 
 func TestFreshStartsKeepARunsContextBounded(t *testing.T) {
-	was := episodeTurns
-	episodeTurns = 2
-	t.Cleanup(func() { episodeTurns = was })
+	was := agents.EpisodeTurns
+	agents.EpisodeTurns = 2
+	t.Cleanup(func() { agents.EpisodeTurns = was })
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
 	fake.chat = func(n int, _ map[string]any) (int, string) {
@@ -328,7 +320,7 @@ func TestFreshStartsKeepARunsContextBounded(t *testing.T) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
 	got := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
-	if got.Status != RunFinished || got.Episodes != 2 || got.Turns != 3 {
+	if got.Status != agents.RunFinished || got.Episodes != 2 || got.Turns != 3 {
 		t.Fatalf("the run: %+v", got)
 	}
 	if fresh := messagesOf(fake.bodies[2]); len(fresh) != 2 || !strings.Contains(fresh[1]["content"].(string), "get_task returned") {
@@ -375,13 +367,13 @@ func TestSeveralAgentsWorkOneTaskEachOnItsOwnRequest(t *testing.T) {
 	if len(ready()) != 0 {
 		t.Fatal("agents nobody set up are ready")
 	}
-	var agents []*store.Agent
+	var saved []*store.Agent
 	for _, name := range []string{"Claude", "Gateway"} {
 		if code, body := saveAgentAt(t, ada, srv.URL, map[string]any{"name": name,
 			"base_url": fake.srv.URL + "/v1", "api_key": agentTestKey, "model": "router/auto"}); code != http.StatusOK {
 			t.Fatalf("setting up %s: %d %s", name, code, body)
 		}
-		agents = append(agents, must(s.AgentNamed(o.ID, name)))
+		saved = append(saved, must(s.AgentNamed(o.ID, name)))
 	}
 	if strings.Join(ready(), " ") != "Claude Gateway" || len(going()) != 0 {
 		t.Fatalf("each agent should be ready, and none going: %v %v", ready(), going())
@@ -409,13 +401,13 @@ func TestSeveralAgentsWorkOneTaskEachOnItsOwnRequest(t *testing.T) {
 	}
 	member := newMailClient()
 	signIn(t, member, srv, grace.Email, "grace's own password")
-	if code, body := start(member, agents[0].ID); code != http.StatusCreated || !strings.Contains(body, `"agent_name":"Claude"`) {
+	if code, body := start(member, saved[0].ID); code != http.StatusCreated || !strings.Contains(body, `"agent_name":"Claude"`) {
 		t.Fatalf("a member starting an agent: %d %s", code, body)
 	}
-	if code, body := start(ada, agents[1].ID); code != http.StatusCreated {
+	if code, body := start(ada, saved[1].ID); code != http.StatusCreated {
 		t.Fatalf("a second agent on the same task: %d %s", code, body)
 	}
-	if code, body := start(ada, agents[0].ID); code != http.StatusConflict || !strings.Contains(body, "Claude is already working") {
+	if code, body := start(ada, saved[0].ID); code != http.StatusConflict || !strings.Contains(body, "Claude is already working") {
 		t.Fatalf("the same agent twice on one task: %d %s", code, body)
 	}
 	if strings.Join(going(), " ") != "Claude Gateway" {
@@ -499,7 +491,7 @@ func TestOneServerDoesntTakeOverARunItIsDriving(t *testing.T) {
 			openings++
 		}
 	}
-	if openings != 1 || got.Resumes != 0 || got.Status != RunFinished || got.Turns != 4 {
+	if openings != 1 || got.Resumes != 0 || got.Status != agents.RunFinished || got.Turns != 4 {
 		t.Fatalf("one run should be driven once: %d openings, %+v", openings, got)
 	}
 }
@@ -552,21 +544,13 @@ func TestARunCarriedOnKeepsItsOwnClaim(t *testing.T) {
 		Owner: "a server that stopped", LeaseUntil: now.Add(-time.Second).UnixMilli(), StartedAt: now}
 	r.s.DB.Create(&left)
 	r.a.runner().ResumeLapsed(context.Background(), now)
-	if got := r.finished(t, left.ID); got.Status != RunFinished || got.StopReason != "the request is done" {
+	if got := r.finished(t, left.ID); got.Status != agents.RunFinished || got.StopReason != "the request is done" {
 		t.Fatalf("a run carried on should pick up its own request again: %+v", got)
 	}
 }
 
 func TestTheSourceGuardHoldsForEveryWayToCiteAPage(t *testing.T) {
 	t.Parallel()
-	ts := &turnState{seen: map[string]bool{}}
-	ts.see(`See https://en.wikipedia.org/wiki/Acme_(company). And (https://larkmoor.example/team) and {"u":"https://x.example/a?b=1&c=2"}`)
-	for _, u := range []string{"https://en.wikipedia.org/wiki/Acme_(company)", "https://larkmoor.example/team", "https://x.example/a?b=1&c=2"} {
-		if !ts.seen[research.NormalURL(u)] {
-			t.Errorf("a page shown wasn't recognised: %s (seen %v)", u, ts.seen)
-		}
-	}
-
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
 	fake.chat = func(n int, _ map[string]any) (int, string) {

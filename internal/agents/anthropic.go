@@ -1,4 +1,4 @@
-package app
+package agents
 
 import (
 	"context"
@@ -29,8 +29,8 @@ var AgentKinds = []struct{ Key, Label string }{
 }
 
 const (
-	// defaultClaude is the model an Anthropic agent is offered first.
-	defaultClaude = "claude-opus-5-5"
+	// DefaultClaude is the model an Anthropic agent is offered first.
+	DefaultClaude = "claude-opus-5-5"
 
 	// claudeMaxTokens is a turn's ceiling: room for an agent's reasoning and its tool
 	// calls, short of what needs a streamed answer to arrive in time.

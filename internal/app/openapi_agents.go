@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/slicesx"
 	"github.com/shutthegoatup/prospector/internal/when"
 
@@ -45,7 +46,7 @@ func (s apiServer) GetConnect(ctx context.Context, _ api.GetConnectRequestObject
 	for _, t := range mcpTools {
 		out.Tools = append(out.Tools, api.AgentToolScope{Name: t.Name, Scope: t.Scope, What: t.What.In(lang)})
 	}
-	for _, k := range AgentKinds {
+	for _, k := range agents.AgentKinds {
 		out.Kinds = append(out.Kinds, api.AgentKindLabel{Kind: api.AgentKind(k.Key), Label: k.Label})
 	}
 	return out, nil

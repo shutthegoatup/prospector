@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/apidoc"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/webhooks"
@@ -45,7 +46,7 @@ type apiServer struct {
 	privacy.PrivacyAPI
 	webhooks.WebhooksAPI
 	research.ResearchAPI
-	AgentsAPI
+	agents.AgentsAPI
 }
 
 // newAPIServer hands each product's operations the part of the store they use.

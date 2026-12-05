@@ -11,6 +11,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/prospecting"
 	"github.com/shutthegoatup/prospector/internal/request"
@@ -77,11 +78,11 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	// Settings saved while a session is open (waits, the never-contact list) apply to its next call.
 	current := func() (*store.Org, error) { return a.s.OrgByID(org.ID) }
 	s := mcp.NewServer(&mcp.Implementation{Name: "prospector", Title: "Prospector: " + org.Name, Version: "1"},
-		&mcp.ServerOptions{Instructions: agentInstructions(org, k)})
+		&mcp.ServerOptions{Instructions: agents.Instructions(org, k)})
 	if k.Has("read") {
 		addTool(s, &mcp.Tool{Name: "guidance", Description: "How to research and draft for this organisation: the same text as the server instructions. Read it first if your client doesn't show those."},
 			func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, *GuidanceOut, error) {
-				return nil, &GuidanceOut{Guidance: agentInstructions(org, k)}, nil
+				return nil, &GuidanceOut{Guidance: agents.Instructions(org, k)}, nil
 			})
 		addTool(s, &mcp.Tool{Name: "search", Description: "Find companies and contacts by name, domain, email or notes, a page at a time. Each company says which agent last changed it."},
 			func(_ context.Context, req *mcp.CallToolRequest, in SearchIn) (*mcp.CallToolResult, SearchOut, error) {
@@ -202,4 +203,19 @@ func (a *App) DropMCPServers() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.mcp = nil
+}
+
+type SearchIn struct {
+	Query string `json:"query" jsonschema:"words in a company, person, email or notes"`
+	paging.Page
+}
+
+// SearchOut is what a search answers with.
+type SearchOut struct {
+	Hits       []research.SearchHit `json:"hits"`
+	NextCursor string               `json:"next_cursor,omitempty" jsonschema:"set when more matched than are listed: pass it as cursor for the rest before concluding a company or person isn't here"`
+}
+
+type GuidanceOut struct {
+	Guidance string `json:"guidance"`
 }

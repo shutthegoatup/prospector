@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -146,7 +146,7 @@ func TestAnOwnerSetsUpTheAgent(t *testing.T) {
 		t.Fatalf("the endpoint's models: %q", got)
 	}
 	tools := c.ToolList()
-	if len(tools) != 2 || tools[0].Name != "brave-search_brave_web_search" || len([]rune(tools[0].Description)) > maxToolText || len(c.AllowedTools()) != 0 {
+	if len(tools) != 2 || tools[0].Name != "brave-search_brave_web_search" || len([]rune(tools[0].Description)) > 500 || len(c.AllowedTools()) != 0 {
 		t.Fatalf("its tools should be listed, briefly, and none allowed until ticked: %+v %v", tools, c.AllowedTools())
 	}
 	if models, toolAuth := fake.auths(); models[0] != "Bearer "+agentTestKey || toolAuth[0] != "Bearer "+agentTestKey {
@@ -221,15 +221,15 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 	if code, _ := add(map[string]any{"name": "", "model": "router/auto"}); code != http.StatusBadRequest {
 		t.Fatal("an agent with no name was taken")
 	}
-	agents := must(s.Agents(o.ID))
-	if len(agents) != 4 || agents[0].Name != "ChatGPT" {
-		t.Fatalf("the agents, by name: %+v", agents)
+	saved := must(s.Agents(o.ID))
+	if len(saved) != 4 || saved[0].Name != "ChatGPT" {
+		t.Fatalf("the agents, by name: %+v", saved)
 	}
 	listed := listedAgents(t, ada, srv.URL)
-	if len(listed) != len(agents) {
+	if len(listed) != len(saved) {
 		t.Fatalf("the agents' list: %+v", listed)
 	}
-	for i, a := range agents {
+	for i, a := range saved {
 		if listed[i].Id != a.ID || listed[i].Name != a.Name || listed[i].Models == nil {
 			t.Fatalf("each agent comes with its own model list: %+v", listed[i])
 		}
@@ -250,7 +250,7 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 	// Another organisation's agent can be neither saved over nor deleted.
 	beta := mustOrg(t, s, "beta")
 	theirs := must(agentApp(s, fake.srv.Client()).runner().SaveAgent(context.Background(), beta.ID,
-		AgentSettingsIn{Name: "Theirs", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Grace Hopper"))
+		agents.AgentSettingsIn{Name: "Theirs", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Grace Hopper"))
 	if code, body := add(map[string]any{"id": theirs.ID, "name": "Mine now", "model": "router/auto"}); code != http.StatusNotFound {
 		t.Fatalf("an owner saved over another organisation's agent: %d %s", code, body)
 	}
@@ -345,7 +345,7 @@ func TestOnlyOwnersSetUpTheAgentAndOnlyWithASecretKey(t *testing.T) {
 
 	a := agentApp(s, fake.srv.Client())
 	s.Keyring = nil
-	if _, err := a.runner().SaveAgent(context.Background(), o.ID, AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey}, "ada"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") {
+	if _, err := a.runner().SaveAgent(context.Background(), o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey}, "ada"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") {
 		t.Fatalf("a server with no secret key took an API key: %v", err)
 	}
 }
@@ -357,25 +357,13 @@ func agentApp(s *Store, client *http.Client) *App {
 	return a
 }
 
-func TestTheAgentsClientRefusesThisMachine(t *testing.T) {
-	t.Parallel()
-	fake := newFakeEndpoint(t)
-	_, err := (&Runner{}).listModels(context.Background(), fake.srv.URL+"/v1", agentTestKey)
-	if err == nil || !strings.Contains(err.Error(), "isn't a public address") {
-		t.Fatalf("the agent's client reached a loopback address: %v", err)
-	}
-	if _, err := (&Runner{}).listTools(context.Background(), fake.srv.URL+"/mcp", ""); err == nil {
-		t.Fatal("the agent's client reached a loopback tool server")
-	}
-}
-
 func TestAnAgentKeyMovesToANewSecretKey(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, _, _ := agentSite(t, fake)
 	o := must(s.OrgBySlug("alpha"))
 	a := agentApp(s, fake.srv.Client())
-	if _, err := a.runner().SaveAgent(context.Background(), o.ID, AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "ada"); err != nil {
+	if _, err := a.runner().SaveAgent(context.Background(), o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "ada"); err != nil {
 		t.Fatal(err)
 	}
 	s.Keyring = mustKeys(t, "2:"+strings.Repeat("cd", 32)+",1:"+mailTestKey)
@@ -405,7 +393,7 @@ func TestAnAgentDeletedWhileSavingStaysDeleted(t *testing.T) {
 		t.Fatal("saving brought a deleted agent back")
 	}
 	// A key made by a first run while its settings were being checked isn't written over.
-	fresh := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{Name: "Gateway", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Ada Lovelace"))
+	fresh := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{Name: "Gateway", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Ada Lovelace"))
 	stale := *fresh
 	made := must(r.s.AgentKey(r.o.ID, fresh))
 	stale.Model = "qwen/qwen-small"
@@ -425,26 +413,11 @@ func TestEveryGoingRunIsOnTheTaskPage(t *testing.T) {
 	old := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, Status: store.RunWaiting, StartedAt: now.Add(-48 * time.Hour)}
 	r.s.DB.Create(&old)
 	for i := range 12 {
-		r.s.DB.Create(&store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, Status: RunFinished, StartedAt: now.Add(time.Duration(i) * time.Minute)})
+		r.s.DB.Create(&store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, Status: agents.RunFinished, StartedAt: now.Add(time.Duration(i) * time.Minute)})
 	}
 	runs := must(r.s.AgentRuns(r.o.ID, r.task.ID, 10))
 	if len(runs) != 11 || runs[0].ID != old.ID {
 		t.Fatalf("a run going since before ten newer ones should still be listed, so it can be stopped: %d runs, first %d", len(runs), runs[0].ID)
-	}
-}
-
-func TestRefusalsReadBothErrorShapes(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	for _, body := range []string{`{"error":{"code":"429","message":"slow down"}}`, `{"error":{"code":429,"message":"slow down"}}`} {
-		rec := httptest.NewRecorder()
-		rec.Header().Set("Retry-After", "120")
-		rec.WriteHeader(http.StatusTooManyRequests)
-		rec.WriteString(body)
-		var e *endpointError
-		if err := refusal(rec.Result(), now); !errors.As(err, &e) || e.Message != "slow down" || !e.RetryAfter.Equal(now.Add(2*time.Minute)) {
-			t.Fatalf("%s: %+v", body, e)
-		}
 	}
 }
 

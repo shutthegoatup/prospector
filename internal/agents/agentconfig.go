@@ -1,4 +1,4 @@
-package app
+package agents
 
 import (
 	"context"
@@ -217,7 +217,7 @@ type AgentSettingsIn struct {
 
 const maxAgentName = 40
 
-func agentName(raw string) (string, error) {
+func CleanName(raw string) (string, error) {
 	name := cleantext.OneLine(raw)
 	if name == "" {
 		return "", say.New("give the agent a name, such as the model it uses")
@@ -231,7 +231,7 @@ func agentName(raw string) (string, error) {
 // SaveAgent stores an agent's settings, then checks them. A check that fails, as when
 // the endpoint's daily limit is spent, is reported but doesn't stop the save.
 func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, by string) (*store.Agent, error) {
-	name, err := agentName(in.Name)
+	name, err := CleanName(in.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -350,8 +350,8 @@ func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, b
 		case c.Model != "":
 		case len(models) == 1:
 			c.Model = models[0]
-		case kind == store.KindAnthropic && slices.Contains(models, defaultClaude):
-			c.Model = defaultClaude
+		case kind == store.KindAnthropic && slices.Contains(models, DefaultClaude):
+			c.Model = DefaultClaude
 		}
 	}
 	if search != "" {

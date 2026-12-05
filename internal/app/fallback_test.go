@@ -16,7 +16,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	ctx := context.Background()
 	claudeID := r.agent
 	first := must(r.s.AgentNamed(r.o.ID, "Prospector"))
-	in := AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model, ToolsURL: first.ToolsURL,
+	in := agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model, ToolsURL: first.ToolsURL,
 		Tools: first.AllowedTools(), Fallback: claudeID}
 	if got := must(r.a.runner().SaveAgent(ctx, r.o.ID, in, "Ada Lovelace")); got.FallbackID != claudeID || got.FallbackMinutes != 15 {
 		t.Fatalf("a fallback should be kept, waiting 15 minutes unless told: %+v", got)
@@ -30,9 +30,9 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 		return 200, claudeTurn("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
 	// A full server still lets a run hand over: its own place goes to the fallback.
-	was := maxRunning
-	maxRunning = 1
-	t.Cleanup(func() { maxRunning = was })
+	was := agents.MaxRunning
+	agents.MaxRunning = 1
+	t.Cleanup(func() { agents.MaxRunning = was })
 	run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
 	if run.Status != agents.RunStopped || !strings.Contains(run.StopReason, "handed the task to Claude") || len(r.sleeps) != 0 {
 		t.Fatalf("a run facing an hour's wait should hand over at once: %+v, waited %v", run, r.sleeps)
@@ -41,11 +41,11 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	if err := r.s.DB.Where("task_id = ? and agent_id = ?", r.task.ID, claudeID).First(&next).Error; err != nil {
 		t.Fatalf("the fallback should have been started: %v", err)
 	}
-	if next = r.finished(t, next.ID); next.Status != RunFinished || next.StopReason != "the request is done" || next.StartedBy != "Prospector (fallback)" {
+	if next = r.finished(t, next.ID); next.Status != agents.RunFinished || next.StopReason != "the request is done" || next.StartedBy != "Prospector (fallback)" {
 		t.Fatalf("the fallback's run: %+v", next)
 	}
 
-	maxRunning = was
+	agents.MaxRunning = was
 	export := must(r.s.ExportOrg(r.o.ID, "Ada Lovelace"))
 	for _, e := range export.Agents {
 		if e.Name == "Prospector" && (e.FallsBackTo != "Claude" || e.FallbackMinutes != 15) {
@@ -69,7 +69,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	gateway.chats = 0
 	gateway.mu.Unlock()
 	r.sleeps = nil
-	if run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != RunFinished || len(r.sleeps) != 1 {
+	if run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != agents.RunFinished || len(r.sleeps) != 1 {
 		t.Fatalf("a wait inside the allowance should be waited out: %+v, waited %v", run, r.sleeps)
 	}
 
@@ -86,9 +86,9 @@ func TestAFallbackIsAnotherOfTheOrganisationsAgents(t *testing.T) {
 	r, _, _ := claudeSetup(t)
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
 	first := must(r.s.AgentNamed(r.o.ID, "Prospector"))
-	must(r.a.runner().SaveAgent(context.Background(), r.o.ID, AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model,
+	must(r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model,
 		ToolsURL: first.ToolsURL, Tools: first.AllowedTools(), Fallback: c.ID}, "Ada Lovelace"))
-	base := AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model, ToolsURL: c.ToolsURL, Tools: []string{searchTool}}
+	base := agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model, ToolsURL: c.ToolsURL, Tools: []string{searchTool}}
 	for _, bad := range []struct {
 		fallback int64
 		minutes  int
