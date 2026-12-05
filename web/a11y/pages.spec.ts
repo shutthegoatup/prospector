@@ -22,12 +22,9 @@ async function named(tab: Page, name: string) {
   return found!.id;
 }
 
-// Every page inside an organisation: those the server lists in appPages, read from where
-// it lists them so a new one is checked without being added here, and one of each kind
-// of page about a single thing.
-const listed = [...readFileSync(new URL("../../internal/app/app_ui.go", import.meta.url), "utf8").matchAll(/^var appPages = \[\]string\{(.*)\}$/gm)]
-  .flatMap((m) => (m[1] ?? "").split(", "))
-  .map((p) => JSON.parse(p) as string);
+// Every page inside an organisation: those web/pages.json lists, so a new one is checked
+// without being added here, and one of each kind of page about a single thing.
+const listed = JSON.parse(readFileSync(new URL("../pages.json", import.meta.url), "utf8")) as string[];
 const pages: { name: string; path: (tab: Page) => Promise<string> }[] = [
   ...listed.map((p) => ({ name: at(p), path: async () => at(p) })),
   { name: "a company", path: async (tab: Page) => at(`companies/${await first(tab, "companies")}`) },
@@ -62,7 +59,8 @@ test.describe("signed in", () => {
       await tab.emulateMedia({ reducedMotion: "reduce" });
       await tab.route(`**${at("api/v1/")}**`, (route) => (nav(route) ? route.fallback() : undefined));
       await tab.goto(address);
-      await expect(tab.getByRole("status")).toHaveText("Loading…");
+      // The layout says so; a page may have a status of its own, such as a form's result.
+      await expect(tab.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(1);
       await expect(tab.locator("main [aria-busy=true]").first()).toBeAttached();
       await accessible(tab);
       expect(await tab.evaluate(() => document.getAnimations().length)).toBe(0);
@@ -73,7 +71,7 @@ test.describe("signed in", () => {
       await tab.route(`**${at("api/v1/")}**`, (route) => (nav(route) ? route.fallback() : throttled(route)));
       await tab.goto(address);
       await expect(tab.getByRole("alert").first()).toBeVisible();
-      await expect(tab.getByRole("status")).toHaveText("");
+      await expect(tab.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0);
       await accessible(tab);
     });
   }

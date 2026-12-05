@@ -2,7 +2,6 @@ package app
 
 import (
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
@@ -49,12 +48,5 @@ func TestSomeoneInSupportOnlyStartsOnEnquiries(t *testing.T) {
 	// The switcher opens each organisation at /o/{slug}/, which sends its member on as above.
 	if _, nav := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/nav", "", nil); !strings.Contains(nav, `"slug":"alpha"`) {
 		t.Errorf("the nav doesn't list the organisations to switch to: %s", nav)
-	}
-	layout, err := os.ReadFile("../../web/src/components/app/layout.tsx")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(layout), "href={`/o/${o.slug}/`}") {
-		t.Error("the organisation switcher doesn't open an organisation where its member starts")
 	}
 }

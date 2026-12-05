@@ -5,7 +5,8 @@ import type { paths } from "./api";
 // Same-origin calls with the session cookie: every page call goes through the spec.
 // Signed-in POSTs must say they're JSON, bodiless ones included: the server refuses anything
 // else from a browser, which is what stops another site posting a form with the cookie.
-export const fetchClient = createFetchClient<paths>({ baseUrl: "", headers: { "Content-Type": "application/json" } });
+// The origin is written out because a Request outside a browser, as in tests, needs it.
+export const fetchClient = createFetchClient<paths>({ baseUrl: location.origin, headers: { "Content-Type": "application/json" } });
 export const $api = createClient(fetchClient);
 
 // bodiless says a POST with no body is JSON too, which openapi-fetch leaves off otherwise.

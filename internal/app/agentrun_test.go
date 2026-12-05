@@ -267,6 +267,22 @@ func TestAPersonStopsTheAgent(t *testing.T) {
 	}
 }
 
+// A server stopping as a run starts, before it has reached its tools, leaves the run for
+// another server rather than ending it.
+func TestARunStoppedAsItStartsIsntFailed(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	run := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
+		Owner: r.a.runOwner(), LeaseUntil: time.Now().Add(time.Minute).UnixMilli(), StartedAt: time.Now()}
+	r.s.DB.Create(&run)
+	stopping, stop := context.WithCancel(context.Background())
+	stop()
+	if status, reason := r.a.drive(stopping, &run); status != "" {
+		t.Fatalf("a run its server stopped as it started was ended: %s, %s", status, reason)
+	}
+}
+
 func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
@@ -285,7 +301,7 @@ func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 		Owner: "a live server", LeaseUntil: time.Now().Add(time.Minute).UnixMilli(), StartedAt: time.Now()}
 	r.s.DB.Create(&held)
 
-	r.a.resumeLapsed(time.Now())
+	r.a.resumeLapsed(context.Background(), time.Now())
 	got := r.finished(t, left.ID)
 	if got.Status != RunFinished || got.Resumes != 1 || got.Owner != r.a.runOwner() || got.Turns != 8 {
 		t.Fatalf("a run its server left should be carried on, where it was: %+v", got)
@@ -468,7 +484,7 @@ func TestOneServerDoesntTakeOverARunItIsDriving(t *testing.T) {
 	fake.chat = func(n int, _ map[string]any) (int, string) {
 		if n == 0 {
 			// A turn long enough for its lease to lapse, as the sweep sees it.
-			once.Do(func() { r.a.resumeLapsed(time.Now().Add(4 * time.Minute)) })
+			once.Do(func() { r.a.resumeLapsed(context.Background(), time.Now().Add(4*time.Minute)) })
 		}
 		if n < 3 {
 			return 200, chatTools(searchTool, `{"query":"yachts"}`)
@@ -534,7 +550,7 @@ func TestARunCarriedOnKeepsItsOwnClaim(t *testing.T) {
 	left := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
 		Owner: "a server that stopped", LeaseUntil: now.Add(-time.Second).UnixMilli(), StartedAt: now}
 	r.s.DB.Create(&left)
-	r.a.resumeLapsed(now)
+	r.a.resumeLapsed(context.Background(), now)
 	if got := r.finished(t, left.ID); got.Status != RunFinished || got.StopReason != "the request is done" {
 		t.Fatalf("a run carried on should pick up its own request again: %+v", got)
 	}

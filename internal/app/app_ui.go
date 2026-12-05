@@ -7,11 +7,18 @@ import (
 	"strings"
 
 	"github.com/shutthegoatup/prospector/internal/request"
+	"github.com/shutthegoatup/prospector/web"
 )
 
-// appPages are the pages the React app (web/src/router.tsx) draws. Each is served the
-// same shell at its own address, and the app routes from there.
-var appPages = []string{"today", "research", "conversations", "enquiries", "onboarding", "subscriptions", "campaigns", "tasks", "companies", "settings", "agents", "add"}
+// appPages are the pages the React app draws (web/pages.json, which web/src/router.tsx
+// routes). Each is served the same shell at its own address, and the app routes from there.
+var appPages = func() []string {
+	var pages []string
+	if err := json.Unmarshal(web.Pages, &pages); err != nil || len(pages) == 0 {
+		panic("web/pages.json doesn't list the app's pages")
+	}
+	return pages
+}()
 
 func (a *App) appRoutes(mux *http.ServeMux) {
 	for _, p := range appPages {

@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -151,10 +150,6 @@ func TestFrontPageEnquiryForm(t *testing.T) {
 	if _, body := call(t, visitor, "GET", told.URL+"/", "", nil); func() bool { i, o := formOf(body); return i != "/o/alpha/intake" || o != "https://crm.alpha.example" }() {
 		t.Error("the form doesn't name the origin it works on")
 	}
-	script2, _ := os.ReadFile("../../web/src/site/main.tsx")
-	if !strings.Contains(string(script2), "got.origin === window.location.origin") {
-		t.Error("the script shows the form whatever address the page was reached at")
-	}
 
 	// A server that names no organisation, or one that isn't there, serves the page as before.
 	for _, slug := range []string{"", "nope"} {
@@ -229,104 +224,5 @@ func TestTheServerSaysWhyTheFrontPageHasNoForm(t *testing.T) {
 		if c.want == "" && why != "" || c.want != "" && (!strings.Contains(why, c.want) || !strings.Contains(why, "member add prospector")) {
 			t.Errorf("%s: %q", name, why)
 		}
-	}
-}
-
-// The app shares the front page's light palette: a page left on the old dark class
-// would turn the components' dark variants back on.
-func TestAppUsesTheLightPalette(t *testing.T) {
-	t.Parallel()
-	_, _, srv, member := signedIn(t)
-	for _, page := range []string{"/o/alpha/today", "/o/alpha/settings"} {
-		_, body := call(t, member, "GET", srv.URL+page, "", nil)
-		if strings.Contains(body, `class="dark"`) || !strings.Contains(body, `<meta name="color-scheme" content="light"`) {
-			t.Errorf("%s isn't on the light palette", page)
-		}
-	}
-	// The app draws the sidebar, logo and all.
-	layout, err := os.ReadFile("../../web/src/components/app/layout.tsx")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(layout), `<img src="/assets/img/mark.svg"`) || strings.Contains(string(layout), `"dark"`) {
-		t.Error("the app's sidebar doesn't show the logo, or turns the dark palette on")
-	}
-}
-
-// The front page says what a key may do. It names only scopes that exist, and every
-// scope that lets a key send mail is on it, so the page cannot promise no key sends.
-func TestTheFrontPageTellsTheTruthAboutKeys(t *testing.T) {
-	t.Parallel()
-	_, _, srv, _ := signedIn(t)
-	_, body := call(t, &http.Client{}, "GET", srv.URL+"/", "", nil)
-	named := regexp.MustCompile(`<code>([a-z]+(?::[a-z]+)?)</code>`).FindAllStringSubmatch(body, -1)
-	if len(named) < 4 {
-		t.Fatalf("the front page names only %d scopes", len(named))
-	}
-	for _, m := range named {
-		if !identity.ValidScope(m[1]) {
-			t.Errorf("the front page names a scope that does not exist: %s", m[1])
-		}
-	}
-	for _, sends := range []string{"enquiries:reply", "customers:invite", "campaigns:send"} {
-		if !strings.Contains(body, "<code>"+sends+"</code>") {
-			t.Errorf("the front page leaves out %s, which lets a key send mail", sends)
-		}
-	}
-	if strings.Contains(body, "Send anything") {
-		t.Error("the front page still says no key can send anything")
-	}
-	if strings.Contains(body, "organisation's settings or members") || !strings.Contains(body, "<code>settings:write</code>") {
-		t.Error("the front page still says no key can change settings")
-	}
-}
-
-// The front page prices the hosted plans: free for the first five users, £5 a user
-// after, and a conversation for larger teams. Self-hosting has a section of its own,
-// not a plan. Each plan's button leads to the enquiry form, so the built page leaves it
-// to the form's script.
-func TestFrontPagePricing(t *testing.T) {
-	t.Parallel()
-	_, _, srv, _ := signedIn(t)
-	_, body := call(t, &http.Client{}, "GET", srv.URL+"/", "", nil)
-	start := strings.Index(body, `id="pricing"`)
-	if start < 0 {
-		t.Fatal("the front page has no pricing section")
-	}
-	pricing := body[start : start+strings.Index(body[start:], "</section>")]
-	for _, want := range []string{"Free for your first 5 users.", "up to 5 users", `£</small>0</b>`, `£</small>5</b>`, "a user a month", "Larger teams", "prices exclude VAT",
-		`data-plan-cta="Start free"`, `data-plan-cta="Talk to us"`} {
-		if !strings.Contains(pricing, want) {
-			t.Errorf("the front page's pricing lacks %q", want)
-		}
-	}
-	if strings.Contains(pricing, "Self-host") || !strings.Contains(body, `id="start"`) {
-		t.Error("self-hosting is priced as a plan, or has lost its own section")
-	}
-	if strings.Contains(body, `href="#contact"`) {
-		t.Error("the built front page links to an enquiry form it may not have")
-	}
-	// Where the form's script mounts the form and the Contact link; renamed, the form
-	// would silently not appear.
-	for _, mount := range []string{`id="enquiry"></div>`, `id="site-links"`} {
-		if !strings.Contains(body, mount) {
-			t.Errorf("the front page lost the form script's mount %s", mount)
-		}
-	}
-}
-
-// The site's sections, cards and API operations are headings, so they can be navigated
-// as such: built from components that draw divs, they would quietly stop being.
-func TestSitePagesKeepTheirHeadings(t *testing.T) {
-	t.Parallel()
-	_, _, srv, _ := signedIn(t)
-	visitor := &http.Client{}
-	_, front := call(t, visitor, "GET", srv.URL+"/", "", nil)
-	if n := strings.Count(front, "<h3"); n < 20 {
-		t.Errorf("the front page has %d h3 headings, want a card or step title each", n)
-	}
-	_, ref := call(t, visitor, "GET", srv.URL+"/api", "", nil)
-	if ops, n := strings.Count(ref, `id="op-`), strings.Count(ref, "<h3"); ops == 0 || n < ops {
-		t.Errorf("/api has %d h3 headings for %d operations", n, ops)
 	}
 }

@@ -295,6 +295,33 @@ func TestAMailClaimedByAServerThatStoppedIsGivenUp(t *testing.T) {
 	}
 }
 
+func TestAStoppingServerFinishesTheMailItIsSendingAndSendsNoMore(t *testing.T) {
+	t.Parallel()
+	a, s, o, _, _, box := campaignSite(t)
+	c := draft(t, s, o)
+	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	stopping, stop := context.WithCancel(context.Background())
+	defer stop()
+	a.send = func(ctx context.Context, via mailer.Server, m mailer.Message) error {
+		stop()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return box.send(ctx, via, m)
+	}
+	a.sendRound(stopping, time.Now())
+	if got := box.to(); len(got) != 1 {
+		t.Fatalf("a server asked to stop as it sent a mail sent %v", got)
+	}
+	count := map[string]int{}
+	for _, r := range mailOf(t, s, o, c) {
+		count[r.Status]++
+	}
+	if count[marketing.MailSent] != 1 || count[marketing.MailQueued] != 2 {
+		t.Errorf("the mail one was sent and the rest left queued: %v", count)
+	}
+}
+
 func TestACancelledCampaignSendsNoMore(t *testing.T) {
 	t.Parallel()
 	a, s, o, list, member, box := campaignSite(t)

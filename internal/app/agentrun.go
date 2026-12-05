@@ -52,6 +52,8 @@ const (
 var ownTools = []string{"get_task", "search", "get_company", "add_company", "add_fact", "add_role", "add_contact", "task_note", "finish_request"}
 
 type agentRuns struct {
+	// ctx ends when the server is stopping, which ends its runs; nil before serve.
+	ctx    context.Context
 	mu     sync.Mutex
 	cancel map[int64]context.CancelFunc
 	wg     sync.WaitGroup
@@ -149,15 +151,25 @@ func (a *App) StopRun(org, id int64) error {
 	return nil
 }
 
+// launch drives the run until it ends or the server stops. A run on a stopping server
+// is left working, for another server to take over when its lease lapses.
 func (a *App) launch(run store.AgentRun) {
-	ctx, cancel := context.WithCancel(context.Background())
 	a.runs.mu.Lock()
+	base := a.runs.ctx
+	if base == nil {
+		base = context.Background()
+	}
+	if base.Err() != nil {
+		a.runs.mu.Unlock()
+		return
+	}
+	ctx, cancel := context.WithCancel(base)
 	if a.runs.cancel == nil {
 		a.runs.cancel = map[int64]context.CancelFunc{}
 	}
 	a.runs.cancel[run.ID] = cancel
-	a.runs.mu.Unlock()
 	a.runs.wg.Add(2)
+	a.runs.mu.Unlock()
 	// The lease is renewed for as long as the run is driven, however long a turn takes,
 	// and the run is cut short if a person stops it or another server holds it.
 	go func() {
@@ -197,17 +209,20 @@ func (a *App) launch(run store.AgentRun) {
 // servers only one carries a run on.
 func (a *App) keepRunsGoing(ctx context.Context, every time.Duration) {
 	for {
-		a.resumeLapsed(time.Now())
+		a.resumeLapsed(ctx, time.Now())
 		if a.pause(ctx, every) != nil {
 			return
 		}
 	}
 }
 
-func (a *App) resumeLapsed(now time.Time) {
+func (a *App) resumeLapsed(ctx context.Context, now time.Time) {
 	lapsed, err := a.s.LapsedRuns(now)
 	noted(err)
 	for _, run := range lapsed {
+		if ctx.Err() != nil {
+			return
+		}
 		a.runs.mu.Lock()
 		_, mine := a.runs.cancel[run.ID]
 		busy := len(a.runs.cancel)
@@ -268,6 +283,10 @@ func (a *App) drive(ctx context.Context, run *store.AgentRun) (string, string) {
 	}
 	own, err := a.ownSession(ctx, o, bk)
 	if err != nil {
+		// Cut short by a stop, the run is left for whoever carries it on.
+		if ctx.Err() != nil {
+			return a.ended(ctx, run, err)
+		}
 		return RunFailed, "Prospector's own tools couldn't be reached"
 	}
 	defer func() { _ = own.Close() }()

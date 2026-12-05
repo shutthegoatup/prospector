@@ -83,13 +83,8 @@ jobs:
           dead=$(printf '%s\n' "$out" | grep -v -e '^node_modules/' -e '^$' || true)
           if [ -n "$dead" ]; then echo "$dead"; exit 1; fi
 
-  # The tests, split across runners by name: each runs every third.
   tests:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2]
     services:
       postgres:
         image: postgres:19
@@ -102,7 +97,6 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PROSPECTOR_TEST_PG: postgres://postgres:test@localhost:5432/prospector?sslmode=disable
-      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -138,15 +132,7 @@ jobs:
             -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       # go vet is the lint job's (golangci's govet); run again here it is most of the build.
       - name: Test
-        run: |
-          # Every package's Test functions are shared out by name, each shard running every
-          # third. A name two packages share runs on its shard in both.
-          pkgs=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v /node_modules/)
-          listed=$(go test -vet=off -list . $pkgs)
-          if echo "$listed" | grep -Ev '^(Test|ok )'; then echo "only Test functions are run here"; exit 1; fi
-          names=$(echo "$listed" | grep '^Test' | sort -u | awk -v n=3 -v i="$SHARD" 'NR % n == i' | paste -sd'|')
-          test -n "$names"
-          go test -vet=off -count=1 -run "^($names)\$" $pkgs
+        run: go test -vet=off ./...
 
   # Every page through axe (WCAG 2.2 AA) in Chromium, loaded, loading and failed, and
   # checked for English left untranslated, against the built server: npm run a11y.

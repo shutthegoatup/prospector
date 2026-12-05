@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { current, sameKey } from "./lib/keyed.ts";
 
 test("a key is the same when every part is", () => {

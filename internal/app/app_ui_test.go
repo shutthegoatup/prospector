@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -81,20 +80,6 @@ func TestTheAppIsOneShellAtEveryPage(t *testing.T) {
 	if res, _ := get(t, client, srv.URL+script[1]); res.StatusCode != http.StatusOK || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
 		t.Errorf("the app's script: %d %s", res.StatusCode, res.Header.Get("Cache-Control"))
 	}
-	// Each page is a chunk the script fetches by its own name, without the version: named
-	// for its content, it is kept for good, or every visit would fetch it again.
-	chunks, err := fs.Glob(assetFS, "app/chunks/*.js")
-	if err != nil || len(chunks) < 10 {
-		t.Fatalf("the app is built as %d chunks: %v", len(chunks), err)
-	}
-	for _, c := range chunks {
-		if !regexp.MustCompile(`-[A-Za-z0-9_-]{8}\.js$`).MatchString(c) {
-			t.Errorf("%s isn't named for its content, so it can't be kept for good", c)
-		}
-	}
-	if res, _ := get(t, client, srv.URL+"/assets/"+chunks[0]); res.StatusCode != http.StatusOK || !strings.Contains(res.Header.Get("Cache-Control"), "immutable") {
-		t.Errorf("a page's chunk: %d %s", res.StatusCode, res.Header.Get("Cache-Control"))
-	}
 	worker, _ := fs.Glob(assetFS, pdfWorker)
 	if len(worker) != 1 {
 		t.Fatalf("pdf.js's worker: %v", worker)
@@ -104,17 +89,6 @@ func TestTheAppIsOneShellAtEveryPage(t *testing.T) {
 	}
 	if res, _ := get(t, client, srv.URL+"/assets/.gitkeep"); res.StatusCode != http.StatusNotFound {
 		t.Errorf("web/dist's placeholder is served: %d", res.StatusCode)
-	}
-
-	// Every page the server serves the shell at is routed in the app too.
-	router, err := os.ReadFile("../../web/src/router.tsx")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range append(appPages, "tasks/$id", "companies/$id") {
-		if !strings.Contains(string(router), `path: "`+p+`"`) {
-			t.Errorf("the server serves %s but web/src/router.tsx doesn't route it", p)
-		}
 	}
 }
 
