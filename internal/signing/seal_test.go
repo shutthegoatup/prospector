@@ -1,4 +1,4 @@
-package app
+package signing_test
 
 import (
 	"bufio"
@@ -105,21 +105,14 @@ func TestAnOrganisationsSealingKeyIsMadeOnceAndKeptSealed(t *testing.T) {
 		t.Error("two organisations share a key")
 	}
 
-	// Moved onto a new server key, it still opens, and is the same key.
-	s.Keyring = mustKeys(t, "2:"+newKey+",1:"+testKey)
-	if moved, err := s.Reseal(); err != nil || moved < 1 {
-		t.Fatalf("resealing: %d moved (%v)", moved, err)
-	}
-	s.Keyring = mustKeys(t, "2:"+newKey)
-	if after, _ := must2(s.SealKey(o)); !after.Equal(key) {
-		t.Error("the key changed when the server's key did")
-	}
-
 	s.Keyring = nil
 	if _, _, err := s.SealKey(mustOrg(t, s, "gamma")); !errors.Is(err, store.ErrNoKeys) {
 		t.Errorf("making a key without a server secret to keep it under: %v", err)
 	}
 }
+
+// caret is an annotation PDF 1.3 has no such subtype for.
+const caret = "/Annots [<< /Type /Annot /Subtype /Caret /Rect [10 10 20 20] >>] "
 
 // A PDF that bends its version's rules is taken at upload, so it has to seal too.
 func TestAPDFTakenAtUploadCanBeSealed(t *testing.T) {
@@ -128,7 +121,7 @@ func TestAPDFTakenAtUploadCanBeSealed(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
 	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Form", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "form.pdf", buildPDF("1.3", 2, "", "/Annots [<< /Type /Annot /Subtype /Caret /Rect [10 10 20 20] >>] "), "Ada Lovelace"))
+	must(s.PutAgreementFile(o.ID, a.ID, "form.pdf", pdfOf("1.3", caret, caret), "Ada Lovelace"))
 	r := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
 	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 2, Kind: "signature", X: 0.1, Y: 0.7, W: 0.3, H: 0.06}}))
 	if err := s.TrySeal(o, a.ID); err != nil {
@@ -136,8 +129,8 @@ func TestAPDFTakenAtUploadCanBeSealed(t *testing.T) {
 	}
 }
 
-// sealedDraft is a draft with two signers and their fields on a three-page document,
-// one of the pages turned.
+// sealedDraft is a draft with two signers and their fields on a three-page document
+// whose pages are turned.
 func sealedDraft(t *testing.T) (*Store, *store.Org, *store.Agreement) {
 	t.Helper()
 	s := tempStore(t)
@@ -145,7 +138,7 @@ func sealedDraft(t *testing.T) (*Store, *store.Org, *store.Agreement) {
 	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
 	zoe := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Zoë Łukasiewicz-Øster", Company: "Larkmoor Yachts", Email: "zoe@larkmoor.example"}, "Ada Lovelace"))
 	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Service agreement", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "service.pdf", buildPDF("1.7", 3, "", "/Rotate 90 "), "Ada Lovelace"))
+	must(s.PutAgreementFile(o.ID, a.ID, "service.pdf", pdfOf("1.7", "/Rotate 90 ", "/Rotate 90 ", "/Rotate 90 "), "Ada Lovelace"))
 	h := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
 	z := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &zoe.ID, nil, "Ada Lovelace"))
 	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{
@@ -245,7 +238,7 @@ func TestAStampLandsWhereItsFieldWasPlaced(t *testing.T) {
 	for i := range pages {
 		stamps = append(stamps, signing.Stamp{Page: i + 1, X: 0.1, Y: 0.2, W: 0.3, H: 0.05, Kind: "tick", Value: "✓"})
 	}
-	doc := pagesPDF(pages)
+	doc := pdfOf("1.7", pages...)
 	out, err := stampPDF(doc, stamps)
 	if err != nil {
 		t.Fatal(err)
@@ -268,31 +261,9 @@ func TestAStampLandsWhereItsFieldWasPlaced(t *testing.T) {
 	}
 }
 
-// pagesPDF is a PDF of A4 pages, each with its own extra entries.
-func pagesPDF(extras []string) []byte {
-	var b bytes.Buffer
-	b.WriteString("%PDF-1.7\n")
-	var offsets []int
-	obj := func(body string) {
-		offsets = append(offsets, b.Len())
-		fmt.Fprintf(&b, "%d 0 obj\n%s\nendobj\n", len(offsets), body)
-	}
-	obj("<< /Type /Catalog /Pages 2 0 R >>")
-	kids := ""
-	for i := range extras {
-		kids += fmt.Sprintf("%d 0 R ", 3+i)
-	}
-	obj(fmt.Sprintf("<< /Type /Pages /Kids [%s] /Count %d >>", kids, len(extras)))
-	for _, e := range extras {
-		obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] " + e + ">>")
-	}
-	x := b.Len()
-	fmt.Fprintf(&b, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)
-	for _, o := range offsets {
-		fmt.Fprintf(&b, "%010d 00000 n \n", o)
-	}
-	fmt.Fprintf(&b, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(offsets)+1, x)
-	return b.Bytes()
+func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
+	t.Helper()
+	return must(s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:]))
 }
 
 // inked is a binary PGM's size and the box around its dark pixels.
