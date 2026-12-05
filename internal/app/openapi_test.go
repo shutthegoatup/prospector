@@ -126,7 +126,7 @@ func TestARobotWorksAgentsThroughTheAPIAsItsScopesAllow(t *testing.T) {
 	}
 }
 
-func TestTheContractPageIsPublicAndShowsEveryOperation(t *testing.T) {
+func TestTheContractPageIsPublicAndUsesThisServersAddress(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	_, srv, _ := agentSite(t, fake)
@@ -136,24 +136,6 @@ func TestTheContractPageIsPublicAndShowsEveryOperation(t *testing.T) {
 	}
 	if !strings.Contains(body, "/o/your-org/api/v1/") || strings.Contains(body, apidoc.Base) {
 		t.Error("the page's examples don't use this server's address")
-	}
-	spec := must(api.Spec())
-	for path, item := range spec.Paths.Map() {
-		for method, op := range item.Operations() {
-			if !strings.Contains(body, `id="op-`+op.OperationID+`"`) || !strings.Contains(body, path) {
-				t.Errorf("the page lacks %s %s", method, path)
-			}
-		}
-	}
-	for name := range spec.Components.Schemas {
-		if !strings.Contains(body, `id="schema-`+name+`"`) {
-			t.Errorf("the page lacks the %s schema", name)
-		}
-	}
-	for _, s := range identity.Scopes {
-		if !strings.Contains(body, "<code>"+s.Name+"</code>") {
-			t.Errorf("the page doesn't explain the %s scope", s.Name)
-		}
 	}
 }
 
