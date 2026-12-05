@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { safeHref } from "./lib/links.ts";
 
 test("a web address is linked as it is", () => {

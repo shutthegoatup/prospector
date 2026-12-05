@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { addSearch, companiesSearch, enquiriesSearch, parseSearch, researchSearch, stringifySearch, tasksSearch, todaySearch } from "./search.ts";
 
 const read = <T>(schema: { parse: (v: unknown) => T }, address: string) => schema.parse(parseSearch(address));

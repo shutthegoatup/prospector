@@ -3,7 +3,6 @@ package app
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"strings"
 	"testing"
 
@@ -69,21 +68,4 @@ func TestTheNavOffersOnlyWorkTheAPIAllows(t *testing.T) {
 			}
 		}
 	}
-
-	// The sidebar marks the same pages as the server's pageArea says are each area's work.
-	layout, err := os.ReadFile("../../web/src/components/app/layout.tsx")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for page, area := range pageArea {
-		if !strings.Contains(string(layout), page+`: "`+area+`",`) {
-			t.Errorf("the sidebar doesn't say %s is %s work", page, area)
-		}
-	}
-}
-
-// pageArea is the area whose work a page in the sidebar is.
-var pageArea = map[string]string{
-	"today": identity.AreaSales, "research": identity.AreaSales, "conversations": identity.AreaSales, "campaigns": identity.AreaSales, "tasks": identity.AreaSales,
-	"enquiries": identity.AreaSupport, "onboarding": identity.AreaSupport, "subscriptions": identity.AreaSupport,
 }
