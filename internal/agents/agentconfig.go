@@ -1,4 +1,4 @@
-package app
+package agents
 
 import (
 	"context"
@@ -17,6 +17,7 @@ import (
 
 	"github.com/shutthegoatup/prospector/internal/cleantext"
 	"github.com/shutthegoatup/prospector/internal/egress"
+	"github.com/shutthegoatup/prospector/internal/when"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -91,9 +92,9 @@ func agentClient() *http.Client {
 	return egress.Client(egress.Options{AllowPrivate: os.Getenv("PROSPECTOR_AGENT_ALLOW_PRIVATE") == "1"})
 }
 
-func (a *App) agentHTTP() *http.Client {
-	if a.agentClient != nil {
-		return a.agentClient
+func (r *Runner) agentHTTP() *http.Client {
+	if r.Client != nil {
+		return r.Client
 	}
 	return agentClient()
 }
@@ -128,13 +129,13 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // listModels asks the endpoint which models it offers (GET /models).
-func (a *App) listModels(ctx context.Context, base, key string) ([]string, error) {
+func (r *Runner) listModels(ctx context.Context, base, key string) ([]string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/models", nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+key)
-	res, err := a.agentHTTP().Do(req)
+	res, err := r.agentHTTP().Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't reach %s: %w", base, err)
 	}
@@ -161,8 +162,8 @@ func (a *App) listModels(ctx context.Context, base, key string) ([]string, error
 }
 
 // toolSession connects to an MCP server. The caller closes it.
-func (a *App) toolSession(ctx context.Context, endpoint, key string) (*mcp.ClientSession, error) {
-	client := a.agentHTTP()
+func (r *Runner) toolSession(ctx context.Context, endpoint, key string) (*mcp.ClientSession, error) {
+	client := r.agentHTTP()
 	transport := &mcp.StreamableClientTransport{Endpoint: endpoint,
 		HTTPClient: &http.Client{Transport: bearer{key, client.Transport}, CheckRedirect: client.CheckRedirect}}
 	return mcp.NewClient(&mcp.Implementation{Name: "prospector", Version: "1"}, nil).Connect(ctx, transport, nil)
@@ -170,8 +171,8 @@ func (a *App) toolSession(ctx context.Context, endpoint, key string) (*mcp.Clien
 
 // listTools reads what the MCP server offers, keeping only tools a model can be
 // given by name, each described briefly.
-func (a *App) listTools(ctx context.Context, endpoint, key string) ([]store.AgentTool, error) {
-	session, err := a.toolSession(ctx, endpoint, key)
+func (r *Runner) listTools(ctx context.Context, endpoint, key string) ([]store.AgentTool, error) {
+	session, err := r.toolSession(ctx, endpoint, key)
 	if err != nil {
 		return nil, fmt.Errorf("couldn't connect to the tools at %s: %w", endpoint, err)
 	}
@@ -216,7 +217,7 @@ type AgentSettingsIn struct {
 
 const maxAgentName = 40
 
-func agentName(raw string) (string, error) {
+func CleanName(raw string) (string, error) {
 	name := cleantext.OneLine(raw)
 	if name == "" {
 		return "", say.New("give the agent a name, such as the model it uses")
@@ -227,16 +228,16 @@ func agentName(raw string) (string, error) {
 	return name, nil
 }
 
-// saveAgent stores an agent's settings, then checks them. A check that fails, as when
+// SaveAgent stores an agent's settings, then checks them. A check that fails, as when
 // the endpoint's daily limit is spent, is reported but doesn't stop the save.
-func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by string) (*store.Agent, error) {
-	name, err := agentName(in.Name)
+func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, by string) (*store.Agent, error) {
+	name, err := CleanName(in.Name)
 	if err != nil {
 		return nil, err
 	}
 	c := &store.Agent{OrgID: org, Kind: store.KindOpenAI, Models: "[]", Tools: "[]", Allowed: "[]"}
 	if in.ID != 0 {
-		if c, err = a.s.AgentByID(org, in.ID); err != nil {
+		if c, err = r.Store.AgentByID(org, in.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -264,7 +265,7 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 	if err != nil {
 		return nil, fmt.Errorf("search: %w", err)
 	}
-	if taken, err := a.s.AgentNameTaken(org, name, c.ID); err != nil {
+	if taken, err := r.Store.AgentNameTaken(org, name, c.ID); err != nil {
 		return nil, err
 	} else if taken {
 		return nil, store.Conflict{Text: say.Errorf("there is already an agent called %q", name)}
@@ -274,7 +275,7 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 	key := strings.TrimSpace(in.APIKey)
 	sameEndpoint := c.BaseURL == base && c.Kind == kind
 	if key == "" && c.APIKey != "" && sameEndpoint {
-		if key, err = a.s.Keyring.Open(c.APIKey); err != nil {
+		if key, err = r.Store.Keyring.Open(c.APIKey); err != nil {
 			return nil, fmt.Errorf("the saved key can't be read: enter it again (%w)", err)
 		}
 	}
@@ -284,10 +285,10 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 	if len(key) > 4096 || strings.ContainsAny(key, " \r\n\t") {
 		return nil, say.New("that doesn't look like an API key")
 	}
-	if a.s.Keyring == nil {
+	if r.Store.Keyring == nil {
 		return nil, say.New("this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS")
 	}
-	sealedKey, err := a.s.Keyring.Seal(key)
+	sealedKey, err := r.Store.Keyring.Seal(key)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +300,7 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 	}
 	fallback := in.Fallback
 	if fallback != 0 {
-		next, err := a.s.AgentByID(org, fallback)
+		next, err := r.Store.AgentByID(org, fallback)
 		if err != nil {
 			return nil, say.New("the fallback agent isn't one of this organisation's")
 		}
@@ -311,7 +312,7 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 			if id == c.ID {
 				return nil, say.Errorf("%s's fallbacks lead back to %s, which would hand a task round without waiting", next.Name, c.Name)
 			}
-			later, err := a.s.AgentByID(org, id)
+			later, err := r.Store.AgentByID(org, id)
 			if err != nil {
 				break
 			}
@@ -337,9 +338,9 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 	defer cancel()
 	var models []string
 	if kind == store.KindAnthropic {
-		models, err = a.listClaudeModels(check, c, key)
+		models, err = r.listClaudeModels(check, c, key)
 	} else {
-		models, err = a.listModels(check, base, key)
+		models, err = r.listModels(check, base, key)
 	}
 	if err != nil {
 		problems = append(problems, "Models: "+err.Error())
@@ -349,17 +350,17 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 		case c.Model != "":
 		case len(models) == 1:
 			c.Model = models[0]
-		case kind == store.KindAnthropic && slices.Contains(models, defaultClaude):
-			c.Model = defaultClaude
+		case kind == store.KindAnthropic && slices.Contains(models, DefaultClaude):
+			c.Model = DefaultClaude
 		}
 	}
 	if search != "" {
-		if _, err := a.webSearch(check, search, "prospector", 0); err != nil {
+		if _, err := r.webSearch(check, search, "prospector", 0); err != nil {
 			problems = append(problems, "Search: "+err.Error())
 		}
 	}
 	if tools != "" {
-		if found, err := a.listTools(check, tools, c.ToolsKey(key)); err != nil {
+		if found, err := r.listTools(check, tools, c.ToolsKey(key)); err != nil {
 			problems = append(problems, "Tools: "+err.Error())
 		} else {
 			c.Tools = encodeList(found)
@@ -380,38 +381,36 @@ func (a *App) saveAgent(ctx context.Context, org int64, in AgentSettingsIn, by s
 	c.Allowed = encodeList(allowed)
 	now := time.Now()
 	c.Problem, c.CheckedAt = strings.Join(problems, " "), &now
-	if err := a.s.SaveAgentRow(org, c); err != nil {
+	if err := r.Store.SaveAgentRow(org, c); err != nil {
 		return nil, err
 	}
 	if renamed && c.KeyID != 0 {
 		// Its key carries its name into the record; MCP servers built for it hold the old one.
-		if err := a.s.RenameKey(org, c.KeyID, store.BuiltinKeyName(c.Name)); err != nil {
+		if err := r.Store.RenameKey(org, c.KeyID, store.BuiltinKeyName(c.Name)); err != nil {
 			return nil, err
 		}
-		a.mu.Lock()
-		a.mcp = nil
-		a.mu.Unlock()
+		r.App.DropMCPServers()
 	}
 	return c, nil
 }
 
-// deleteAgent stops what the agent is doing, revokes its key so nothing more is done
+// DeleteAgent stops what the agent is doing, revokes its key so nothing more is done
 // in its name, and forgets its settings. What it found stays, as any agent's does.
-func (a *App) deleteAgent(org, id int64, actor string) error {
-	c, err := a.s.AgentByID(org, id)
+func (r *Runner) DeleteAgent(org, id int64, actor string) error {
+	c, err := r.Store.AgentByID(org, id)
 	if err != nil {
 		return err
 	}
-	going, err := a.s.AgentRunsGoing(org, c.ID)
+	going, err := r.Store.AgentRunsGoing(org, c.ID)
 	if err != nil {
 		return err
 	}
 	for _, run := range going {
-		if err := a.StopRun(org, run.ID); err != nil {
+		if err := r.StopRun(org, run.ID); err != nil {
 			log.Printf("agent %d: run %d not asked to stop: %v", c.ID, run.ID, err)
 		}
 	}
-	return a.s.DeleteAgent(org, c.ID, actor)
+	return r.Store.DeleteAgent(org, c.ID, actor)
 }
 
 // AgentView is what the Agents page shows of an agent: never the key.
@@ -444,7 +443,7 @@ type AgentState struct {
 func (v AgentView) State() AgentState {
 	var checked say.Sayer = say.Nothing
 	if v.CheckedAt != nil {
-		checked = say.Errorf(" · checked %s", at(*v.CheckedAt))
+		checked = say.Errorf(" · checked %s", when.At(*v.CheckedAt))
 	}
 	switch {
 	case !v.HasKey:

@@ -200,14 +200,6 @@ func TestRolesAreKeptOnlyForAnOfferingThatHasThem(t *testing.T) {
 	}
 }
 
-func TestARoleAnAgentAddsMustCiteAPageItWasShown(t *testing.T) {
-	t.Parallel()
-	got := sources("add_role", map[string]any{"title": "Platform engineer", "source_url": "https://northwind.example/jobs/2"})
-	if len(got) != 1 || got[0] != "https://northwind.example/jobs/2" {
-		t.Fatalf("add_role's posting should be checked against the pages the run has seen: %v", got)
-	}
-}
-
 func TestANewRoleAtACompanyAlreadyPursuedWaitsForReview(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/cleantext"
 	"github.com/shutthegoatup/prospector/internal/egress"
 	"github.com/shutthegoatup/prospector/internal/hooks"
@@ -73,16 +74,13 @@ type App struct {
 	// guarded client and the system resolver.
 	outbound *http.Client
 	txt      func(ctx context.Context, name string) ([]string, error)
-	// agentClient reaches an organisation's model endpoint and tool server; nil means
-	// one that refuses private addresses unless the operator allows them.
-	agentClient *http.Client
 	// vendorClient and vendorBase stand in for enrichment vendors in tests: a client,
 	// and an address every vendor is reached at in place of its own.
 	vendorClient *http.Client
 	vendorBase   string
-	// pageClient reads the pages an agent asks for; tests stand in their own.
-	pageClient *http.Client
-	runs       agentRuns
+	// runs drives agents' runs; runner makes it.
+	runs     *agents.Runner
+	runsOnce sync.Once
 	// sleep stands in for waiting in tests; nil is the clock.
 	sleep func(ctx context.Context, d time.Duration) error
 }
@@ -621,13 +619,23 @@ func serve(a *App, addr string) error {
 	return a.serveUntil(asked, ln, stopWithin)
 }
 
+// runner is the app's agent runner, made when first asked for, as tests make Apps of
+// their own.
+func (a *App) runner() *agents.Runner {
+	a.runsOnce.Do(func() {
+		if a.runs == nil {
+			a.runs = &agents.Runner{Store: &a.s.AgentStore, Orgs: &a.s.IdentityStore, App: a}
+		}
+	})
+	return a.runs
+}
+
 // startWorkers sets serve's background work going until ctx ends; serveUntil waits for it.
 func (a *App) startWorkers(ctx context.Context) {
-	a.runs.mu.Lock()
-	a.runs.ctx = ctx
-	a.runs.mu.Unlock()
+	runs := a.runner()
+	runs.Begin(ctx)
 	// Runs a stopped server left going are carried on, here or by another server.
-	a.loops.Go(func() { a.keepRunsGoing(ctx, 30*time.Second) })
+	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.
 	a.loops.Go(func() { a.keepSending(ctx, sendEvery) })
 	a.loops.Go(func() { a.keepCheckingMail(ctx, 10*time.Minute) })
@@ -664,7 +672,7 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 	finished := make(chan struct{})
 	go func() {
 		a.loops.Wait()
-		a.runs.wg.Wait()
+		a.runner().Wait()
 		a.sending.Wait()
 		if a.deliverer != nil {
 			a.deliverer.Wait()

@@ -106,6 +106,20 @@ func (a *App) sendRound(ctx context.Context, now time.Time) {
 	}
 }
 
+func (a *App) pause(ctx context.Context, d time.Duration) error {
+	if a.sleep != nil {
+		return a.sleep(ctx, d)
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
 // noted is stored for what the store answers with.
 func noted(err error) bool {
 	if err != nil {

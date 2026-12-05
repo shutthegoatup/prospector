@@ -11,6 +11,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/prospecting"
 	"github.com/shutthegoatup/prospector/internal/request"
@@ -21,7 +22,7 @@ import (
 // apiRoutes holds the one route the spec doesn't: MCP, a protocol of its own.
 func (a *App) apiRoutes(mux *http.ServeMux) {
 	mcpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		return a.mcpServer(reqOf(r))
+		return a.MCPServer(reqOf(r))
 	}, nil)
 	// The SDK ties each session to this id, so one key can't drive another key's session,
 	// and a key whose scopes change can't keep a session holding the old scopes' tools.
@@ -59,7 +60,7 @@ type builtMCP struct {
 // mcpServer is built once per API key, with only the tools its scopes allow. The
 // key is checked again on every request, so revoking it cuts off its sessions, and
 // a session answers only to the key that opened it.
-func (a *App) mcpServer(q *request.Req) *mcp.Server {
+func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if b, found := a.mcp[q.Key.ID]; found && b.scopes == q.Key.Scopes {
@@ -77,11 +78,11 @@ func (a *App) mcpServer(q *request.Req) *mcp.Server {
 	// Settings saved while a session is open (waits, the never-contact list) apply to its next call.
 	current := func() (*store.Org, error) { return a.s.OrgByID(org.ID) }
 	s := mcp.NewServer(&mcp.Implementation{Name: "prospector", Title: "Prospector: " + org.Name, Version: "1"},
-		&mcp.ServerOptions{Instructions: agentInstructions(org, k)})
+		&mcp.ServerOptions{Instructions: agents.Instructions(org, k)})
 	if k.Has("read") {
 		addTool(s, &mcp.Tool{Name: "guidance", Description: "How to research and draft for this organisation: the same text as the server instructions. Read it first if your client doesn't show those."},
 			func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, *GuidanceOut, error) {
-				return nil, &GuidanceOut{Guidance: agentInstructions(org, k)}, nil
+				return nil, &GuidanceOut{Guidance: agents.Instructions(org, k)}, nil
 			})
 		addTool(s, &mcp.Tool{Name: "search", Description: "Find companies and contacts by name, domain, email or notes, a page at a time. Each company says which agent last changed it."},
 			func(_ context.Context, req *mcp.CallToolRequest, in SearchIn) (*mcp.CallToolResult, SearchOut, error) {
@@ -196,10 +197,25 @@ func (a *App) mcpServer(q *request.Req) *mcp.Server {
 	return s
 }
 
-// dropMCPServers makes new sessions pick up changed settings; open sessions keep
+// DropMCPServers makes new sessions pick up changed settings; open sessions keep
 // the instructions they were given when they connected.
-func (a *App) dropMCPServers() {
+func (a *App) DropMCPServers() {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.mcp = nil
+}
+
+type SearchIn struct {
+	Query string `json:"query" jsonschema:"words in a company, person, email or notes"`
+	paging.Page
+}
+
+// SearchOut is what a search answers with.
+type SearchOut struct {
+	Hits       []research.SearchHit `json:"hits"`
+	NextCursor string               `json:"next_cursor,omitempty" jsonschema:"set when more matched than are listed: pass it as cursor for the rest before concluding a company or person isn't here"`
+}
+
+type GuidanceOut struct {
+	Guidance string `json:"guidance"`
 }

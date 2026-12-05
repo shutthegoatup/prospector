@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -34,7 +35,7 @@ func TestLookForAssets(t *testing.T) {
 	}
 	o, _ := s.OrgBySlug("alpha")
 	k := &store.APIKey{Scopes: "research:write"}
-	if g := agentInstructions(o, k); !strings.Contains(g, "- careers_page: a jobs page on their site") || !strings.Contains(g, "- ats: the applicant tracking system") {
+	if g := agents.Instructions(o, k); !strings.Contains(g, "- careers_page: a jobs page on their site") || !strings.Contains(g, "- ats: the applicant tracking system") {
 		t.Fatalf("agents aren't told what to look for: %q", g)
 	}
 

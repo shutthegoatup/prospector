@@ -242,7 +242,7 @@ func tryRoutesAsAnotherOrganisation(t *testing.T, gets, posts []string) int {
 		// that found its domain would verify it.
 		txt:  func(context.Context, string) ([]string, error) { return []string{theirs + " token"}, nil },
 		send: func(context.Context, mailer.Server, mailer.Message) error { return errors.New("no mail in this test") }}
-	app.agentClient = nowhere
+	app.runner().Client = nowhere
 	srv := httptest.NewServer(app.Routes())
 	t.Cleanup(srv.Close)
 	intruder := signInAs(t, srv, "owner@beta.example", "another long password")

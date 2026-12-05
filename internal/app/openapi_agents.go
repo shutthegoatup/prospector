@@ -7,7 +7,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/slicesx"
+	"github.com/shutthegoatup/prospector/internal/when"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -44,7 +46,7 @@ func (s apiServer) GetConnect(ctx context.Context, _ api.GetConnectRequestObject
 	for _, t := range mcpTools {
 		out.Tools = append(out.Tools, api.AgentToolScope{Name: t.Name, Scope: t.Scope, What: t.What.In(lang)})
 	}
-	for _, k := range AgentKinds {
+	for _, k := range agents.AgentKinds {
 		out.Kinds = append(out.Kinds, api.AgentKindLabel{Kind: api.AgentKind(k.Key), Label: k.Label})
 	}
 	return out, nil
@@ -253,7 +255,7 @@ func percent(n, of int) string {
 }
 
 func runText(r research.Run, now time.Time) say.Sayer {
-	span := at(r.Start)
+	span := when.At(r.Start)
 	if mins := int(r.End.Sub(r.Start).Minutes()); mins > 0 {
 		span = say.Errorf("%s, %d min", span, mins)
 	}
@@ -283,5 +285,5 @@ func ago(t, now time.Time) say.Sayer {
 	case d < 24*time.Hour:
 		return say.Errorf("%d hours ago", int(d.Hours()))
 	}
-	return onDate(t)
+	return when.OnDate(t)
 }

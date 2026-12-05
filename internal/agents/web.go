@@ -1,4 +1,4 @@
-package app
+package agents
 
 import (
 	"bytes"
@@ -61,29 +61,29 @@ func (e errWebBusy) Error() string { return e.what + " is busy: Too Many Request
 
 // pageHTTP reads pages the model names, which may be anywhere a page sent it: never
 // this machine's network, whatever the operator allows for addresses an owner typed.
-func (a *App) pageHTTP() *http.Client {
-	if a.pageClient != nil {
-		return a.pageClient
+func (r *Runner) pageHTTP() *http.Client {
+	if r.PageClient != nil {
+		return r.PageClient
 	}
 	return egress.Client(egress.Options{})
 }
 
 // webCall runs a built-in web tool.
-func (a *App) webCall(ctx context.Context, c *store.Agent, name string, args map[string]any) (string, error) {
+func (r *Runner) webCall(ctx context.Context, c *store.Agent, name string, args map[string]any) (string, error) {
 	text := func(key string) string { s, _ := args[key].(string); return strings.TrimSpace(s) }
 	switch name {
 	case fetchPageTool:
-		return a.fetchPage(ctx, text("url"))
+		return r.fetchPage(ctx, text("url"))
 	case webSearchTool:
 		page, _ := args["page"].(float64)
-		return a.webSearch(ctx, c.SearchURL, text("query"), int(page))
+		return r.webSearch(ctx, c.SearchURL, text("query"), int(page))
 	}
 	return "", fmt.Errorf("there is no tool called %s", name)
 }
 
 // webSearch asks SearXNG for results as JSON, which an instance answers only when its
 // settings list json among search.formats.
-func (a *App) webSearch(ctx context.Context, base, query string, page int) (string, error) {
+func (r *Runner) webSearch(ctx context.Context, base, query string, page int) (string, error) {
 	if base == "" {
 		return "", errors.New("this agent has no search set up")
 	}
@@ -101,7 +101,7 @@ func (a *App) webSearch(ctx context.Context, base, query string, page int) (stri
 		return "", err
 	}
 	req.Header.Set("Accept", "application/json")
-	res, err := a.agentHTTP().Do(req)
+	res, err := r.agentHTTP().Do(req)
 	if err != nil {
 		return "", fmt.Errorf("the search couldn't be reached: %w", err)
 	}
@@ -143,14 +143,14 @@ func (a *App) webSearch(ctx context.Context, base, query string, page int) (stri
 
 // fetchPage reads a page as text. Redirects are followed, each through the same
 // check on where it connects.
-func (a *App) fetchPage(ctx context.Context, raw string) (string, error) {
+func (r *Runner) fetchPage(ctx context.Context, raw string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return "", errors.New("give the page's full http(s) address")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	client := *a.pageHTTP()
+	client := *r.pageHTTP()
 	client.CheckRedirect = func(_ *http.Request, via []*http.Request) error {
 		if len(via) >= 5 {
 			return errors.New("too many redirects")

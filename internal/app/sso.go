@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -452,13 +453,13 @@ func agentCommand(s *Store, rest []string) error {
 		if s.Keyring, err = parseKeys(os.Getenv("PROSPECTOR_SECRET_KEYS")); err != nil {
 			return err
 		}
-		in := AgentSettingsIn{Name: rest[2], Kind: os.Getenv("PROSPECTOR_AGENT_KIND"), BaseURL: rest[3], Model: rest[4],
+		in := agents.AgentSettingsIn{Name: rest[2], Kind: os.Getenv("PROSPECTOR_AGENT_KIND"), BaseURL: rest[3], Model: rest[4],
 			APIKey: os.Getenv("PROSPECTOR_AGENT_API_KEY"), Tools: []string{}}
 		if len(rest) > 5 {
 			in.ToolsURL, in.Tools = rest[5], rest[6:]
 		}
 		// The name says which: an agent already called that is changed, else one is made.
-		if name, err := agentName(in.Name); err == nil {
+		if name, err := agents.CleanName(in.Name); err == nil {
 			if c, err := s.AgentNamed(o.ID, name); err == nil {
 				in.ID, in.Fallback, in.FallbackMinutes, in.SearchURL, in.ThinkingOff = c.ID, c.FallbackID, c.FallbackMinutes, c.SearchURL, c.ThinkingOff
 			}
@@ -473,7 +474,7 @@ func agentCommand(s *Store, rest []string) error {
 		default:
 			return say.Errorf("PROSPECTOR_AGENT_THINKING is off or on, not %q", thinking)
 		}
-		c, err := (&App{s: s}).saveAgent(context.Background(), o.ID, in, "cli")
+		c, err := (&App{s: s}).runner().SaveAgent(context.Background(), o.ID, in, "cli")
 		if err != nil {
 			return err
 		}

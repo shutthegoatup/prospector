@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/prospecting"
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -114,7 +115,7 @@ func TestEachCriterionIsMetNotMetOrNotFound(t *testing.T) {
 	}
 
 	k := &store.APIKey{Scopes: "research:write"}
-	if g := agentInstructions(o, k); !strings.Contains(g, "- configurator (must): a product configurator") || !strings.Contains(g, "unknown when you looked and couldn't tell") {
+	if g := agents.Instructions(o, k); !strings.Contains(g, "- configurator (must): a product configurator") || !strings.Contains(g, "unknown when you looked and couldn't tell") {
 		t.Fatalf("agents aren't told to answer each criterion: %q", g)
 	}
 }

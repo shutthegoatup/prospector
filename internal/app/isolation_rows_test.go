@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/onboarding"
 	"github.com/shutthegoatup/prospector/internal/paging"
@@ -163,7 +164,7 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		{"TakeOverRun", false, func(s *Store, org int64) any {
 			return answer(s.TakeOverRun(org, run.ID, lease, "server-b", now.Add(time.Hour), 1))
 		}},
-		{"EndRun", changes, func(s *Store, org int64) any { return s.EndRun(org, *run, RunFailed, "ended", now) }},
+		{"EndRun", changes, func(s *Store, org int64) any { return s.EndRun(org, *run, agents.RunFailed, "ended", now) }},
 		{"StopLapsedRun", changes, func(s *Store, org int64) any { return s.StopLapsedRun(org, run.ID, lease, now) }},
 		{"DropKeyClaims", changes, func(s *Store, org int64) any { return s.DropKeyClaims(org, task.ID, key.ID) }},
 		{"VerifySSODomain", changes, func(s *Store, org int64) any { return s.VerifySSODomain(org, domain.ID, now, "Owner One") }},
