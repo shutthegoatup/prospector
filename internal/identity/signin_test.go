@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/shutthegoatup/prospector/internal/store"
 )
 
 func TestSSOTokensAreJSONBooleansOrStrings(t *testing.T) {
@@ -30,6 +32,17 @@ func TestSocialProvidersComeFromTheEnvironment(t *testing.T) {
 	delete(env, "PROSPECTOR_GOOGLE_CLIENT_SECRET")
 	if _, err := SocialFromEnv(func(k string) string { return env[k] }); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_GOOGLE_CLIENT_SECRET") {
 		t.Fatalf("an ID without its secret: %v", err)
+	}
+}
+
+func TestSignInGuessesDontHoldUpAPasswordChange(t *testing.T) {
+	t.Parallel()
+	var logins LoginGuard
+	for range 40 {
+		logins.record("bob@example.com", false)
+	}
+	if got := logins.wait(changeBucket(&store.User{Email: "bob@example.com"})); got != 0 {
+		t.Fatalf("sign-in guesses reached the password-change count: %v", got)
 	}
 }
 
