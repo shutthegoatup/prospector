@@ -171,7 +171,7 @@ func TestYourOwnVoiceAndPasswordThroughTheAPI(t *testing.T) {
 	res.Body.Close()
 	device := false
 	for _, c := range res.Cookies() {
-		device = device || c.Name == deviceCookie && c.Value != ""
+		device = device || c.Name == identity.DeviceCookie && c.Value != ""
 	}
 	if res.StatusCode != http.StatusOK || !device {
 		t.Fatalf("changing the password: %d, device cookie %t", res.StatusCode, device)
@@ -184,7 +184,7 @@ func TestYourOwnVoiceAndPasswordThroughTheAPI(t *testing.T) {
 	}
 
 	// Guessing is slowed as it is on the old form.
-	for i := range freeAttempts + 1 {
+	for i := range identity.FreeAttempts + 1 {
 		req, _ := http.NewRequest(http.MethodPost, password, strings.NewReader(`{"current":"a guess","new":"another new password"}`))
 		req.Header.Set("Content-Type", "application/json")
 		res, err := ada.Do(req)
@@ -192,11 +192,11 @@ func TestYourOwnVoiceAndPasswordThroughTheAPI(t *testing.T) {
 			t.Fatal(err)
 		}
 		res.Body.Close()
-		if i < freeAttempts && res.StatusCode != http.StatusBadRequest {
+		if i < identity.FreeAttempts && res.StatusCode != http.StatusBadRequest {
 			t.Fatalf("guess %d: %d", i+1, res.StatusCode)
 		}
-		if i == freeAttempts && (res.StatusCode != http.StatusTooManyRequests || res.Header.Get("Retry-After") == "") {
-			t.Fatalf("after %d wrong guesses: %d, Retry-After %q", freeAttempts, res.StatusCode, res.Header.Get("Retry-After"))
+		if i == identity.FreeAttempts && (res.StatusCode != http.StatusTooManyRequests || res.Header.Get("Retry-After") == "") {
+			t.Fatalf("after %d wrong guesses: %d, Retry-After %q", identity.FreeAttempts, res.StatusCode, res.Header.Get("Retry-After"))
 		}
 	}
 }

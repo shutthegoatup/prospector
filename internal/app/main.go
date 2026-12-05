@@ -226,7 +226,7 @@ func serveCommand(s *Store, _ map[string]string, rest []string) error {
 	if err != nil {
 		return err
 	}
-	social, err := socialFromEnv(os.Getenv)
+	social, err := identity.SocialFromEnv(os.Getenv)
 	if err != nil {
 		return err
 	}

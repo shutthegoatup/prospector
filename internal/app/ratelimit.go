@@ -28,6 +28,9 @@ var (
 	memberRate = rateLimit{200, 2000}
 )
 
+// maxTracked caps how many callers or senders a guard remembers at once.
+const maxTracked = 10000
+
 // rateGuard holds the buckets. serve turns it on; off, the tests can make as many
 // requests as they need.
 type rateGuard struct {

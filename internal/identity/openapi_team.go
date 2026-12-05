@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"github.com/shutthegoatup/prospector/internal/slicesx"
 
 	"github.com/shutthegoatup/prospector/api"
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -76,7 +75,7 @@ func (s IdentityAPI) ChangeMyPassword(ctx context.Context, in api.ChangeMyPasswo
 	if in.Body == nil {
 		return nil, say.New("send the current password and the new one: {\"current\": \"…\", \"new\": \"…\"}")
 	}
-	device, wait, err := s.Auth().passwordChange(requestFrom(ctx), q.User, in.Body.Current, in.Body.New)
+	device, wait, err := s.Auth().passwordChange(request.RequestFrom(ctx), q.User, in.Body.Current, in.Body.New)
 	if wait > 0 {
 		return nil, request.Throttled(wait)
 	}
@@ -86,9 +85,9 @@ func (s IdentityAPI) ChangeMyPassword(ctx context.Context, in api.ChangeMyPasswo
 	return passwordChangedResponse{device}, nil
 }
 
-func memberOut(m identity.Member) api.Member {
+func memberOut(m Member) api.Member {
 	areas := []api.MemberAreas{}
-	for _, ar := range identity.Areas {
+	for _, ar := range Areas {
 		if m.Works(ar.Name) {
 			areas = append(areas, api.MemberAreas(ar.Name))
 		}
@@ -115,7 +114,7 @@ func (s IdentityAPI) member(org, user int64) (api.Member, error) {
 	if err != nil {
 		return api.Member{}, err
 	}
-	i := slices.IndexFunc(all, func(m identity.Member) bool { return m.UserID == user })
+	i := slices.IndexFunc(all, func(m Member) bool { return m.UserID == user })
 	if i < 0 {
 		return api.Member{}, store.NoSuch("that person isn't in this organisation")
 	}

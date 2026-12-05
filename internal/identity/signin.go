@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -14,7 +14,6 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -24,8 +23,8 @@ import (
 // Auth signs people in: by password, through a provider the whole deployment offers, or
 // through an organisation's own, and lets them in again by mail when they can't.
 type Auth struct {
-	Store *identity.IdentityStore
-	SSO   *identity.SSOStore
+	Store *IdentityStore
+	SSO   *SSOStore
 	// Base is PROSPECTOR_URL, empty when the operator hasn't said.
 	Base   string
 	Social []SocialWay
@@ -54,7 +53,7 @@ type AuthApp interface {
 	Background(f func())
 }
 
-var googleIssuer = "https://accounts.google.com"
+var GoogleIssuer = "https://accounts.google.com"
 
 // SocialWay is a sign-in the whole deployment offers, registered once by whoever runs it.
 type SocialWay struct {
@@ -68,13 +67,13 @@ func (way SocialWay) spec() store.IdpSpec {
 }
 
 var socialWays = []SocialWay{
-	{Key: "google", Label: "Google", Issuer: googleIssuer},
+	{Key: "google", Label: "Google", Issuer: GoogleIssuer},
 	{Key: "microsoft", Label: "Microsoft", Issuer: "https://login.microsoftonline.com/common/v2.0", ManyTenants: true},
 	{Key: "linkedin", Label: "LinkedIn", Issuer: "https://www.linkedin.com/oauth", Plain: true},
 }
 
-// socialFromEnv reads PROSPECTOR_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET.
-func socialFromEnv(getenv func(string) string) ([]SocialWay, error) {
+// SocialFromEnv reads PROSPECTOR_<PROVIDER>_CLIENT_ID and _CLIENT_SECRET.
+func SocialFromEnv(getenv func(string) string) ([]SocialWay, error) {
 	var out []SocialWay
 	for _, way := range socialWays {
 		name := "PROSPECTOR_" + strings.ToUpper(way.Key) + "_CLIENT_"
@@ -91,7 +90,7 @@ func socialFromEnv(getenv func(string) string) ([]SocialWay, error) {
 
 func (a *Auth) callbackURL() string { return a.Base + "/login/callback" }
 
-func (a *Auth) loginWith(w http.ResponseWriter, r *http.Request) {
+func (a *Auth) LoginWith(w http.ResponseWriter, r *http.Request) {
 	next := r.URL.Query().Get("next")
 	for _, way := range a.Social {
 		if way.Key != r.PathValue("way") {
@@ -109,10 +108,10 @@ func (a *Auth) loginWith(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
-// ssoPageURL is where a member is sent when an organisation requires its sign-on. It
+// SSOPageURL is where a member is sent when an organisation requires its sign-on. It
 // is the page, which offers the provider as a link, and not the provider itself: going
 // there has to be the person's own click.
-func ssoPageURL(org *store.Org, email, next string) string {
+func SSOPageURL(org *store.Org, email, next string) string {
 	return "/login/sso?" + url.Values{"org": {org.Slug}, "email": {email}, "next": {next}}.Encode()
 }
 
@@ -131,9 +130,9 @@ func ssoStartURL(org *store.Org, email, next string) string {
 	return "/login/sso/start?" + url.Values{"org": {org.Slug}, "email": {email}, "next": {next}}.Encode()
 }
 
-// ssoStart sends somebody to an organisation's provider, only from the page that
+// SSOStart sends somebody to an organisation's provider, only from the page that
 // offered it and only for an address that provider may speak for.
-func (a *Auth) ssoStart(w http.ResponseWriter, r *http.Request) {
+func (a *Auth) SSOStart(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	if _, err := r.Cookie(askedCookie); err != nil {
 		http.Redirect(w, r, "/login/sso?"+url.Values{"email": {query.Get("email")}, "next": {query.Get("next")}}.Encode(), http.StatusSeeOther)
@@ -171,7 +170,7 @@ func unopenable(org *store.Org) *say.Text {
 	return say.Errorf("%s's single sign-on isn't working here, and trying again won't help. Tell one of its owners, or whoever runs this server.", org.Name)
 }
 
-func (a *Auth) loginCallback(w http.ResponseWriter, r *http.Request) {
+func (a *Auth) LoginCallback(w http.ResponseWriter, r *http.Request) {
 	att, err := a.resumeAttempt(w, r)
 	if err != nil {
 		a.App.SignInProblem(w, r, "", http.StatusBadRequest, a.App.Sentence(err))
@@ -180,7 +179,7 @@ func (a *Auth) loginCallback(w http.ResponseWriter, r *http.Request) {
 	refuse := func(err error) {
 		log.Printf("sign-in through %s refused: %v", att.Way, err)
 		var problem say.Sayer = say.New("That sign-in couldn't be completed. Try again, or sign in another way.")
-		for _, known := range []error{identity.ErrNoAccount, identity.ErrUnvouched, identity.ErrElsewhere, identity.ErrNotMember, errWrongDomain, errDisowned} {
+		for _, known := range []error{ErrNoAccount, ErrUnvouched, ErrElsewhere, ErrNotMember, errWrongDomain, errDisowned} {
 			if errors.Is(err, known) {
 				problem = a.App.Sentence(err)
 			}
@@ -216,7 +215,7 @@ func (a *Auth) loginCallback(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		http.SetCookie(w, a.App.SessionCookie(r, token))
-		http.Redirect(w, r, safeNext(att.Next), http.StatusSeeOther)
+		http.Redirect(w, r, SafeNext(att.Next), http.StatusSeeOther)
 		return
 	}
 	refuse(errNotStartedHere)
@@ -266,7 +265,7 @@ func (a *Auth) finishSSO(w http.ResponseWriter, r *http.Request, att attempt, re
 		err = errWrongDomain
 	// Anyone can open a Google account under an address they read mail at; hd says
 	// the organisation's own Workspace holds this one.
-	case who.Issuer == googleIssuer && who.HostedBy != store.AddressDomain(email):
+	case who.Issuer == GoogleIssuer && who.HostedBy != store.AddressDomain(email):
 		err = errWrongDomain
 	}
 	if err != nil {
@@ -291,17 +290,17 @@ func (a *Auth) finishSSO(w http.ResponseWriter, r *http.Request, att attempt, re
 		refuse(err)
 		return
 	}
-	next := safeNext(att.Next)
+	next := SafeNext(att.Next)
 	if !strings.HasPrefix(next, "/o/"+org.Slug+"/") {
 		m, _ := a.Store.Membership(org.ID, u.ID)
-		next = "/o/" + org.Slug + "/" + landing(m)
+		next = "/o/" + org.Slug + "/" + Landing(m)
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
 }
 
-// ssoRequired is whether this member must come through the organisation's own sign-in
+// SSORequired is whether this member must come through the organisation's own sign-in
 // and hasn't. Owners keep their password, so a broken provider can be put right.
-func (a *Auth) ssoRequired(org *store.Org, u *store.User, m *store.Membership, sess *store.Session) bool {
+func (a *Auth) SSORequired(org *store.Org, u *store.User, m *store.Membership, sess *store.Session) bool {
 	if m.Role == "owner" || sess.Proves(org.ID) {
 		return false
 	}

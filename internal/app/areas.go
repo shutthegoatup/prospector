@@ -40,15 +40,6 @@ var opArea = map[string]string{
 	"GetSSO": "", "SaveSSO": "", "ListSSODomains": "", "AddSSODomain": "", "RemoveSSODomain": "", "VerifySSODomain": "", "ExportOrg": "",
 }
 
-// landing is the page someone starts on: Today is outreach, so someone who works only
-// in support starts on what is theirs to answer.
-func landing(m *store.Membership) string {
-	if !m.Works(identity.AreaSales) && m.Works(identity.AreaSupport) {
-		return "enquiries"
-	}
-	return "today"
-}
-
 func areaRefusal(area string) *say.Text {
 	if area == store.AreaAny {
 		return say.New("you read only here: an owner can give you an area on the Team list in Settings")

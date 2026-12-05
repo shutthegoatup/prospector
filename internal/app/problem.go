@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 )
@@ -126,7 +127,7 @@ func problemText(lang string, code int, text string) (title, message string) {
 func (a *App) SignInProblem(w http.ResponseWriter, r *http.Request, next string, code int, problem say.Sayer) {
 	back := "/login"
 	if next != "" {
-		back += "?" + url.Values{"next": {safeNext(next)}}.Encode()
+		back += "?" + url.Values{"next": {identity.SafeNext(next)}}.Encode()
 	}
 	lang := request.LanguageOf(r)
 	title := say.New("Couldn't sign in").In(lang)

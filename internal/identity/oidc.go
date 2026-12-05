@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -18,7 +18,6 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/shutthegoatup/prospector/internal/egress"
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -136,14 +135,14 @@ var processKey = []byte(store.RandomToken(32))
 // the server call a provider.
 func (a *Auth) signAttempt(value string) string {
 	if a.Store.Keyring != nil {
-		return a.Store.Keyring.Sign(attempts, value)
+		return a.Store.Keyring.Sign(Attempts, value)
 	}
 	return store.Mac(processKey, value)
 }
 
 func (a *Auth) attemptSigned(value, signature string) bool {
 	if a.Store.Keyring != nil {
-		return a.Store.Keyring.Verify(attempts, value, signature)
+		return a.Store.Keyring.Verify(Attempts, value, signature)
 	}
 	return hmac.Equal([]byte(store.Mac(processKey, value)), []byte(signature))
 }
@@ -212,7 +211,7 @@ type outsiderClaims struct {
 }
 
 // finish checks the provider's answer to an attempt and swaps its code for who signed in.
-func (p *idp) finish(ctx context.Context, att attempt, answer url.Values) (*identity.Outsider, error) {
+func (p *idp) finish(ctx context.Context, att attempt, answer url.Values) (*Outsider, error) {
 	// RFC 9207: a provider that names itself in its answers must, and one naming another is refused.
 	if iss, named := answer["iss"]; (p.namesItself && !named) || (named && iss[0] != p.spec.Issuer && !p.ofTemplate(iss[0])) {
 		return nil, errWrongIssuer
@@ -258,7 +257,7 @@ func (p *idp) finish(ctx context.Context, att attempt, answer url.Values) (*iden
 			return nil, fmt.Errorf("reading who signed in: %w", err)
 		}
 	}
-	who := &identity.Outsider{Issuer: id.Issuer, Subject: id.Subject, Email: store.EmailKey(c.Email),
+	who := &Outsider{Issuer: id.Issuer, Subject: id.Subject, Email: store.EmailKey(c.Email),
 		Name: strings.TrimSpace(c.Name), Username: strings.ToLower(strings.TrimSpace(c.Username)), HostedBy: strings.ToLower(c.HostedBy)}
 	said := c.Verified
 	if p.tenanted != "" {

@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"errors"
@@ -6,13 +6,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-// safeNext keeps a post-login redirect on this site. Browsers drop tabs and newlines
+// SafeNext keeps a post-login redirect on this site. Browsers drop tabs and newlines
 // from a URL and read \ as /, so either could turn a path into //another.host.
-func safeNext(next string) string {
+func SafeNext(next string) string {
 	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") ||
 		strings.ContainsFunc(next, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '\\' }) {
 		return "/"
@@ -30,10 +29,10 @@ func (a *Auth) passwordSignIn(r *http.Request, email, password string) (token st
 	case <-r.Context().Done():
 		return "", nil, nil, 0, r.Context().Err()
 	}
-	who, known := identity.SignInBucket(email), false
+	who, known := SignInBucket(email), false
 	// A browser can hold two: one from when the cookie was kept to /login, which a
 	// password change since has made worthless, and the one that took its place.
-	for _, c := range r.CookiesNamed(deviceCookie) {
+	for _, c := range r.CookiesNamed(DeviceCookie) {
 		if device, ok := a.Store.KnownDevice(email, c.Value); ok {
 			who, known = device, true
 			break
@@ -44,21 +43,21 @@ func (a *Auth) passwordSignIn(r *http.Request, email, password string) (token st
 	}
 	token, u, err = a.Store.Login(email, password)
 	// A failure that isn't a wrong password (the database, say) doesn't count against anyone.
-	if err == nil || errors.Is(err, identity.ErrWrongLogin) {
+	if err == nil || errors.Is(err, ErrWrongLogin) {
 		a.Logins.record(who, err == nil)
 	}
 	if err != nil {
 		return "", nil, nil, 0, err
 	}
 	if !known {
-		device = a.deviceCookie(r, u)
+		device = a.DeviceCookie(r, u)
 	}
 	return token, u, device, 0, nil
 }
 
-// deviceCookie vouches for this browser to u's account.
-func (a *Auth) deviceCookie(r *http.Request, u *store.User) *http.Cookie {
-	return &http.Cookie{Name: deviceCookie, Value: newDeviceToken(u), Path: "/", HttpOnly: true, Secure: a.App.Secure(r),
+// DeviceCookie vouches for this browser to u's account.
+func (a *Auth) DeviceCookie(r *http.Request, u *store.User) *http.Cookie {
+	return &http.Cookie{Name: DeviceCookie, Value: newDeviceToken(u), Path: "/", HttpOnly: true, Secure: a.App.Secure(r),
 		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(deviceLife)}
 }
 
@@ -69,7 +68,7 @@ const passwordChanged = "Password changed. Your other sessions are signed out."
 // have been too many attempts.
 func (a *Auth) passwordChange(r *http.Request, u *store.User, current, next string) (device *http.Cookie, wait int, err error) {
 	keep := ""
-	if c, err := r.Cookie(sessionCookie); err == nil {
+	if c, err := r.Cookie(SessionCookie); err == nil {
 		keep = c.Value
 	}
 	// Guessing the current password from a borrowed session is slowed like guessing at sign-in.
@@ -84,7 +83,7 @@ func (a *Auth) passwordChange(r *http.Request, u *store.User, current, next stri
 		return nil, int(held.Seconds()) + 1, nil
 	}
 	err = a.Store.ChangePassword(u, current, next, keep)
-	if err == nil || errors.Is(err, identity.ErrWrongCurrent) {
+	if err == nil || errors.Is(err, ErrWrongCurrent) {
 		a.Logins.record(changeBucket(u), err == nil)
 	}
 	if err != nil {
@@ -92,7 +91,7 @@ func (a *Auth) passwordChange(r *http.Request, u *store.User, current, next stri
 	}
 	// The old password vouched for this browser's device cookie; the new one does now.
 	if changed, err := a.Store.UserByEmail(u.Email); err == nil {
-		device = a.deviceCookie(r, changed)
+		device = a.DeviceCookie(r, changed)
 	}
 	return device, 0, nil
 }

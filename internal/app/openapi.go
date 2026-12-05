@@ -47,7 +47,7 @@ type apiServer struct {
 	webhooks.WebhooksAPI
 	research.ResearchAPI
 	agents.AgentsAPI
-	IdentityAPI
+	identity.IdentityAPI
 }
 
 // newAPIServer hands each product's operations the part of the store they use.
@@ -65,7 +65,7 @@ func newAPIServer(a *App) apiServer {
 		MarketingAPI:  marketing.MarketingAPI{Campaigns: &a.s.OutreachStore, Suppression: &a.s.SuppressionStore, App: a},
 		Pipeline:      &a.s.DealStore, Subscriptions: &a.s.SubscriptionStore,
 		People: &a.s.CRMStore, Onboarding: &a.s.OnboardingStore,
-		IdentityAPI: IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
+		IdentityAPI: identity.IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
 	}
 }
 

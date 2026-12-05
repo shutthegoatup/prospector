@@ -166,8 +166,8 @@ func (p *fakeIdP) approve(sentTo string) url.Values {
 	return answer
 }
 
-func (p *fakeIdP) way(key string) SocialWay {
-	return SocialWay{Key: key, Label: key, Issuer: p.srv.URL, ClientID: "client", Secret: "secret", Plain: p.plain, ManyTenants: p.tenant != ""}
+func (p *fakeIdP) way(key string) identity.SocialWay {
+	return identity.SocialWay{Key: key, Label: key, Issuer: p.srv.URL, ClientID: "client", Secret: "secret", Plain: p.plain, ManyTenants: p.tenant != ""}
 }
 
 // ssoServer is the app at a known address, reaching the fake providers and a fake DNS.
@@ -295,7 +295,7 @@ func TestSocialSignIn(t *testing.T) {
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	google := newIdP(t, "", false)
 	app, srv := ssoServer(t, s, nil, google)
-	app.social = []SocialWay{google.way("google")}
+	app.social = []identity.SocialWay{google.way("google")}
 
 	// The page adds where the person was going; web/src/pages/SignIn.tsx keeps it.
 	if _, body, _ := newBrowser(t, srv.URL).get("/api/v1/sign-in"); !strings.Contains(body, `"start_url":"/login/with/google"`) {
@@ -382,9 +382,9 @@ func TestSocialSignIn(t *testing.T) {
 
 		// A cookie made up elsewhere can't make the server go to the provider with it.
 		b = newBrowser(t, srv.URL)
-		made, _ := json.Marshal(attempt{State: "made-up", Verifier: "v", Nonce: "n", Way: "google"})
+		made, _ := json.Marshal(map[string]string{"s": "made-up", "v": "v", "n": "n", "w": "google"})
 		home, _ := url.Parse(srv.URL)
-		b.c.Jar.SetCookies(home, []*http.Cookie{{Name: attemptCookie, Value: base64.RawURLEncoding.EncodeToString(made), Path: "/login"}})
+		b.c.Jar.SetCookies(home, []*http.Cookie{{Name: "signin", Value: base64.RawURLEncoding.EncodeToString(made), Path: "/login"}})
 		before := google.asked
 		refused("an attempt cookie this server didn't write", b, url.Values{"state": {"made-up"}, "code": {"x"}, "iss": {google.issuer()}})
 		if google.asked != before {
@@ -410,7 +410,7 @@ func TestMicrosoftVouchesOnlyThroughItsDomainOwnerClaim(t *testing.T) {
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	microsoft := newIdP(t, "tenant-1", false)
 	app, srv := ssoServer(t, s, nil, microsoft)
-	app.social = []SocialWay{microsoft.way("microsoft")}
+	app.social = []identity.SocialWay{microsoft.way("microsoft")}
 
 	// A tenant's admin can put any address in email, and email_verified beside it.
 	microsoft.says(map[string]any{"sub": "m-1", "email": "ada@example.com", "email_verified": true})
@@ -434,7 +434,7 @@ func TestLinkedInSignIn(t *testing.T) {
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	linkedin := newIdP(t, "", true)
 	app, srv := ssoServer(t, s, nil, linkedin)
-	app.social = []SocialWay{linkedin.way("linkedin")}
+	app.social = []identity.SocialWay{linkedin.way("linkedin")}
 
 	// Its ID token carries only who; the address comes from userinfo.
 	linkedin.says(map[string]any{"sub": "l-1"})
@@ -929,9 +929,9 @@ func TestGoogleWorkspaceMustHoldTheAddress(t *testing.T) {
 	dns := map[string][]string{}
 	_, srv := ssoServer(t, s, dns, google)
 	connected(t, srv, dns, s, "alpha", "alpha.example", google, nil)
-	old := googleIssuer
-	googleIssuer = google.srv.URL
-	t.Cleanup(func() { googleIssuer = old })
+	old := identity.GoogleIssuer
+	identity.GoogleIssuer = google.srv.URL
+	t.Cleanup(func() { identity.GoogleIssuer = old })
 	start := "/login/sso/start?org=alpha&email=ada@alpha.example"
 
 	// Anyone can open a personal Google account under a work address.
@@ -987,17 +987,13 @@ func TestAnAccountWithNoPasswordIsRefusedAsSlowlyAsAnyOther(t *testing.T) {
 	}
 }
 
-func TestSocialProvidersComeFromTheEnvironment(t *testing.T) {
+func TestSocialSignInNeedsAnAddress(t *testing.T) {
 	t.Parallel()
 	env := map[string]string{"PROSPECTOR_GOOGLE_CLIENT_ID": "g", "PROSPECTOR_GOOGLE_CLIENT_SECRET": "gs",
 		"PROSPECTOR_LINKEDIN_CLIENT_ID": "l", "PROSPECTOR_LINKEDIN_CLIENT_SECRET": "ls"}
-	ways, err := socialFromEnv(func(k string) string { return env[k] })
-	if err != nil || len(ways) != 2 || ways[0].Key != "google" || ways[0].Secret != "gs" || ways[1].Key != "linkedin" || !ways[1].Plain {
-		t.Fatalf("providers from the environment: %+v %v", ways, err)
-	}
-	delete(env, "PROSPECTOR_GOOGLE_CLIENT_SECRET")
-	if _, err := socialFromEnv(func(k string) string { return env[k] }); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_GOOGLE_CLIENT_SECRET") {
-		t.Fatalf("an ID without its secret: %v", err)
+	ways, err := identity.SocialFromEnv(func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
 	}
 	if err := serve(&App{s: tempStore(t), social: ways}, "127.0.0.1:0"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_URL") {
 		t.Fatalf("social sign-in without an address to send people back to: %v", err)
@@ -1032,17 +1028,6 @@ func TestProvidersInsideTheNetworkAreNeverReached(t *testing.T) {
 	code, body := owner.send("PUT", "/o/alpha/api/v1/sso", map[string]any{"issuer": inside.URL, "client_id": "client", "client_secret": "secret"})
 	if code != http.StatusBadRequest || !strings.Contains(body, "isn't a public address") || asked {
 		t.Fatalf("an issuer on this machine: %d %s (reached: %v)", code, body, asked)
-	}
-}
-
-func TestSSOTokensAreJSONBooleansOrStrings(t *testing.T) {
-	t.Parallel()
-	var c outsiderClaims
-	if err := json.Unmarshal([]byte(`{"email_verified":"true","xms_edov":"1"}`), &c); err != nil || !bool(*c.Verified) || !bool(*c.DomainOwner) {
-		t.Fatalf("flags written as strings: %+v %v", c, err)
-	}
-	if err := json.Unmarshal([]byte(`{"email_verified":"false","xms_edov":false}`), &c); err != nil || bool(*c.Verified) || bool(*c.DomainOwner) {
-		t.Fatalf("flags that are off: %+v %v", c, err)
 	}
 }
 

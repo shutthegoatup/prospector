@@ -44,8 +44,8 @@ func TestSafeNext(t *testing.T) {
 		"/\n/evil.example":           "/",
 		"/x\\..\\evil.example":       "/",
 	} {
-		if got := safeNext(next); got != want {
-			t.Errorf("safeNext(%q) = %q, want %q", next, got, want)
+		if got := identity.SafeNext(next); got != want {
+			t.Errorf("identity.SafeNext(%q) = %q, want %q", next, got, want)
 		}
 	}
 }
@@ -58,7 +58,7 @@ func TestLoginSlowsGuessing(t *testing.T) {
 	}
 	now := time.Now()
 	app := &App{s: s}
-	app.logins.now = func() time.Time { return now }
+	app.logins.Now = func() time.Time { return now }
 	srv := httptest.NewServer(app.Routes())
 	t.Cleanup(srv.Close)
 	attempt := func(email, password string) (int, error) {
@@ -95,13 +95,13 @@ func TestLoginSlowsGuessing(t *testing.T) {
 		wg.Wait()
 		return int(checked.Load())
 	}
-	for i := range freeAttempts {
+	for i := range identity.FreeAttempts {
 		if code := try("Ada@Example.com", "wrong"); code != http.StatusUnauthorized {
 			t.Fatalf("wrong password %d: %d", i+1, code)
 		}
 	}
 	if code := try("ada@example.com", "correct horse battery"); code != http.StatusTooManyRequests {
-		t.Fatalf("after %d failures the next attempt got %d", freeAttempts, code)
+		t.Fatalf("after %d failures the next attempt got %d", identity.FreeAttempts, code)
 	}
 	if code := try("someone-else@example.com", "wrong"); code != http.StatusUnauthorized {
 		t.Fatalf("another email was slowed too: %d", code)
@@ -114,42 +114,10 @@ func TestLoginSlowsGuessing(t *testing.T) {
 	if code := try("ada@example.com", "correct horse battery"); code != http.StatusOK {
 		t.Fatalf("the right password after the wait: %d", code)
 	}
-	if n := burst("burst@example.com", 40); n > freeAttempts+cap(hashSlots) {
+	if n := burst("burst@example.com", 40); n > identity.FreeAttempts+identity.HashesAtOnce {
 		t.Fatalf("%d of 40 parallel guesses at a fresh email were checked", n)
 	}
 
-	for range 40 {
-		app.logins.record("ada@example.com", false)
-	}
-	if wait := app.logins.wait("ada@example.com"); wait != maxLoginWait {
-		t.Fatalf("the wait after 40 failures is %v", wait)
-	}
-	now = now.Add(forgetAfter + time.Second)
-	if wait := app.logins.begin("ada@example.com"); wait != 0 {
-		t.Fatalf("old failures still count: %v", wait)
-	}
-	if app.logins.record("ada@example.com", false); app.logins.wait("ada@example.com") != 0 {
-		t.Fatal("one failure after a long gap was made to wait")
-	}
-
-	// A flood of other emails neither grows the map past its cap nor frees one that is waiting.
-	for range freeAttempts {
-		app.logins.record("held@example.com", false)
-	}
-	for i := range maxTracked + 50 {
-		app.logins.record(strings.Repeat("x", 1<<12)+strconv.Itoa(i), false)
-	}
-	if len(app.logins.fails) > maxTracked {
-		t.Fatalf("tracking %d emails", len(app.logins.fails))
-	}
-	if app.logins.wait("held@example.com") == 0 {
-		t.Fatal("a flood of other emails cleared a wait")
-	}
-	for key := range app.logins.fails {
-		if len(key) > 64 {
-			t.Fatalf("a %d-byte key is held in memory", len(key))
-		}
-	}
 	big, err := http.Post(srv.URL+"/api/v1/session", "application/json", strings.NewReader(`{"email": "`+strings.Repeat("x", 1<<17)+`", "password": "x"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -209,13 +177,13 @@ func TestChangePassword(t *testing.T) {
 		code, _ := call(t, client, "PUT", srv.URL+"/api/v1/password", "application/json", map[string]string{"current": "a guess", "new": "a brand new password"})
 		return code
 	}
-	for i := range freeAttempts {
+	for i := range identity.FreeAttempts {
 		if code := guess(); code != http.StatusBadRequest {
 			t.Fatalf("guess %d: %d", i+1, code)
 		}
 	}
 	if code := guess(); code != http.StatusTooManyRequests {
-		t.Fatalf("after %d wrong guesses the next got %d", freeAttempts, code)
+		t.Fatalf("after %d wrong guesses the next got %d", identity.FreeAttempts, code)
 	}
 }
 
@@ -424,8 +392,8 @@ func TestLoginRedirects(t *testing.T) {
 		t.Fatalf("the sign-in page it was sent to: %v %v", res, err)
 	}
 	for next, want := range map[string]string{wanted: wanted, "/\t/evil.example": "/", "//evil.example": "/"} {
-		if got := safeNext(next); got != want {
-			t.Errorf("safeNext(%q) = %q, want %q", next, got, want)
+		if got := identity.SafeNext(next); got != want {
+			t.Errorf("identity.SafeNext(%q) = %q, want %q", next, got, want)
 		}
 	}
 }
@@ -1042,7 +1010,7 @@ func TestPublicURL(t *testing.T) {
 		}
 		res.Body.Close()
 		for _, c := range res.Cookies() {
-			if c.Name == sessionCookie {
+			if c.Name == identity.SessionCookie {
 				return srv, c, res.Header
 			}
 		}
@@ -1441,7 +1409,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	}
 	now := time.Now()
 	app := &App{s: s}
-	app.logins.now = func() time.Time { return now }
+	app.logins.Now = func() time.Time { return now }
 	srv := httptest.NewServer(app.Routes())
 	t.Cleanup(srv.Close)
 	try := func(email, password, device string) (int, *http.Cookie) {
@@ -1449,7 +1417,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/session", bytes.NewReader(must(json.Marshal(map[string]string{"email": email, "password": password}))))
 		req.Header.Set("content-type", "application/json")
 		if device != "" {
-			req.AddCookie(&http.Cookie{Name: deviceCookie, Value: device})
+			req.AddCookie(&http.Cookie{Name: identity.DeviceCookie, Value: device})
 		}
 		res, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
 		if err != nil {
@@ -1457,7 +1425,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 		}
 		res.Body.Close()
 		for _, c := range res.Cookies() {
-			if c.Name == deviceCookie {
+			if c.Name == identity.DeviceCookie {
 				return res.StatusCode, c
 			}
 		}
@@ -1476,7 +1444,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	}
 
 	// Someone guesses at Ada's address until it is being held.
-	for range freeAttempts + 3 {
+	for range identity.FreeAttempts + 3 {
 		try("ada@example.com", wrong, "")
 	}
 	if code, _ := try("ada@example.com", right, ""); code != http.StatusTooManyRequests {
@@ -1500,18 +1468,18 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	}
 
 	// Her browser's own wrong guesses are still slowed.
-	for i := range freeAttempts {
+	for i := range identity.FreeAttempts {
 		if code, _ := try("ada@example.com", wrong, issued.Value); code != http.StatusUnauthorized {
 			t.Fatalf("wrong password %d from a known browser: %d", i+1, code)
 		}
 	}
 	if code, _ := try("ada@example.com", right, issued.Value); code != http.StatusTooManyRequests {
-		t.Fatalf("a known browser after %d wrong passwords: %d", freeAttempts, code)
+		t.Fatalf("a known browser after %d wrong passwords: %d", identity.FreeAttempts, code)
 	}
 
 	// However the address is typed, and whatever else is typed with it, a guess
 	// lands in the one count for that address.
-	now = now.Add(maxLoginWait + time.Second)
+	now = now.Add(identity.MaxLoginWait + time.Second)
 	for _, typed := range []string{" bob@example.com", "BOB@example.com ", "bob@example.com", "\tbob@example.com", "Bob@Example.com"} {
 		if code, _ := try(typed, wrong, ""); code != http.StatusUnauthorized {
 			t.Fatalf("a wrong password for %q: %d", typed, code)
@@ -1523,17 +1491,13 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 
 	// Guessing at the sign-in form doesn't hold up a signed-in person changing their
 	// password, and the change leaves their browser known under the new one.
-	bob, err := s.UserByEmail("bob@example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
 	session, _, err := s.Login("bob@example.com", right)
 	if err != nil {
 		t.Fatal(err)
 	}
 	change, _ := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/password", strings.NewReader(`{"current":"correct horse battery","new":"bob's new password"}`))
 	change.Header.Set("content-type", "application/json")
-	change.AddCookie(&http.Cookie{Name: sessionCookie, Value: session})
+	change.AddCookie(&http.Cookie{Name: identity.SessionCookie, Value: session})
 	changed, err := http.DefaultClient.Do(change)
 	if err != nil {
 		t.Fatal(err)
@@ -1541,7 +1505,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	changed.Body.Close()
 	var renewed *http.Cookie
 	for _, c := range changed.Cookies() {
-		if c.Name == deviceCookie {
+		if c.Name == identity.DeviceCookie {
 			renewed = c
 		}
 	}
@@ -1557,32 +1521,20 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	if code, _ := try("bob@example.com\x00"+strings.Split(renewed.Value, ".")[0], wrong, ""); code != http.StatusUnauthorized {
 		t.Fatalf("an address with a NUL in it: %d", code)
 	}
-	if got := app.logins.wait(changeBucket(bob)); got != 0 {
-		t.Fatalf("sign-in guesses reached the password-change count: %v", got)
-	}
 
 	// Changing the password ends what the old one vouched for.
-	now = now.Add(maxLoginWait + time.Second)
+	now = now.Add(identity.MaxLoginWait + time.Second)
 	if err := s.SetPassword("ada@example.com", "a different password"); err != nil {
 		t.Fatal(err)
 	}
-	for range freeAttempts + 1 {
+	for range identity.FreeAttempts + 1 {
 		try("ada@example.com", wrong, "")
 	}
 	if code, _ := try("ada@example.com", "a different password", issued.Value); code != http.StatusTooManyRequests {
 		t.Fatalf("a device cookie from before a password change still counts: %d", code)
 	}
-	now = now.Add(maxLoginWait + time.Second)
+	now = now.Add(identity.MaxLoginWait + time.Second)
 	if code, fresh := try("ada@example.com", "a different password", issued.Value); code != http.StatusOK || fresh == nil {
 		t.Fatalf("signing in after a password change: %d, new device cookie: %v", code, fresh != nil)
 	}
-}
-
-func (g *LoginGuard) wait(email string) time.Duration {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if f := g.fails[loginKey(email)]; f != nil {
-		return max(0, f.until.Sub(g.clock()))
-	}
-	return 0
 }

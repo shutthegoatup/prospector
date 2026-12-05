@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/shutthegoatup/prospector/api"
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -36,7 +35,7 @@ func (a *Auth) sessionOut(sess *store.Session, u *store.User) (api.Session, erro
 			continue
 		}
 		out.Orgs = append(out.Orgs, api.SessionOrg{Slug: o.Slug, Name: o.Name, Role: api.SessionOrgRole(o.Role),
-			SsoRequired: a.ssoRequired(&o.Org, u, &store.Membership{Role: o.Role}, sess)})
+			SsoRequired: a.SSORequired(&o.Org, u, &store.Membership{Role: o.Role}, sess)})
 	}
 	return out, nil
 }
@@ -72,13 +71,13 @@ func (s IdentityAPI) SignIn(ctx context.Context, in api.SignInRequestObject) (ap
 	if in.Body == nil {
 		return nil, say.New(`send {"email": "…", "password": "…"}`)
 	}
-	r := requestFrom(ctx)
+	r := request.RequestFrom(ctx)
 	token, u, device, wait, err := s.Auth().passwordSignIn(r, in.Body.Email, in.Body.Password)
 	switch {
 	case wait > 0:
 		return nil, request.Throttled(wait)
-	case errors.Is(err, identity.ErrWrongLogin):
-		return nil, request.Typed{Status: http.StatusUnauthorized, Kind: api.ProblemTypeWrongLogin, Text: identity.ErrWrongLogin}
+	case errors.Is(err, ErrWrongLogin):
+		return nil, request.Typed{Status: http.StatusUnauthorized, Kind: api.ProblemTypeWrongLogin, Text: ErrWrongLogin}
 	case err != nil:
 		return nil, err
 	}
@@ -101,7 +100,7 @@ func (signedOut) VisitSignOutResponse(w http.ResponseWriter) error {
 }
 
 func (s IdentityAPI) SignOut(ctx context.Context, _ api.SignOutRequestObject) (api.SignOutResponseObject, error) {
-	s.Auth().App.EndSession(requestFrom(ctx))
+	s.Auth().App.EndSession(request.RequestFrom(ctx))
 	return signedOut{}, nil
 }
 
@@ -123,7 +122,7 @@ func (s IdentityAPI) ChangePassword(ctx context.Context, in api.ChangePasswordRe
 	if in.Body == nil {
 		return nil, say.New(`send {"current": "…", "new": "…"}`)
 	}
-	device, wait, err := s.Auth().passwordChange(requestFrom(ctx), q.User, in.Body.Current, in.Body.New)
+	device, wait, err := s.Auth().passwordChange(request.RequestFrom(ctx), q.User, in.Body.Current, in.Body.New)
 	if wait > 0 {
 		return nil, request.Throttled(wait)
 	}
@@ -163,9 +162,9 @@ func (s IdentityAPI) FindSingleSignOn(ctx context.Context, in api.FindSingleSign
 	if err != nil {
 		return nil, err
 	}
-	out := ssoFound{api.FindSingleSignOn200JSONResponse{Orgs: []api.SingleSignOnOrg{}}, s.Auth().askedCookie(requestFrom(ctx))}
+	out := ssoFound{api.FindSingleSignOn200JSONResponse{Orgs: []api.SingleSignOnOrg{}}, s.Auth().askedCookie(request.RequestFrom(ctx))}
 	for _, o := range orgs {
-		out.Orgs = append(out.Orgs, api.SingleSignOnOrg{Slug: o.Slug, Name: o.Name, StartUrl: ssoStartURL(&o, email, safeNext(in.Body.Next))})
+		out.Orgs = append(out.Orgs, api.SingleSignOnOrg{Slug: o.Slug, Name: o.Name, StartUrl: ssoStartURL(&o, email, SafeNext(in.Body.Next))})
 	}
 	return out, nil
 }
@@ -177,12 +176,12 @@ func (s IdentityAPI) RequestPasswordReset(ctx context.Context, in api.RequestPas
 	if in.Body == nil {
 		return nil, say.New(`send {"email": "…"}`)
 	}
-	email, lang := in.Body.Email, request.LanguageOf(requestFrom(ctx))
+	email, lang := in.Body.Email, request.LanguageOf(request.RequestFrom(ctx))
 	s.Auth().App.Background(func() { s.Auth().sendReset(email, lang) })
 	return api.RequestPasswordReset202Response{}, nil
 }
 
-var errLinkUsed = request.Typed{Status: http.StatusGone, Kind: api.ProblemTypeLinkUsed, Text: identity.ErrBadLink}
+var errLinkUsed = request.Typed{Status: http.StatusGone, Kind: api.ProblemTypeLinkUsed, Text: ErrBadLink}
 
 func (s IdentityAPI) GetPasswordReset(_ context.Context, in api.GetPasswordResetRequestObject) (api.GetPasswordResetResponseObject, error) {
 	u, err := s.Store.PasswordTokenUser(in.Token)
@@ -203,7 +202,7 @@ func (s IdentityAPI) ResetPassword(ctx context.Context, in api.ResetPasswordRequ
 		return nil, ctx.Err()
 	}
 	err := s.Store.RedeemPasswordToken(in.Token, in.Body.Password)
-	if errors.Is(err, identity.ErrBadLink) {
+	if errors.Is(err, ErrBadLink) {
 		return nil, errLinkUsed
 	}
 	if err != nil {
@@ -213,14 +212,14 @@ func (s IdentityAPI) ResetPassword(ctx context.Context, in api.ResetPasswordRequ
 }
 
 func signedOutCookie() *http.Cookie {
-	return &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true}
+	return &http.Cookie{Name: SessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true}
 }
 
 // IdentityAPI is the operations on who someone is: signing in and out, their own
 // account, an organisation's members, keys and single sign-on.
 type IdentityAPI struct {
-	Store *identity.IdentityStore
-	SSO   *identity.SSOStore
+	Store *IdentityStore
+	SSO   *SSOStore
 	// Auth is built for each call, as the app is configured then.
 	Auth func() *Auth
 }

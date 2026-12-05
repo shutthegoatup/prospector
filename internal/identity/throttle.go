@@ -1,20 +1,22 @@
-package app
+package identity
 
 import (
 	"sync"
 	"time"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
 // hashSlots caps how many password hashes run at once, so a burst of sign-in
 // attempts can't take every core.
-var hashSlots = make(chan struct{}, 4)
+var hashSlots = make(chan struct{}, HashesAtOnce)
+
+// HashesAtOnce is how many password hashes run at once.
+const HashesAtOnce = 4
 
 const (
-	freeAttempts = 5
-	maxLoginWait = time.Minute
+	FreeAttempts = 5
+	MaxLoginWait = time.Minute
 	forgetAfter  = 15 * time.Minute
 	maxTracked   = 10000
 )
@@ -22,11 +24,12 @@ const (
 // LoginGuard slows repeated failed sign-ins to one email. It is keyed on the email
 // alone, known or not, because behind a proxy every request shares an address. That
 // would let someone guessing at an address keep its owner waiting too, so a browser
-// that has signed in before is counted on its own (see deviceCookie).
+// that has signed in before is counted on its own (see DeviceCookie).
 type LoginGuard struct {
 	mu    sync.Mutex
 	fails map[string]*failure
-	now   func() time.Time
+	// Now is the clock, time.Now when nil.
+	Now func() time.Time
 }
 
 type failure struct {
@@ -35,21 +38,21 @@ type failure struct {
 }
 
 func (g *LoginGuard) clock() time.Time {
-	if g.now != nil {
-		return g.now()
+	if g.Now != nil {
+		return g.Now()
 	}
 	return time.Now()
 }
 
-// loginKey is a hash so that a huge email field can't be held in memory.
-func loginKey(email string) string { return store.HashToken(store.EmailKey(email)) }
+// LoginKey is a hash so that a huge email field can't be held in memory.
+func LoginKey(email string) string { return store.HashToken(store.EmailKey(email)) }
 
-// loginWait doubles with each failure past the free ones, up to maxLoginWait.
+// loginWait doubles with each failure past the free ones, up to MaxLoginWait.
 func loginWait(failures int) time.Duration {
-	if failures < freeAttempts {
+	if failures < FreeAttempts {
 		return 0
 	}
-	return min(maxLoginWait, time.Second<<min(failures-freeAttempts, 10))
+	return min(MaxLoginWait, time.Second<<min(failures-FreeAttempts, 10))
 }
 
 // begin returns how long this attempt must wait, or 0 to let it through. Letting one
@@ -57,7 +60,7 @@ func loginWait(failures int) time.Duration {
 func (g *LoginGuard) begin(email string) time.Duration {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	f := g.fails[loginKey(email)]
+	f := g.fails[LoginKey(email)]
 	if f == nil {
 		return 0
 	}
@@ -75,7 +78,7 @@ func (g *LoginGuard) begin(email string) time.Duration {
 func (g *LoginGuard) record(email string, ok bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	key := loginKey(email)
+	key := LoginKey(email)
 	if ok {
 		delete(g.fails, key)
 		return
@@ -111,7 +114,7 @@ func (g *LoginGuard) dropIdle(now time.Time) {
 }
 
 const (
-	deviceCookie = "device"
+	DeviceCookie = "device"
 	deviceLife   = 365 * 24 * time.Hour
 )
 
@@ -123,7 +126,7 @@ const (
 // otherwise be forgotten the day a key is set.
 func newDeviceToken(u *store.User) string {
 	nonce := store.RandomToken(16)
-	return nonce + "." + identity.DeviceMAC(u, nonce)
+	return nonce + "." + DeviceMAC(u, nonce)
 }
 
 func changeBucket(u *store.User) string { return "change\x00" + u.Email }

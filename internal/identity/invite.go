@@ -1,11 +1,10 @@
-package app
+package identity
 
 import (
 	"context"
 	"errors"
 	"log"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -24,7 +23,7 @@ func (a *Auth) sendReset(email, lang string) {
 	}
 	token, err := a.Store.ResetToken(u.ID)
 	if err != nil {
-		if !errors.Is(err, identity.ErrTooSoon) {
+		if !errors.Is(err, ErrTooSoon) {
 			log.Print("password reset: ", err)
 		}
 		return
@@ -108,7 +107,7 @@ func (a *Auth) addMember(ctx context.Context, q *request.Req, in memberIn) (stri
 		if sent {
 			return msg + " They've been emailed a link to choose their password; it lasts 7 days.", nil
 		}
-		if errors.Is(err, identity.ErrTooSoon) {
+		if errors.Is(err, ErrTooSoon) {
 			msg += " They were emailed a link to choose their password a moment ago, so no other was sent."
 		} else if err != nil {
 			msg += " The invitation couldn't be emailed (" + err.Error() + ")."

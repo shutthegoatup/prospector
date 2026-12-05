@@ -13,13 +13,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-const (
-
-	// attempts signs the cookie that carries a sign-in to a provider and back.
-	attempts store.Purpose = "prospector: sign-in attempts"
-)
-
-var purposes = []store.Purpose{store.Sealing, attempts, identity.Sessions, identity.ApiKeys}
+var purposes = []store.Purpose{store.Sealing, identity.Attempts, identity.Sessions, identity.ApiKeys}
 
 // parseKeys reads PROSPECTOR_SECRET_KEYS, deriving a key for each of the server's purposes.
 func parseKeys(spec string) (*store.Keyring, error) { return store.ParseKeys(spec, purposes) }

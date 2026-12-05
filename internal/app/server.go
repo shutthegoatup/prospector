@@ -31,13 +31,11 @@ import (
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
 
-const sessionCookie = "session"
-
 type App struct {
 	s         *Store
 	mu        sync.Mutex
 	mcp       map[int64]builtMCP
-	logins    LoginGuard
+	logins    identity.LoginGuard
 	enquiries enquiryGuard
 	rates     rateGuard
 	// base is the address people reach the app at, when the operator has said: then
@@ -67,8 +65,8 @@ type App struct {
 	// zero means bodyLimit and answerLimit.
 	readLimit, writeLimit time.Duration
 
-	social []SocialWay
-	idps   IdPCache
+	social []identity.SocialWay
+	idps   identity.IdPCache
 	// outbound reaches sign-in providers, and txt reads a domain's DNS; nil means the
 	// guarded client and the system resolver.
 	outbound *http.Client
@@ -193,7 +191,7 @@ func (a *App) secureBase() *url.URL {
 }
 
 func (a *App) Session(r *http.Request) (*store.Session, *store.User) {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(identity.SessionCookie)
 	if err != nil {
 		return nil, nil
 	}
@@ -209,12 +207,8 @@ func (a *App) sessionUser(r *http.Request) *store.User {
 	return u
 }
 
-func (a *App) setSession(w http.ResponseWriter, r *http.Request, token string) {
-	http.SetCookie(w, a.SessionCookie(r, token))
-}
-
 func (a *App) SessionCookie(r *http.Request, token string) *http.Cookie {
-	return &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: a.Secure(r),
+	return &http.Cookie{Name: identity.SessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: a.Secure(r),
 		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(identity.SessionLife)}
 }
 
@@ -267,9 +261,9 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 				signedOut(api.ProblemTypeSessionLimited)
 				return
 			}
-			if a.auth().ssoRequired(org, u, m, sess) {
+			if a.auth().SSORequired(org, u, m, sess) {
 				refuse(http.StatusForbidden, api.ProblemTypeSsoRequired, say.Errorf("%s requires its single sign-on: reload the page to go through it", org.Name),
-					ssoPageURL(org, u.Email, r.URL.RequestURI()))
+					identity.SSOPageURL(org, u.Email, r.URL.RequestURI()))
 				return
 			}
 			q.Org, q.Member = org, m
@@ -325,9 +319,9 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = fmt.Fprintln(w, "ok") })
 	mux.Handle("GET /assets/", assetHandler())
 	a.signInRoutes(mux)
-	mux.HandleFunc("GET /login/with/{way}", func(w http.ResponseWriter, r *http.Request) { a.auth().loginWith(w, r) })
-	mux.HandleFunc("GET /login/sso/start", func(w http.ResponseWriter, r *http.Request) { a.auth().ssoStart(w, r) })
-	mux.HandleFunc("GET /login/callback", func(w http.ResponseWriter, r *http.Request) { a.auth().loginCallback(w, r) })
+	mux.HandleFunc("GET /login/with/{way}", func(w http.ResponseWriter, r *http.Request) { a.auth().LoginWith(w, r) })
+	mux.HandleFunc("GET /login/sso/start", func(w http.ResponseWriter, r *http.Request) { a.auth().SSOStart(w, r) })
+	mux.HandleFunc("GET /login/callback", func(w http.ResponseWriter, r *http.Request) { a.auth().LoginCallback(w, r) })
 	mux.HandleFunc("GET /u/{token}", a.unsubscribePage)
 	mux.HandleFunc("POST /u/{token}", a.unsubscribe)
 	mux.HandleFunc("POST /hooks/{provider}", hooks.Handler(a.hookProviders(), &a.s.ReceiptStore))
@@ -344,7 +338,7 @@ func (a *App) Routes() http.Handler {
 
 	mux.HandleFunc("GET /o/{org}/{$}", a.member(func(w http.ResponseWriter, r *http.Request) {
 		q := reqOf(r)
-		http.Redirect(w, r, q.Base()+landing(q.Member), http.StatusSeeOther)
+		http.Redirect(w, r, q.Base()+identity.Landing(q.Member), http.StatusSeeOther)
 	}))
 	a.appRoutes(mux)
 	mux.HandleFunc("OPTIONS "+intakePattern, a.intakePreflight)
@@ -453,7 +447,7 @@ func (a *App) signInRoutes(mux *http.ServeMux) {
 }
 
 func (a *App) EndSession(r *http.Request) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
+	if c, err := r.Cookie(identity.SessionCookie); err == nil {
 		if err := a.s.Logout(c.Value); err != nil {
 			log.Print("signing out: ", err)
 		}
@@ -488,7 +482,7 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	q := reqOf(r)
 	if len(q.Orgs) > 0 {
 		m, _ := a.s.Membership(q.Orgs[0].ID, q.User.ID)
-		http.Redirect(w, r, "/o/"+q.Orgs[0].Slug+"/"+landing(m), http.StatusSeeOther)
+		http.Redirect(w, r, "/o/"+q.Orgs[0].Slug+"/"+identity.Landing(m), http.StatusSeeOther)
 		return
 	}
 	// A session an organisation's provider began, whose day has run out, opens nothing.
@@ -599,7 +593,7 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 }
 
 // auth is signing in as App is configured now: tests change a field after Routes.
-func (a *App) auth() *Auth {
-	return &Auth{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
+func (a *App) auth() *identity.Auth {
+	return &identity.Auth{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
 		Logins: &a.logins, IdPs: &a.idps, App: a}
 }
