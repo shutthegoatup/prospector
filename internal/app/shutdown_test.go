@@ -109,6 +109,8 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
+	// The background rounds wait between them, as they do in a server.
+	r.a.sleep = nil
 	asked, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop)
 	var once sync.Once

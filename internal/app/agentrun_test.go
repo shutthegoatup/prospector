@@ -267,6 +267,22 @@ func TestAPersonStopsTheAgent(t *testing.T) {
 	}
 }
 
+// A server stopping as a run starts, before it has reached its tools, leaves the run for
+// another server rather than ending it.
+func TestARunStoppedAsItStartsIsntFailed(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	run := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
+		Owner: r.a.runOwner(), LeaseUntil: time.Now().Add(time.Minute).UnixMilli(), StartedAt: time.Now()}
+	r.s.DB.Create(&run)
+	stopping, stop := context.WithCancel(context.Background())
+	stop()
+	if status, reason := r.a.drive(stopping, &run); status != "" {
+		t.Fatalf("a run its server stopped as it started was ended: %s, %s", status, reason)
+	}
+}
+
 func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)

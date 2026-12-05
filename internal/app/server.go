@@ -623,7 +623,9 @@ func serve(a *App, addr string) error {
 
 // startWorkers sets serve's background work going until ctx ends; serveUntil waits for it.
 func (a *App) startWorkers(ctx context.Context) {
+	a.runs.mu.Lock()
 	a.runs.ctx = ctx
+	a.runs.mu.Unlock()
 	// Runs a stopped server left going are carried on, here or by another server.
 	a.loops.Go(func() { a.keepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.

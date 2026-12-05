@@ -283,6 +283,10 @@ func (a *App) drive(ctx context.Context, run *store.AgentRun) (string, string) {
 	}
 	own, err := a.ownSession(ctx, o, bk)
 	if err != nil {
+		// Cut short by a stop, the run is left for whoever carries it on.
+		if ctx.Err() != nil {
+			return a.ended(ctx, run, err)
+		}
 		return RunFailed, "Prospector's own tools couldn't be reached"
 	}
 	defer func() { _ = own.Close() }()
