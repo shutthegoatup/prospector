@@ -493,7 +493,6 @@
   "set %s": "%sを設定",
   "set an enquiry's %s": "問い合わせの%sを設定",
   "set the deal's %s": "商談の%sを設定",
-  "set the organisation's outgoing mail server, its username and password": "組織の送信メールサーバーと、そのユーザー名とパスワードを設定する",
   "set up single sign-on: the provider, its client secret, the email domains it speaks for and whether it is required": "シングルサインオンを設定する：プロバイダー、クライアントシークレット、対象のメールドメイン、必須にするかどうか",
   "sign in, or send an API key: Authorization: Bearer pk_…": "サインインするか、APIキーを送ってください：Authorization: Bearer pk_…",
   "signed out": "サインアウト",

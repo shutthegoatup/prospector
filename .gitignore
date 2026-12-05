@@ -27,5 +27,6 @@ node_modules/
 # Written by npm run a11y.
 /web/a11y/.signed-in.json
 /web/a11y/.reader.json
+/web/a11y/.mailbox.jsonl
 /test-results/
 /playwright-report/

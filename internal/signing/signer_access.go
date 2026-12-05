@@ -153,7 +153,8 @@ func (s *AgreementStore) SigningBySession(token string) (*Signing, error) {
 }
 
 // SigningCode makes a code for a session to give back, and mails it with send. A session
-// has one live code; codes go a minute apart at most, and ten a day from a link.
+// has one live code; codes go a minute apart from a link, whichever browser asks, and ten
+// a day from it.
 func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send func(to, code string) error) (code string, err error) {
 	if err := codesFor(g); err != nil {
 		return "", err
@@ -164,29 +165,38 @@ func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send
 		return "", err
 	}
 	code = fmt.Sprintf("%06d", n.Int64())
-	// The minute between codes and the day's ten are claimed before a code is made, each
-	// by an update that only one of two requests at once can make.
-	res := s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ? and (code_sent_at is null or code_sent_at < ?)", g.Session.ID, now.Add(-codeGap)).Updates(map[string]any{
-		"code_hash": codeHash(token, code), "code_expires": now.Add(codeLife), "code_tries": 0, "code_sent_at": now,
-	})
+	// The minute between codes and the day's ten are both the link's, claimed together by
+	// one update that only one of two requests at once can make: opening the link in one
+	// browser after another doesn't send codes any faster, or more of them.
+	day := now.UTC().Format(time.DateOnly)
+	res := s.InOrg(g.Org.ID).Model(&store.SignerLink{}).
+		Where("id = ? and (code_sent_at is null or code_sent_at < ?) and not (codes_on = ? and codes >= ?)", g.Link.ID, now.Add(-codeGap), day, codesADay).
+		Updates(map[string]any{"codes": gorm.Expr("case when codes_on = ? then codes + 1 else 1 end", day), "codes_on": day, "code_sent_at": now})
 	if res.Error != nil {
 		return "", res.Error
 	}
 	if res.RowsAffected == 0 {
+		var l store.SignerLink
+		if err := s.InOrg(g.Org.ID).Where("id = ?", g.Link.ID).First(&l).Error; err != nil {
+			return "", err
+		}
+		if l.CodesOn == day && l.Codes >= codesADay {
+			return "", ErrCodesToday
+		}
 		return "", ErrCodeTooSoon
 	}
-	day := now.UTC().Format(time.DateOnly)
-	res = s.InOrg(g.Org.ID).Model(&store.SignerLink{}).Where("id = ? and not (codes_on = ? and codes >= ?)", g.Link.ID, day, codesADay).
-		Updates(map[string]any{"codes": gorm.Expr("case when codes_on = ? then codes + 1 else 1 end", day), "codes_on": day})
-	if res.Error != nil || res.RowsAffected == 0 {
-		_ = store.Logged(s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Update("code_hash", ""))
-		return "", errors.Join(res.Error, ErrCodesToday)
+	if err := s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Updates(map[string]any{
+		"code_hash": codeHash(token, code), "code_expires": now.Add(codeLife), "code_tries": 0, "code_sent_at": now,
+	}).Error; err != nil {
+		return "", err
 	}
-	// The record says a code went only once the mail server has taken it. One that
-	// didn't go leaves nothing to enter, and asking again isn't held back.
+	// The record says a code went only once the mail server has taken it. One that didn't
+	// go leaves nothing to enter, isn't counted against the day, and doesn't hold the next back.
 	if send != nil {
 		if err := send(g.Recipient.SentEmail, code); err != nil {
 			_ = store.Logged(s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Updates(map[string]any{"code_hash": "", "code_sent_at": nil}))
+			_ = store.Logged(s.InOrg(g.Org.ID).Model(&store.SignerLink{}).Where("id = ? and codes_on = ? and codes > 0", g.Link.ID, day).
+				Updates(map[string]any{"codes": gorm.Expr("codes - 1"), "code_sent_at": nil}))
 			return "", errors.Join(ErrCodeNotSent, err)
 		}
 	}
@@ -290,7 +300,7 @@ func (s *AgreementStore) SignerSigns(g *Signing, in SignIn, from Who) (*store.Ag
 	if err := proven(g); err != nil {
 		return nil, err
 	}
-	return s.sign(g.Org.ID, g.Agreement.ID, g.Recipient.ID, in, Who{IP: from.IP, Browser: from.Browser, Via: "typed name · email code", Actor: g.Recipient.SentName})
+	return s.sign(g.Org.ID, g.Agreement.ID, g.Recipient.ID, in, Who{IP: from.IP, Browser: from.Browser, Via: "typed name · code emailed by Prospector", Actor: g.Recipient.SentName})
 }
 
 // SignerDeclines is an outsider declining through their proven session.

@@ -37,6 +37,9 @@ type Message struct {
 	To, Subject, Body string
 	// ReplyTo is where an answer should go when that isn't the sender; empty for none.
 	ReplyTo string
+	// FromName replaces the name the server's From address carries, keeping its address:
+	// mail this server sends on someone's behalf says whose it is. Empty keeps the server's.
+	FromName string
 	// Unsubscribe is the link that stops marketing mail to this address, for mail providers'
 	// one-click button; empty for mail that isn't marketing.
 	Unsubscribe string
@@ -113,6 +116,9 @@ func Send(ctx context.Context, via Server, m Message) error {
 		return unsent(err)
 	}
 	from, _ := mail.ParseAddress(via.From)
+	if name := cleantext.OneLine(m.FromName); name != "" {
+		from = &mail.Address{Name: name, Address: from.Address}
+	}
 	to, err := mail.ParseAddress(m.To)
 	if err != nil || strings.ContainsAny(m.To, "\r\n") {
 		return fmt.Errorf("%w: %q isn't an email address", ErrRefusedRecipient, m.To)

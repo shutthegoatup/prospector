@@ -128,6 +128,7 @@ var Scopes = []struct {
 	{"campaigns:write", say.New("write campaigns, see who they would go to, and keep the list of addresses marketing mail never goes to")},
 	{"campaigns:send", say.New("send a campaign to everyone in conversation or at a customer, through your own mail server, and cancel or resume one")},
 	{"agreements:write", say.New("start agreements for companies, upload their documents, and set out who signs them and where; nothing is sent")},
+	{"agreements:send", say.New("send agreements for signature through your own mail server, email a signer their link again, and withdraw one; no key ever signs")},
 	{"customers:invite", say.New("email a customer a link to their onboarding steps, through your mail server, and withdraw it")},
 	{"contacts:write", say.New("add people straight to outreach and change their details and where their conversation stands")},
 	{"research:review", say.New("qualify and reject companies, for the organisation or for one thing it sells, pick suggested people for outreach and accept or dismiss details agents found: the review a person otherwise does")},
@@ -138,7 +139,7 @@ var Scopes = []struct {
 	{"agents:configure", say.New("add, change and delete Prospector's own agents, their endpoints, keys and tools")},
 	{"settings:write", say.New("change the organisation's settings: its name and colour, waits and wording, the guidance sent to every agent, never-contact list, what it looks for, enquiry sites, onboarding steps, currency, postal address and whether to email only incorporated companies")},
 	{"team:write", say.New("add people to the team, change their roles and areas, and take them out: as strong as an owner, since it can make one")},
-	{"mail:configure", say.New("set the organisation's outgoing mail server, its username and password")},
+	{"mail:configure", say.New("read the organisation's outgoing mail server; only an owner, signed in, changes it")},
 	{"sso:configure", say.New("set up single sign-on: the provider, its client secret, the email domains it speaks for and whether it is required")},
 	{"org:export", say.New("download everything the organisation holds in one file")},
 }

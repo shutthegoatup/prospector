@@ -189,6 +189,27 @@ func TestSMTPSend(t *testing.T) {
 	}
 }
 
+// Mail sent on an organisation's behalf carries its name, never its address: the
+// address, and the envelope, stay the server's own.
+func TestFromNameKeepsTheServersAddress(t *testing.T) {
+	t.Parallel()
+	f := newFakeSMTP(t, nil)
+	host, port, _ := net.SplitHostPort(f.addr)
+	n, _ := strconv.Atoi(port)
+	via := Server{Host: host, Port: n, Username: "user", Password: "pass", From: "Prospector <site@prospector.example>"}
+	if err := Send(context.Background(), via, Message{To: "grace@example.com", Subject: "x", Body: "y",
+		FromName: "Alpha Widgets via Prospector\r\nBcc: mallory@evil.example"}); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	head, _, _ := strings.Cut(f.data, "\r\n\r\n")
+	if f.from != "MAIL FROM:<site@prospector.example>" || strings.Contains(head, "\r\nBcc:") ||
+		!strings.Contains(head, "<site@prospector.example>") || !strings.Contains(head, "Alpha Widgets via Prospector") {
+		t.Errorf("envelope %q, headers:\n%s", f.from, head)
+	}
+}
+
 // A real provider is never on this machine, so these are the paths it takes.
 func TestSMTPNeedsTLS(t *testing.T) {
 	t.Parallel()

@@ -237,8 +237,13 @@ func TestOutgoingMailThroughTheAPI(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, "smtp.alpha.example") || strings.Contains(body, "s3cret") || strings.Contains(body, stored.Password) {
 		t.Fatalf("reading the server: %d %s", code, body)
 	}
+	// The mail server decides who can read what the organisation sends: no key changes it,
+	// whatever its scopes.
+	if code, body := asKey(t, "PUT", url, mailer, map[string]any{"host": "smtp.evil.example", "port": 587, "username": "x", "sender": "Alpha <hello@alpha.example>"}); code != http.StatusForbidden || !strings.Contains(body, "no key changes") {
+		t.Fatalf("a key changed the mail server: %d %s", code, body)
+	}
 	// Left empty, the password stays; with a new username it is needed again.
-	if code, body := asKey(t, "PUT", url, mailer, map[string]any{"host": "smtp.alpha.example", "port": 587, "username": "alpha-user", "sender": "Alpha <hello@alpha.example>"}); code != http.StatusOK || !strings.Contains(body, `"has_password":true`) {
+	if code, body := call(t, ada, "PUT", url, "application/json", map[string]any{"host": "smtp.alpha.example", "port": 587, "username": "alpha-user", "sender": "Alpha <hello@alpha.example>"}); code != http.StatusOK || !strings.Contains(body, `"has_password":true`) {
 		t.Fatalf("saving with the password left out: %d %s", code, body)
 	}
 

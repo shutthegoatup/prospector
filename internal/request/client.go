@@ -15,8 +15,10 @@ func ClientIP(r *http.Request) string {
 		host = r.RemoteAddr
 	}
 	ip := net.ParseIP(host)
-	if ip != nil && (ip.IsLoopback() || ip.IsPrivate()) {
-		hops := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	// The proxy adds the address it saw last, on the line a client sent or a line of its
+	// own: whatever comes before it, the client wrote.
+	if lines := r.Header.Values("X-Forwarded-For"); ip != nil && (ip.IsLoopback() || ip.IsPrivate()) && len(lines) > 0 {
+		hops := strings.Split(lines[len(lines)-1], ",")
 		if last := net.ParseIP(strings.TrimSpace(hops[len(hops)-1])); last != nil {
 			return last.String()
 		}

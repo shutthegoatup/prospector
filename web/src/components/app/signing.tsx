@@ -79,7 +79,9 @@ export function SignForm({
 }) {
   const intl = useIntl();
   const say = intl.formatMessage;
-  const [typed, setTyped] = useState(sentName);
+  // Empty: typing their name is the signature, so the signer types it. The name it was
+  // sent to is only a hint.
+  const [typed, setTyped] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [values, setValues] = useState<Record<number, string>>({});
   const [declining, setDeclining] = useState(false);
@@ -153,6 +155,7 @@ export function SignForm({
           <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">{say(m.typeName)}</span>
           <Input
             value={typed}
+            placeholder={sentName}
             maxLength={120}
             autoComplete="name"
             onChange={(e) => setTyped(e.currentTarget.value)}

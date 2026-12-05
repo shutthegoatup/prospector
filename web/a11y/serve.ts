@@ -7,7 +7,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { base, member, org, port, reader } from "./world.ts";
+import { smtpSink } from "./smtp-sink.ts";
+import { base, mailbox, member, org, port, reader, smtpPort } from "./world.ts";
 
 const server = process.env.PROSPECTOR_TEST_PG;
 if (!server) {
@@ -22,12 +23,13 @@ database.pathname = `/${name}`;
 const dir = mkdtempSync(join(tmpdir(), "prospector-a11y-"));
 const bin = join(dir, "prospector");
 // A public address and a mail server, so the pages that need them (a forgotten password,
-// single sign-on, the front page's form) are there; nothing listens for the mail.
+// single sign-on, the front page's form, signing) are there. The mail server is the sink
+// below: an agreement's links and codes go through it, and land in mailbox.
 const env: NodeJS.ProcessEnv = {
   ...process.env,
   DATABASE_URL: database.href,
   PROSPECTOR_URL: base,
-  SMTP_ADDR: "127.0.0.1:2525",
+  SMTP_ADDR: `127.0.0.1:${smtpPort}`,
   MAIL_FROM: "Prospector <a11y@prospector.example>",
 };
 const root = new URL("../..", import.meta.url).pathname;
@@ -53,9 +55,12 @@ try {
   throw err;
 }
 
+// This server's own mail server: agreements' links and codes land in mailbox.
+const sink = smtpSink(smtpPort, mailbox);
 const serving = spawn(bin, ["serve", `127.0.0.1:${port}`], { env, stdio: "inherit" });
 for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => serving.kill(signal));
 serving.on("exit", (code) => {
+  sink.close();
   cleanUp();
   process.exit(code ?? 0);
 });

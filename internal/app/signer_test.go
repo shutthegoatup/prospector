@@ -280,12 +280,37 @@ func TestASignersCodeIsHeldBackOverHTTP(t *testing.T) {
 	}
 	// A mail server that won't take the code says so, without its own words.
 	x.box.answer = func(string) error { return errors.New("550 secret relay detail") }
-	if err := x.s.DB.Model(&store.SignerSession{}).Where("org_id = ?", x.o.ID).Update("code_sent_at", time.Now().Add(-2*time.Minute)).Error; err != nil {
+	if err := x.s.DB.Model(&store.SignerLink{}).Where("org_id = ?", x.o.ID).Update("code_sent_at", time.Now().Add(-2*time.Minute)).Error; err != nil {
 		t.Fatal(err)
 	}
 	res = asBrowser(t, b, "POST", x.srv+"/s/api/v1/code", nil)
 	if p := problemOf(t, res); p.Status != http.StatusBadGateway || strings.Contains(p.Detail, "secret") {
 		t.Fatalf("a code the mail server refused: %+v", p)
+	}
+}
+
+// Nobody signed in may send the signing API more than a little, or open links and ask
+// for codes faster than now and then from one address.
+func TestTheSigningAPIIsHeldToLittleAndSeldom(t *testing.T) {
+	t.Parallel()
+	x := newSigningSite(t)
+	huge := map[string]string{"link": strings.Repeat("x", 100<<10)}
+	if res := asBrowser(t, freshBrowser(), "POST", x.srv+"/s/api/v1/open", huge); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("a body far past the limit: %s", res.Status)
+	}
+	clock := time.Now()
+	x.app.rates.on, x.app.rates.now = true, func() time.Time { return clock }
+	link := x.linkFor(t, "hannah@larkmoor.example")
+	var last *http.Response
+	for range signerRate.burst + 1 {
+		last = asBrowser(t, freshBrowser(), "POST", x.srv+"/s/api/v1/open", map[string]string{"link": link})
+	}
+	if p := problemOf(t, last); p.Status != http.StatusTooManyRequests || p.Type != api.ProblemTypeThrottled || last.Header.Get("Retry-After") == "" {
+		t.Fatalf("opening a link again and again from one address: %+v", p)
+	}
+	// What a signer does once in, reading and signing, isn't held to it.
+	if res := asBrowser(t, freshBrowser(), "GET", x.srv+"/s/api/v1/signing", nil); res.StatusCode == http.StatusTooManyRequests {
+		t.Fatalf("reading one's signing was held back: %s", res.Status)
 	}
 }
 
@@ -401,6 +426,12 @@ func TestSealingIsTriedAgainUntilItWorks(t *testing.T) {
 	if err := x.s.DB.Model(&store.AgreementFile{}).Where("agreement_id = ?", x.a.ID).Update("data", file.Data).Error; err != nil {
 		t.Fatal(err)
 	}
+	// It isn't tried again at once: a minute on, it is.
+	x.worker.Round(context.Background())
+	if again := must(x.s.Agreement(x.o.ID, x.a.ID)); again.Status != store.AgreementSealing {
+		t.Fatalf("tried again straight away: %+v", again)
+	}
+	x.worker.Now = func() time.Time { return time.Now().Add(2 * time.Minute) }
 	x.worker.Round(context.Background())
 	if done := must(x.s.Agreement(x.o.ID, x.a.ID)); done.Status != store.AgreementCompleted || done.SealProblem != "" {
 		t.Fatalf("tried again: %+v", done)

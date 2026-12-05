@@ -1,11 +1,13 @@
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { defineMessage, defineMessages, useIntl } from "react-intl";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import type { components } from "@/api";
 import { $api, fetchClient } from "@/client";
 import { ActionButton, Eyebrow, Failed, Meta, PageHead, useRefresh, Whose } from "@/components/app";
+import { statusNames } from "@/components/app/agreement-status";
 import { Canvas, type Sheet, sheetsOf } from "@/components/app/document";
 import { Bar, Loading, Placeholders, Text } from "@/components/app/skeleton";
+import { dated } from "@/lib/format";
 import { intl } from "@/i18n";
 import { useKeyedState } from "@/lib/keyed";
 import { cn } from "@/lib/utils";
@@ -70,8 +72,6 @@ const m = defineMessages({
     id: "KAgz+u",
     description: "Under the forms adding someone to an agreement",
   },
-  beforeSent: { defaultMessage: "Before it can be sent", id: "OdIgb0", description: "Heading of the list of what an agreement needs before it can be sent" },
-  ready: { defaultMessage: "✓ Every signer has a signature field.", id: "peu3qk", description: "When an agreement has all it needs before it can be sent" },
   saving: { defaultMessage: "Saving…", id: "wjb+Jf", description: "While the fields placed on an agreement are being saved" },
   saved: { defaultMessage: "Saved ✓", id: "zByJ0E", description: "Once the fields placed on an agreement are saved" },
   howToPlace: {
@@ -98,6 +98,35 @@ const m = defineMessages({
     description: "When an agreement's PDF couldn't be loaded to show its pages",
   },
   pagesHere: { defaultMessage: "The pages appear here.", id: "1gF6jj", description: "Where an agreement's pages are drawn, while they load" },
+  fillsIn: {
+    defaultMessage: "What the signer fills in",
+    id: "WUIe6c",
+    description: "Heading of the labels for the text fields and tick boxes a signer fills in",
+  },
+  labelText: { defaultMessage: "e.g. Job title", id: "v1WfBa", description: "Placeholder of the label of a text field a signer fills in" },
+  labelTick: { defaultMessage: "e.g. I accept the terms", id: "+GNDCr", description: "Placeholder of the label of a tick box a signer ticks" },
+  send: { defaultMessage: "Send", id: "x4q7vt", description: "Heading of the panel an agreement is sent for signature from" },
+  everythingPlaced: {
+    defaultMessage: "✓ Everything is placed.",
+    id: "c99bLr",
+    description: "In the Send panel, when an agreement has all it needs to be sent",
+  },
+  subject: { defaultMessage: "Subject", id: "iapBt+", description: "Label of the subject of the mail an agreement is sent with" },
+  message: { defaultMessage: "Message", id: "UrXcoT", description: "Label of the note to the signers an agreement is sent with" },
+  openFor: { defaultMessage: "Open for", id: "Yfg+NC", description: "Label of how many days an agreement can be signed for" },
+  sendIt: { defaultMessage: "Send for signature", id: "C2P62f", description: "Button sending an agreement for signature" },
+  howSending: {
+    defaultMessage:
+      "Once sent, the PDF and its fields are frozen. Each signer outside the organisation gets a link; to sign they enter a code we email them and type their name. Members sign signed in. Signers who share a place in the order sign together. You can withdraw it until the last one signs.",
+    id: "L1AxAA",
+    description: "Under the Send panel of an agreement: what sending does",
+  },
+  sent: { defaultMessage: "Sent", id: "y8p9/B", description: "Heading of the panel showing where an agreement that went out stands" },
+  frozen: {
+    defaultMessage: "It can't be changed now. Where each signer stands is on the company's page.",
+    id: "fz4f5u",
+    description: "On the page of an agreement that has been sent",
+  },
 });
 
 const v = {
@@ -172,15 +201,39 @@ const v = {
     id: "DR1R9k",
     description: "What a screen reader calls the button taking a field off an agreement's page; the choices are the kinds of field",
   }),
-  sendingLater: defineMessage<{ brand: string }>({
-    defaultMessage: "Sending it for signature comes in the next release. Until then nothing here leaves {brand}.",
-    id: "QIll+I",
-    description: "Under the list of what an agreement needs before it can be sent. {brand} is the product's name, Prospector",
+  sayWhat: defineMessage<{ kind: "text" | "tick"; page: number }>({
+    defaultMessage: "Say what the {kind, select, text {text field} other {tick box}} on page {page} is for.",
+    id: "IfOV3n",
+    description: "In the list of what an agreement needs before it can be sent. {page} is a page number",
+  }),
+  askedOf: defineMessage<{ kind: "text" | "tick"; page: number; name: string }>({
+    defaultMessage: "{kind, select, text {Text} other {Tick box}} · page {page} · {name}",
+    id: "HnJYue",
+    description: "Above the label of a text field or tick box an agreement's signer fills in. {page} is its page, {name} the signer's name",
+  }),
+  days: defineMessage<{ n: number }>({
+    defaultMessage: "{n, plural, one {# day} other {# days}}",
+    id: "2BVlEs",
+    description: "A choice of how long an agreement can be signed for",
+  }),
+  pleaseSign: defineMessage<{ name: string }>({
+    defaultMessage: "Please sign: {name}",
+    id: "PQDdiw",
+    description: "The usual subject of the mail an agreement is sent with. {name} is the agreement's name",
+  }),
+  sentBy: defineMessage<{ status: string; who: string }>({
+    defaultMessage: "{status} · sent by {who}",
+    id: "tb2Z3D",
+    description: "On an agreement that has been sent. {status} is where it stands, {who} who sent it",
+  }),
+  openUntil: defineMessage<{ day: string }>({
+    defaultMessage: "Open until {day}",
+    id: "pvDwOV",
+    description: "On an agreement out for signature: the last day it can be signed. {day} is the date",
   }),
 };
 
 // Names and marks: the same in every language.
-const brand = "Prospector";
 const back = "← ";
 const raise = "↑";
 const bullet = "· ";
@@ -206,7 +259,7 @@ export function PreparePage() {
   const order = $api.useMutation("patch", "/o/{org}/api/v1/agreements/{id}", { onSuccess: refresh });
   // The fields as edited, from what was last fetched: a fresh fetch starts them again.
   const [fields, setFields] = useKeyedState<Field[] | null>([stored.data], () =>
-    stored.data ? stored.data.items.map(({ recipient_id, page, kind, x, y, w, h }) => ({ recipient_id, page, kind, x, y, w, h })) : null,
+    stored.data ? stored.data.items.map(({ recipient_id, page, kind, x, y, w, h, label }) => ({ recipient_id, page, kind, x, y, w, h, label })) : null,
   );
   const [picked, setPicked] = useState<number | null>(null);
   const [saved, setSaved] = useState("");
@@ -264,10 +317,12 @@ export function PreparePage() {
   if (!a) return <Loading busy>{head}</Loading>;
   const known = recipients.data !== undefined || Boolean(recipients.error);
   const signed = new Set((fields ?? []).filter((f) => f.kind === "signature").map((f) => f.recipient_id));
+  const asks = (fields ?? []).map((f, n) => ({ f, n })).filter(({ f }) => f.kind === "text" || f.kind === "tick");
   const missing = [
     ...(a.file_hash ? [] : [say(m.upload)]),
     ...(signers.length === 0 ? [say(m.addSigner)] : []),
     ...signers.filter((s) => !signed.has(s.id)).map((s) => say(v.placeSignature, { name: s.name })),
+    ...asks.filter(({ f }) => !f.label?.trim()).map(({ f }) => say(v.sayWhat, { kind: f.kind === "text" ? "text" : "tick", page: f.page })),
   ];
 
   return (
@@ -376,19 +431,33 @@ export function PreparePage() {
               <Meta>{say(m.whoCanBeAdded)}</Meta>
             </section>
           )}
-          <section className="flex flex-col gap-1.5 panel p-3.5">
-            <Eyebrow>{say(m.beforeSent)}</Eyebrow>
-            {known && fields && missing.length === 0 && <p className="font-mono text-xs text-[var(--ok)]">{say(m.ready)}</p>}
-            {known &&
-              fields &&
-              missing.map((line) => (
-                <Meta key={line}>
-                  {bullet}
-                  {line}
-                </Meta>
+          {edit && asks.length > 0 && fields && (
+            <section className="flex flex-col gap-2 panel p-3.5">
+              <Eyebrow>{say(m.fillsIn)}</Eyebrow>
+              {asks.map(({ f, n }) => (
+                <label key={n} className="flex flex-col gap-1 text-sm">
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {say(v.askedOf, {
+                      kind: f.kind === "text" ? "text" : "tick",
+                      page: f.page,
+                      name: signers.find((s) => s.id === f.recipient_id)?.name ?? "",
+                    })}
+                  </span>
+                  <input
+                    defaultValue={f.label ?? ""}
+                    maxLength={80}
+                    placeholder={say(f.kind === "text" ? m.labelText : m.labelTick)}
+                    onBlur={(e) => {
+                      const value = e.currentTarget.value.trim();
+                      if (value !== (f.label ?? "")) save(fields.map((g, i) => (i === n ? { ...g, label: value } : g)));
+                    }}
+                    className={field}
+                  />
+                </label>
               ))}
-            <Meta>{say(v.sendingLater, { brand })}</Meta>
-          </section>
+            </section>
+          )}
+          {a.status === "draft" ? <Send a={a} missing={missing} ready={known && fields !== null} edit={edit} /> : <Sent a={a} />}
         </div>
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
           {known && edit && signers.length > 0 && (
@@ -428,6 +497,91 @@ export function PreparePage() {
         </div>
       </div>
     </>
+  );
+}
+
+type Overview = components["schemas"]["AgreementOverview"];
+
+// Send is the panel a draft goes out from: what it still lacks, then the mail to its signers.
+function Send({ a, missing, ready, edit }: { a: Overview; missing: string[]; ready: boolean; edit: boolean }) {
+  const say = useIntl().formatMessage;
+  const { org } = useSession();
+  const navigate = useNavigate();
+  const send = $api.useMutation("post", "/o/{org}/api/v1/agreements/{id}/send", {
+    onSuccess: () => navigate({ to: "/o/$org/companies/$id", params: { org, id: a.company_id } }),
+  });
+  const [subject, setSubject] = useState(() => say(v.pleaseSign, { name: a.name }));
+  const [message, setMessage] = useState("");
+  const [days, setDays] = useState(14);
+  const blocked = !ready || missing.length > 0 || a.cant_send !== "";
+  return (
+    <section className="flex flex-col gap-2 panel p-3.5">
+      <Eyebrow>{say(m.send)}</Eyebrow>
+      {ready && missing.length === 0 && <p className="font-mono text-xs text-[var(--ok)]">{say(m.everythingPlaced)}</p>}
+      {ready &&
+        missing.map((line) => (
+          <Meta key={line}>
+            {bullet}
+            {line}
+          </Meta>
+        ))}
+      {a.cant_send && (
+        <p className="font-mono text-xs text-[var(--stop)]" role="status">
+          {a.cant_send}
+        </p>
+      )}
+      {edit && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send.mutate({ params: { path: { org, id: a.id } }, body: { subject, message, days } });
+          }}
+        >
+          <label className="flex flex-col gap-1">
+            <Eyebrow>{say(m.subject)}</Eyebrow>
+            <input value={subject} maxLength={200} onChange={(e) => setSubject(e.currentTarget.value)} className={field} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <Eyebrow>{say(m.message)}</Eyebrow>
+            <textarea
+              value={message}
+              maxLength={2000}
+              onChange={(e) => setMessage(e.currentTarget.value)}
+              className="min-h-24 rounded-lg border border-input bg-muted p-2 text-sm"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <Eyebrow>{say(m.openFor)}</Eyebrow>
+            <select value={days} onChange={(e) => setDays(Number(e.currentTarget.value))} className={field}>
+              {[7, 14, 30, 60].map((d) => (
+                <option key={d} value={d}>
+                  {say(v.days, { n: d })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ActionButton type="submit" disabled={blocked || send.isPending}>
+            {say(m.sendIt)}
+          </ActionButton>
+          <Failed errors={[send.error]} />
+        </form>
+      )}
+      <Meta>{say(m.howSending)}</Meta>
+    </section>
+  );
+}
+
+// Sent is where an agreement that went out stands, in place of the Send panel.
+function Sent({ a }: { a: Overview }) {
+  const say = useIntl().formatMessage;
+  return (
+    <section className="flex flex-col gap-1.5 panel p-3.5">
+      <Eyebrow>{say(m.sent)}</Eyebrow>
+      <Meta>{say(v.sentBy, { status: say(statusNames[a.status]), who: a.sent_by })}</Meta>
+      {a.status === "sent" && a.expires_at && <Meta>{say(v.openUntil, { day: dated(a.expires_at) })}</Meta>}
+      <Meta>{say(m.frozen)}</Meta>
+    </section>
   );
 }
 
@@ -591,7 +745,6 @@ function Pages({
         <div
           key={i}
           data-page={i + 1}
-          aria-label={say(v.pageOf, { n: i + 1, total: sizes.length })}
           className="relative w-full overflow-hidden rounded-sm border border-border bg-card"
           style={{ maxWidth: s.w, aspectRatio: `${s.w} / ${s.h}`, boxShadow: "8px 8px 0 var(--ink)" }}
           onDragOver={(e) => edit && e.preventDefault()}
@@ -603,6 +756,7 @@ function Pages({
             onDrop(kind, i + 1, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
           }}
         >
+          <span className="sr-only">{say(v.pageOf, { n: i + 1, total: sizes.length })}</span>
           <Canvas sheet={s} />
           {fields.map((f, n) =>
             f.page === i + 1 ? (

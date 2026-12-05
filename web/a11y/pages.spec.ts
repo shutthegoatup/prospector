@@ -1,27 +1,9 @@
-import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+import { accessible } from "./checks.ts";
 import { serve, served } from "./served.ts";
-import { org } from "./world.ts";
-
-// WCAG 2.2 A and AA, and axe's best practices (landmarks, headings, unique regions).
-const rules = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa", "best-practice"];
-
-async function accessible(tab: Page) {
-  // Colours are read as drawn, so wait for whatever is fading in; a pulse never ends.
-  await tab.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished),
-    ),
-  );
-  const { violations } = await new AxeBuilder({ page: tab }).withTags(rules).analyze();
-  await test.info().attach("violations", { body: JSON.stringify(violations, null, 2), contentType: "application/json" });
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
-}
+import { org, seed } from "./world.ts";
 
 const at = (path: string) => `/o/${org.slug}/${path}`;
 
@@ -32,6 +14,14 @@ async function first(tab: Page, list: string) {
   return items[0]!.id;
 }
 
+// The agreement setup.ts sent with a name, to open its pages.
+async function named(tab: Page, name: string) {
+  const { items } = (await (await tab.request.get(`/o/${org.slug}/api/v1/agreements?limit=50`)).json()) as { items: { id: number; name: string }[] };
+  const found = items.find((a) => a.name === name);
+  expect(found, `no agreement called ${name}`).toBeDefined();
+  return found!.id;
+}
+
 // Every page inside an organisation: those web/pages.json lists, so a new one is checked
 // without being added here, and one of each kind of page about a single thing.
 const listed = JSON.parse(readFileSync(new URL("../pages.json", import.meta.url), "utf8")) as string[];
@@ -40,6 +30,8 @@ const pages: { name: string; path: (tab: Page) => Promise<string> }[] = [
   { name: "a company", path: async (tab: Page) => at(`companies/${await first(tab, "companies")}`) },
   { name: "a task", path: async (tab: Page) => at(`tasks/${await first(tab, "tasks")}`) },
   { name: "an agreement's preparation", path: async (tab: Page) => at(`agreements/${await first(tab, "agreements")}/prepare`) },
+  { name: "a sent agreement's preparation", path: async (tab: Page) => at(`agreements/${await named(tab, seed.memberFirst.name)}/prepare`) },
+  { name: "signing an agreement, signed in", path: async (tab: Page) => at(`agreements/${await named(tab, seed.memberFirst.name)}/sign`) },
 ];
 
 const nav = (route: Route) => route.request().url().endsWith("/api/v1/nav");

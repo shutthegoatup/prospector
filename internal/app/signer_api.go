@@ -22,7 +22,15 @@ import (
 // The signing API is served from its own spec (api/signer): no key or member session
 // reaches it, and everything after opening goes by the signer cookie alone.
 
-const signerCookie = "signer"
+const (
+	signerCookie = "signer"
+	// signerBodyLimit is the most a request to the signing API may carry: a link, a code,
+	// a typed name, what a signer filled in, a reason.
+	signerBodyLimit = 64 << 10
+)
+
+// signerRate is how often one address may open links and ask for codes.
+var signerRate = rateLimit{0.5, 20}
 
 type signerServer struct{ a *App }
 
@@ -74,6 +82,14 @@ func (a *App) signerSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+		// Nobody signed in asks these: what anyone may send is small, and read no further.
+		r.Body = http.MaxBytesReader(w, r.Body, signerBodyLimit)
+		// Opening a link and asking for a code make rows and mail: each address gets a
+		// few at once, then one now and then.
+		if r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/open") || strings.HasSuffix(r.URL.Path, "/code")) &&
+			!a.limited(w, r, "signer\x00"+request.ClientIP(r), signerRate) {
+			return
+		}
 		sr := &signerRequest{r: r}
 		if c, err := r.Cookie(signerCookie); err == nil {
 			if g, err := a.s.SigningBySession(c.Value); err == nil {
@@ -228,14 +244,19 @@ func (s signerServer) SendSigningCode(ctx context.Context, _ signer.SendSigningC
 	if err != nil {
 		return nil, err
 	}
-	via, err := s.a.campaignMail(g.Org.ID)
-	if err != nil || via == nil {
-		return nil, errors.Join(signing.ErrCodeNotSent, err)
+	// Through this server's own mail server, never the organisation's: a code that went
+	// through the sender's mail could be read there, and used to sign as the signer.
+	if s.a.mail == nil {
+		return nil, signing.ErrCodeNotSent
+	}
+	// As the link's own mail is: someone put on the never-contact list since is sent nothing.
+	if g.Recipient.Erased || g.Org.Settings.Listed(g.Recipient.SentEmail, "") != nil {
+		return nil, signing.ErrCodeNotSent
 	}
 	lang := request.LanguageOf(signerOf(ctx).r)
 	who := signerFrom(ctx)
 	_, err = s.a.s.SigningCode(g, token, who.IP, who.Browser, func(to, code string) error {
-		return s.a.deliver(ctx, *via, signing.CodeMail(g.Agreement, to, code, lang))
+		return s.a.deliver(ctx, *s.a.mail, signing.CodeMail(g.Agreement, to, code, lang))
 	})
 	if err != nil {
 		return nil, err
@@ -362,6 +383,6 @@ func (a *App) signingWorker() *signing.Worker {
 	if a.signer != nil {
 		return a.signer
 	}
-	return &signing.Worker{Store: &a.s.AgreementStore, Mail: a.campaignMail, Base: a.base,
+	return &signing.Worker{Store: &a.s.AgreementStore, Mail: a.mail, Base: a.base,
 		Send: func(ctx context.Context, via mailer.Server, m mailer.Message) error { return a.deliver(ctx, via, m) }}
 }

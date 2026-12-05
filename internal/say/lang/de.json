@@ -503,7 +503,6 @@
   "set %s": "hat %s gesetzt",
   "set an enquiry's %s": "hat %s einer Anfrage gesetzt",
   "set the deal's %s": "hat %s des Deals gesetzt",
-  "set the organisation's outgoing mail server, its username and password": "Den ausgehenden Mailserver der Organisation samt Benutzername und Passwort festlegen",
   "set up single sign-on: the provider, its client secret, the email domains it speaks for and whether it is required": "Single Sign-on einrichten: den Anbieter, sein Client-Secret, die E-Mail-Domains, für die er gilt, und ob er verpflichtend ist",
   "sign in, or send an API key: Authorization: Bearer pk_…": "Melden Sie sich an oder senden Sie einen API-Schlüssel: Authorization: Bearer pk_…",
   "signed out": "abgemeldet",

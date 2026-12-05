@@ -28,6 +28,9 @@ var opArea = map[string]string{
 	"SendCampaign": identity.AreaSales, "CancelCampaign": identity.AreaSales, "ResumeCampaign": identity.AreaSales,
 	"CreateAgreement": identity.AreaSales, "ChangeAgreement": identity.AreaSales, "RemoveAgreement": identity.AreaSales, "PutAgreementDocument": identity.AreaSales,
 	"AddAgreementRecipient": identity.AreaSales, "ChangeAgreementRecipient": identity.AreaSales, "RemoveAgreementRecipient": identity.AreaSales, "PutAgreementFields": identity.AreaSales,
+	"SendAgreement": identity.AreaSales, "VoidAgreement": identity.AreaSales, "ResendAgreementLink": identity.AreaSales,
+	// Signing their own place is any member's whose place it is, whatever they work in.
+	"SignAgreementAsMember": store.AreaAny, "DeclineAgreementAsMember": store.AreaAny,
 	"EnrichContact": identity.AreaSales,
 	"CreateAgent":   "", "UpdateAgent": "", "DeleteAgent": "", "CreateKey": "", "ChangeKey": "", "RevokeKey": "",
 	"ListWebhooks": "", "GetWebhook": "", "CreateWebhook": "", "ChangeWebhook": "", "DeleteWebhook": "", "RotateWebhookSecret": "", "ListWebhookDeliveries": "", "TestWebhook": "", "DeleteEnquiry": "", "ChangeSettings": "", "SaveEnricher": "", "DeleteEnricher": "",

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
@@ -210,15 +211,17 @@ func (s *AgreementStore) agreementPages(org int64, a *store.Agreement) (int, err
 	return n, s.InOrg(org).Model(&store.Agreement{}).Where("id = ? and file_hash = ?", a.ID, a.FileHash).Update("page_count", n).Error
 }
 
+// draft is a draft agreement, its row locked for the rest of tx: an edit and a send take
+// turns, so nothing lands after sending has checked what it sends.
 func (s *AgreementStore) draft(tx *gorm.DB, org, id int64) (*store.Agreement, error) {
-	var a store.Agreement
-	if err := tx.Where("org_id = ? and id = ?", org, id).First(&a).Error; err != nil {
-		return nil, store.Missing(err, "no agreement %d", id)
+	a, err := store.LockAgreement(tx, org, id)
+	if err != nil {
+		return nil, err
 	}
 	if a.Status != identity.AgreementDraft {
 		return nil, errNotDraft
 	}
-	return &a, nil
+	return a, nil
 }
 
 // AgreementRecipients are an agreement's signers in their order, then those who get a copy.
@@ -226,15 +229,7 @@ func (s *AgreementStore) AgreementRecipients(org, id int64) ([]Party, error) {
 	if _, err := s.Agreement(org, id); err != nil {
 		return nil, err
 	}
-	out := []Party{}
-	err := s.DB.Table("agreement_recipients").
-		Select("agreement_recipients.*, coalesce(users.name, contacts.person, '') as name, coalesce(users.email, contacts.email, '') as email").
-		Joins("left join contacts on contacts.id = agreement_recipients.contact_id and contacts.org_id = agreement_recipients.org_id").
-		Joins("left join users on users.id = agreement_recipients.user_id").
-		Where("agreement_recipients.org_id = ? and agreement_recipients.agreement_id = ?", org, id).
-		Order("case when agreement_recipients.role = 'signer' then 0 else 1 end, agreement_recipients.position, agreement_recipients.id").
-		Scan(&out).Error
-	return out, err
+	return recipientsIn(s.DB, org, id)
 }
 
 // AddRecipient puts a contact or a member on a draft, last in its order. A contact has
@@ -396,7 +391,8 @@ func (s *AgreementStore) PutAgreementFields(org, id int64, fields []store.Agreem
 			if err := fieldFits(f, pages, ok); err != nil {
 				return say.Errorf("field %d: %s", i+1, err)
 			}
-			out = append(out, store.AgreementField{OrgID: org, AgreementID: id, Round: a.Round, RecipientID: f.RecipientID, Page: f.Page, Kind: f.Kind, X: f.X, Y: f.Y, W: f.W, H: f.H})
+			out = append(out, store.AgreementField{OrgID: org, AgreementID: id, Round: a.Round, RecipientID: f.RecipientID, Page: f.Page, Kind: f.Kind, X: f.X, Y: f.Y, W: f.W, H: f.H,
+				Label: strings.Join(strings.Fields(f.Label), " ")})
 		}
 		if err := tx.Where("org_id = ? and agreement_id = ? and round = ?", org, id, a.Round).Delete(&store.AgreementField{}).Error; err != nil {
 			return err
@@ -413,10 +409,10 @@ func (s *AgreementStore) PutAgreementFields(org, id int64, fields []store.Agreem
 }
 
 // Readiness is what a draft still lacks before it could be sent.
-func (s *AgreementStore) Readiness(org int64, a store.Agreement) ([]string, error) {
-	var missingParts []string
+func (s *AgreementStore) Readiness(org int64, a store.Agreement) ([]*say.Text, error) {
+	var missingParts []*say.Text
 	if a.FileHash == "" {
-		missingParts = append(missingParts, "Upload the PDF.")
+		missingParts = append(missingParts, say.New("Upload the PDF."))
 	}
 	rs, err := s.AgreementRecipients(org, a.ID)
 	if err != nil {
@@ -431,6 +427,12 @@ func (s *AgreementStore) Readiness(org int64, a store.Agreement) ([]string, erro
 		if f.Kind == "signature" {
 			signs[f.RecipientID] = true
 		}
+		switch {
+		case f.Kind == "text" && f.Label == "":
+			missingParts = append(missingParts, say.Errorf("Say what the text field on page %d asks for.", f.Page))
+		case f.Kind == "tick" && f.Label == "":
+			missingParts = append(missingParts, say.Errorf("Say what the tick box on page %d is for.", f.Page))
+		}
 	}
 	signers := 0
 	for _, r := range rs {
@@ -439,11 +441,11 @@ func (s *AgreementStore) Readiness(org int64, a store.Agreement) ([]string, erro
 		}
 		signers++
 		if !signs[r.ID] {
-			missingParts = append(missingParts, fmt.Sprintf("Place a signature for %s.", orElse(r.Name, r.Email)))
+			missingParts = append(missingParts, say.Errorf("Place a signature for %s.", orElse(r.Name, r.Email)))
 		}
 	}
 	if signers == 0 {
-		missingParts = append(missingParts, "Add someone to sign it.")
+		missingParts = append(missingParts, say.New("Add someone to sign it."))
 	}
 	return missingParts, nil
 }
@@ -635,7 +637,7 @@ func (s *AgreementStore) TrySeal(o *store.Org, id int64) error {
 		}
 		names[r.ID] = r.Name
 		if r.Role == RecipientSigner {
-			c.Signers = append(c.Signers, CertificateSigner{Name: r.Name, Email: r.Email, Via: "typed name · email code", Typed: r.Name, IP: "203.0.113.1", Browser: "a browser", SignedAt: time.Now()})
+			c.Signers = append(c.Signers, CertificateSigner{Name: r.Name, Email: r.Email, Via: "typed name · code emailed by Prospector", Typed: r.Name, IP: "203.0.113.1", Browser: "a browser", SignedAt: time.Now()})
 		}
 	}
 	stamps := make([]Stamp, 0, len(fields))

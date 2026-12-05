@@ -8,6 +8,7 @@ import (
 	"net/mail"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
@@ -28,6 +29,9 @@ const (
 
 // fieldKinds are what a signer can be asked to fill in. Signature is the one every
 // signer needs before an agreement can go.
+// fieldLabelLimit is the longest label a text field or tick box takes.
+const fieldLabelLimit = 80
+
 var fieldKinds = []string{"signature", "initials", "name", "date", "text", "tick"}
 
 // Party is an agreement recipient with who they are now: a contact's or member's current name
@@ -110,6 +114,11 @@ func fieldFits(f store.AgreementField, pages int, signers map[int64]bool) error 
 		return say.Errorf("a field is one of %s", strings.Join(fieldKinds, ", "))
 	case f.Page < 1 || f.Page > pages:
 		return say.Errorf("the document has pages 1 to %d", pages)
+	case utf8.RuneCountInString(f.Label) > fieldLabelLimit:
+		return say.Errorf("a field's label is %d characters at most", fieldLabelLimit)
+	}
+	if err := drawable(f.Label); err != nil {
+		return err
 	}
 	for _, v := range []float64{f.X, f.Y, f.W, f.H} {
 		if math.IsNaN(v) || math.IsInf(v, 0) {
