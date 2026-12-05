@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -38,7 +37,7 @@ type App struct {
 	s         *Store
 	mu        sync.Mutex
 	mcp       map[int64]builtMCP
-	logins    loginGuard
+	logins    LoginGuard
 	enquiries enquiryGuard
 	rates     rateGuard
 	// base is the address people reach the app at, when the operator has said: then
@@ -68,8 +67,8 @@ type App struct {
 	// zero means bodyLimit and answerLimit.
 	readLimit, writeLimit time.Duration
 
-	social []socialWay
-	idps   idpCache
+	social []SocialWay
+	idps   IdPCache
 	// outbound reaches sign-in providers, and txt reads a domain's DNS; nil means the
 	// guarded client and the system resolver.
 	outbound *http.Client
@@ -137,7 +136,7 @@ func fail(w http.ResponseWriter, r *http.Request, err error, code int) {
 	http.Error(w, text.In(request.LanguageOf(r)), code)
 }
 
-func (a *App) secure(r *http.Request) bool {
+func (a *App) Secure(r *http.Request) bool {
 	return strings.HasPrefix(a.base, "https://") || r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
 }
 
@@ -193,7 +192,7 @@ func (a *App) secureBase() *url.URL {
 	return nil
 }
 
-func (a *App) session(r *http.Request) (*store.Session, *store.User) {
+func (a *App) Session(r *http.Request) (*store.Session, *store.User) {
 	c, err := r.Cookie(sessionCookie)
 	if err != nil {
 		return nil, nil
@@ -206,16 +205,16 @@ func (a *App) session(r *http.Request) (*store.Session, *store.User) {
 }
 
 func (a *App) sessionUser(r *http.Request) *store.User {
-	_, u := a.session(r)
+	_, u := a.Session(r)
 	return u
 }
 
 func (a *App) setSession(w http.ResponseWriter, r *http.Request, token string) {
-	http.SetCookie(w, a.sessionCookie(r, token))
+	http.SetCookie(w, a.SessionCookie(r, token))
 }
 
-func (a *App) sessionCookie(r *http.Request, token string) *http.Cookie {
-	return &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: a.secure(r),
+func (a *App) SessionCookie(r *http.Request, token string) *http.Cookie {
+	return &http.Cookie{Name: sessionCookie, Value: token, Path: "/", HttpOnly: true, Secure: a.Secure(r),
 		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(identity.SessionLife)}
 }
 
@@ -236,7 +235,7 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 		signedOut := func(kind api.ProblemType) {
 			refuse(http.StatusUnauthorized, kind, say.New("signed out"), "/login?next="+url.QueryEscape(r.URL.RequestURI()))
 		}
-		sess, u := a.session(r)
+		sess, u := a.Session(r)
 		if u == nil {
 			signedOut(api.ProblemTypeSignedOut)
 			return
@@ -268,7 +267,7 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 				signedOut(api.ProblemTypeSessionLimited)
 				return
 			}
-			if a.ssoRequired(org, u, m, sess) {
+			if a.auth().ssoRequired(org, u, m, sess) {
 				refuse(http.StatusForbidden, api.ProblemTypeSsoRequired, say.Errorf("%s requires its single sign-on: reload the page to go through it", org.Name),
 					ssoPageURL(org, u.Email, r.URL.RequestURI()))
 				return
@@ -326,9 +325,9 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = fmt.Fprintln(w, "ok") })
 	mux.Handle("GET /assets/", assetHandler())
 	a.signInRoutes(mux)
-	mux.HandleFunc("GET /login/with/{way}", a.loginWith)
-	mux.HandleFunc("GET /login/sso/start", a.ssoStart)
-	mux.HandleFunc("GET /login/callback", a.loginCallback)
+	mux.HandleFunc("GET /login/with/{way}", func(w http.ResponseWriter, r *http.Request) { a.auth().loginWith(w, r) })
+	mux.HandleFunc("GET /login/sso/start", func(w http.ResponseWriter, r *http.Request) { a.auth().ssoStart(w, r) })
+	mux.HandleFunc("GET /login/callback", func(w http.ResponseWriter, r *http.Request) { a.auth().loginCallback(w, r) })
 	mux.HandleFunc("GET /u/{token}", a.unsubscribePage)
 	mux.HandleFunc("POST /u/{token}", a.unsubscribe)
 	mux.HandleFunc("POST /hooks/{provider}", hooks.Handler(a.hookProviders(), &a.s.ReceiptStore))
@@ -389,7 +388,7 @@ func (a *App) Routes() http.Handler {
 		// Pages and answers hold people's details: a browser shouldn't keep them for the
 		// back button after signing out, nor anything in between. Assets set their own.
 		w.Header().Set("Cache-Control", "no-store")
-		if a.secure(r) {
+		if a.Secure(r) {
 			w.Header().Set("Strict-Transport-Security", "max-age=31536000")
 		}
 		// A browser says where a request came from. One from another site is refused, which
@@ -422,7 +421,7 @@ func signedOutForm(path string) bool {
 func (a *App) signInRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /login", a.shell)
 	mux.HandleFunc("GET /forgot", func(w http.ResponseWriter, r *http.Request) {
-		if !a.mailOn() {
+		if !a.MailOn() {
 			http.NotFound(w, r)
 			return
 		}
@@ -453,68 +452,12 @@ func (a *App) signInRoutes(mux *http.ServeMux) {
 	}))
 }
 
-// safeNext keeps a post-login redirect on this site. Browsers drop tabs and newlines
-// from a URL and read \ as /, so either could turn a path into //another.host.
-func safeNext(next string) string {
-	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") ||
-		strings.ContainsFunc(next, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '\\' }) {
-		return "/"
-	}
-	return next
-}
-
-// passwordSignIn checks a password. wait is the seconds to hold off after too many
-// attempts; device is set when this browser is new to the account, so its own attempts
-// are counted apart from a stranger's.
-func (a *App) passwordSignIn(r *http.Request, email, password string) (token string, u *store.User, device *http.Cookie, wait int, err error) {
-	select {
-	case hashSlots <- struct{}{}:
-		defer func() { <-hashSlots }()
-	case <-r.Context().Done():
-		return "", nil, nil, 0, r.Context().Err()
-	}
-	who, known := identity.SignInBucket(email), false
-	// A browser can hold two: one from when the cookie was kept to /login, which a
-	// password change since has made worthless, and the one that took its place.
-	for _, c := range r.CookiesNamed(deviceCookie) {
-		if device, ok := a.s.KnownDevice(email, c.Value); ok {
-			who, known = device, true
-			break
-		}
-	}
-	if held := a.logins.begin(who); held > 0 {
-		return "", nil, nil, int(held.Seconds()) + 1, nil
-	}
-	token, u, err = a.s.Login(email, password)
-	// A failure that isn't a wrong password (the database, say) doesn't count against anyone.
-	if err == nil || errors.Is(err, identity.ErrWrongLogin) {
-		a.logins.record(who, err == nil)
-	}
-	if err != nil {
-		return "", nil, nil, 0, err
-	}
-	if !known {
-		device = a.deviceCookie(r, u)
-	}
-	return token, u, device, 0, nil
-}
-
-// deviceCookie vouches for this browser to u's account.
-func (a *App) deviceCookie(r *http.Request, u *store.User) *http.Cookie {
-	return &http.Cookie{Name: deviceCookie, Value: newDeviceToken(u), Path: "/", HttpOnly: true, Secure: a.secure(r),
-		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(deviceLife)}
-}
-
-func (a *App) endSession(r *http.Request) {
+func (a *App) EndSession(r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		if err := a.s.Logout(c.Value); err != nil {
 			log.Print("signing out: ", err)
 		}
 	}
-}
-
-func signedOutCookie() *http.Cookie {
-	return &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true}
 }
 
 // front is the one page a signed-out visitor sees besides the sign-in form.
@@ -554,41 +497,6 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeShell(w, request.LanguageOf(r), http.StatusOK, map[string]string{"page": "start"}, "Start an organisation at /api/v1/orgs.\n")
-}
-
-const passwordChanged = "Password changed. Your other sessions are signed out."
-
-// passwordChange changes u's password, keeping the session r came with, and gives the
-// device cookie the new password vouches for. wait is the seconds to hold off when there
-// have been too many attempts.
-func (a *App) passwordChange(r *http.Request, u *store.User, current, next string) (device *http.Cookie, wait int, err error) {
-	keep := ""
-	if c, err := r.Cookie(sessionCookie); err == nil {
-		keep = c.Value
-	}
-	// Guessing the current password from a borrowed session is slowed like guessing at sign-in.
-	select {
-	case hashSlots <- struct{}{}:
-		defer func() { <-hashSlots }()
-	case <-r.Context().Done():
-		return nil, 0, r.Context().Err()
-	}
-	// Counted apart from sign-in, so guesses made there by someone else don't hold this up.
-	if held := a.logins.begin(changeBucket(u)); held > 0 {
-		return nil, int(held.Seconds()) + 1, nil
-	}
-	err = a.s.ChangePassword(u, current, next, keep)
-	if err == nil || errors.Is(err, identity.ErrWrongCurrent) {
-		a.logins.record(changeBucket(u), err == nil)
-	}
-	if err != nil {
-		return nil, 0, err
-	}
-	// The old password vouched for this browser's device cookie; the new one does now.
-	if changed, err := a.s.UserByEmail(u.Email); err == nil {
-		device = a.deviceCookie(r, changed)
-	}
-	return device, 0, nil
 }
 
 // serve starts even with no users: every page needs a sign-in, so nobody gets in
@@ -688,4 +596,10 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 		log.Print("stopped with work still in hand")
 	}
 	return nil
+}
+
+// auth is signing in as App is configured now: tests change a field after Routes.
+func (a *App) auth() *Auth {
+	return &Auth{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
+		Logins: &a.logins, IdPs: &a.idps, App: a}
 }

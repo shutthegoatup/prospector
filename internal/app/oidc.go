@@ -134,21 +134,21 @@ var processKey = []byte(store.RandomToken(32))
 
 // signAttempt signs the attempt cookie, so a callback nobody started here can't make
 // the server call a provider.
-func (a *App) signAttempt(value string) string {
-	if a.s.Keyring != nil {
-		return a.s.Keyring.Sign(attempts, value)
+func (a *Auth) signAttempt(value string) string {
+	if a.Store.Keyring != nil {
+		return a.Store.Keyring.Sign(attempts, value)
 	}
 	return store.Mac(processKey, value)
 }
 
-func (a *App) attemptSigned(value, signature string) bool {
-	if a.s.Keyring != nil {
-		return a.s.Keyring.Verify(attempts, value, signature)
+func (a *Auth) attemptSigned(value, signature string) bool {
+	if a.Store.Keyring != nil {
+		return a.Store.Keyring.Verify(attempts, value, signature)
 	}
 	return hmac.Equal([]byte(store.Mac(processKey, value)), []byte(signature))
 }
 
-func (a *App) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att attempt, options ...oauth2.AuthCodeOption) {
+func (a *Auth) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att attempt, options ...oauth2.AuthCodeOption) {
 	att.State, att.Verifier, att.Nonce = store.RandomToken(32), oauth2.GenerateVerifier(), store.RandomToken(32)
 	att.At = time.Now().Unix()
 	if len(att.Next) > 512 {
@@ -158,7 +158,7 @@ func (a *App) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att a
 	value := base64.RawURLEncoding.EncodeToString(raw)
 	// Lax, because the answer is a top-level navigation from the provider's site.
 	http.SetCookie(w, &http.Cookie{Name: attemptCookie, Value: value + "." + a.signAttempt(value), Path: "/login",
-		MaxAge: 600, HttpOnly: true, Secure: a.secure(r), SameSite: http.SameSiteLaxMode})
+		MaxAge: 600, HttpOnly: true, Secure: a.App.Secure(r), SameSite: http.SameSiteLaxMode})
 	if !p.spec.Plain {
 		options = append(options, oauth2.S256ChallengeOption(att.Verifier), oidc.Nonce(att.Nonce))
 	}
@@ -166,7 +166,7 @@ func (a *App) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att a
 }
 
 // resumeAttempt forgets the attempt as it reads it, so an answer is taken once.
-func (a *App) resumeAttempt(w http.ResponseWriter, r *http.Request) (attempt, error) {
+func (a *Auth) resumeAttempt(w http.ResponseWriter, r *http.Request) (attempt, error) {
 	http.SetCookie(w, &http.Cookie{Name: attemptCookie, Value: "", Path: "/login", MaxAge: -1, HttpOnly: true})
 	var att attempt
 	c, err := r.Cookie(attemptCookie)
@@ -282,9 +282,9 @@ func (p *idp) ofTemplate(issuer string) bool {
 	return ok && tenant != "" && !strings.ContainsAny(tenant, "/?#")
 }
 
-// idpCache discovers each provider once, the first time somebody signs in through it,
+// IdPCache discovers each provider once, the first time somebody signs in through it,
 // so the server starts whether or not a provider can be reached.
-type idpCache struct {
+type IdPCache struct {
 	mu sync.Mutex
 	m  map[string]*idpEntry
 }
@@ -302,27 +302,27 @@ type idpEntry struct {
 const retryAfter = 30 * time.Second
 
 // probe reads a provider without remembering it: for a connection not yet saved.
-func (a *App) probe(ctx context.Context, spec store.IdpSpec) (*idp, error) {
+func (a *Auth) probe(ctx context.Context, spec store.IdpSpec) (*idp, error) {
 	spec.Redirect = a.callbackURL()
-	client := a.outbound
+	client := a.Outbound
 	if client == nil {
 		client = guardedClient
 	}
 	return discover(ctx, client, spec)
 }
 
-func (a *App) idp(ctx context.Context, spec store.IdpSpec) (*idp, error) {
+func (a *Auth) idp(ctx context.Context, spec store.IdpSpec) (*idp, error) {
 	key := store.HashToken(strings.Join([]string{spec.Issuer, spec.ClientID, spec.Secret, a.callbackURL()}, "\x00"))
-	a.idps.mu.Lock()
-	if a.idps.m == nil {
-		a.idps.m = map[string]*idpEntry{}
+	a.IdPs.mu.Lock()
+	if a.IdPs.m == nil {
+		a.IdPs.m = map[string]*idpEntry{}
 	}
-	e := a.idps.m[key]
+	e := a.IdPs.m[key]
 	if e == nil {
 		e = &idpEntry{}
-		a.idps.m[key] = e
+		a.IdPs.m[key] = e
 	}
-	a.idps.mu.Unlock()
+	a.IdPs.mu.Unlock()
 
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -57,3 +57,24 @@ func WriteTyped(w http.ResponseWriter, r *http.Request, status int, kind api.Pro
 
 // Refused is an error about something the caller may not do, whatever it sends.
 type Refused struct{ *say.Text }
+
+// Typed is a refusal a client acts on by its type rather than by reading it.
+type Typed struct {
+	Status int
+	Kind   api.ProblemType
+	*say.Text
+	// Retry is the seconds to wait, for a throttled one.
+	Retry int
+}
+
+// Throttled is a refusal to try again for seconds.
+func Throttled(seconds int) Typed {
+	return Typed{Status: http.StatusTooManyRequests, Kind: api.ProblemTypeThrottled, Text: say.Errorf("too many attempts: try again in %d seconds", seconds), Retry: seconds}
+}
+
+// Elsewhere is a failure of another server's, such as a sign-in provider that couldn't
+// be reached, worded by the handler for whoever asked: theirs to know, and not ours.
+type Elsewhere struct{ Err error }
+
+func (e Elsewhere) Error() string { return e.Err.Error() }
+func (e Elsewhere) Unwrap() error { return e.Err }

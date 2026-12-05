@@ -29,7 +29,7 @@ func (a *App) ReplyEnquiry(ctx context.Context, o *store.Org, enquiry int64, tex
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, mailer.SendLimit)
 	defer cancel()
-	sendErr := a.deliver(sendCtx, *via, mailer.Message{To: to, ReplyTo: answers, Subject: "Your message to " + o.Name, Body: m.Text + "\n"})
+	sendErr := a.Deliver(sendCtx, *via, mailer.Message{To: to, ReplyTo: answers, Subject: "Your message to " + o.Name, Body: m.Text + "\n"})
 	if err := a.s.SettleReply(o.ID, m, sendErr == nil, actor); err != nil {
 		return nil, err
 	}

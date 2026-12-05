@@ -42,7 +42,7 @@ func (a *App) CustomerLinkMail(ctx context.Context, org *store.Org, to, token st
 		return onboarding.ErrNoCustomerMail
 	}
 	lang := org.Settings.WithDefaults().CustomerLanguage
-	return a.deliver(ctx, *via, mailer.Message{To: to, Subject: say.Errorf("%s: your onboarding steps", org.Name).In(lang),
+	return a.Deliver(ctx, *via, mailer.Message{To: to, Subject: say.Errorf("%s: your onboarding steps", org.Name).In(lang),
 		Body: say.Errorf("%[1]s has a page showing the steps that are yours while they set you up.\n\n"+
 			"Open it here:\n%[2]s\n\n"+
 			"The link works once, within 7 days, and opens the page in the browser you use it in. "+
@@ -131,7 +131,7 @@ func (a *App) customerOpen(w http.ResponseWriter, r *http.Request) {
 		a.customerRender(w, r, http.StatusOK, CustomerView{State: "again", Token: token, Org: acc.Org.Name, Lang: acc.Org.Settings.CustomerLanguage})
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: customerCookie, Value: session, Path: "/c", HttpOnly: true, Secure: a.secure(r),
+	http.SetCookie(w, &http.Cookie{Name: customerCookie, Value: session, Path: "/c", HttpOnly: true, Secure: a.Secure(r),
 		SameSite: http.SameSiteLaxMode, Expires: time.Now().Add(onboarding.CustomerSessionLife)})
 	customerHeaders(w)
 	http.Redirect(w, r, "/c", http.StatusSeeOther)
@@ -145,7 +145,7 @@ func (a *App) customerAgain(w http.ResponseWriter, r *http.Request) {
 	if acc, err := a.s.CustomerByToken("link", token); err == nil && a.CustomerMailOn(acc.Org.ID) {
 		if fresh, err := a.s.FreshCustomerLink(acc.Org.ID, acc.Grant.ID); err == nil {
 			org, to := acc.Org, store.Deref(acc.Contact.Email)
-			a.background(func() {
+			a.Background(func() {
 				ctx, cancel := context.WithTimeout(context.Background(), mailer.SendLimit)
 				defer cancel()
 				if err := a.CustomerLinkMail(ctx, &org, to, fresh); err != nil {
@@ -193,7 +193,7 @@ func (a *App) customerLeave(w http.ResponseWriter, r *http.Request) {
 			log.Print(err)
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: customerCookie, Value: "", Path: "/c", HttpOnly: true, Secure: a.secure(r), MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: customerCookie, Value: "", Path: "/c", HttpOnly: true, Secure: a.Secure(r), MaxAge: -1})
 	customerHeaders(w)
 	http.Redirect(w, r, "/c", http.StatusSeeOther)
 }

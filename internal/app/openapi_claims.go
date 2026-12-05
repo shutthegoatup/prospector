@@ -43,7 +43,7 @@ func (s apiServer) ClaimCompany(ctx context.Context, in api.ClaimCompanyRequestO
 		return nil, err
 	}
 	if !taken {
-		return nil, typed{http.StatusConflict, api.ProblemTypeClaimed, say.Errorf("%s is working this company", store.AgentName(claim.Actor)), 0}
+		return nil, request.Typed{Status: http.StatusConflict, Kind: api.ProblemTypeClaimed, Text: say.Errorf("%s is working this company", store.AgentName(claim.Actor))}
 	}
 	return api.ClaimCompany200JSONResponse(claimOut(claim, holder)), nil
 }
@@ -60,7 +60,7 @@ func (s apiServer) MarkOutcome(ctx context.Context, in api.MarkOutcomeRequestObj
 	q := request.ReqFrom(ctx)
 	err := s.a.s.AgentMark(q.Org.ID, request.Worker(q), research.MarkIn{ContactID: in.Body.ContactId, Step: string(in.Body.Step), Date: in.Body.Date, Note: in.Body.Note, FromCard: string(in.Body.FromCard)})
 	if marked, ok := errors.AsType[crm.AlreadyMarked](err); ok {
-		return nil, typed{http.StatusConflict, api.ProblemTypeAlreadyMarked, marked.Text, 0}
+		return nil, request.Typed{Status: http.StatusConflict, Kind: api.ProblemTypeAlreadyMarked, Text: marked.Text}
 	}
 	if err != nil {
 		return nil, err

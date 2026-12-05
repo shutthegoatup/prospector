@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"net/http"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -118,4 +119,23 @@ func problemText(lang string, code int, text string) (title, message string) {
 		return say.New("Something went wrong").In(lang), say.New("The server couldn't finish that. Try again in a moment.").In(lang)
 	}
 	return say.New("That didn't work").In(lang), message
+}
+
+// SignInProblem is a sign-in through a provider that went wrong, said on a page of the
+// server's own: its words never travel in an address, where anyone could write them.
+func (a *App) SignInProblem(w http.ResponseWriter, r *http.Request, next string, code int, problem say.Sayer) {
+	back := "/login"
+	if next != "" {
+		back += "?" + url.Values{"next": {safeNext(next)}}.Encode()
+	}
+	lang := request.LanguageOf(r)
+	title := say.New("Couldn't sign in").In(lang)
+	_, message := problemText(lang, http.StatusBadRequest, problem.In(lang))
+	writeShell(w, lang, code, problemShown{"problem", code, title, message, back}, title+": "+message+"\n")
+}
+
+// Sentence is what a sign-in that failed with err tells the person.
+func (a *App) Sentence(err error) say.Sayer {
+	_, text := telling("single sign-on", err, http.StatusBadRequest)
+	return text
 }

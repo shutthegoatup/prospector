@@ -10,6 +10,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -93,6 +94,6 @@ func (a *App) limited(w http.ResponseWriter, r *http.Request, who string, limit 
 		return true
 	}
 	seconds := int(math.Ceil(wait.Seconds()))
-	apiFail(w, r, typed{http.StatusTooManyRequests, api.ProblemTypeThrottled, say.Errorf("too many requests: try again in %d seconds", seconds), seconds})
+	apiFail(w, r, request.Typed{Status: http.StatusTooManyRequests, Kind: api.ProblemTypeThrottled, Text: say.Errorf("too many requests: try again in %d seconds", seconds), Retry: seconds})
 	return false
 }

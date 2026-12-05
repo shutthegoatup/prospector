@@ -19,11 +19,11 @@ const (
 	maxTracked   = 10000
 )
 
-// loginGuard slows repeated failed sign-ins to one email. It is keyed on the email
+// LoginGuard slows repeated failed sign-ins to one email. It is keyed on the email
 // alone, known or not, because behind a proxy every request shares an address. That
 // would let someone guessing at an address keep its owner waiting too, so a browser
 // that has signed in before is counted on its own (see deviceCookie).
-type loginGuard struct {
+type LoginGuard struct {
 	mu    sync.Mutex
 	fails map[string]*failure
 	now   func() time.Time
@@ -34,7 +34,7 @@ type failure struct {
 	last, until time.Time
 }
 
-func (g *loginGuard) clock() time.Time {
+func (g *LoginGuard) clock() time.Time {
 	if g.now != nil {
 		return g.now()
 	}
@@ -54,7 +54,7 @@ func loginWait(failures int) time.Duration {
 
 // begin returns how long this attempt must wait, or 0 to let it through. Letting one
 // through books the wait a failure would earn, so attempts made in parallel are refused.
-func (g *loginGuard) begin(email string) time.Duration {
+func (g *LoginGuard) begin(email string) time.Duration {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	f := g.fails[loginKey(email)]
@@ -72,7 +72,7 @@ func (g *loginGuard) begin(email string) time.Duration {
 	return 0
 }
 
-func (g *loginGuard) record(email string, ok bool) {
+func (g *LoginGuard) record(email string, ok bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	key := loginKey(email)
@@ -102,7 +102,7 @@ func (g *loginGuard) record(email string, ok bool) {
 
 // dropIdle makes room by forgetting emails that aren't being made to wait, which
 // costs them nothing a new guesser doesn't already get.
-func (g *loginGuard) dropIdle(now time.Time) {
+func (g *LoginGuard) dropIdle(now time.Time) {
 	for key, f := range g.fails {
 		if !f.until.After(now) {
 			delete(g.fails, key)

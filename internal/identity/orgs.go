@@ -97,11 +97,6 @@ func LastOwner(tx *gorm.DB, org int64) bool {
 	return owners <= 1
 }
 
-type OrgMembership struct {
-	store.Org
-	Role string
-}
-
 type Member struct {
 	store.Membership
 	Email, Name string

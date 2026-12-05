@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/request"
 )
 
@@ -44,3 +45,13 @@ func (l *linkless) Write(b []byte) (int, error) {
 	}
 	return l.ResponseWriter.Write(b)
 }
+
+// withRequest hands an operation the request it came in, for the few that need its
+// cookies or address.
+func withRequest(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
+		return f(context.WithValue(ctx, requestKey{}, r), w, r, in)
+	}
+}
+
+var requestFrom = request.RequestFrom

@@ -118,7 +118,7 @@ func checkOrg(o *store.Org) error {
 	if _, err := set.Onboarding(); err != nil {
 		return err
 	}
-	if set.CustomerLanguage != "" && !speaks(set.CustomerLanguage) {
+	if set.CustomerLanguage != "" && !request.Speaks(set.CustomerLanguage) {
 		return say.Errorf("Prospector isn't translated into %q", set.CustomerLanguage)
 	}
 	if utf8.RuneCountInString(set.PostalAddress) > 300 {

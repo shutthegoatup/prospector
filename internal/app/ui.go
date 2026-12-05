@@ -1,13 +1,10 @@
 package app
 
 import (
-	"context"
-	"errors"
 	"net/http"
 	"time"
 
 	"github.com/shutthegoatup/prospector/internal/crm"
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
@@ -139,53 +136,8 @@ func (a *App) baseURL(r *http.Request) string {
 		return a.base
 	}
 	scheme := "http"
-	if a.secure(r) {
+	if a.Secure(r) {
 		scheme = "https"
 	}
 	return scheme + "://" + r.Host
-}
-
-type memberIn struct {
-	Email string `json:"email"`
-	Name  string `json:"name"`
-	Role  string `json:"role"`
-}
-
-// addMember puts someone on the team, making them an account if they have none, and
-// says how they get in.
-func (a *App) addMember(ctx context.Context, q *request.Req, in memberIn) (string, error) {
-	if in.Role != "owner" && in.Role != "member" {
-		in.Role = "member"
-	}
-	u, err := a.s.UserByEmail(in.Email)
-	password := ""
-	if err != nil {
-		password = store.RandomToken(12)
-		u, err = a.s.InviteUser(in.Email, in.Name, password)
-	}
-	if err == nil {
-		err = a.s.AddMember(q.Org.ID, u.ID, in.Role, u.Name, q.Actor())
-	}
-	if err != nil {
-		return "", err
-	}
-	msg := u.Email + " added to " + q.Org.Name + "."
-	// Someone who never chose a password is sent the link again, so a lost one isn't the end.
-	if password != "" || u.MustChangePassword {
-		sent, err := a.invite(ctx, q, u, password != "")
-		if sent {
-			return msg + " They've been emailed a link to choose their password; it lasts 7 days.", nil
-		}
-		if errors.Is(err, identity.ErrTooSoon) {
-			msg += " They were emailed a link to choose their password a moment ago, so no other was sent."
-		} else if err != nil {
-			msg += " The invitation couldn't be emailed (" + err.Error() + ")."
-		}
-	} else if !u.HasPassword() {
-		msg += " They have no password: they sign in through a provider, so they can open this organisation only by one it accepts."
-	}
-	if password != "" {
-		msg += " Their first password, shown once: " + password + " (they choose their own when they first sign in)"
-	}
-	return msg, nil
 }

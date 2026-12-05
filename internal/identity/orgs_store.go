@@ -264,8 +264,8 @@ func (s *IdentityStore) RemoveMember(org, user int64, actor string) (*store.User
 	})
 }
 
-func (s *IdentityStore) OrgsFor(user int64) ([]OrgMembership, error) {
-	var out []OrgMembership
+func (s *IdentityStore) OrgsFor(user int64) ([]store.OrgMembership, error) {
+	var out []store.OrgMembership
 	err := s.DB.Table("orgs").Select("orgs.*, memberships.role").
 		Joins("join memberships on memberships.org_id = orgs.id").
 		Where("memberships.user_id = ?", user).Order("orgs.name").Scan(&out).Error

@@ -166,8 +166,8 @@ func (p *fakeIdP) approve(sentTo string) url.Values {
 	return answer
 }
 
-func (p *fakeIdP) way(key string) socialWay {
-	return socialWay{Key: key, Label: key, Issuer: p.srv.URL, ClientID: "client", Secret: "secret", Plain: p.plain, ManyTenants: p.tenant != ""}
+func (p *fakeIdP) way(key string) SocialWay {
+	return SocialWay{Key: key, Label: key, Issuer: p.srv.URL, ClientID: "client", Secret: "secret", Plain: p.plain, ManyTenants: p.tenant != ""}
 }
 
 // ssoServer is the app at a known address, reaching the fake providers and a fake DNS.
@@ -295,7 +295,7 @@ func TestSocialSignIn(t *testing.T) {
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	google := newIdP(t, "", false)
 	app, srv := ssoServer(t, s, nil, google)
-	app.social = []socialWay{google.way("google")}
+	app.social = []SocialWay{google.way("google")}
 
 	// The page adds where the person was going; web/src/pages/SignIn.tsx keeps it.
 	if _, body, _ := newBrowser(t, srv.URL).get("/api/v1/sign-in"); !strings.Contains(body, `"start_url":"/login/with/google"`) {
@@ -410,7 +410,7 @@ func TestMicrosoftVouchesOnlyThroughItsDomainOwnerClaim(t *testing.T) {
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	microsoft := newIdP(t, "tenant-1", false)
 	app, srv := ssoServer(t, s, nil, microsoft)
-	app.social = []socialWay{microsoft.way("microsoft")}
+	app.social = []SocialWay{microsoft.way("microsoft")}
 
 	// A tenant's admin can put any address in email, and email_verified beside it.
 	microsoft.says(map[string]any{"sub": "m-1", "email": "ada@example.com", "email_verified": true})
@@ -434,7 +434,7 @@ func TestLinkedInSignIn(t *testing.T) {
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	linkedin := newIdP(t, "", true)
 	app, srv := ssoServer(t, s, nil, linkedin)
-	app.social = []socialWay{linkedin.way("linkedin")}
+	app.social = []SocialWay{linkedin.way("linkedin")}
 
 	// Its ID token carries only who; the address comes from userinfo.
 	linkedin.says(map[string]any{"sub": "l-1"})

@@ -1578,7 +1578,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	}
 }
 
-func (g *loginGuard) wait(email string) time.Duration {
+func (g *LoginGuard) wait(email string) time.Duration {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if f := g.fails[loginKey(email)]; f != nil {
