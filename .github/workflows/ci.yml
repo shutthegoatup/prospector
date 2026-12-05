@@ -4,9 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Once a week the tests run again in full, not from the Go test cache.
-  schedule:
-    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
@@ -86,15 +83,8 @@ jobs:
           dead=$(printf '%s\n' "$out" | grep -v -e '^node_modules/' -e '^$' || true)
           if [ -n "$dead" ]; then echo "$dead"; exit 1; fi
 
-  # The tests, split across three runners. Passed tests come from Go's test cache, which
-  # keys on the files they read by size and time, so each runner keeps its own and the
-  # checkout's files get their commits' times back.
   tests:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2]
     services:
       postgres:
         image: postgres:19
@@ -107,11 +97,8 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       PROSPECTOR_TEST_PG: postgres://postgres:test@localhost:5432/prospector?sslmode=disable
-      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
@@ -123,10 +110,10 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ github.job }}-${{ matrix.shard }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          key: go-${{ github.job }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-${{ github.job }}-${{ matrix.shard }}-${{ hashFiles('go.sum') }}-
-            go-${{ github.job }}-${{ matrix.shard }}-
+            go-${{ github.job }}-${{ hashFiles('go.sum') }}-
+            go-${{ github.job }}-
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -137,12 +124,6 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
-      # After the build, which rewrites some tracked files.
-      - name: Give the files the times of their commits
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq git-restore-mtime
-          git restore-mtime
       # A throwaway database needn't survive a crash, and syncing every commit to disk
       # is most of what a test spends.
       - name: Don't make the test database durable
@@ -151,23 +132,7 @@ jobs:
             -c "alter system set full_page_writes = off" -c "select pg_reload_conf()"
       # go vet is the lint job's (golangci's govet); run again here it is most of the build.
       - name: Test
-        env:
-          COUNT: ${{ github.event_name == 'schedule' && '-count=1' || '' }}
-          GODEBUG: gocachetest=1
-        run: |
-          # Each shard runs a third of the packages whole, and a third of internal/app's tests,
-          # the longest by far. A hash of the name, not its place in a list, picks the shard, so
-          # a new test or package leaves the others' -run, and their cached results, as they were.
-          mine() { [ $(( $(printf %s "$1" | cksum | cut -d' ' -f1) % 3 )) -eq "$SHARD" ]; }
-          app=github.com/shutthegoatup/prospector/internal/app
-          pkgs=$(go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... | grep -v /node_modules/ | grep -vx "$app")
-          ours=$(for p in $pkgs; do mine "$p" && echo "$p"; done || true)
-          listed=$(go test -vet=off -list . "$app")
-          if echo "$listed" | grep -Ev '^(Test|ok )'; then echo "only Test functions are run in internal/app"; exit 1; fi
-          names=$(echo "$listed" | grep '^Test' | while read -r n; do mine "$n" && echo "$n"; done | paste -sd'|')
-          test -n "$names"
-          if [ -n "$ours" ]; then go test -vet=off $COUNT $ours; fi
-          go test -vet=off $COUNT -run "^($names)\$" "$app"
+        run: go test -vet=off ./...
 
   # Every page through axe (WCAG 2.2 AA) in Chromium, loaded, loading and failed, and
   # checked for English left untranslated, against the built server: npm run a11y.

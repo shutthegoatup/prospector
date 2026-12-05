@@ -29,26 +29,25 @@ func serverFormats(t *testing.T) []string {
 	t.Helper()
 	fset := token.NewFileSet()
 	var files []*ast.File
-	// Only the folders that hold Go: walking the root would tie this package's cached
-	// result to whatever else sits there, as node_modules and the build do.
-	for _, root := range []string{"../../api", "../../cmd", "../../internal", "../../migrations"} {
-		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-				return nil
-			}
-			f, err := parser.ParseFile(fset, p, nil, 0)
-			if err != nil {
-				return err
-			}
-			files = append(files, f)
-			return nil
-		})
+	err := filepath.WalkDir("../..", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			t.Fatal(err)
+			return err
 		}
+		if d.IsDir() && (strings.HasPrefix(d.Name(), ".") || d.Name() == "web" || d.Name() == "node_modules") && p != "../.." {
+			return filepath.SkipDir
+		}
+		if d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, p, nil, 0)
+		if err != nil {
+			return err
+		}
+		files = append(files, f)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 	consts := map[string]string{}
 	for _, f := range files {
