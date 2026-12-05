@@ -25,7 +25,10 @@ test("the app's scripts are named for their content and kept for good", async ({
   const today = await scripts(tab, "today");
   const companies = await scripts(tab, "companies");
   expect([...today.keys()].some((p) => p.startsWith("/assets/app/main-"))).toBe(true);
-  expect([...companies.keys()].some((p) => !today.has(p)), "each page is a chunk of its own").toBe(true);
+  expect(
+    [...companies.keys()].some((p) => !today.has(p)),
+    "each page is a chunk of its own",
+  ).toBe(true);
   for (const [path, cache] of [...today, ...companies]) {
     expect(path).toMatch(/-[A-Za-z0-9_-]{8}\.js$/);
     expect(cache, path).toContain("immutable");
