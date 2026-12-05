@@ -29,9 +29,9 @@ function nav(over: Partial<Nav>): Nav {
   };
 }
 
-// The sidebar around an empty page, at /o/alpha/today, once the nav has come.
-async function sidebar(n: Nav) {
-  server.use(answer("get", "/o/{org}/api/v1/nav", 200, n));
+// The layout around an empty page, at /o/alpha/today, with the nav answered as given.
+function draw(answered: ReturnType<typeof answer>) {
+  server.use(answered);
   const root = createRootRoute({ component: Outlet });
   const org = createRoute({ getParentRoute: () => root, path: "o/$org", component: AppLayout });
   const blank = (path: string) => createRoute({ getParentRoute: () => org, path, component: () => null });
@@ -40,12 +40,17 @@ async function sidebar(n: Nav) {
     history: createMemoryHistory({ initialEntries: ["/o/alpha/today"] }),
   });
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <RawIntlProvider value={intl}>
         <RouterProvider router={router} />
       </RawIntlProvider>
     </QueryClientProvider>,
   );
+}
+
+// The sidebar once the nav has come.
+async function sidebar(n: Nav) {
+  draw(answer("get", "/o/{org}/api/v1/nav", 200, n));
   await screen.findByText(n.user!.name);
 }
 
@@ -72,4 +77,9 @@ test("the sidebar shows the logo, in the light palette", async () => {
   const logo = screen.getByRole("link", { name: /Prospector/ });
   expect(logo.querySelector("img")?.getAttribute("src")).toBe("/assets/img/mark.svg");
   expect(document.querySelector(".dark")).toBeNull();
+});
+
+test("an organisation that can't be read says why, as an alert", async () => {
+  draw(answer("get", "/o/{org}/api/v1/nav", 500, { type: "about:blank", title: "Internal Server Error", status: 500, detail: "The database didn't answer." }));
+  expect((await screen.findByRole("alert")).textContent).toBe("The database didn't answer.");
 });

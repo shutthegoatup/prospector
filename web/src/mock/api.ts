@@ -14,21 +14,33 @@ const spec = parse(openapi);
 const ajv = new Ajv({ strict: false, validateSchema: false, validateFormats: false, allErrors: true });
 ajv.addSchema(spec, "spec");
 
+// What the API answers with a body: a result, or a Problem (RFC 9457).
+const media = ["application/json", "application/problem+json"] as const;
+
 type Method = "get" | "post" | "put" | "patch" | "delete";
-type Json<R> = R extends { content: { "application/json": infer B } } ? B : never;
+type Json<R> = R extends { content: { "application/json": infer B } } ? B : R extends { content: { "application/problem+json": infer B } } ? B : never;
 type Body<P extends keyof paths, M extends keyof paths[P], S extends number> = paths[P][M] extends { responses: infer R }
   ? S extends keyof R
     ? Json<R[S]>
     : never
   : never;
 
+const pointer = (path: string) => path.replaceAll("~", "~0").replaceAll("/", "~1");
+
 // answer is a handler for one operation of the spec, as path and method name it there.
 export function answer<P extends keyof paths, M extends Method & keyof paths[P], S extends number>(method: M, path: P, status: S, body: Body<P, M, S>) {
-  const declared = spec.paths[path]?.[method]?.responses?.[status];
+  let at = `/paths/${pointer(path)}/${method}/responses/${status}`;
+  let declared = spec.paths[path]?.[method]?.responses?.[status];
+  if (typeof declared?.$ref === "string") {
+    at = declared.$ref.slice(1);
+    declared = spec.components.responses[declared.$ref.split("/").at(-1)];
+  }
   if (!declared) throw new Error(`${method} ${path} doesn't answer ${status} in api/openapi.yaml`);
-  const at =
-    typeof declared.$ref === "string" ? declared.$ref.slice(1) : `/paths/${path.replaceAll("~", "~0").replaceAll("/", "~1")}/${method}/responses/${status}`;
-  const valid = ajv.compile({ $ref: `spec#${at}/content/application~1json/schema` });
+  const type = media.find((t) => declared.content?.[t]);
+  if (!type) throw new Error(`${method} ${path} answers ${status} with no JSON body`);
+  const schema = `spec#${at}/content/${pointer(type)}/schema`;
+  const valid = ajv.getSchema(schema);
+  if (!valid) throw new Error(`${schema} isn't in api/openapi.yaml`);
   if (!valid(body)) throw new Error(`${method} ${path} wouldn't answer this ${status}: ${ajv.errorsText(valid.errors)}`);
-  return http[method](path.replaceAll(/\{(\w+)\}/g, ":$1"), () => HttpResponse.json(body as object, { status }));
+  return http[method](path.replaceAll(/\{(\w+)\}/g, ":$1"), () => HttpResponse.json(body as object, { status, headers: { "Content-Type": type } }));
 }
