@@ -236,7 +236,9 @@ func (a *App) sendOne(ctx context.Context, o *store.Org, c store.Campaign, via *
 		a.s.DropUnsubscribeLink(token)
 		return err == nil
 	}
-	sendCtx, cancel := context.WithTimeout(ctx, mailer.SendLimit)
+	// A claimed mail is sent whole even if the server is stopping: cut short, nobody
+	// would know whether it went.
+	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailer.SendLimit)
 	defer cancel()
 	sendErr := a.deliver(sendCtx, *via, mailer.Message{To: r.Address, Subject: c.Subject, Body: body, Unsubscribe: unsubscribe})
 	switch {

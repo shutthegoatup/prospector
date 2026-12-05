@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/shutthegoatup/prospector/internal/store"
 )
 
 // A release is installed by stopping the server, so what is in hand when that
@@ -97,6 +100,61 @@ func TestStoppingDoesntWaitForeverForAStream(t *testing.T) {
 		}
 	case <-time.After(3 * time.Second):
 		t.Fatal("a connection that never finishes kept the server from stopping")
+	}
+}
+
+// Stopping ends the background rounds and the agent's runs, and waits for them: a run
+// cut short is left working, for another server to carry on.
+func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	asked, stop := context.WithCancel(context.Background())
+	t.Cleanup(stop)
+	var once sync.Once
+	turning := make(chan struct{})
+	fake.chat = func(int, map[string]any) (int, string) {
+		once.Do(func() { close(turning) })
+		<-asked.Done()
+		return 200, chatText("I'm done.")
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.a.startWorkers(asked)
+	stopped := make(chan error, 1)
+	go func() { stopped <- r.a.serveUntil(asked, ln, time.Minute) }()
+	run := must(r.a.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	select {
+	case <-turning:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the run never asked the model")
+	}
+
+	stop()
+	select {
+	case err := <-stopped:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the server waited out its grace: something in the background didn't stop")
+	}
+	var got store.AgentRun
+	if err := r.s.DB.First(&got, run.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != store.RunWorking || got.EndedAt != nil || got.Owner != r.a.runOwner() {
+		t.Fatalf("a run its server stopped should be left for another to carry on: %+v", got)
+	}
+
+	r.a.launch(got)
+	r.a.runs.mu.Lock()
+	running := len(r.a.runs.cancel)
+	r.a.runs.mu.Unlock()
+	if running != 0 {
+		t.Fatal("a stopping server started a run")
 	}
 }
 
