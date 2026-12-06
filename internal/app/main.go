@@ -17,11 +17,13 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/privacy"
 	"github.com/shutthegoatup/prospector/internal/request"
+	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -224,7 +226,7 @@ func serveCommand(s *Store, _ map[string]string, rest []string) error {
 	if err != nil {
 		return err
 	}
-	social, err := socialFromEnv(os.Getenv)
+	social, err := identity.SocialFromEnv(os.Getenv)
 	if err != nil {
 		return err
 	}
@@ -530,4 +532,97 @@ func Main() {
 		fmt.Fprintln(os.Stderr, "prospector:", err)
 		os.Exit(1)
 	}
+}
+
+// agentCommand sets up an organisation's agents from the shell. A key comes from the
+// environment, so it never sits in shell history or a process listing.
+func agentCommand(s *Store, rest []string) error {
+	usage := say.Errorf("usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>")
+	if len(rest) < 2 {
+		return usage
+	}
+	o, err := s.OrgBySlug(rest[1])
+	if err != nil {
+		return say.Errorf("no organisation %q", rest[1])
+	}
+	switch rest[0] {
+	case "set":
+		if len(rest) < 5 {
+			return usage
+		}
+		if s.Keyring, err = parseKeys(os.Getenv("PROSPECTOR_SECRET_KEYS")); err != nil {
+			return err
+		}
+		in := agents.AgentSettingsIn{Name: rest[2], Kind: os.Getenv("PROSPECTOR_AGENT_KIND"), BaseURL: rest[3], Model: rest[4],
+			APIKey: os.Getenv("PROSPECTOR_AGENT_API_KEY"), Tools: []string{}}
+		if len(rest) > 5 {
+			in.ToolsURL, in.Tools = rest[5], rest[6:]
+		}
+		// The name says which: an agent already called that is changed, else one is made.
+		if name, err := agents.CleanName(in.Name); err == nil {
+			if c, err := s.AgentNamed(o.ID, name); err == nil {
+				in.ID, in.Fallback, in.FallbackMinutes, in.SearchURL, in.ThinkingOff = c.ID, c.FallbackID, c.FallbackMinutes, c.SearchURL, c.ThinkingOff
+			}
+		}
+		if search, ok := os.LookupEnv("PROSPECTOR_AGENT_SEARCH_URL"); ok {
+			in.SearchURL = search
+		}
+		switch thinking, ok := os.LookupEnv("PROSPECTOR_AGENT_THINKING"); {
+		case !ok:
+		case thinking == "off" || thinking == "on":
+			in.ThinkingOff = thinking == "off"
+		default:
+			return say.Errorf("PROSPECTOR_AGENT_THINKING is off or on, not %q", thinking)
+		}
+		c, err := (&App{s: s}).runner().SaveAgent(context.Background(), o.ID, in, "cli")
+		if err != nil {
+			return err
+		}
+		if c.Problem != "" {
+			fmt.Fprintln(os.Stderr, "saved, but", c.Problem)
+		}
+	case "show":
+	default:
+		return usage
+	}
+	agents, err := s.Agents(o.ID)
+	if err != nil {
+		return err
+	}
+	for _, c := range agents {
+		fmt.Printf("%s\n  endpoint: %s\n  model: %s\n  key: %v\n  tools: %s\n  models listed: %d\n", c.Name, c.BaseURL, c.Model, c.APIKey != "", c.ToolsURL, len(c.ModelList()))
+		for _, t := range c.ToolList() {
+			mark := " "
+			if c.Allows(t.Name) {
+				mark = "✓"
+			}
+			fmt.Printf("    %s %s\n", mark, t.Name)
+		}
+	}
+	return nil
+}
+
+// ssoCommand is the way back in when a required provider has broken and no owner can sign in.
+func ssoCommand(s *Store, rest []string) error {
+	if arg(rest, 0, "") != "off" || len(rest) < 2 {
+		return say.Errorf("usage: prospector sso off <org>")
+	}
+	o, err := s.OrgBySlug(rest[1])
+	if err != nil {
+		return say.Errorf("no organisation %q", rest[1])
+	}
+	sso, err := s.SSO(o.ID)
+	if err != nil {
+		return err
+	}
+	if !sso.Required {
+		fmt.Fprintln(os.Stderr, o.Slug, "doesn't require single sign-on")
+		return nil
+	}
+	sso.Required = false
+	if err := s.SaveSSO(&sso.SSOConnection, "cli"); err != nil {
+		return err
+	}
+	fmt.Println(o.Slug, "no longer requires single sign-on; passwords work again")
+	return nil
 }

@@ -1,4 +1,4 @@
-package app
+package identity
 
 import (
 	"context"
@@ -18,7 +18,6 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/shutthegoatup/prospector/internal/egress"
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -134,21 +133,21 @@ var processKey = []byte(store.RandomToken(32))
 
 // signAttempt signs the attempt cookie, so a callback nobody started here can't make
 // the server call a provider.
-func (a *App) signAttempt(value string) string {
-	if a.s.Keyring != nil {
-		return a.s.Keyring.Sign(attempts, value)
+func (a *Auth) signAttempt(value string) string {
+	if a.Store.Keyring != nil {
+		return a.Store.Keyring.Sign(Attempts, value)
 	}
 	return store.Mac(processKey, value)
 }
 
-func (a *App) attemptSigned(value, signature string) bool {
-	if a.s.Keyring != nil {
-		return a.s.Keyring.Verify(attempts, value, signature)
+func (a *Auth) attemptSigned(value, signature string) bool {
+	if a.Store.Keyring != nil {
+		return a.Store.Keyring.Verify(Attempts, value, signature)
 	}
 	return hmac.Equal([]byte(store.Mac(processKey, value)), []byte(signature))
 }
 
-func (a *App) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att attempt, options ...oauth2.AuthCodeOption) {
+func (a *Auth) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att attempt, options ...oauth2.AuthCodeOption) {
 	att.State, att.Verifier, att.Nonce = store.RandomToken(32), oauth2.GenerateVerifier(), store.RandomToken(32)
 	att.At = time.Now().Unix()
 	if len(att.Next) > 512 {
@@ -158,7 +157,7 @@ func (a *App) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att a
 	value := base64.RawURLEncoding.EncodeToString(raw)
 	// Lax, because the answer is a top-level navigation from the provider's site.
 	http.SetCookie(w, &http.Cookie{Name: attemptCookie, Value: value + "." + a.signAttempt(value), Path: "/login",
-		MaxAge: 600, HttpOnly: true, Secure: a.secure(r), SameSite: http.SameSiteLaxMode})
+		MaxAge: 600, HttpOnly: true, Secure: a.App.Secure(r), SameSite: http.SameSiteLaxMode})
 	if !p.spec.Plain {
 		options = append(options, oauth2.S256ChallengeOption(att.Verifier), oidc.Nonce(att.Nonce))
 	}
@@ -166,7 +165,7 @@ func (a *App) beginAttempt(w http.ResponseWriter, r *http.Request, p *idp, att a
 }
 
 // resumeAttempt forgets the attempt as it reads it, so an answer is taken once.
-func (a *App) resumeAttempt(w http.ResponseWriter, r *http.Request) (attempt, error) {
+func (a *Auth) resumeAttempt(w http.ResponseWriter, r *http.Request) (attempt, error) {
 	http.SetCookie(w, &http.Cookie{Name: attemptCookie, Value: "", Path: "/login", MaxAge: -1, HttpOnly: true})
 	var att attempt
 	c, err := r.Cookie(attemptCookie)
@@ -212,7 +211,7 @@ type outsiderClaims struct {
 }
 
 // finish checks the provider's answer to an attempt and swaps its code for who signed in.
-func (p *idp) finish(ctx context.Context, att attempt, answer url.Values) (*identity.Outsider, error) {
+func (p *idp) finish(ctx context.Context, att attempt, answer url.Values) (*Outsider, error) {
 	// RFC 9207: a provider that names itself in its answers must, and one naming another is refused.
 	if iss, named := answer["iss"]; (p.namesItself && !named) || (named && iss[0] != p.spec.Issuer && !p.ofTemplate(iss[0])) {
 		return nil, errWrongIssuer
@@ -258,7 +257,7 @@ func (p *idp) finish(ctx context.Context, att attempt, answer url.Values) (*iden
 			return nil, fmt.Errorf("reading who signed in: %w", err)
 		}
 	}
-	who := &identity.Outsider{Issuer: id.Issuer, Subject: id.Subject, Email: store.EmailKey(c.Email),
+	who := &Outsider{Issuer: id.Issuer, Subject: id.Subject, Email: store.EmailKey(c.Email),
 		Name: strings.TrimSpace(c.Name), Username: strings.ToLower(strings.TrimSpace(c.Username)), HostedBy: strings.ToLower(c.HostedBy)}
 	said := c.Verified
 	if p.tenanted != "" {
@@ -282,9 +281,9 @@ func (p *idp) ofTemplate(issuer string) bool {
 	return ok && tenant != "" && !strings.ContainsAny(tenant, "/?#")
 }
 
-// idpCache discovers each provider once, the first time somebody signs in through it,
+// IdPCache discovers each provider once, the first time somebody signs in through it,
 // so the server starts whether or not a provider can be reached.
-type idpCache struct {
+type IdPCache struct {
 	mu sync.Mutex
 	m  map[string]*idpEntry
 }
@@ -302,27 +301,27 @@ type idpEntry struct {
 const retryAfter = 30 * time.Second
 
 // probe reads a provider without remembering it: for a connection not yet saved.
-func (a *App) probe(ctx context.Context, spec store.IdpSpec) (*idp, error) {
+func (a *Auth) probe(ctx context.Context, spec store.IdpSpec) (*idp, error) {
 	spec.Redirect = a.callbackURL()
-	client := a.outbound
+	client := a.Outbound
 	if client == nil {
 		client = guardedClient
 	}
 	return discover(ctx, client, spec)
 }
 
-func (a *App) idp(ctx context.Context, spec store.IdpSpec) (*idp, error) {
+func (a *Auth) idp(ctx context.Context, spec store.IdpSpec) (*idp, error) {
 	key := store.HashToken(strings.Join([]string{spec.Issuer, spec.ClientID, spec.Secret, a.callbackURL()}, "\x00"))
-	a.idps.mu.Lock()
-	if a.idps.m == nil {
-		a.idps.m = map[string]*idpEntry{}
+	a.IdPs.mu.Lock()
+	if a.IdPs.m == nil {
+		a.IdPs.m = map[string]*idpEntry{}
 	}
-	e := a.idps.m[key]
+	e := a.IdPs.m[key]
 	if e == nil {
 		e = &idpEntry{}
-		a.idps.m[key] = e
+		a.IdPs.m[key] = e
 	}
-	a.idps.mu.Unlock()
+	a.IdPs.mu.Unlock()
 
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -88,6 +88,12 @@ type Membership struct {
 	Areas      string `gorm:"not null;default:'sales support'"`
 }
 
+// OrgMembership is an organisation someone belongs to, with their role there.
+type OrgMembership struct {
+	Org
+	Role string
+}
+
 type Session struct {
 	ID        int64  `gorm:"primaryKey"`
 	TokenHash string `gorm:"uniqueIndex;not null"`

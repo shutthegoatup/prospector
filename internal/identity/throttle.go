@@ -1,10 +1,9 @@
-package app
+package identity
 
 import (
 	"sync"
 	"time"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -19,14 +18,15 @@ const (
 	maxTracked   = 10000
 )
 
-// loginGuard slows repeated failed sign-ins to one email. It is keyed on the email
+// LoginGuard slows repeated failed sign-ins to one email. It is keyed on the email
 // alone, known or not, because behind a proxy every request shares an address. That
 // would let someone guessing at an address keep its owner waiting too, so a browser
 // that has signed in before is counted on its own (see deviceCookie).
-type loginGuard struct {
+type LoginGuard struct {
 	mu    sync.Mutex
 	fails map[string]*failure
-	now   func() time.Time
+	// Now is the clock, time.Now when nil.
+	Now func() time.Time
 }
 
 type failure struct {
@@ -34,15 +34,15 @@ type failure struct {
 	last, until time.Time
 }
 
-func (g *loginGuard) clock() time.Time {
-	if g.now != nil {
-		return g.now()
+func (g *LoginGuard) clock() time.Time {
+	if g.Now != nil {
+		return g.Now()
 	}
 	return time.Now()
 }
 
-// loginKey is a hash so that a huge email field can't be held in memory.
-func loginKey(email string) string { return store.HashToken(store.EmailKey(email)) }
+// LoginKey is a hash so that a huge email field can't be held in memory.
+func LoginKey(email string) string { return store.HashToken(store.EmailKey(email)) }
 
 // loginWait doubles with each failure past the free ones, up to maxLoginWait.
 func loginWait(failures int) time.Duration {
@@ -54,10 +54,10 @@ func loginWait(failures int) time.Duration {
 
 // begin returns how long this attempt must wait, or 0 to let it through. Letting one
 // through books the wait a failure would earn, so attempts made in parallel are refused.
-func (g *loginGuard) begin(email string) time.Duration {
+func (g *LoginGuard) begin(email string) time.Duration {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	f := g.fails[loginKey(email)]
+	f := g.fails[LoginKey(email)]
 	if f == nil {
 		return 0
 	}
@@ -72,10 +72,10 @@ func (g *loginGuard) begin(email string) time.Duration {
 	return 0
 }
 
-func (g *loginGuard) record(email string, ok bool) {
+func (g *LoginGuard) record(email string, ok bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	key := loginKey(email)
+	key := LoginKey(email)
 	if ok {
 		delete(g.fails, key)
 		return
@@ -102,7 +102,7 @@ func (g *loginGuard) record(email string, ok bool) {
 
 // dropIdle makes room by forgetting emails that aren't being made to wait, which
 // costs them nothing a new guesser doesn't already get.
-func (g *loginGuard) dropIdle(now time.Time) {
+func (g *LoginGuard) dropIdle(now time.Time) {
 	for key, f := range g.fails {
 		if !f.until.After(now) {
 			delete(g.fails, key)
@@ -123,7 +123,7 @@ const (
 // otherwise be forgotten the day a key is set.
 func newDeviceToken(u *store.User) string {
 	nonce := store.RandomToken(16)
-	return nonce + "." + identity.DeviceMAC(u, nonce)
+	return nonce + "." + DeviceMAC(u, nonce)
 }
 
 func changeBucket(u *store.User) string { return "change\x00" + u.Email }

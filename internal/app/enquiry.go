@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
@@ -105,7 +106,7 @@ func (a *App) intake(w http.ResponseWriter, r *http.Request) {
 	}
 	in.Site = r.Header.Get("Origin")
 	orgKey := fmt.Sprintf("%d", org.ID)
-	if !a.enquiries.allow(orgKey+"\x00"+loginKey(in.Email), enquiriesPerSender) || !a.enquiries.allow(orgKey, enquiriesPerOrg) {
+	if !a.enquiries.allow(orgKey+"\x00"+identity.LoginKey(in.Email), enquiriesPerSender) || !a.enquiries.allow(orgKey, enquiriesPerOrg) {
 		// The longest it can be: the count starts again an hour after its first enquiry.
 		w.Header().Set("Retry-After", strconv.Itoa(int(enquiryWindow.Seconds())))
 		http.Error(w, "too many enquiries just now; please email us instead", http.StatusTooManyRequests)

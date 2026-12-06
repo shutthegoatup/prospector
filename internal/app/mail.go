@@ -9,7 +9,6 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -20,7 +19,7 @@ import (
 // than queued, so a flood of them can't pile up.
 var mailSlots = make(chan struct{}, 4)
 
-func (a *App) background(f func()) {
+func (a *App) Background(f func()) {
 	if a.later != nil {
 		a.later(f)
 		return
@@ -38,9 +37,9 @@ func (a *App) background(f func()) {
 
 // mailOn is whether the app can email a link back to itself: it needs a server, and
 // PROSPECTOR_URL, because a link is never built from what a request claims its host is.
-func (a *App) mailOn() bool { return a.mail != nil && a.base != "" }
+func (a *App) MailOn() bool { return a.mail != nil && a.base != "" }
 
-func (a *App) deliver(ctx context.Context, via mailer.Server, m mailer.Message) error {
+func (a *App) Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error {
 	if a.send != nil {
 		return a.send(ctx, via, m)
 	}
@@ -65,71 +64,6 @@ func (a *App) MailFor(org int64) (*mailer.Server, error) {
 	return via, nil
 }
 
-// sendReset mails a link to choose a new password, in the language its owner chose, or
-// else in that of whoever asked for it, who is most likely the one who reads it.
-func (a *App) sendReset(email, lang string) {
-	u, err := a.s.UserByEmail(email)
-	if err != nil {
-		return
-	}
-	if u.Language != "" {
-		lang = u.Language
-	}
-	token, err := a.s.ResetToken(u.ID)
-	if err != nil {
-		if !errors.Is(err, identity.ErrTooSoon) {
-			log.Print("password reset: ", err)
-		}
-		return
-	}
-	err = a.deliver(context.Background(), *a.mail, mailer.Message{To: u.Email, Subject: say.New("Reset your Prospector password").In(lang),
-		Body: say.Errorf("Someone asked to reset the password for this address at %s.\n\n"+
-			"Choose a new one here, within the hour:\n%s\n\n"+
-			"If that wasn't you, ignore this email: your password stays as it is.\n", a.base, a.base+"/reset/"+token).In(lang)})
-	if err != nil {
-		log.Print("password reset: ", err)
-	}
-}
-
-// invite emails a new member a link to choose their password. It reports false when
-// there is no way to send one, and then the first password is shown instead.
-//
-// The organisation's own server carries it only for an account this request created.
-// Whoever runs that server reads the link, and for an account that was already here
-// the link would hand them someone else's account.
-func (a *App) invite(ctx context.Context, q *request.Req, u *store.User, created bool) (bool, error) {
-	via, err := a.mail, error(nil)
-	if created {
-		via, err = a.MailFor(q.Org.ID)
-	}
-	if a.base == "" || (via == nil && err == nil) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	token, err := a.s.InviteToken(u.ID)
-	if err != nil {
-		return false, err
-	}
-	// Not the language of whoever added them, who may read another.
-	lang := u.Language
-	if lang == "" {
-		lang = q.Org.Settings.WithDefaults().CustomerLanguage
-	}
-	err = a.deliver(ctx, *via, mailer.Message{To: u.Email, Subject: say.Errorf("%s added you to %s on Prospector", q.Actor(), q.Org.Name).In(lang),
-		Body: say.Errorf("%s added you to %s on Prospector, at %s.\n\n"+
-			"Choose your password here, within 7 days:\n%s\n\n"+
-			"Then sign in with %s.\n", q.Actor(), q.Org.Name, a.base, a.base+"/reset/"+token, u.Email).In(lang)})
-	if err != nil {
-		// Nothing was sent, so the wait before another try doesn't apply.
-		if err := a.s.DropInvites(u.ID); err != nil {
-			log.Printf("user %d: unsent invite not dropped: %v", u.ID, err)
-		}
-	}
-	return err == nil, err
-}
-
 // MailView is what Settings shows of an organisation's server: never the password.
 type MailView struct {
 	Host, Username, Sender string
@@ -140,7 +74,7 @@ type MailView struct {
 }
 
 func (a *App) mailView(org int64) MailView {
-	v := MailView{Port: 587, SiteMail: a.mailOn()}
+	v := MailView{Port: 587, SiteMail: a.MailOn()}
 	if m, err := a.s.OrgMail(org); err == nil {
 		v.Host, v.Port, v.Username, v.Sender, v.HasPassword = m.Host, m.Port, m.Username, m.Sender, m.Password != ""
 	}
@@ -194,10 +128,13 @@ func (a *App) testMail(ctx context.Context, q *request.Req) (string, error) {
 	}
 	// It goes to whoever asked for it, so it is in the language they asked in.
 	lang := request.LanguageOf(requestFrom(ctx))
-	err = a.deliver(ctx, *via, mailer.Message{To: q.User.Email, Subject: say.Errorf("Prospector can send mail for %s", q.Org.Name).In(lang),
+	err = a.Deliver(ctx, *via, mailer.Message{To: q.User.Email, Subject: say.Errorf("Prospector can send mail for %s", q.Org.Name).In(lang),
 		Body: say.Errorf("This is the test %s asked for in Settings.\n\nIt was sent through %s as %s.\n", q.Actor(), via.Host, via.From).In(lang)})
 	if err != nil {
 		return "", store.NotSent{Err: err}
 	}
 	return say.Errorf("Sent to %s through %s.", q.User.Email, via.Host).In(lang), nil
 }
+
+// SiteMail is the app's own mail server, for password resets and invitations; nil is none.
+func (a *App) SiteMail() *mailer.Server { return a.mail }

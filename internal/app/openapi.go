@@ -47,6 +47,7 @@ type apiServer struct {
 	webhooks.WebhooksAPI
 	research.ResearchAPI
 	agents.AgentsAPI
+	identity.IdentityAPI
 }
 
 // newAPIServer hands each product's operations the part of the store they use.
@@ -64,6 +65,7 @@ func newAPIServer(a *App) apiServer {
 		MarketingAPI:  marketing.MarketingAPI{Campaigns: &a.s.OutreachStore, Suppression: &a.s.SuppressionStore, App: a},
 		Pipeline:      &a.s.DealStore, Subscriptions: &a.s.SubscriptionStore,
 		People: &a.s.CRMStore, Onboarding: &a.s.OnboardingStore,
+		IdentityAPI: identity.IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
 	}
 }
 
@@ -165,7 +167,7 @@ func (a *App) caller(account, keysOnly map[string]bool, next http.Handler) http.
 			a.agent("", next.ServeHTTP)(w, r)
 			return
 		}
-		if _, u := a.session(r); u == nil {
+		if _, u := a.Session(r); u == nil {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="prospector"`)
 			request.WriteTyped(w, r, http.StatusUnauthorized, api.ProblemTypeSignedOut, say.New("sign in, or send an API key: Authorization: Bearer pk_…"))
 			return
@@ -237,4 +239,19 @@ func (s apiServer) ListRuns(ctx context.Context, in api.ListRunsRequestObject) (
 	out := api.ListRuns200JSONResponse{Headers: api.ListRuns200ResponseHeaders{Link: request.NextLink(ctx, next)}}
 	out.Body.Items, out.Body.NextCursor = slicesx.Map(runs, research.RunOut), next
 	return out, nil
+}
+
+// The account operations sign people in and out, so they are asked by whoever is there:
+// signed in, signed out, or still to choose their own password. Only a key is refused.
+func (a *App) accountCaller(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hasKey(r) {
+			request.WriteProblem(w, r, http.StatusForbidden, say.New("a key can't sign in, sign out or change a password: a person does that in a browser"))
+			return
+		}
+		// Anyone may send these, so none is let run to more than an address and a password need.
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		sess, u := a.Session(r)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), request.ReqKey{}, &request.Req{User: u, Session: sess})))
+	})
 }

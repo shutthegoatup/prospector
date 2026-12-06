@@ -39,6 +39,12 @@ func (l LocaleSet) Offers(lang string) bool {
 	return lang == l.Source || slices.Contains(l.Translated, lang) || slices.Contains(l.Pseudo, lang)
 }
 
+// Speaks is whether lang is one a person can choose: the source or a translation, not
+// a pseudo-locale, which is only for looking at the app with ?lang=.
+func Speaks(lang string) bool {
+	return lang == Locales.Source || slices.Contains(Locales.Translated, lang)
+}
+
 // Choose is the language to speak: one chosen if it is offered, otherwise the best of
 // the browser's that the app has been translated into, otherwise fallback (an
 // organisation's), otherwise the source.

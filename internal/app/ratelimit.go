@@ -10,6 +10,7 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -26,6 +27,9 @@ var (
 	keyRate    = rateLimit{100, 1000}
 	memberRate = rateLimit{200, 2000}
 )
+
+// maxTracked caps how many callers or senders a guard remembers at once.
+const maxTracked = 10000
 
 // rateGuard holds the buckets. serve turns it on; off, the tests can make as many
 // requests as they need.
@@ -93,6 +97,6 @@ func (a *App) limited(w http.ResponseWriter, r *http.Request, who string, limit 
 		return true
 	}
 	seconds := int(math.Ceil(wait.Seconds()))
-	apiFail(w, r, typed{http.StatusTooManyRequests, api.ProblemTypeThrottled, say.Errorf("too many requests: try again in %d seconds", seconds), seconds})
+	apiFail(w, r, request.Typed{Status: http.StatusTooManyRequests, Kind: api.ProblemTypeThrottled, Text: say.Errorf("too many requests: try again in %d seconds", seconds), Retry: seconds})
 	return false
 }

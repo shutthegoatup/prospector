@@ -16,7 +16,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gorm.io/gorm"
 
-	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -70,13 +69,6 @@ func cutOff(err error) bool {
 	return errors.As(err, &network) || errors.As(err, &fromPgconn) || pgconn.Timeout(err)
 }
 
-// elsewhere is a failure of another server's, such as a sign-in provider that couldn't
-// be reached, worded by the handler for whoever asked: theirs to know, and not ours.
-type elsewhere struct{ err error }
-
-func (e elsewhere) Error() string { return e.err.Error() }
-func (e elsewhere) Unwrap() error { return e.err }
-
 // telling is what a caller is told about err when a handler would answer with code. A
 // database's own words never go out, nor a connection's, nor what a handler calls a
 // failure of the server's: they carry internals and mean nothing to a reader, so they
@@ -84,7 +76,7 @@ func (e elsewhere) Unwrap() error { return e.err }
 // word, such as a 502 passing on what another server said.
 func telling(where string, err error, code int) (int, say.Sayer) {
 	var clash store.Conflict
-	var theirs elsewhere
+	var theirs request.Elsewhere
 	if errors.As(err, &theirs) && !fromDatabase(err) {
 		return code, wordsOf(err)
 	}
@@ -133,7 +125,7 @@ func statusOf(err error) int {
 	var away store.NotSent
 	var clash store.Conflict
 	var no request.Refused
-	var theirs elsewhere
+	var theirs request.Elsewhere
 	switch {
 	case errors.As(err, &no):
 		return http.StatusForbidden
@@ -155,27 +147,14 @@ func statusOf(err error) int {
 	return http.StatusBadRequest
 }
 
-// typed is a refusal a client acts on by its type rather than by reading it.
-type typed struct {
-	status int
-	kind   api.ProblemType
-	*say.Text
-	// retry is the seconds to wait, for a throttled one.
-	retry int
-}
-
-func throttledFor(seconds int) typed {
-	return typed{http.StatusTooManyRequests, api.ProblemTypeThrottled, say.Errorf("too many attempts: try again in %d seconds", seconds), seconds}
-}
-
 // apiFail answers an API caller with what went wrong. A failure of the server's own is
 // logged and not described: its text can carry internals.
 func apiFail(w http.ResponseWriter, r *http.Request, err error) {
-	if t, ok := errors.AsType[typed](err); ok {
-		if t.retry > 0 {
-			w.Header().Set("Retry-After", strconv.Itoa(t.retry))
+	if t, ok := errors.AsType[request.Typed](err); ok {
+		if t.Retry > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(t.Retry))
 		}
-		request.WriteTyped(w, r, t.status, t.kind, t.Text)
+		request.WriteTyped(w, r, t.Status, t.Kind, t.Text)
 		return
 	}
 	code, detail := telling(r.Method+" "+r.URL.Path, err, statusOf(err))

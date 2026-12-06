@@ -11,6 +11,7 @@ import (
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/identity"
+	"github.com/shutthegoatup/prospector/internal/store"
 )
 
 // asBrowser calls the API as the React app does: JSON, with whatever cookies it holds.
@@ -73,7 +74,7 @@ func TestSigningInAndOutThroughTheAPI(t *testing.T) {
 	var sessionSet, deviceSet bool
 	for _, c := range res.Cookies() {
 		switch c.Name {
-		case sessionCookie:
+		case identity.SessionCookie:
 			sessionSet = c.HttpOnly && c.Path == "/"
 		case deviceCookie:
 			deviceSet = c.HttpOnly && c.Path == "/"
@@ -145,11 +146,11 @@ func TestABrowserWithAnOldDeviceCookieStillCountsByItself(t *testing.T) {
 	t.Parallel()
 	s, _, srv, _ := signedIn(t)
 	ada := must(s.UserByEmail("ada@example.com"))
-	stale := newDeviceToken(ada)
+	stale := deviceToken(ada)
 	if err := s.ChangePassword(ada, "correct horse battery", "a password of her own", ""); err != nil {
 		t.Fatal(err)
 	}
-	fresh := newDeviceToken(must(s.UserByEmail("ada@example.com")))
+	fresh := deviceToken(must(s.UserByEmail("ada@example.com")))
 	for range freeAttempts + 3 {
 		signInWith(http.DefaultClient, srv.URL, "ada@example.com", "a wrong guess")
 	}
@@ -272,7 +273,7 @@ func TestFindingSingleSignOnThroughTheAPI(t *testing.T) {
 	okta := newIdP(t, "", false)
 	dns := map[string][]string{}
 	app, srv := ssoServer(t, s, dns, okta, okta)
-	app.social = []socialWay{okta.way("okta")}
+	app.social = []identity.SocialWay{okta.way("okta")}
 	connected(t, srv, dns, s, "alpha", "alpha.example", okta, map[string]any{"required": true})
 
 	res := asBrowser(t, freshBrowser(), "GET", srv.URL+"/api/v1/sign-in", nil)
@@ -328,4 +329,10 @@ func TestFindingSingleSignOnThroughTheAPI(t *testing.T) {
 	if code, _, location := newBrowser(t, srv.URL).get(start); strings.HasPrefix(location, okta.srv.URL) {
 		t.Fatalf("a start link followed without asking: %d %q", code, location)
 	}
+}
+
+// deviceToken is the cookie a browser that signed in as u carries.
+func deviceToken(u *store.User) string {
+	nonce := store.RandomToken(16)
+	return nonce + "." + identity.DeviceMAC(u, nonce)
 }

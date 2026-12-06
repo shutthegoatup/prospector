@@ -181,7 +181,7 @@ func TestAnAgentsKeyOutlivesTheServerBeingGivenASecretKey(t *testing.T) {
 	// A browser known before the server had a key is still known after: everyone has
 	// to sign in again that day, and shouldn't be held up by somebody else's guessing.
 	s.Keyring = nil
-	cookie := newDeviceToken(u)
+	cookie := deviceToken(u)
 	s.Keyring = keys
 	if _, ok := s.KnownDevice(u.Email, cookie); !ok {
 		t.Fatal("a browser known before there was a key was forgotten")
@@ -320,12 +320,12 @@ func TestEachJobHasAKeyOfItsOwnDerivedFromTheMaster(t *testing.T) {
 		t.Fatal("the master key itself opens a sealed value")
 	}
 
-	signature := k.Sign(attempts, "an attempt")
+	signature := k.Sign(identity.Attempts, "an attempt")
 	promoted := mustKeys(t, "2:"+newKey+",1:"+oldKey)
-	if !promoted.Verify(attempts, "an attempt", signature) || promoted.Verify(attempts, "another", signature) || promoted.Sign(attempts, "an attempt") == signature {
+	if !promoted.Verify(identity.Attempts, "an attempt", signature) || promoted.Verify(identity.Attempts, "another", signature) || promoted.Sign(identity.Attempts, "an attempt") == signature {
 		t.Fatal("a signature should stay good after a key change, and new ones be made under the new key")
 	}
-	if mustKeys(t, "2:"+newKey).Verify(attempts, "an attempt", signature) {
+	if mustKeys(t, "2:"+newKey).Verify(identity.Attempts, "an attempt", signature) {
 		t.Fatal("a signature still verifies once its key is removed")
 	}
 }
@@ -406,10 +406,10 @@ func TestTheKeyIsChangedWithoutLosingAnOrganisationsSignIn(t *testing.T) {
 	}
 
 	// The signature outlives the browser's cookie, so an old attempt is refused by its age.
-	stale, _ := json.Marshal(attempt{State: "st", Verifier: "v", Nonce: "n", Way: "sso", Org: alpha.ID, At: time.Now().Add(-attemptLife - time.Minute).Unix()})
+	stale, _ := json.Marshal(map[string]any{"s": "st", "v": "v", "n": "n", "w": "sso", "o": alpha.ID, "t": time.Now().Add(-11 * time.Minute).Unix()})
 	value := base64.RawURLEncoding.EncodeToString(stale)
 	home, _ := url.Parse(srv.URL)
-	b.c.Jar.SetCookies(home, []*http.Cookie{{Name: attemptCookie, Value: value + "." + s.Keyring.Sign(attempts, value), Path: "/login"}})
+	b.c.Jar.SetCookies(home, []*http.Cookie{{Name: "signin", Value: value + "." + s.Keyring.Sign(identity.Attempts, value), Path: "/login"}})
 	asked := okta.asked
 	if code, _, _ := b.get("/login/callback?state=st&code=x&iss=" + url.QueryEscape(okta.issuer())); code != http.StatusBadRequest || okta.asked != asked {
 		t.Fatalf("an attempt signed more than ten minutes ago: %d", code)

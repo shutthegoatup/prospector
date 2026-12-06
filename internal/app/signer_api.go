@@ -225,7 +225,7 @@ func (s signerServer) OpenSigning(ctx context.Context, in signer.OpenSigningRequ
 		return nil, err
 	}
 	// Strict: the session is only ever sent with the signing API's own requests.
-	cookie := &http.Cookie{Name: signerCookie, Value: token, Path: "/s/", HttpOnly: true, Secure: s.a.secure(sr.r),
+	cookie := &http.Cookie{Name: signerCookie, Value: token, Path: "/s/", HttpOnly: true, Secure: s.a.Secure(sr.r),
 		SameSite: http.SameSiteStrictMode, MaxAge: int(signing.SessionProven / time.Second)}
 	return signer.OpenSigning200JSONResponse{Body: out, Headers: signer.OpenSigning200ResponseHeaders{SetCookie: cookie.String()}}, nil
 }
@@ -256,7 +256,7 @@ func (s signerServer) SendSigningCode(ctx context.Context, _ signer.SendSigningC
 	lang := request.LanguageOf(signerOf(ctx).r)
 	who := signerFrom(ctx)
 	_, err = s.a.s.SigningCode(g, token, who.IP, who.Browser, func(to, code string) error {
-		return s.a.deliver(ctx, *s.a.mail, signing.CodeMail(g.Agreement, to, code, lang))
+		return s.a.Deliver(ctx, *s.a.mail, signing.CodeMail(g.Agreement, to, code, lang))
 	})
 	if err != nil {
 		return nil, err
@@ -384,5 +384,5 @@ func (a *App) signingWorker() *signing.Worker {
 		return a.signer
 	}
 	return &signing.Worker{Store: &a.s.AgreementStore, Mail: a.mail, Base: a.base,
-		Send: func(ctx context.Context, via mailer.Server, m mailer.Message) error { return a.deliver(ctx, via, m) }}
+		Send: func(ctx context.Context, via mailer.Server, m mailer.Message) error { return a.Deliver(ctx, via, m) }}
 }

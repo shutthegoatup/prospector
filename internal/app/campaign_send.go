@@ -254,7 +254,7 @@ func (a *App) sendOne(ctx context.Context, o *store.Org, c store.Campaign, via *
 	// whether it went. One still going when the process exits is given up as unknown.
 	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailer.SendLimit)
 	defer cancel()
-	sendErr := a.deliver(sendCtx, *via, mailer.Message{To: r.Address, Subject: c.Subject, Body: body, Unsubscribe: unsubscribe})
+	sendErr := a.Deliver(sendCtx, *via, mailer.Message{To: r.Address, Subject: c.Subject, Body: body, Unsubscribe: unsubscribe})
 	switch {
 	case sendErr == nil:
 		noted(a.s.CampaignWent(o.ID, c.ID))

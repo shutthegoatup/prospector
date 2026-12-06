@@ -97,11 +97,6 @@ func LastOwner(tx *gorm.DB, org int64) bool {
 	return owners <= 1
 }
 
-type OrgMembership struct {
-	store.Org
-	Role string
-}
-
 type Member struct {
 	store.Membership
 	Email, Name string
@@ -256,7 +251,12 @@ const (
 	// Sessions and apiKeys key what a session token and an API key are stored and found by.
 	Sessions store.Purpose = "prospector: sessions"
 	ApiKeys  store.Purpose = "prospector: API keys"
+	// Attempts signs the cookie that carries a sign-in to a provider and back.
+	Attempts store.Purpose = "prospector: sign-in attempts"
 )
+
+// SessionCookie is the name of the cookie a signed-in browser carries.
+const SessionCookie = "session"
 
 // dummyHash keeps a wrong email as slow as a wrong password.
 // passwordCost is how hard a password hash is to compute; the tests lower it.

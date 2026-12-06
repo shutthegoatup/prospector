@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
+	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -16,7 +16,7 @@ type Req struct {
 	Session *store.Session
 	Org     *store.Org
 	Member  *store.Membership
-	Orgs    []identity.OrgMembership
+	Orgs    []store.OrgMembership
 	Key     *store.APIKey
 	// due and convs are worked out once a request, for the page and the navigation both.
 	DueByStep         map[string][]store.Contact
@@ -100,6 +100,16 @@ func (v Voice) Signed() string {
 }
 
 func ReqFrom(ctx context.Context) *Req { return ctx.Value(ReqKey{}).(*Req) }
+
+// Someone is the signed-in person asking: an API key is no one, so what is a person's
+// own is refused to it.
+func Someone(ctx context.Context) (*Req, error) {
+	q := ReqFrom(ctx)
+	if q.Key != nil || q.User == nil || q.Member == nil {
+		return nil, Refused{Text: say.New("an API key is no one's: this is for a signed-in member")}
+	}
+	return q, nil
+}
 
 type ListURLKey struct{}
 
