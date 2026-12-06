@@ -174,6 +174,14 @@ func (a *App) hookProviders() map[string]hooks.Provider {
 	return map[string]hooks.Provider{marketing.Postmark: marketing.PostmarkHook{Mail: &a.s.OutreachStore}}
 }
 
+// noted is whether the store's call went through, logging it when it didn't.
+func noted(err error) bool {
+	if err != nil {
+		log.Printf("database: %v", err)
+	}
+	return err == nil
+}
+
 // secureBase is PROSPECTOR_URL when a link to it can be handed to someone else to call:
 // https, or plain http on this host, which browsers treat as secure too, so a server run
 // for tests can make its own links. Nil when there is none.
@@ -541,7 +549,7 @@ func (a *App) startWorkers(ctx context.Context) {
 	// Runs a stopped server left going are carried on, here or by another server.
 	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.
-	a.loops.Go(func() { a.keepSending(ctx, sendEvery) })
+	a.loops.Go(func() { a.sender().KeepSending(ctx, marketing.SendEvery) })
 	a.loops.Go(func() { a.keepCheckingMail(ctx, 10*time.Minute) })
 	// Webhooks due go out, here or from another server; one cut short goes again later.
 	a.deliverer = a.webhookDeliverer()
