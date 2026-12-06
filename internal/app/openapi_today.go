@@ -9,6 +9,7 @@ import (
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/request"
+	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -176,4 +177,45 @@ func emailMeta(c Card) say.Sayer {
 		return say.Errorf("Subject: %s · added %s%s", store.Deref(c.Subject), store.Deref(c.LinkedinAdded), markedBy(c, "linkedin"))
 	}
 	return say.Errorf("added %s%s", store.Deref(c.LinkedinAdded), markedBy(c, "linkedin"))
+}
+
+// withClaims puts on each card who is working its company for its offering, and who for
+// others, then moves those someone else has to the bottom. A conversation's next step
+// is its deal owner's, so it is never claimed.
+func (a *App) withClaims(q *request.Req, cards []Card, now time.Time) error {
+	claims, err := a.s.LiveClaims(q.Org.ID, now)
+	if err != nil {
+		return err
+	}
+	offerings, err := a.s.Offerings(q.Org.ID)
+	if err != nil {
+		return err
+	}
+	names := map[int64]string{}
+	for _, o := range offerings {
+		names[o.ID] = o.Name
+	}
+	holder := research.ClaimHolder(q)
+	byCompany := map[int64][]store.OutreachClaim{}
+	for _, c := range claims {
+		byCompany[c.CompanyID] = append(byCompany[c.CompanyID], c)
+	}
+	for i := range cards {
+		c := &cards[i]
+		c.Offering = names[c.OfferingID]
+		if c.Step == "next" || c.CompanyID == nil {
+			continue
+		}
+		for _, cl := range byCompany[*c.CompanyID] {
+			switch {
+			case cl.OfferingID == c.OfferingID:
+				out := research.ClaimOut(cl, holder)
+				c.Claim = &out
+			case cl.Holder != holder:
+				c.Elsewhere = append(c.Elsewhere, api.ClaimElsewhere{By: cl.Actor, Offering: names[cl.OfferingID]})
+			}
+		}
+	}
+	othersLast(cards)
+	return nil
 }

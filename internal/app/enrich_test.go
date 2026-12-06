@@ -91,7 +91,7 @@ func vendorsAt(t *testing.T, fake *httptest.Server) (*Store, *store.Org, string,
 }
 
 type enrichAnswer struct {
-	Results []EnrichAsked `json:"results"`
+	Results []research.EnrichAsked `json:"results"`
 }
 
 func enrich(t *testing.T, client *http.Client, api string, id int64, fields ...string) (int, enrichAnswer) {
@@ -100,7 +100,7 @@ func enrich(t *testing.T, client *http.Client, api string, id int64, fields ...s
 	var out enrichAnswer
 	json.Unmarshal([]byte(body), &out)
 	if code != http.StatusOK && len(out.Results) == 0 {
-		out.Results = []EnrichAsked{{Detail: body}}
+		out.Results = []research.EnrichAsked{{Detail: body}}
 	}
 	return code, out
 }
@@ -154,7 +154,7 @@ func TestAVendorsFindWaitsForAPersonMarkedWithTheVendor(t *testing.T) {
 	}
 	call(t, client, "PUT", api+"/enrichers", "application/json", map[string]any{"kind": "hunter", "api_key": hunterTestKey, "monthly_limit": 10})
 	code, out := enrich(t, client, api, hannah.ID, "email", "phone")
-	if code != http.StatusOK || len(out.Results) != 2 || out.Results[0] != (EnrichAsked{Field: "email", Vendor: "hunter", Outcome: "suggested"}) || out.Results[1].Outcome != "skipped" {
+	if code != http.StatusOK || len(out.Results) != 2 || out.Results[0] != (research.EnrichAsked{Field: "email", Vendor: "hunter", Outcome: "suggested"}) || out.Results[1].Outcome != "skipped" {
 		t.Fatalf("asking: %d %+v", code, out)
 	}
 	var sg store.Suggestion
