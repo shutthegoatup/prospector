@@ -87,7 +87,7 @@ func TestPostmarkBouncesAndComplaintsStopEveryCampaign(t *testing.T) {
 
 	c := draft(t, s, o)
 	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
-	a.sendRound(context.Background(), time.Now())
+	a.sender().sendRound(context.Background(), time.Now())
 	if len(box.to()) != 3 {
 		t.Fatalf("the campaign went to %v", box.to())
 	}

@@ -539,7 +539,7 @@ func (a *App) startWorkers(ctx context.Context) {
 	// Runs a stopped server left going are carried on, here or by another server.
 	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.
-	a.loops.Go(func() { a.keepSending(ctx, sendEvery) })
+	a.loops.Go(func() { a.sender().keepSending(ctx, sendEvery) })
 	a.loops.Go(func() { a.keepCheckingMail(ctx, 10*time.Minute) })
 	// Webhooks due go out, here or from another server; one cut short goes again later.
 	a.deliverer = a.webhookDeliverer()
