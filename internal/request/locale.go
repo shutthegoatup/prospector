@@ -121,3 +121,11 @@ func speaking(w http.ResponseWriter, r *http.Request) string {
 	w.Header().Add("Vary", "Accept-Language, Cookie")
 	return lang
 }
+
+// OutsiderHeaders are for every page an outsider opens: a link in the address mustn't
+// travel to another site in a Referer, and none of it belongs in a search index.
+func OutsiderHeaders(w http.ResponseWriter) {
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	w.Header().Set("content-type", "text/html; charset=utf-8")
+}

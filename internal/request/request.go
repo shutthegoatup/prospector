@@ -147,3 +147,17 @@ func Worker(q *Req) store.Actor {
 	}
 	return store.Actor{Name: q.Actor(), ReadOnly: true}
 }
+
+type siteKey struct{}
+
+// WithSite carries the address the caller reaches Prospector at, for links that must
+// work from outside it, like the bookmarklet.
+func WithSite(ctx context.Context, site string) context.Context {
+	return context.WithValue(ctx, siteKey{}, site)
+}
+
+// SiteFrom is the address WithSite carried, or "".
+func SiteFrom(ctx context.Context) string {
+	site, _ := ctx.Value(siteKey{}).(string)
+	return site
+}

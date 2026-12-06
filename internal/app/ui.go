@@ -1,9 +1,11 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"time"
 
+	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -41,7 +43,7 @@ func (a *App) dueByStep(q *request.Req, now time.Time) map[string][]store.Contac
 	day := now.Format(time.DateOnly)
 	for _, list := range convs {
 		for _, c := range list {
-			if NeedsNextStep(c, day) {
+			if crm.NeedsNextStep(c, day) {
 				out["next"] = append(out["next"], c)
 			}
 		}
@@ -123,12 +125,12 @@ func (a *App) todayElsewhere(org int64, now time.Time, d *TodayData) error {
 	return nil
 }
 
-// bookmarklet sends the LinkedIn profile you're looking at to the add form. It reads only
-// the page's title and headline, on your click.
-func bookmarklet(site string, q *request.Req, page string) string {
-	base := site + q.Base() + page + "?popup=1"
-	return `javascript:(()=>{const h=(document.querySelector('.text-body-medium')||{}).innerText||'';` +
-		`window.open('` + base + `&url='+encodeURIComponent(location.href)+'&name='+encodeURIComponent(document.title)+'&headline='+encodeURIComponent(h),'prospect','width=520,height=760')})()`
+// withSite carries the address the caller reaches Prospector at, for links that must
+// work from outside it, like the bookmarklet.
+func (a *App) withSite(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
+		return f(request.WithSite(ctx, a.baseURL(r)), w, r, in)
+	}
 }
 
 func (a *App) baseURL(r *http.Request) string {
