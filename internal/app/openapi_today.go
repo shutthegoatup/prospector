@@ -7,12 +7,110 @@ import (
 	"github.com/shutthegoatup/prospector/internal/slicesx"
 
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/crm"
+	"github.com/shutthegoatup/prospector/internal/marketing"
+	"github.com/shutthegoatup/prospector/internal/onboarding"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/research"
+	"github.com/shutthegoatup/prospector/internal/sales"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tickets"
 )
+
+// TodayAPI is the day's work: who is due at each step, and what waits on other pages.
+type TodayAPI struct {
+	Contacts   *crm.CRMStore
+	Tasks      *research.ResearchStore
+	MailChecks *marketing.OutreachStore
+	Deals      *sales.DealStore
+	Renewals   *sales.SubscriptionStore
+	Inbox      *tickets.EnquiryStore
+	Handovers  *onboarding.OnboardingStore
+}
+
+// OpenConversations are the organisation's, read once a request.
+func (t TodayAPI) OpenConversations(q *request.Req) map[string][]store.Contact {
+	if q.OpenConversations == nil {
+		q.OpenConversations, _ = t.Contacts.Conversations(q.Org.ID)
+	}
+	return q.OpenConversations
+}
+
+// DueByStep is who is due at each of Today's steps, read once a request.
+func (t TodayAPI) DueByStep(q *request.Req, now time.Time) map[string][]store.Contact {
+	if q.DueByStep != nil {
+		return q.DueByStep
+	}
+	out := map[string][]store.Contact{}
+	q.DueByStep = out
+	for _, s := range Steps {
+		if s.Key == "next" {
+			continue
+		}
+		out[s.Key], _ = t.Contacts.Due(q.Org.ID, s.Key, now, q.Org.Settings)
+	}
+	convs := t.OpenConversations(q)
+	day := now.Format(time.DateOnly)
+	for _, list := range convs {
+		for _, c := range list {
+			if crm.NeedsNextStep(c, day) {
+				out["next"] = append(out["next"], c)
+			}
+		}
+	}
+	return out
+}
+
+// TodayData is the work Today points to on other pages, and the last seven days.
+type TodayData struct {
+	// Review is the companies waiting in Research.
+	Review int
+	// Deals are the renewals and other further deals with no next step, or one that's due.
+	Deals int
+	// Subs are the subscriptions with a day to cancel by, a renewal or an end coming soon.
+	Subs int
+	// Enquiries are the ones nobody has answered yet.
+	Enquiries int
+	// Steps are the onboarding steps late or due today, ours and the customers alike.
+	Steps int
+	Week  crm.Stats
+}
+
+// todayElsewhere is the work Today points to on other pages, and the last seven days.
+func (t TodayAPI) todayElsewhere(org int64, now time.Time, d *TodayData) error {
+	d.Review, d.Week = t.Tasks.ToReview(org), t.Contacts.Week(org, now)
+	others, err := t.Deals.OtherDeals(org)
+	if err != nil {
+		return err
+	}
+	for _, list := range others {
+		for _, o := range list {
+			if o.NeedsNextStep(now.Format(time.DateOnly)) {
+				d.Deals++
+			}
+		}
+	}
+	subs, err := t.Renewals.Subscriptions(org, 0, now.Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	d.Enquiries = t.Inbox.EnquiryCounts(org)["state:"+tickets.EnquiryOpen]
+	onboard, err := t.Handovers.Onboardings(org, 0, now.Format(time.DateOnly))
+	if err != nil {
+		return err
+	}
+	for _, ob := range onboard {
+		d.Steps += ob.Late + ob.DueToday
+	}
+	for _, sub := range subs {
+		if sub.Soon(now.Format(time.DateOnly)) {
+			d.Subs++
+		}
+	}
+	return nil
+}
 
 // voiceOf is who calls and signs for whoever asks. A key is nobody's, so its scripts
 // keep the placeholder and its emails go unsigned.
@@ -25,9 +123,9 @@ func voiceOf(q *request.Req) request.Voice {
 
 // todayVoice is voiceOf with each of the organisation's offerings' pitches, which a
 // call card uses for a company found for one of them.
-func (a *App) todayVoice(q *request.Req) (request.Voice, error) {
+func (t TodayAPI) todayVoice(q *request.Req) (request.Voice, error) {
 	voice := voiceOf(q)
-	offerings, err := a.s.Offerings(q.Org.ID)
+	offerings, err := t.Tasks.Offerings(q.Org.ID)
 	if err != nil {
 		return voice, err
 	}
@@ -75,15 +173,15 @@ func dueCardOut(c Card, lang string) api.DueCard {
 	return out
 }
 
-func (s apiServer) ListToday(ctx context.Context, in api.ListTodayRequestObject) (api.ListTodayResponseObject, error) {
+func (t TodayAPI) ListToday(ctx context.Context, in api.ListTodayRequestObject) (api.ListTodayResponseObject, error) {
 	q := request.ReqFrom(ctx)
 	now := time.Now()
-	voice, err := s.a.todayVoice(q)
+	voice, err := t.todayVoice(q)
 	if err != nil {
 		return nil, err
 	}
-	cards, counts := Today(s.a.dueByStep(q, now), voice, now, s.a.s.NoMailDomains())
-	if err := s.a.withClaims(q, cards, now); err != nil {
+	cards, counts := Today(t.DueByStep(q, now), voice, now, t.MailChecks.NoMailDomains())
+	if err := t.withClaims(q, cards, now); err != nil {
 		return nil, err
 	}
 	filter := string(in.Params.Step)
@@ -108,20 +206,20 @@ func (s apiServer) ListToday(ctx context.Context, in api.ListTodayRequestObject)
 	for i, c := range page {
 		ids[i] = c.ID
 	}
-	marks := s.a.s.AgentMarks(q.Org.ID, ids)
+	marks := t.Tasks.AgentMarks(q.Org.ID, ids)
 	out := api.ListToday200JSONResponse{Headers: api.ListToday200ResponseHeaders{Link: request.NextLink(ctx, next)}}
 	out.Body.Items, out.Body.NextCursor = []api.DueCard{}, next
 	out.Body.Counts, out.Body.Total, out.Body.Shown, out.Body.LaterCalls = counts, len(cards), len(shown), later
 	for _, c := range page {
 		c.AgentMarks = marks[c.ID]
-		out.Body.Items = append(out.Body.Items, dueCardOut(c, request.LanguageOf(requestFrom(ctx))))
+		out.Body.Items = append(out.Body.Items, dueCardOut(c, request.LanguageOf(request.RequestFrom(ctx))))
 	}
 	return out, nil
 }
 
-func (s apiServer) GetTodaySummary(ctx context.Context, _ api.GetTodaySummaryRequestObject) (api.GetTodaySummaryResponseObject, error) {
+func (t TodayAPI) GetTodaySummary(ctx context.Context, _ api.GetTodaySummaryRequestObject) (api.GetTodaySummaryResponseObject, error) {
 	var d TodayData
-	if err := s.a.todayElsewhere(request.ReqFrom(ctx).Org.ID, time.Now(), &d); err != nil {
+	if err := t.todayElsewhere(request.ReqFrom(ctx).Org.ID, time.Now(), &d); err != nil {
 		return nil, err
 	}
 	return api.GetTodaySummary200JSONResponse{Enquiries: d.Enquiries, Deals: d.Deals, Subscriptions: d.Subs, OnboardingSteps: d.Steps, Review: d.Review,
@@ -182,12 +280,12 @@ func emailMeta(c Card) say.Sayer {
 // withClaims puts on each card who is working its company for its offering, and who for
 // others, then moves those someone else has to the bottom. A conversation's next step
 // is its deal owner's, so it is never claimed.
-func (a *App) withClaims(q *request.Req, cards []Card, now time.Time) error {
-	claims, err := a.s.LiveClaims(q.Org.ID, now)
+func (t TodayAPI) withClaims(q *request.Req, cards []Card, now time.Time) error {
+	claims, err := t.Contacts.LiveClaims(q.Org.ID, now)
 	if err != nil {
 		return err
 	}
-	offerings, err := a.s.Offerings(q.Org.ID)
+	offerings, err := t.Tasks.Offerings(q.Org.ID)
 	if err != nil {
 		return err
 	}

@@ -48,6 +48,7 @@ type apiServer struct {
 	research.ResearchAPI
 	agents.AgentsAPI
 	identity.IdentityAPI
+	TodayAPI
 }
 
 // newAPIServer hands each product's operations the part of the store they use.
@@ -66,7 +67,14 @@ func newAPIServer(a *App) apiServer {
 		Pipeline:      &a.s.DealStore, Subscriptions: &a.s.SubscriptionStore,
 		People: &a.s.CRMStore, Onboarding: &a.s.OnboardingStore,
 		IdentityAPI: identity.IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
+		TodayAPI:    a.today(),
 	}
+}
+
+// today is the day's work, read from the stores it spans.
+func (a *App) today() TodayAPI {
+	return TodayAPI{Contacts: &a.s.CRMStore, Tasks: &a.s.ResearchStore, MailChecks: &a.s.OutreachStore, Deals: &a.s.DealStore,
+		Renewals: &a.s.SubscriptionStore, Inbox: &a.s.EnquiryStore, Handovers: &a.s.OnboardingStore}
 }
 
 var _ api.StrictServerInterface = apiServer{}
