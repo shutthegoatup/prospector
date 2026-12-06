@@ -333,13 +333,17 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /u/{token}", a.unsubscribePage)
 	mux.HandleFunc("POST /u/{token}", a.unsubscribe)
 	mux.HandleFunc("POST /hooks/{provider}", hooks.Handler(a.hookProviders(), &a.s.ReceiptStore))
-	mux.HandleFunc("GET /c", a.customerPage)
-	mux.HandleFunc("POST /c/leave", a.customerLeave)
-	mux.HandleFunc("POST /c/steps/{id}/done", a.customerStep(true))
-	mux.HandleFunc("POST /c/steps/{id}/undone", a.customerStep(false))
-	mux.HandleFunc("GET /c/{token}", a.customerLinkPage)
-	mux.HandleFunc("POST /c/{token}", a.customerOpen)
-	mux.HandleFunc("POST /c/{token}/again", a.customerAgain)
+	// A customer's pages are made per request, so they see the server as it is set up then.
+	customer := func(h func(customerPages, http.ResponseWriter, *http.Request)) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { h(a.customers(), w, r) }
+	}
+	mux.HandleFunc("GET /c", customer(customerPages.customerPage))
+	mux.HandleFunc("POST /c/leave", customer(customerPages.customerLeave))
+	mux.HandleFunc("POST /c/steps/{id}/done", customer(func(p customerPages, w http.ResponseWriter, r *http.Request) { p.customerStep(true)(w, r) }))
+	mux.HandleFunc("POST /c/steps/{id}/undone", customer(func(p customerPages, w http.ResponseWriter, r *http.Request) { p.customerStep(false)(w, r) }))
+	mux.HandleFunc("GET /c/{token}", customer(customerPages.customerLinkPage))
+	mux.HandleFunc("POST /c/{token}", customer(customerPages.customerOpen))
+	mux.HandleFunc("POST /c/{token}/again", customer(customerPages.customerAgain))
 	mux.HandleFunc("GET /{$}", a.front)
 	mux.HandleFunc("GET /api", a.apiDocPage)
 	mux.HandleFunc("GET /api/problems/{name}", a.apiProblem())
