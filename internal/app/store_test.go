@@ -258,7 +258,7 @@ func signedIn(t *testing.T) (*Store, *store.Org, *httptest.Server, *http.Client)
 	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&App{s: s}).Routes())
+	srv := httptest.NewServer(New(s, Config{}).Routes())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
 	client := &http.Client{Jar: jar}

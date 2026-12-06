@@ -22,7 +22,6 @@ import (
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/privacy"
-	"github.com/shutthegoatup/prospector/internal/ratelimit"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -254,7 +253,7 @@ func serveCommand(s *Store, _ map[string]string, rest []string) error {
 	if os.Getenv("PROSPECTOR_FRONT_ORG") != "" {
 		fmt.Fprintf(os.Stderr, "PROSPECTOR_FRONT_ORG is no longer read: the front page's form sends to the %q organisation\n", identity.FrontOrgSlug)
 	}
-	return serve(&App{s: s, rates: ratelimit.Guard{On: true}, base: base, frontOrg: identity.FrontOrgSlug, securityContact: contact, social: social, mail: via}, arg(rest, 0, addr))
+	return serve(New(s, Config{RateLimit: true, Base: base, FrontOrg: identity.FrontOrgSlug, SecurityContact: contact, Social: social, Mail: via}), arg(rest, 0, addr))
 }
 
 func mailCommand(_ *Store, _ map[string]string, rest []string) error {
@@ -575,7 +574,7 @@ func agentCommand(s *Store, rest []string) error {
 		default:
 			return say.Errorf("PROSPECTOR_AGENT_THINKING is off or on, not %q", thinking)
 		}
-		c, err := (&App{s: s}).runner().SaveAgent(context.Background(), o.ID, in, "cli")
+		c, err := New(s, Config{}).runs.SaveAgent(context.Background(), o.ID, in, "cli")
 		if err != nil {
 			return err
 		}

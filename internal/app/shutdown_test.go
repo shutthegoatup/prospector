@@ -17,7 +17,7 @@ import (
 // happens has to be finished, not cut.
 func TestStoppingFinishesWhatIsInHand(t *testing.T) {
 	t.Parallel()
-	a := &App{s: tempStore(t)}
+	a := New(tempStore(t), Config{})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestStoppingFinishesWhatIsInHand(t *testing.T) {
 
 func TestStoppingDoesntWaitForeverForAStream(t *testing.T) {
 	t.Parallel()
-	a := &App{s: tempStore(t)}
+	a := New(tempStore(t), Config{})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -108,9 +108,8 @@ func TestStoppingDoesntWaitForeverForAStream(t *testing.T) {
 func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
-	r := newRunSetup(t, fake)
 	// The background rounds wait between them, as they do in a server.
-	r.a.sleep, r.a.runner().Sleep = nil, nil
+	r := newWaitingRunSetup(t, fake)
 	asked, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop)
 	var once sync.Once
@@ -127,7 +126,7 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	r.a.startWorkers(asked)
 	stopped := make(chan error, 1)
 	go func() { stopped <- r.a.serveUntil(asked, ln, time.Minute) }()
-	run := must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	run := must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
 	select {
 	case <-turning:
 	case <-time.After(10 * time.Second):
@@ -147,12 +146,12 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	if err := r.s.DB.First(&got, run.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != store.RunWorking || got.EndedAt != nil || got.Owner != r.a.runner().Owner() {
+	if got.Status != store.RunWorking || got.EndedAt != nil || got.Owner != r.a.runs.Owner() {
 		t.Fatalf("a run its server stopped should be left for another to carry on: %+v", got)
 	}
 
-	r.a.runner().Launch(got)
-	if r.a.runner().Running() != 0 {
+	r.a.runs.Launch(got)
+	if r.a.runs.Running() != 0 {
 		t.Fatal("a stopping server started a run")
 	}
 }

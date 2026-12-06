@@ -104,7 +104,7 @@ func TestACustomersPageNamesNoMember(t *testing.T) {
 	t.Parallel()
 	w := httptest.NewRecorder()
 	on := "2026-11-20"
-	a := &App{}
+	var a App
 	a.customerRender(w, httptest.NewRequest(http.MethodGet, "/c", nil), http.StatusOK, onboarding.CustomerView{State: "steps", Org: "Alpha", Steps: []store.OnboardingStep{
 		{ID: 1, Name: "Send files", DoneOn: &on, DoneBy: "Ada Lovelace"},
 		{ID: 2, Name: "Approve renders", DoneOn: &on, DoneBy: onboarding.CustomerActor},

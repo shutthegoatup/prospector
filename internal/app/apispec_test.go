@@ -177,7 +177,7 @@ func TestEveryProblemTypeHasItsTitle(t *testing.T) {
 
 func TestFindingSingleSignOnWithoutAnAddressIsNotHere(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer((&App{s: tempStore(t)}).Routes())
+	srv := httptest.NewServer(New(tempStore(t), Config{}).Routes())
 	t.Cleanup(srv.Close)
 	res := asBrowser(t, freshBrowser(), "POST", srv.URL+"/api/v1/sign-in/sso", api.FindSingleSignOnJSONRequestBody{Email: "ada@alpha.example"})
 	if p := problemOf(t, res); res.StatusCode != http.StatusNotFound || p.Status != http.StatusNotFound {

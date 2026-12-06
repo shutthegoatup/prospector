@@ -22,7 +22,7 @@ func TestAnOwnerSendsAnEndpointATest(t *testing.T) {
 	}
 	rcv := newHookReceiver(t)
 	e, _, _ := hooked(t, s, o, rcv, "contact.added")
-	srv := httptest.NewServer((&App{s: s, hookClient: rcv.srv.Client()}).Routes())
+	srv := httptest.NewServer(New(s, Config{HookClient: rcv.srv.Client()}).Routes())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
 	ada := &http.Client{Jar: jar}

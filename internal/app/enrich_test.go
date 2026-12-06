@@ -79,7 +79,7 @@ func vendorsAt(t *testing.T, fake *httptest.Server) (*Store, *store.Org, string,
 	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer((&App{s: s, vendorClient: fake.Client(), vendorBase: fake.URL}).Routes())
+	srv := httptest.NewServer(New(s, Config{VendorClient: fake.Client(), VendorBase: fake.URL}).Routes())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
 	client := &http.Client{Jar: jar}

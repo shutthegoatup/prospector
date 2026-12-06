@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"slices"
 	"strings"
@@ -53,7 +54,7 @@ func newSigningSite(t *testing.T) *signingSite {
 	must(s.PutAgreementFields(o.ID, a.ID, fields))
 	ada := must(s.UserByEmail("ada@example.com"))
 	a = must(s.SendAgreement(o, a.ID, signing.SendIn{}, ada, "Ada Lovelace"))
-	x := &signingSite{app: app, s: s, o: o, srv: srv, member: member, box: box, a: a, worker: app.signingWorker()}
+	x := &signingSite{app: app, s: s, o: o, srv: srv, member: member, box: box, a: a, worker: app.signer}
 	x.worker.Round(context.Background())
 	return x
 }
@@ -298,18 +299,20 @@ func TestTheSigningAPIIsHeldToLittleAndSeldom(t *testing.T) {
 	if res := asBrowser(t, freshBrowser(), "POST", x.srv+"/s/api/v1/open", huge); res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("a body far past the limit: %s", res.Status)
 	}
+	// The same store served with the rates on, as serve has them.
 	clock := time.Now()
-	x.app.rates.On, x.app.rates.Now = true, func() time.Time { return clock }
+	limited := httptest.NewServer(New(x.s, Config{Base: testSite, RateLimit: true, Clock: func() time.Time { return clock }}).Routes())
+	t.Cleanup(limited.Close)
 	link := x.linkFor(t, "hannah@larkmoor.example")
 	var last *http.Response
 	for range signerRate.Burst + 1 {
-		last = asBrowser(t, freshBrowser(), "POST", x.srv+"/s/api/v1/open", map[string]string{"link": link})
+		last = asBrowser(t, freshBrowser(), "POST", limited.URL+"/s/api/v1/open", map[string]string{"link": link})
 	}
 	if p := problemOf(t, last); p.Status != http.StatusTooManyRequests || p.Type != api.ProblemTypeThrottled || last.Header.Get("Retry-After") == "" {
 		t.Fatalf("opening a link again and again from one address: %+v", p)
 	}
 	// What a signer does once in, reading and signing, isn't held to it.
-	if res := asBrowser(t, freshBrowser(), "GET", x.srv+"/s/api/v1/signing", nil); res.StatusCode == http.StatusTooManyRequests {
+	if res := asBrowser(t, freshBrowser(), "GET", limited.URL+"/s/api/v1/signing", nil); res.StatusCode == http.StatusTooManyRequests {
 		t.Fatalf("reading one's signing was held back: %s", res.Status)
 	}
 }
@@ -379,7 +382,7 @@ func TestTheWorkerTriesMailAgainLater(t *testing.T) {
 	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}}))
 	must(s.SendAgreement(o, a.ID, signing.SendIn{}, must(s.UserByEmail("ada@example.com")), "Ada Lovelace"))
 	now := time.Now()
-	w := app.signingWorker()
+	w := app.signer
 	w.Now = func() time.Time { return now }
 	box.answer = func(string) error { return errors.New("451 try later") }
 	w.Round(context.Background())

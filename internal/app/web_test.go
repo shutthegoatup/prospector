@@ -59,9 +59,9 @@ func TestAnAgentSearchesAndReadsTheWebWithNoPaidService(t *testing.T) {
 	fake := newFakeEndpoint(t)
 	web := newFakeWeb(t, fake)
 	r := newRunSetup(t, fake)
-	r.a.runner().PageClient = fake.srv.Client()
+	r.a.runs.PageClient = fake.srv.Client()
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
-	saved := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
+	saved := must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: web.srv.URL}, "Ada Lovelace"))
 	if saved.SearchURL != web.srv.URL || saved.Problem != "" {
 		t.Fatalf("an agent given a SearXNG instance, with no tool server: %+v", saved)
@@ -81,7 +81,7 @@ func TestAnAgentSearchesAndReadsTheWebWithNoPaidService(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	run := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if run.Status != agents.RunFinished || run.Added != 1 {
 		t.Fatalf("a run on free search: %+v", run)
 	}
@@ -104,12 +104,12 @@ func TestASearchThatDoesntAnswerIsReportedOnSave(t *testing.T) {
 	r := newRunSetup(t, fake)
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
 	web.search = func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(http.StatusForbidden); return true }
-	saved := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
+	saved := must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: web.srv.URL}, "Ada Lovelace"))
 	if !strings.Contains(saved.Problem, "Search:") || !strings.Contains(saved.Problem, "search.formats") || saved.SearchURL != web.srv.URL {
 		t.Fatalf("a search that won't answer in JSON should be saved and reported: %+v", saved)
 	}
-	if _, err := r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
+	if _, err := r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: "ftp://searx.example"}, "Ada Lovelace"); err == nil {
 		t.Fatal("a search address that isn't https was taken")
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func draftSite(t *testing.T) *signingSite {
 	add(&tom.ID, nil, 1)
 	add(nil, &ada.ID, 2)
 	must(s.PutAgreementFields(o.ID, a.ID, fields))
-	return &signingSite{app: app, s: s, o: o, srv: srv, member: member, box: box, a: a, worker: app.signingWorker()}
+	return &signingSite{app: app, s: s, o: o, srv: srv, member: member, box: box, a: a, worker: app.signer}
 }
 
 func (x *signingSite) agreementURL(path string) string {
@@ -135,30 +136,34 @@ func TestAnAgreementIsSentSignedAndSealedThroughTheAPI(t *testing.T) {
 func TestSendingIsRefusedUntilItCanGo(t *testing.T) {
 	t.Parallel()
 	x := draftSite(t)
-	send := func() (int, string) {
-		return call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{})
+	// The same store served as another server is set up, the member signed in to both.
+	setUp := func(cfg Config) string {
+		srv := httptest.NewServer(New(x.s, cfg).Routes())
+		t.Cleanup(srv.Close)
+		return srv.URL
 	}
+	at := func(srv, path string) string { return srv + strings.TrimPrefix(x.agreementURL(path), x.srv) }
+	sendFrom := func(srv string) (int, string) {
+		return call(t, x.member, "POST", at(srv, "/send"), "application/json", map[string]any{})
+	}
+	send := func() (int, string) { return sendFrom(x.srv) }
 	// Without this server's own mail server: links and codes never go through the
 	// organisation's, whatever it has set.
-	site := x.app.mail
-	x.app.mail = nil
-	if code, body := send(); code == http.StatusOK || !strings.Contains(body, "this server's own mail server") {
+	unmailed := setUp(Config{Base: testSite})
+	if code, body := sendFrom(unmailed); code == http.StatusOK || !strings.Contains(body, "this server's own mail server") {
 		t.Fatalf("with no mail server of the server's own: %d %s", code, body)
 	}
-	if _, body := call(t, x.member, "GET", x.agreementURL(""), "", nil); !strings.Contains(body, `"cant_send":"an agreement's links and codes go out through`) {
+	if _, body := call(t, x.member, "GET", at(unmailed, ""), "", nil); !strings.Contains(body, `"cant_send":"an agreement's links and codes go out through`) {
 		t.Fatalf("the overview doesn't say why it can't go: %s", body)
 	}
-	x.app.mail = site
 	// The organisation's own server isn't needed.
 	if err := x.s.DB.Where("org_id = ?", x.o.ID).Delete(&store.OrgMail{}).Error; err != nil {
 		t.Fatal(err)
 	}
 	// Without a public https address for the links.
-	x.app.base = "http://prospector.example"
-	if code, body := send(); code == http.StatusOK || !strings.Contains(body, "public https address") {
+	if code, body := sendFrom(setUp(Config{Base: "http://prospector.example", Mail: x.app.mail})); code == http.StatusOK || !strings.Contains(body, "public https address") {
 		t.Fatalf("with no https address: %d %s", code, body)
 	}
-	x.app.base = testSite
 	// With a signer on the never-contact list.
 	x.o.Settings.NeverContact = "larkmoor.example"
 	if err := x.s.SaveOrg(x.o); err != nil {

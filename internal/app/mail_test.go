@@ -84,7 +84,14 @@ func choose(t *testing.T, srv *httptest.Server, link, password string) (int, str
 var mailTestKey = strings.Repeat("ab", 32)
 
 // mailSite is signedIn with mail configured: Ada owns alpha and is signed in.
-func mailSite(t *testing.T, configure func(*App)) (*Store, *httptest.Server, *http.Client, *outbox) {
+func mailSite(t *testing.T, configure func(*Config)) (*Store, *httptest.Server, *http.Client, *outbox) {
+	t.Helper()
+	_, s, srv, client, box := mailApp(t, configure)
+	return s, srv, client, box
+}
+
+// mailApp is mailSite with the App it serves.
+func mailApp(t *testing.T, configure func(*Config)) (*App, *Store, *httptest.Server, *http.Client, *outbox) {
 	t.Helper()
 	s := tempStore(t)
 	s.Keyring = mustKeys(t, "1:"+mailTestKey)
@@ -94,18 +101,18 @@ func mailSite(t *testing.T, configure func(*App)) (*Store, *httptest.Server, *ht
 		t.Fatal(err)
 	}
 	box := &outbox{}
-	a := &App{s: s, base: testSite, send: box.send, later: func(f func()) { f() },
-		mail: &mailer.Server{Host: "smtp.site.example", Port: 587, From: "Prospector <site@prospector.example>"}}
+	cfg := Config{Base: testSite, Send: box.send, Later: func(f func()) { f() }, Mail: &mailer.Server{Host: "smtp.site.example", Port: 587, From: "Prospector <site@prospector.example>"}}
 	if configure != nil {
-		configure(a)
+		configure(&cfg)
 	}
+	a := New(s, cfg)
 	srv := httptest.NewServer(a.Routes())
 	t.Cleanup(srv.Close)
 	client := newMailClient()
 	if !signIn(t, client, srv, "ada@example.com", "correct horse battery") {
 		t.Fatal("Ada can't sign in")
 	}
-	return s, srv, client, box
+	return a, s, srv, client, box
 }
 
 func newMailClient() *http.Client {
@@ -125,9 +132,9 @@ func signIn(t *testing.T, c *http.Client, srv *httptest.Server, email, password 
 
 func TestMailIsOffUntilConfigured(t *testing.T) {
 	t.Parallel()
-	for name, configure := range map[string]func(*App){
-		"no server":         func(a *App) { a.mail = nil },
-		"no PROSPECTOR_URL": func(a *App) { a.base = "" },
+	for name, configure := range map[string]func(*Config){
+		"no server":         func(c *Config) { c.Mail = nil },
+		"no PROSPECTOR_URL": func(c *Config) { c.Base = "" },
 	} {
 		_, srv, client, box := mailSite(t, configure)
 		if code, _ := call(t, http.DefaultClient, "GET", srv.URL+"/forgot", "", nil); code != http.StatusNotFound {
@@ -486,7 +493,13 @@ func TestOrganisationMailServer(t *testing.T) {
 
 func TestMailPasswordNeedsAKey(t *testing.T) {
 	t.Parallel()
-	s, srv, ada, _ := mailSite(t, func(a *App) { a.s.Keyring = nil })
+	s, srv, _, _ := mailSite(t, nil)
+	// A session is looked up by a hash under the keys, so with them gone Ada signs in again.
+	s.Keyring = nil
+	ada := newMailClient()
+	if !signIn(t, ada, srv, "ada@example.com", "correct horse battery") {
+		t.Fatal("Ada can't sign in")
+	}
 	code, body := call(t, ada, "PUT", srv.URL+"/o/alpha/api/v1/mail-server", "application/json",
 		map[string]any{"host": "smtp.alpha.example", "port": 587, "username": "u", "password": "s3cret-smtp-pass", "sender": "a@alpha.example"})
 	if code != http.StatusBadRequest || !strings.Contains(body, "no secret key") {
@@ -582,11 +595,11 @@ func TestAMailPasswordFollowsAKeyChange(t *testing.T) {
 	}
 	// The old key retired, the password still opens.
 	s.Keyring = mustKeys(t, "2:"+newKey)
-	if via, err := (&App{s: s}).MailFor(o.ID); err != nil || via.Password != "s3cret-smtp-pass" {
+	if via, err := New(s, Config{}).MailFor(o.ID); err != nil || via.Password != "s3cret-smtp-pass" {
 		t.Fatalf("after the old key is removed: %+v %v", via, err)
 	}
 	s.Keyring = nil
-	if _, err := (&App{s: s}).MailFor(o.ID); !errors.Is(err, store.ErrNoKeys) {
+	if _, err := New(s, Config{}).MailFor(o.ID); !errors.Is(err, store.ErrNoKeys) {
 		t.Fatalf("a server with no key read a sealed mail password: %v", err)
 	}
 }

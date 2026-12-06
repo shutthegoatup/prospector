@@ -9,20 +9,16 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-func (a *App) customers() onboarding.CustomerPages {
-	return onboarding.CustomerPages{Store: &a.s.CustomerStore, App: a, Base: a.base, Render: a.customerRender}
-}
-
 // CustomerMailOn is whether a link can be mailed for this organisation.
-func (a *App) CustomerMailOn(org int64) bool { return a.customers().MailOn(org) }
+func (a *App) CustomerMailOn(org int64) bool { return a.customers.MailOn(org) }
 
 func (a *App) CustomerLinkMail(ctx context.Context, org *store.Org, to, token string) error {
-	return a.customers().LinkMail(ctx, org, to, token)
+	return a.customers.LinkMail(ctx, org, to, token)
 }
 
 // CustomerControls fills in who has been let see each onboarding and who could be.
 func (a *App) CustomerControls(org int64, rows []onboarding.OnboardingRow) error {
-	return a.customers().Controls(org, rows)
+	return a.customers.Controls(org, rows)
 }
 
 func (a *App) customerRender(w http.ResponseWriter, r *http.Request, code int, v onboarding.CustomerView) {

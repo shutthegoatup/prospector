@@ -173,17 +173,27 @@ func (p *fakeIdP) way(key string) identity.SocialWay {
 // ssoServer is the app at a known address, reaching the fake providers and a fake DNS.
 func ssoServer(t *testing.T, s *Store, dns map[string][]string, idps ...*fakeIdP) (*App, *httptest.Server) {
 	t.Helper()
+	return ssoServerWith(t, s, dns, nil, idps...)
+}
+
+// ssoServerWith is ssoServer set up further by configure.
+func ssoServerWith(t *testing.T, s *Store, dns map[string][]string, configure func(*Config), idps ...*fakeIdP) (*App, *httptest.Server) {
+	t.Helper()
 	pool := x509.NewCertPool()
 	for _, p := range idps {
 		pool.AddCert(p.srv.Certificate())
 	}
-	app := &App{s: s, outbound: &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}},
-		txt: func(_ context.Context, name string) ([]string, error) { return dns[name], nil }}
-	var routes http.Handler
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { routes.ServeHTTP(w, r) }))
+	srv := httptest.NewUnstartedServer(nil)
+	cfg := Config{Base: "http://" + srv.Listener.Addr().String(),
+		Outbound: &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool}}},
+		TXT:      func(_ context.Context, name string) ([]string, error) { return dns[name], nil }}
+	if configure != nil {
+		configure(&cfg)
+	}
+	app := New(s, cfg)
+	srv.Config.Handler = app.Routes()
+	srv.Start()
 	t.Cleanup(srv.Close)
-	app.base = srv.URL
-	routes = app.Routes()
 	return app, srv
 }
 
@@ -294,8 +304,7 @@ func TestSocialSignIn(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	google := newIdP(t, "", false)
-	app, srv := ssoServer(t, s, nil, google)
-	app.social = []identity.SocialWay{google.way("google")}
+	_, srv := ssoServerWith(t, s, nil, func(c *Config) { c.Social = []identity.SocialWay{google.way("google")} }, google)
 
 	// The page adds where the person was going; web/src/pages/SignIn.tsx keeps it.
 	if _, body, _ := newBrowser(t, srv.URL).get("/api/v1/sign-in"); !strings.Contains(body, `"start_url":"/login/with/google"`) {
@@ -409,8 +418,7 @@ func TestMicrosoftVouchesOnlyThroughItsDomainOwnerClaim(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	microsoft := newIdP(t, "tenant-1", false)
-	app, srv := ssoServer(t, s, nil, microsoft)
-	app.social = []identity.SocialWay{microsoft.way("microsoft")}
+	_, srv := ssoServerWith(t, s, nil, func(c *Config) { c.Social = []identity.SocialWay{microsoft.way("microsoft")} }, microsoft)
 
 	// A tenant's admin can put any address in email, and email_verified beside it.
 	microsoft.says(map[string]any{"sub": "m-1", "email": "ada@example.com", "email_verified": true})
@@ -433,8 +441,7 @@ func TestLinkedInSignIn(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	mustUser(t, s, o, "ada@example.com", "Ada Lovelace", "owner")
 	linkedin := newIdP(t, "", true)
-	app, srv := ssoServer(t, s, nil, linkedin)
-	app.social = []identity.SocialWay{linkedin.way("linkedin")}
+	_, srv := ssoServerWith(t, s, nil, func(c *Config) { c.Social = []identity.SocialWay{linkedin.way("linkedin")} }, linkedin)
 
 	// Its ID token carries only who; the address comes from userinfo.
 	linkedin.says(map[string]any{"sub": "l-1"})
@@ -995,11 +1002,11 @@ func TestSocialSignInNeedsAnAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := serve(&App{s: tempStore(t), social: ways}, "127.0.0.1:0"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_URL") {
+	if err := serve(New(tempStore(t), Config{Social: ways}), "127.0.0.1:0"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_URL") {
 		t.Fatalf("social sign-in without an address to send people back to: %v", err)
 	}
 	// With no provider configured and no address, the sign-in page offers only the password.
-	srv := httptest.NewServer((&App{s: tempStore(t)}).Routes())
+	srv := httptest.NewServer(New(tempStore(t), Config{}).Routes())
 	t.Cleanup(srv.Close)
 	b := newBrowser(t, srv.URL)
 	if _, body, _ := b.get("/api/v1/sign-in"); !strings.Contains(body, `"social":[]`) || !strings.Contains(body, `"sso":false`) {
@@ -1021,8 +1028,7 @@ func TestProvidersInsideTheNetworkAreNeverReached(t *testing.T) {
 	s := tempStore(t)
 	alpha := mustOrg(t, s, "alpha")
 	mustUser(t, s, alpha, "ada@alpha.example", "Ada Lovelace", "owner")
-	app, srv := ssoServer(t, s, nil)
-	app.outbound = nil
+	_, srv := ssoServerWith(t, s, nil, func(c *Config) { c.Outbound = nil })
 	owner := newBrowser(t, srv.URL)
 	owner.login("ada@alpha.example", "correct horse battery")
 	code, body := owner.send("PUT", "/o/alpha/api/v1/sso", map[string]any{"issuer": inside.URL, "client_id": "client", "client_secret": "secret"})

@@ -75,7 +75,7 @@ func (s IdentityAPI) ChangeMyPassword(ctx context.Context, in api.ChangeMyPasswo
 	if in.Body == nil {
 		return nil, say.New("send the current password and the new one: {\"current\": \"…\", \"new\": \"…\"}")
 	}
-	device, wait, err := s.Auth().passwordChange(request.RequestFrom(ctx), q.User, in.Body.Current, in.Body.New)
+	device, wait, err := s.Auth.passwordChange(request.RequestFrom(ctx), q.User, in.Body.Current, in.Body.New)
 	if wait > 0 {
 		return nil, request.Throttled(wait)
 	}
@@ -125,7 +125,7 @@ func (s IdentityAPI) AddMember(ctx context.Context, in api.AddMemberRequestObjec
 	if in.Body == nil {
 		return nil, say.New("say who: {\"email\": \"…\"}")
 	}
-	msg, err := s.Auth().addMember(ctx, request.ReqFrom(ctx), memberIn{Email: in.Body.Email, Name: in.Body.Name, Role: string(in.Body.Role)})
+	msg, err := s.Auth.addMember(ctx, request.ReqFrom(ctx), memberIn{Email: in.Body.Email, Name: in.Body.Name, Role: string(in.Body.Role)})
 	if err != nil {
 		return nil, err
 	}
@@ -176,8 +176,8 @@ func (s IdentityAPI) ssoOut(org int64) (api.SSO, error) {
 	}
 	out := api.SSO{Issuer: c.Issuer, ClientId: c.ClientID, HasClientSecret: c.ClientSecret != "", Required: c.Required, AutoJoin: c.AutoJoin,
 		Sealing: s.Store.Keyring != nil}
-	if s.Auth().Base != "" {
-		out.RedirectUri = s.Auth().callbackURL()
+	if s.Auth.Base != "" {
+		out.RedirectUri = s.Auth.callbackURL()
 	}
 	return out, nil
 }
@@ -199,7 +199,7 @@ func (s IdentityAPI) SaveSSO(ctx context.Context, in api.SaveSSORequestObject) (
 		return nil, say.New("send the provider: {\"issuer\": \"https://login.example.com\", \"client_id\": \"…\", \"client_secret\": \"…\"}, or an empty issuer to turn it off")
 	}
 	q, b := request.ReqFrom(ctx), in.Body
-	if err := s.Auth().saveSSO(ctx, q, ssoIn{Issuer: b.Issuer, ClientID: b.ClientId, Secret: b.ClientSecret, Required: b.Required, AutoJoin: b.AutoJoin}); err != nil {
+	if err := s.Auth.saveSSO(ctx, q, ssoIn{Issuer: b.Issuer, ClientID: b.ClientId, Secret: b.ClientSecret, Required: b.Required, AutoJoin: b.AutoJoin}); err != nil {
 		return nil, err
 	}
 	out, err := s.ssoOut(q.Org.ID)
@@ -228,7 +228,7 @@ func (s IdentityAPI) AddSSODomain(ctx context.Context, in api.AddSSODomainReques
 		return nil, say.New("say which: {\"domain\": \"example.com\"}")
 	}
 	q := request.ReqFrom(ctx)
-	d, err := s.Auth().addSSODomain(q.Org.ID, in.Body.Domain, q.Actor())
+	d, err := s.Auth.addSSODomain(q.Org.ID, in.Body.Domain, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +237,7 @@ func (s IdentityAPI) AddSSODomain(ctx context.Context, in api.AddSSODomainReques
 
 func (s IdentityAPI) RemoveSSODomain(ctx context.Context, in api.RemoveSSODomainRequestObject) (api.RemoveSSODomainResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Auth().removeSSODomain(q.Org.ID, in.Domain, q.Actor()); err != nil {
+	if err := s.Auth.removeSSODomain(q.Org.ID, in.Domain, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveSSODomain204Response{}, nil
@@ -245,7 +245,7 @@ func (s IdentityAPI) RemoveSSODomain(ctx context.Context, in api.RemoveSSODomain
 
 func (s IdentityAPI) VerifySSODomain(ctx context.Context, in api.VerifySSODomainRequestObject) (api.VerifySSODomainResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	d, err := s.Auth().verifySSODomain(ctx, q.Org.ID, in.Domain, q.Actor())
+	d, err := s.Auth.verifySSODomain(ctx, q.Org.ID, in.Domain, q.Actor())
 	if err != nil {
 		return nil, err
 	}

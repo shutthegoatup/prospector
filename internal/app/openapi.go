@@ -55,11 +55,11 @@ type apiServer struct {
 // newAPIServer hands each product's operations the part of the store they use.
 func newAPIServer(a *App) apiServer {
 	return apiServer{a: a,
-		ResearchAPI: research.ResearchAPI{Research: &a.s.ResearchStore, Finding: &a.s.ProspectingStore, Records: &a.s.CRMStore, Runs: a.runner(), Enrichment: a.enrichment()},
-		Runner:      a.runner(),
+		ResearchAPI: research.ResearchAPI{Research: &a.s.ResearchStore, Finding: &a.s.ProspectingStore, Records: &a.s.CRMStore, Runs: a.runs, Enrichment: a.enrichment},
+		Runner:      a.runs,
 		PrivacyAPI:  privacy.PrivacyAPI{Store: &a.s.PrivacyStore},
 		Endpoints:   &a.s.WebhookStore,
-		Sender:      a.webhookDeliverer(),
+		Sender:      a.deliverer,
 		CRMAPI:      crm.CRMAPI{Records: &a.s.CRMStore},
 		SigningAPI:  signing.SigningAPI{Store: &a.s.AgreementStore, App: a},
 		Enquiries:   &a.s.EnquiryStore, Mail: a,
@@ -68,14 +68,8 @@ func newAPIServer(a *App) apiServer {
 		Pipeline:      &a.s.DealStore, Subscriptions: &a.s.SubscriptionStore,
 		People: &a.s.CRMStore, Onboarding: &a.s.OnboardingStore,
 		IdentityAPI: identity.IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
-		TodayAPI:    a.today(),
+		TodayAPI:    a.today,
 	}
-}
-
-// today is the day's work, read from the stores it spans.
-func (a *App) today() today.TodayAPI {
-	return today.TodayAPI{Contacts: &a.s.CRMStore, Tasks: &a.s.ResearchStore, MailChecks: &a.s.OutreachStore, Deals: &a.s.DealStore,
-		Renewals: &a.s.SubscriptionStore, Inbox: &a.s.EnquiryStore, Handovers: &a.s.OnboardingStore}
 }
 
 var _ api.StrictServerInterface = apiServer{}

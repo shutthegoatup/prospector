@@ -72,7 +72,7 @@ func TestFrontPageEnquiryForm(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	srv := httptest.NewServer((&App{s: s, frontOrg: "alpha"}).Routes())
+	srv := httptest.NewServer(New(s, Config{FrontOrg: "alpha"}).Routes())
 	t.Cleanup(srv.Close)
 	visitor := &http.Client{}
 	// The page carries where its form posts, and the address it works at, for its script.
@@ -141,7 +141,7 @@ func TestFrontPageEnquiryForm(t *testing.T) {
 	// A server told its address shows the form for that address alone, named as a browser
 	// names it, and the script shows it nowhere else: reached by another name, the
 	// route would refuse what it sent.
-	told := httptest.NewServer((&App{s: s, frontOrg: "alpha", base: "https://Crm.alpha.example:443"}).Routes())
+	told := httptest.NewServer(New(s, Config{FrontOrg: "alpha", Base: "https://Crm.alpha.example:443"}).Routes())
 	t.Cleanup(told.Close)
 	if _, body := call(t, visitor, "GET", told.URL+"/", "", nil); strings.Contains(body, "data-page") {
 		t.Error("the form shows for an address the organisation hasn't listed")
@@ -153,7 +153,7 @@ func TestFrontPageEnquiryForm(t *testing.T) {
 
 	// A server that names no organisation, or one that isn't there, serves the page as before.
 	for _, slug := range []string{"", "nope"} {
-		plain := httptest.NewServer((&App{s: s, frontOrg: slug}).Routes())
+		plain := httptest.NewServer(New(s, Config{FrontOrg: slug}).Routes())
 		t.Cleanup(plain.Close)
 		takeEnquiriesFrom(t, s, o, plain.URL)
 		code, body := call(t, visitor, "GET", plain.URL+"/", "", nil)
@@ -175,7 +175,7 @@ func TestFrontOrgIsMadeOnce(t *testing.T) {
 	if err != nil || o.Settings.EnquirySites != address {
 		t.Fatalf("the front organisation: %+v, %v", o, err)
 	}
-	srv := httptest.NewServer((&App{s: s, frontOrg: identity.FrontOrgSlug, base: address}).Routes())
+	srv := httptest.NewServer(New(s, Config{FrontOrg: identity.FrontOrgSlug, Base: address}).Routes())
 	t.Cleanup(srv.Close)
 	if _, body := call(t, &http.Client{}, "GET", srv.URL+"/", "", nil); !strings.Contains(body, `&quot;intake&quot;:&quot;/o/prospector/intake&quot;,&quot;origin&quot;:&quot;`+address+`&quot;`) {
 		t.Error("a server told its address starts without the front page's form")
