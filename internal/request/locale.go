@@ -129,3 +129,19 @@ func OutsiderHeaders(w http.ResponseWriter) {
 	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	w.Header().Set("content-type", "text/html; charset=utf-8")
 }
+
+// PickLanguage keeps the language asked for by opening one of the app's pages with
+// ?lang=, until another is picked; an empty or unknown one forgets it. It answers with
+// the language r is then in. secure is whether the cookie may be sent only over https.
+func PickLanguage(w http.ResponseWriter, r *http.Request, secure bool) string {
+	q := r.URL.Query()
+	if !q.Has(LangCookie) {
+		return LanguageOf(r)
+	}
+	c := &http.Cookie{Name: LangCookie, Value: q.Get(LangCookie), Path: "/", MaxAge: 365 * 24 * 60 * 60, HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode}
+	if !Locales.Offers(c.Value) {
+		c.Value, c.MaxAge = "", -1
+	}
+	http.SetCookie(w, c)
+	return Spoken(r, c.Value, "")
+}

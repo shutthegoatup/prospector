@@ -69,7 +69,7 @@ func (a *App) signerPage(w http.ResponseWriter, r *http.Request) {
 	}
 	request.OutsiderHeaders(w)
 	w.Header().Set("Content-Security-Policy", pdfPolicy)
-	writeShell(w, a.pickLanguage(w, r), http.StatusOK, signerShown{Page: "sign", Token: token}, "This page needs a browser with JavaScript.\n")
+	writeShell(w, request.PickLanguage(w, r, a.Secure(r)), http.StatusOK, signerShown{Page: "sign", Token: token}, "This page needs a browser with JavaScript.\n")
 }
 
 // signingWorker is the one that sends agreements' mail and seals them, once serve has
