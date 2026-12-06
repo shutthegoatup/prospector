@@ -7,6 +7,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tickets"
 )
 
 var errNoReplyMail = say.New("mail isn't set up, so a reply can't be sent from here: an owner sets a mail server in Settings")
@@ -16,21 +17,31 @@ var errNoReplyMail = say.New("mail isn't set up, so a reply can't be sent from h
 // back, so a form filled in with someone else's address can't be used to send that
 // person words of the sender's choosing. answers is where their answer should go.
 func (a *App) ReplyEnquiry(ctx context.Context, o *store.Org, enquiry int64, text, actor, answers string) (*store.EnquiryMessage, error) {
-	via, err := a.MailFor(o.ID)
+	return replyEnquiry(ctx, &a.s.EnquiryStore, a, o, enquiry, text, actor, answers)
+}
+
+// replyMail is what a reply needs of the app: the organisation's mail server, and sending.
+type replyMail interface {
+	MailFor(org int64) (*mailer.Server, error)
+	Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error
+}
+
+func replyEnquiry(ctx context.Context, enquiries *tickets.EnquiryStore, mail replyMail, o *store.Org, enquiry int64, text, actor, answers string) (*store.EnquiryMessage, error) {
+	via, err := mail.MailFor(o.ID)
 	if err != nil {
 		return nil, err
 	}
 	if via == nil {
 		return nil, errNoReplyMail
 	}
-	m, to, err := a.s.StartReply(o, enquiry, text, actor)
+	m, to, err := enquiries.StartReply(o, enquiry, text, actor)
 	if err != nil {
 		return nil, err
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, mailer.SendLimit)
 	defer cancel()
-	sendErr := a.Deliver(sendCtx, *via, mailer.Message{To: to, ReplyTo: answers, Subject: "Your message to " + o.Name, Body: m.Text + "\n"})
-	if err := a.s.SettleReply(o.ID, m, sendErr == nil, actor); err != nil {
+	sendErr := mail.Deliver(sendCtx, *via, mailer.Message{To: to, ReplyTo: answers, Subject: "Your message to " + o.Name, Body: m.Text + "\n"})
+	if err := enquiries.SettleReply(o.ID, m, sendErr == nil, actor); err != nil {
 		return nil, err
 	}
 	if sendErr != nil {

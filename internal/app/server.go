@@ -341,8 +341,9 @@ func (a *App) Routes() http.Handler {
 		http.Redirect(w, r, q.Base()+identity.Landing(q.Member), http.StatusSeeOther)
 	}))
 	a.appRoutes(mux)
-	mux.HandleFunc("OPTIONS "+intakePattern, a.intakePreflight)
-	mux.HandleFunc("POST "+intakePattern, a.intake)
+	enquiries := intake{Store: &a.s.EnquiryStore, Orgs: &a.s.IdentityStore, Fail: fail, Guard: &a.enquiries}
+	mux.HandleFunc("OPTIONS "+intakePattern, enquiries.preflight)
+	mux.HandleFunc("POST "+intakePattern, enquiries.post)
 
 	a.apiRoutes(mux)
 	a.routeAPI(mux)
