@@ -29,6 +29,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/tickets"
+	"github.com/shutthegoatup/prospector/internal/today"
 )
 
 // The API in api/openapi.yaml is the one way to do anything: the web app calls it with
@@ -48,6 +49,7 @@ type apiServer struct {
 	research.ResearchAPI
 	agents.AgentsAPI
 	identity.IdentityAPI
+	today.TodayAPI
 }
 
 // newAPIServer hands each product's operations the part of the store they use.
@@ -66,7 +68,14 @@ func newAPIServer(a *App) apiServer {
 		Pipeline:      &a.s.DealStore, Subscriptions: &a.s.SubscriptionStore,
 		People: &a.s.CRMStore, Onboarding: &a.s.OnboardingStore,
 		IdentityAPI: identity.IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
+		TodayAPI:    a.today(),
 	}
+}
+
+// today is the day's work, read from the stores it spans.
+func (a *App) today() today.TodayAPI {
+	return today.TodayAPI{Contacts: &a.s.CRMStore, Tasks: &a.s.ResearchStore, MailChecks: &a.s.OutreachStore, Deals: &a.s.DealStore,
+		Renewals: &a.s.SubscriptionStore, Inbox: &a.s.EnquiryStore, Handovers: &a.s.OnboardingStore}
 }
 
 var _ api.StrictServerInterface = apiServer{}

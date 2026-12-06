@@ -3,11 +3,13 @@ package app
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shutthegoatup/prospector/internal/prospecting"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/today"
 )
 
 func TestPeopleAreReachedForTheOfferingTheyWerePickedFor(t *testing.T) {
@@ -44,7 +46,7 @@ func TestPeopleAreReachedForTheOfferingTheyWerePickedFor(t *testing.T) {
 		t.Fatalf("picking someone for the organisation's own should still qualify the company: %s", got)
 	}
 
-	script := callScript(picked, "Bram Osei", request.Voice{Caller: "Ada", Org: "Alpha", Pitch: "We help {company}.", Pitches: map[int64]string{cto.ID: cto.Pitch}})
+	script := today.MakeCard("call", picked, request.Voice{Caller: "Ada", Org: "Alpha", Pitch: "We help {company}.", Pitches: map[int64]string{cto.ID: cto.Pitch}}, time.Now(), nil).Script
 	if !strings.Contains(scriptText(script), "I step in as interim CTO at companies like Northwind Payments") {
 		t.Fatalf("the call script should pitch the offering they're reached for: %+v", script)
 	}
@@ -117,13 +119,13 @@ func TestPickingForAnOfferingLeavesTheCompanysOwnStage(t *testing.T) {
 	if err := s.InOrg(o.ID).Where("id = ?", p.ID).First(&c).Error; err != nil || store.Deref(c.Note) != "Hello Rhea from "+o.Name+"." {
 		t.Fatalf("an offering without a note of its own should use the organisation's: %q %v", store.Deref(c.Note), err)
 	}
-	script := scriptText(callScript(c, "Rhea Moss", request.Voice{Org: "alpha", Pitch: o.Settings.Pitch, Pitches: map[int64]string{plain.ID: ""}}))
+	script := scriptText(today.MakeCard("call", c, request.Voice{Org: "alpha", Pitch: o.Settings.Pitch, Pitches: map[int64]string{plain.ID: ""}}, time.Now(), nil).Script)
 	if !strings.Contains(script, "Our own pitch for Quayside Talent.") {
 		t.Fatalf("an offering without a pitch of its own should use the organisation's: %s", script)
 	}
 }
 
-func scriptText(lines []Line) string {
+func scriptText(lines []today.Line) string {
 	var b strings.Builder
 	for _, l := range lines {
 		b.WriteString(l.Say.Error() + "\n")

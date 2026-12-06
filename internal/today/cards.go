@@ -1,4 +1,4 @@
-package app
+package today
 
 import (
 	"net/url"
