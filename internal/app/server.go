@@ -24,6 +24,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/marketing"
+	"github.com/shutthegoatup/prospector/internal/onboarding"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
@@ -334,16 +335,16 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("POST /u/{token}", a.unsubscribe)
 	mux.HandleFunc("POST /hooks/{provider}", hooks.Handler(a.hookProviders(), &a.s.ReceiptStore))
 	// A customer's pages are made per request, so they see the server as it is set up then.
-	customer := func(h func(customerPages, http.ResponseWriter, *http.Request)) http.HandlerFunc {
+	customer := func(h func(onboarding.CustomerPages, http.ResponseWriter, *http.Request)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) { h(a.customers(), w, r) }
 	}
-	mux.HandleFunc("GET /c", customer(customerPages.customerPage))
-	mux.HandleFunc("POST /c/leave", customer(customerPages.customerLeave))
-	mux.HandleFunc("POST /c/steps/{id}/done", customer(func(p customerPages, w http.ResponseWriter, r *http.Request) { p.customerStep(true)(w, r) }))
-	mux.HandleFunc("POST /c/steps/{id}/undone", customer(func(p customerPages, w http.ResponseWriter, r *http.Request) { p.customerStep(false)(w, r) }))
-	mux.HandleFunc("GET /c/{token}", customer(customerPages.customerLinkPage))
-	mux.HandleFunc("POST /c/{token}", customer(customerPages.customerOpen))
-	mux.HandleFunc("POST /c/{token}/again", customer(customerPages.customerAgain))
+	mux.HandleFunc("GET /c", customer(onboarding.CustomerPages.Page))
+	mux.HandleFunc("POST /c/leave", customer(onboarding.CustomerPages.Leave))
+	mux.HandleFunc("POST /c/steps/{id}/done", customer(func(p onboarding.CustomerPages, w http.ResponseWriter, r *http.Request) { p.Step(true)(w, r) }))
+	mux.HandleFunc("POST /c/steps/{id}/undone", customer(func(p onboarding.CustomerPages, w http.ResponseWriter, r *http.Request) { p.Step(false)(w, r) }))
+	mux.HandleFunc("GET /c/{token}", customer(onboarding.CustomerPages.LinkPage))
+	mux.HandleFunc("POST /c/{token}", customer(onboarding.CustomerPages.Open))
+	mux.HandleFunc("POST /c/{token}/again", customer(onboarding.CustomerPages.Again))
 	mux.HandleFunc("GET /{$}", a.front)
 	mux.HandleFunc("GET /api", a.apiDocPage)
 	mux.HandleFunc("GET /api/problems/{name}", a.apiProblem())

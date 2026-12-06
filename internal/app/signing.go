@@ -66,7 +66,7 @@ func (a *App) signerPage(w http.ResponseWriter, r *http.Request) {
 			r = request.Outsider(r, g.Org.Settings.WithDefaults().CustomerLanguage)
 		}
 	}
-	customerHeaders(w)
+	request.OutsiderHeaders(w)
 	w.Header().Set("Content-Security-Policy", pdfPolicy)
 	writeShell(w, a.pickLanguage(w, r), http.StatusOK, signerShown{Page: "sign", Token: token}, "This page needs a browser with JavaScript.\n")
 }
