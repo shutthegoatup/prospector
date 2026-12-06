@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode"
 )
 
 // Postgres won't keep a NUL in text, nor bytes that aren't UTF-8. No one means to send
@@ -39,10 +40,10 @@ func values(v url.Values) {
 // Request cleans the query, and any body but a form's as it is read: the JSON
 // decoders read a body whatever it says it is. A JSON decoder already turns bytes that
 // aren't UTF-8 into U+FFFD, and a NUL can only reach it written as \u0000. A form is
-// left to parseForm, since each handler bounds its own. A path holding either names
-// nothing here, so it is refused.
+// left to parseForm, since each handler bounds its own. A path holding either, or any
+// other character that doesn't print, names nothing here, so it is refused.
 func Request(r *http.Request) (ok bool) {
-	if Text(r.URL.Path) != r.URL.Path {
+	if Text(r.URL.Path) != r.URL.Path || strings.ContainsFunc(r.URL.Path, func(c rune) bool { return !unicode.IsPrint(c) }) {
 		return false
 	}
 	if q := r.URL.Query(); r.URL.RawQuery != "" {

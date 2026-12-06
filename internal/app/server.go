@@ -61,6 +61,7 @@ type App struct {
 	vendorClient                    *http.Client
 	vendorBase                      string
 	readLimit, writeLimit           time.Duration
+	maxBody                         int64
 	tracer                          trace.TracerProvider
 
 	// The parts, built once by New.
@@ -118,6 +119,8 @@ type Config struct {
 	// How long a request's body may take to arrive, and its answer to be written:
 	// bodyLimit and answerLimit.
 	ReadLimit, WriteLimit time.Duration
+	// MaxBody is the most any request may send: bodyCeiling.
+	MaxBody int64
 }
 
 // New is the app over a store, set up as cfg says, with each of its parts built.
@@ -125,7 +128,7 @@ func New(s *Store, cfg Config) *App {
 	a := &App{s: s, rates: ratelimit.Guard{On: cfg.RateLimit, Now: cfg.Clock},
 		base: cfg.Base, frontOrg: cfg.FrontOrg, securityContact: cfg.SecurityContact, mail: cfg.Mail, social: cfg.Social,
 		send: cfg.Send, later: cfg.Later, sleep: cfg.Sleep, outbound: cfg.Outbound, txt: cfg.TXT, hookClient: cfg.HookClient,
-		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit, tracer: cfg.Tracer}
+		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit, maxBody: cfg.MaxBody, tracer: cfg.Tracer}
 	a.auth = &identity.Auth{Store: &s.IdentityStore, SSO: &s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
 		Logins: &a.logins, IdPs: &a.idps, App: a}
 	a.runs = &agents.Runner{Store: &s.AgentStore, Orgs: &s.IdentityStore, App: a}
@@ -147,26 +150,47 @@ const (
 	bodyLimit = 5 * time.Minute
 	// answerLimit drops a client that never reads its answer.
 	answerLimit = 2 * time.Minute
+	// bodyCeiling is the most any request may send, an agent's write being the
+	// largest. Routes that take less hold their bodies to less.
+	bodyCeiling = agentBodyLimit
 )
 
-// setDeadlines bounds this request alone. The server has no read or write timeout of
-// its own, because those would also cut an agent's MCP stream, which stays open. A
-// request with no body gets no read deadline: there is nothing to wait for, and on
-// an idle connection an expired one would be taken for the client hanging up.
-func (a *App) setDeadlines(w http.ResponseWriter, r *http.Request) {
+// bound holds this request alone to a size and to deadlines. The server has no read or
+// write timeout of its own, because those would also cut an agent's MCP stream, which
+// stays open. A request with no body gets no read deadline: there is nothing to wait
+// for, and on an idle connection an expired one would be taken for the client hanging
+// up. A read stops working once its answer could no longer be written; a change is
+// finished once begun (finishedOnceBegun).
+func (a *App) bound(w http.ResponseWriter, r *http.Request) (*http.Request, context.CancelFunc) {
 	rc := http.NewResponseController(w)
-	read, write := a.readLimit, a.writeLimit
+	read, write, most := a.readLimit, a.writeLimit, a.maxBody
 	if read == 0 {
 		read = bodyLimit
 	}
 	if write == 0 {
 		write = answerLimit
 	}
+	if most == 0 {
+		most = bodyCeiling
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, most)
 	if r.ContentLength != 0 {
 		_ = rc.SetReadDeadline(time.Now().Add(read))
 	}
 	_ = rc.SetWriteDeadline(time.Now().Add(write))
+	if finishedOnceBegun(r) {
+		return r.WithContext(context.WithoutCancel(r.Context())), func() {}
+	}
+	if agentStream(r) {
+		return r, func() {}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), write)
+	return r.WithContext(ctx), cancel
 }
+
+// agentStream is whether r is to an agent's MCP route, whose stream stays open until
+// the agent goes.
+func agentStream(r *http.Request) bool { return strings.HasSuffix(r.URL.Path, "/mcp") }
 
 // finishedOnceBegun is whether a request goes on when its caller goes away: one that
 // changes something, which may mail someone, call a vendor or take a webhook before it
@@ -176,7 +200,7 @@ func (a *App) setDeadlines(w http.ResponseWriter, r *http.Request) {
 // are finished once begun by traceCalls.
 func finishedOnceBegun(r *http.Request) bool {
 	switch {
-	case strings.HasSuffix(r.URL.Path, "/mcp"):
+	case agentStream(r):
 		return false
 	case r.Method == http.MethodGet && r.URL.Path == "/login/callback":
 		return true
@@ -444,11 +468,10 @@ func (a *App) Routes() http.Handler {
 			log.Print(err)
 		}
 	}
+	routed := tracing.Routed(mux)
 	return tracing.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if finishedOnceBegun(r) {
-			r = r.WithContext(context.WithoutCancel(r.Context()))
-		}
-		a.setDeadlines(w, r)
+		r, cancel := a.bound(w, r)
+		defer cancel()
 		// A webhook is verified over its body as it came; hooks cleans it once it is.
 		if !strings.HasPrefix(r.URL.Path, "/hooks/") && !cleantext.Request(r) {
 			request.RefuseAs(w, r, http.StatusNotFound, "404 page not found")
@@ -486,7 +509,7 @@ func (a *App) Routes() http.Handler {
 			request.RefuseAs(w, r, http.StatusUnsupportedMediaType, "POST bodies must be application/json")
 			return
 		}
-		mux.ServeHTTP(w, r)
+		routed.ServeHTTP(w, r)
 	}), a.tracer)
 }
 

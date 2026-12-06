@@ -37,6 +37,12 @@ func TestARequestsSpanIsNamedByItsRouteAndCarriesNoTokenOrQuery(t *testing.T) {
 		}
 		res.Body.Close()
 	}
+	// A change's request is handed on as a copy, so it is named the same way.
+	res, err := http.PostForm(srv.URL+"/u/tok-SECRET-456", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
 	if err := tp.ForceFlush(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +57,7 @@ func TestARequestsSpanIsNamedByItsRouteAndCarriesNoTokenOrQuery(t *testing.T) {
 			}
 		}
 	}
-	if !names["GET /c/{token}"] || !names["GET /o/{org}/api/v1/companies"] {
+	if !names["GET /c/{token}"] || !names["GET /o/{org}/api/v1/companies"] || !names["POST /u/{token}"] {
 		t.Errorf("the requests' spans aren't named by their routes: %v", names)
 	}
 }
