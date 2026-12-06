@@ -164,11 +164,11 @@ func (a *App) apiCaller(account, keysOnly map[string]bool) api.MiddlewareFunc {
 
 func (a *App) caller(account, keysOnly map[string]bool, next http.Handler) http.Handler {
 	member := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if hasKey(r) && r.PathValue("org") == "" {
+		if request.HasKey(r) && r.PathValue("org") == "" {
 			request.WriteProblem(w, r, http.StatusForbidden, say.New("a key belongs to one organisation and can't start another: sign in to do that"))
 			return
 		}
-		if hasKey(r) || keysOnly[r.Pattern] {
+		if request.HasKey(r) || keysOnly[r.Pattern] {
 			// What a key sends is held to what the routes it came from always took.
 			if keysOnly[r.Pattern] {
 				r.Body = http.MaxBytesReader(w, r.Body, agentBodyLimit)
@@ -254,7 +254,7 @@ func (s apiServer) ListRuns(ctx context.Context, in api.ListRunsRequestObject) (
 // signed in, signed out, or still to choose their own password. Only a key is refused.
 func (a *App) accountCaller(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if hasKey(r) {
+		if request.HasKey(r) {
 			request.WriteProblem(w, r, http.StatusForbidden, say.New("a key can't sign in, sign out or change a password: a person does that in a browser"))
 			return
 		}

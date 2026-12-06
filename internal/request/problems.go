@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/shutthegoatup/prospector/api"
 
@@ -78,3 +79,31 @@ type Elsewhere struct{ Err error }
 
 func (e Elsewhere) Error() string { return e.Err.Error() }
 func (e Elsewhere) Unwrap() error { return e.Err }
+
+// WantsPage is a person's browser opening a page or submitting a form, as opposed to
+// the page script, the CLI or an agent, which read an error as plain text.
+func WantsPage(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Accept"), "text/html") && !HasKey(r)
+}
+
+// ForAPI is a call to the API, which is answered with a Problem whatever goes wrong.
+func ForAPI(r *http.Request) bool {
+	return strings.Contains(r.URL.Path, "/api/v1/")
+}
+
+// RefuseAs answers an API call with a Problem, and anything else as text, which a
+// browser is shown as a page.
+func RefuseAs(w http.ResponseWriter, r *http.Request, status int, text string) {
+	if ForAPI(r) {
+		WriteProblem(w, r, status, say.New(text))
+		return
+	}
+	http.Error(w, text, status)
+}
+
+// HasKey is a request carrying an API key. A browser never attaches a Bearer header by
+// itself, unlike the Basic one it resends once a proxy in front has asked for it, so
+// only Bearer can stand in for the checks that guard a signed-in browser.
+func HasKey(r *http.Request) bool {
+	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
+}

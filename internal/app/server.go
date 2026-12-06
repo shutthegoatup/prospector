@@ -25,6 +25,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/onboarding"
+	"github.com/shutthegoatup/prospector/internal/ratelimit"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
@@ -39,7 +40,7 @@ type App struct {
 	mcp       map[int64]builtMCP
 	logins    identity.LoginGuard
 	enquiries tickets.EnquiryGuard
-	rates     rateGuard
+	rates     ratelimit.Guard
 	// base is the address people reach the app at, when the operator has said: then
 	// links and the cookie's Secure mark don't depend on what a proxy forwards.
 	base string
@@ -228,7 +229,7 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 		// A page is sent where it can go on; an API caller is told, with a type to act on.
 		refuse := func(status int, kind api.ProblemType, text *say.Text, to string) {
 			switch {
-			case forAPI(r):
+			case request.ForAPI(r):
 				request.WriteTyped(w, r, status, kind, text)
 			case r.Method == http.MethodGet:
 				http.Redirect(w, r, to, http.StatusSeeOther)
@@ -263,7 +264,7 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 				m, err = a.s.Membership(org.ID, u.ID)
 			}
 			if err != nil {
-				refuseAs(w, r, http.StatusNotFound, "no organisation "+slug+" of yours")
+				request.RefuseAs(w, r, http.StatusNotFound, "no organisation "+slug+" of yours")
 				return
 			}
 			// A session another organisation's provider began is no sign-in here.
@@ -278,7 +279,7 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 			}
 			q.Org, q.Member = org, m
 		}
-		if forAPI(r) && !a.limited(w, r, userBucket(u), memberRate) {
+		if request.ForAPI(r) && !a.limited(w, r, userBucket(u), memberRate) {
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), request.ReqKey{}, q)))
@@ -382,10 +383,10 @@ func (a *App) Routes() http.Handler {
 		a.setDeadlines(w, r)
 		// A webhook is verified over its body as it came; hooks cleans it once it is.
 		if !strings.HasPrefix(r.URL.Path, "/hooks/") && !cleantext.Request(r) {
-			refuseAs(w, r, http.StatusNotFound, "404 page not found")
+			request.RefuseAs(w, r, http.StatusNotFound, "404 page not found")
 			return
 		}
-		if wantsPage(r) {
+		if request.WantsPage(r) {
 			page := &problemPage{ResponseWriter: w, r: r}
 			defer page.finish()
 			w = page
@@ -403,9 +404,9 @@ func (a *App) Routes() http.Handler {
 		// A browser says where a request came from. One from another site is refused, which
 		// also covers the sign-in and sign-out forms that the JSON rule below can't. Agents
 		// and the CLI send neither header and carry a key, so they pass.
-		if !hasKey(r) {
+		if !request.HasKey(r) {
 			if err := sameOrigin.Check(r); err != nil {
-				refuseAs(w, r, http.StatusForbidden, "this request came from another site")
+				request.RefuseAs(w, r, http.StatusForbidden, "this request came from another site")
 				return
 			}
 		}
@@ -413,8 +414,8 @@ func (a *App) Routes() http.Handler {
 		// CORS preflight, which only the enquiry route answers, and only for the sites an
 		// organisation lists. The signed-out forms and the API key routes are exempt.
 		if r.Method == http.MethodPost && !signedOutForm(r.URL.Path) &&
-			!hasKey(r) && !strings.HasPrefix(r.Header.Get("content-type"), "application/json") {
-			refuseAs(w, r, http.StatusUnsupportedMediaType, "POST bodies must be application/json")
+			!request.HasKey(r) && !strings.HasPrefix(r.Header.Get("content-type"), "application/json") {
+			request.RefuseAs(w, r, http.StatusUnsupportedMediaType, "POST bodies must be application/json")
 			return
 		}
 		mux.ServeHTTP(w, r)

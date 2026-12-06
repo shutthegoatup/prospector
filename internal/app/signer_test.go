@@ -299,10 +299,10 @@ func TestTheSigningAPIIsHeldToLittleAndSeldom(t *testing.T) {
 		t.Fatalf("a body far past the limit: %s", res.Status)
 	}
 	clock := time.Now()
-	x.app.rates.on, x.app.rates.now = true, func() time.Time { return clock }
+	x.app.rates.On, x.app.rates.Now = true, func() time.Time { return clock }
 	link := x.linkFor(t, "hannah@larkmoor.example")
 	var last *http.Response
-	for range signerRate.burst + 1 {
+	for range signerRate.Burst + 1 {
 		last = asBrowser(t, freshBrowser(), "POST", x.srv+"/s/api/v1/open", map[string]string{"link": link})
 	}
 	if p := problemOf(t, last); p.Status != http.StatusTooManyRequests || p.Type != api.ProblemTypeThrottled || last.Header.Get("Retry-After") == "" {

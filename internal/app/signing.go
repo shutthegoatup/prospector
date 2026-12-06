@@ -6,6 +6,7 @@ import (
 
 	"github.com/shutthegoatup/prospector/api/signer"
 	"github.com/shutthegoatup/prospector/internal/mailer"
+	"github.com/shutthegoatup/prospector/internal/ratelimit"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
@@ -16,7 +17,7 @@ import (
 func (a *App) CanSendAgreements(_ *store.Org) error { return signing.CanSend(a.mail, a.secureBase()) }
 
 // signerRate is how often one address may open links and ask for codes.
-var signerRate = rateLimit{0.5, 20}
+var signerRate = ratelimit.Limit{PerSecond: 0.5, Burst: 20}
 
 func (a *App) routeSigning(mux *http.ServeMux) {
 	s := signing.SignerAPI{Store: &a.s.AgreementStore, App: a,
@@ -68,7 +69,7 @@ func (a *App) signerPage(w http.ResponseWriter, r *http.Request) {
 	}
 	request.OutsiderHeaders(w)
 	w.Header().Set("Content-Security-Policy", pdfPolicy)
-	writeShell(w, a.pickLanguage(w, r), http.StatusOK, signerShown{Page: "sign", Token: token}, "This page needs a browser with JavaScript.\n")
+	writeShell(w, request.PickLanguage(w, r, a.Secure(r)), http.StatusOK, signerShown{Page: "sign", Token: token}, "This page needs a browser with JavaScript.\n")
 }
 
 // signingWorker is the one that sends agreements' mail and seals them, once serve has
