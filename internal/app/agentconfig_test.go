@@ -115,7 +115,8 @@ func (f *fakeEndpoint) auths() (models, tools []string) {
 
 func agentSite(t *testing.T, fake *fakeEndpoint) (*Store, *httptest.Server, *http.Client) {
 	t.Helper()
-	s, srv, ada, _ := mailSite(t, func(a *App) { a.runner().Client = fake.srv.Client() })
+	a, s, srv, ada, _ := mailApp(t, nil)
+	a.runs.Client = fake.srv.Client()
 	return s, srv, ada
 }
 
@@ -249,7 +250,7 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 
 	// Another organisation's agent can be neither saved over nor deleted.
 	beta := mustOrg(t, s, "beta")
-	theirs := must(agentApp(s, fake.srv.Client()).runner().SaveAgent(context.Background(), beta.ID,
+	theirs := must(agentApp(s, fake.srv.Client()).runs.SaveAgent(context.Background(), beta.ID,
 		agents.AgentSettingsIn{Name: "Theirs", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Grace Hopper"))
 	if code, body := add(map[string]any{"id": theirs.ID, "name": "Mine now", "model": "router/auto"}); code != http.StatusNotFound {
 		t.Fatalf("an owner saved over another organisation's agent: %d %s", code, body)
@@ -345,15 +346,15 @@ func TestOnlyOwnersSetUpTheAgentAndOnlyWithASecretKey(t *testing.T) {
 
 	a := agentApp(s, fake.srv.Client())
 	s.Keyring = nil
-	if _, err := a.runner().SaveAgent(context.Background(), o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey}, "ada"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") {
+	if _, err := a.runs.SaveAgent(context.Background(), o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey}, "ada"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") {
 		t.Fatalf("a server with no secret key took an API key: %v", err)
 	}
 }
 
 // agentApp is an App whose agents reach the endpoints through client.
 func agentApp(s *Store, client *http.Client) *App {
-	a := &App{s: s}
-	a.runner().Client = client
+	a := New(s, Config{})
+	a.runs.Client = client
 	return a
 }
 
@@ -363,7 +364,7 @@ func TestAnAgentKeyMovesToANewSecretKey(t *testing.T) {
 	s, _, _ := agentSite(t, fake)
 	o := must(s.OrgBySlug("alpha"))
 	a := agentApp(s, fake.srv.Client())
-	if _, err := a.runner().SaveAgent(context.Background(), o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "ada"); err != nil {
+	if _, err := a.runs.SaveAgent(context.Background(), o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "ada"); err != nil {
 		t.Fatal(err)
 	}
 	s.Keyring = mustKeys(t, "2:"+strings.Repeat("cd", 32)+",1:"+mailTestKey)
@@ -382,7 +383,7 @@ func TestAnAgentDeletedWhileSavingStaysDeleted(t *testing.T) {
 	r := newRunSetup(t, fake)
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
 	key := must(r.s.AgentKey(r.o.ID, c))
-	if err := r.a.runner().DeleteAgent(r.o.ID, c.ID, "Ada Lovelace"); err != nil {
+	if err := r.a.runs.DeleteAgent(r.o.ID, c.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	c.Model = "something else"
@@ -393,7 +394,7 @@ func TestAnAgentDeletedWhileSavingStaysDeleted(t *testing.T) {
 		t.Fatal("saving brought a deleted agent back")
 	}
 	// A key made by a first run while its settings were being checked isn't written over.
-	fresh := must(r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{Name: "Gateway", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Ada Lovelace"))
+	fresh := must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{Name: "Gateway", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Ada Lovelace"))
 	stale := *fresh
 	made := must(r.s.AgentKey(r.o.ID, fresh))
 	stale.Model = "qwen/qwen-small"

@@ -1,11 +1,9 @@
 package app
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/shutthegoatup/prospector/api/signer"
-	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/ratelimit"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -70,14 +68,4 @@ func (a *App) signerPage(w http.ResponseWriter, r *http.Request) {
 	request.OutsiderHeaders(w)
 	w.Header().Set("Content-Security-Policy", pdfPolicy)
 	writeShell(w, request.PickLanguage(w, r, a.Secure(r)), http.StatusOK, signerShown{Page: "sign", Token: token}, "This page needs a browser with JavaScript.\n")
-}
-
-// signingWorker is the one that sends agreements' mail and seals them, once serve has
-// made it, else one for tests to run rounds with.
-func (a *App) signingWorker() *signing.Worker {
-	if a.signer != nil {
-		return a.signer
-	}
-	return &signing.Worker{Store: &a.s.AgreementStore, Mail: a.mail, Base: a.base,
-		Send: func(ctx context.Context, via mailer.Server, m mailer.Message) error { return a.Deliver(ctx, via, m) }}
 }

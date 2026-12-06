@@ -208,7 +208,7 @@ func TestAnAgreementThatWentOutKeepsWhoItWentTo(t *testing.T) {
 // whatever scopes it has.
 func TestAnOperationWithoutAKeyScopeRefusesKeys(t *testing.T) {
 	t.Parallel()
-	a := &App{s: tempStore(t)}
+	a := New(tempStore(t), Config{})
 	ran := false
 	handler := a.apiScope(map[string][]string{})(func(context.Context, http.ResponseWriter, *http.Request, any) (any, error) {
 		ran = true

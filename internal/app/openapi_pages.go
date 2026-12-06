@@ -53,5 +53,3 @@ func withRequest(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc {
 		return f(context.WithValue(ctx, requestKey{}, r), w, r, in)
 	}
 }
-
-var requestFrom = request.RequestFrom

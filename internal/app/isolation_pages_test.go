@@ -237,12 +237,12 @@ func tryRoutesAsAnotherOrganisation(t *testing.T, gets, posts []string) int {
 		t.Fatal(err)
 	}
 	nowhere := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return nil, errors.New("no network in this test") })}
-	app := &App{s: s, outbound: nowhere, later: func(func()) {},
+	app := New(s, Config{Outbound: nowhere, Later: func(func()) {},
 		// Whatever domain is asked about shows the first organisation's token, so a check
 		// that found its domain would verify it.
-		txt:  func(context.Context, string) ([]string, error) { return []string{theirs + " token"}, nil },
-		send: func(context.Context, mailer.Server, mailer.Message) error { return errors.New("no mail in this test") }}
-	app.runner().Client = nowhere
+		TXT:  func(context.Context, string) ([]string, error) { return []string{theirs + " token"}, nil },
+		Send: func(context.Context, mailer.Server, mailer.Message) error { return errors.New("no mail in this test") }})
+	app.runs.Client = nowhere
 	srv := httptest.NewServer(app.Routes())
 	t.Cleanup(srv.Close)
 	intruder := signInAs(t, srv, "owner@beta.example", "another long password")

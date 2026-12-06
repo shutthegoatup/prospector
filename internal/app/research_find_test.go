@@ -15,12 +15,9 @@ func TestFindStartsTheChosenAgentsOnANewSearch(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	fake.chat = func(int, map[string]any) (int, string) { return 200, chatText("Nothing more to add.") }
-	var app *App
-	s, srv, ada, _ := mailSite(t, func(a *App) {
-		a.runner().Client = fake.srv.Client()
-		app = a
-	})
-	t.Cleanup(app.runner().Wait)
+	app, s, srv, ada, _ := mailApp(t, nil)
+	app.runs.Client = fake.srv.Client()
+	t.Cleanup(app.runs.Wait)
 	o := must(s.OrgBySlug("alpha"))
 	if code, body := saveAgentAt(t, ada, srv.URL, map[string]any{"name": "Gateway", "base_url": fake.srv.URL + "/v1",
 		"api_key": agentTestKey, "model": "router/auto"}); code != http.StatusOK {
@@ -51,7 +48,7 @@ func TestFindStartsTheChosenAgentsOnANewSearch(t *testing.T) {
 	if len(started.Runs) != 1 || started.Runs[0]["agent_name"] != "Gateway" || len(started.NotStarted) != 1 {
 		t.Fatalf("Gateway should start and the unknown agent be said not to: %s", body)
 	}
-	app.runner().Wait()
+	app.runs.Wait()
 
 	// The search's own view: its brief, what it found and Gateway's run.
 	_, one := call(t, ada, "GET", fmt.Sprintf("%s/o/alpha/api/v1/tasks/%d", srv.URL, started.ID), "", nil)

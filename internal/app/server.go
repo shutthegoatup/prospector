@@ -27,10 +27,12 @@ import (
 	"github.com/shutthegoatup/prospector/internal/onboarding"
 	"github.com/shutthegoatup/prospector/internal/ratelimit"
 	"github.com/shutthegoatup/prospector/internal/request"
+	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
+	"github.com/shutthegoatup/prospector/internal/today"
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
 
@@ -41,48 +43,95 @@ type App struct {
 	logins    identity.LoginGuard
 	enquiries tickets.EnquiryGuard
 	rates     ratelimit.Guard
-	// base is the address people reach the app at, when the operator has said: then
-	// links and the cookie's Secure mark don't depend on what a proxy forwards.
-	base string
-	// frontOrg is the organisation the front page's form sends enquiries to; empty is no form.
-	frontOrg string
-	// securityContact is security.txt's Contact; empty serves no security.txt.
-	securityContact string
-	// mail is the app's own server, for password resets and invitations; nil is none.
-	mail *mailer.Server
-	// send and later stand in for SMTP and for a goroutine in tests.
-	send  mailer.SendFunc
-	later func(func())
+	idps      identity.IdPCache
+
+	// How it is set up, from Config.
+	base, frontOrg, securityContact string
+	mail                            *mailer.Server
+	social                          []identity.SocialWay
+	send                            mailer.SendFunc
+	later                           func(func())
+	sleep                           func(ctx context.Context, d time.Duration) error
+	outbound, hookClient            *http.Client
+	txt                             func(ctx context.Context, name string) ([]string, error)
+	vendorClient                    *http.Client
+	vendorBase                      string
+	readLimit, writeLimit           time.Duration
+
+	// The parts, built once by New.
+	auth       *identity.Auth
+	runs       *agents.Runner
+	sender     *marketing.Sender
+	customers  onboarding.CustomerPages
+	enrichment *research.Enrichment
+	today      today.TodayAPI
+	// deliverer sends the webhooks due, and signer agreements' mail and seals; serve
+	// starts them, so a test's App sends only what it asks for.
+	deliverer *webhooks.Deliverer
+	signer    *signing.Worker
+
 	// sending counts the mail still on its way out, which stopping waits for.
 	sending sync.WaitGroup
 	// loops are serve's background rounds, which stopping waits for.
 	loops sync.WaitGroup
-	// deliverer sends the webhooks due; serve starts it, so test Apps send none.
-	deliverer *webhooks.Deliverer
-	// signer sends agreements' mail and seals them; serve starts it, so test Apps run
-	// rounds of their own (signingWorker).
-	signer *signing.Worker
-	// hookClient reaches webhook endpoints; nil is internal/egress's, so tests stand in their own.
-	hookClient *http.Client
-	// How long a request's body may take to arrive, and its answer to be written;
-	// zero means bodyLimit and answerLimit.
-	readLimit, writeLimit time.Duration
+}
 
-	social []identity.SocialWay
-	idps   identity.IdPCache
-	// outbound reaches sign-in providers, and txt reads a domain's DNS; nil means the
-	// guarded client and the system resolver.
-	outbound *http.Client
-	txt      func(ctx context.Context, name string) ([]string, error)
-	// vendorClient and vendorBase stand in for enrichment vendors in tests: a client,
-	// and an address every vendor is reached at in place of its own.
-	vendorClient *http.Client
-	vendorBase   string
-	// runs drives agents' runs; runner makes it.
-	runs     *agents.Runner
-	runsOnce sync.Once
-	// sleep stands in for waiting in tests; nil is the clock.
-	sleep func(ctx context.Context, d time.Duration) error
+// Config is how a server is set up: what the operator says, and what tests stand in.
+type Config struct {
+	// Base is the address people reach the app at, when the operator has said: then
+	// links and the cookie's Secure mark don't depend on what a proxy forwards.
+	Base string
+	// FrontOrg is the organisation the front page's form sends enquiries to; empty is no form.
+	FrontOrg string
+	// SecurityContact is security.txt's Contact; empty serves no security.txt.
+	SecurityContact string
+	// Mail is the app's own server, for password resets and invitations; nil is none.
+	Mail   *mailer.Server
+	Social []identity.SocialWay
+	// RateLimit turns the rate guard on; off, tests can make as many requests as they need.
+	RateLimit bool
+
+	// The rest stand in for the real thing in tests; zero is the real thing.
+	// Send and Later stand in for SMTP and for a goroutine.
+	Send  mailer.SendFunc
+	Later func(func())
+	// Sleep stands in for waiting, and Clock for the time the rate guard reads.
+	Sleep func(ctx context.Context, d time.Duration) error
+	Clock func() time.Time
+	// Outbound reaches sign-in providers, and TXT reads a domain's DNS: the guarded
+	// client and the system resolver.
+	Outbound *http.Client
+	TXT      func(ctx context.Context, name string) ([]string, error)
+	// HookClient reaches webhook endpoints: internal/egress's.
+	HookClient *http.Client
+	// VendorClient and VendorBase stand in for enrichment vendors: a client, and an
+	// address every vendor is reached at in place of its own.
+	VendorClient *http.Client
+	VendorBase   string
+	// How long a request's body may take to arrive, and its answer to be written:
+	// bodyLimit and answerLimit.
+	ReadLimit, WriteLimit time.Duration
+}
+
+// New is the app over a store, set up as cfg says, with each of its parts built.
+func New(s *Store, cfg Config) *App {
+	a := &App{s: s, rates: ratelimit.Guard{On: cfg.RateLimit, Now: cfg.Clock},
+		base: cfg.Base, frontOrg: cfg.FrontOrg, securityContact: cfg.SecurityContact, mail: cfg.Mail, social: cfg.Social,
+		send: cfg.Send, later: cfg.Later, sleep: cfg.Sleep, outbound: cfg.Outbound, txt: cfg.TXT, hookClient: cfg.HookClient,
+		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit}
+	a.auth = &identity.Auth{Store: &s.IdentityStore, SSO: &s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
+		Logins: &a.logins, IdPs: &a.idps, App: a}
+	a.runs = &agents.Runner{Store: &s.AgentStore, Orgs: &s.IdentityStore, App: a}
+	a.sender = &marketing.Sender{Campaigns: &s.OutreachStore, Contacts: &s.CRMStore, Send: a.Deliver,
+		Base: a.base, Linkable: a.secureBase() != nil, Sleep: a.sleep}
+	a.customers = onboarding.CustomerPages{Store: &s.CustomerStore, App: a, Base: a.base, Render: a.customerRender}
+	a.enrichment = &research.Enrichment{Research: &s.ResearchStore, Client: a.vendorClient, VendorBase: a.vendorBase}
+	a.today = today.TodayAPI{Contacts: &s.CRMStore, Tasks: &s.ResearchStore, MailChecks: &s.OutreachStore, Deals: &s.DealStore,
+		Renewals: &s.SubscriptionStore, Inbox: &s.EnquiryStore, Handovers: &s.OnboardingStore}
+	a.deliverer = &webhooks.Deliverer{Store: &s.WebhookStore, Client: a.hookHTTP(), Base: a.base}
+	a.signer = &signing.Worker{Store: &s.AgreementStore, Mail: a.mail, Base: a.base,
+		Send: func(ctx context.Context, via mailer.Server, m mailer.Message) error { return a.Deliver(ctx, via, m) }}
+	return a
 }
 
 const (
@@ -154,15 +203,6 @@ func publicURL(raw string) (string, error) {
 	return u.Scheme + "://" + u.Host, nil
 }
 
-// webhookDeliverer is the one that sends deliveries, once serve has made it, else one
-// for the API's tests to send with.
-func (a *App) webhookDeliverer() *webhooks.Deliverer {
-	if a.deliverer != nil {
-		return a.deliverer
-	}
-	return &webhooks.Deliverer{Store: &a.s.WebhookStore, Client: a.hookHTTP(), Base: a.base}
-}
-
 // hookHTTP reaches webhook endpoints: only public addresses, unless a test stands in.
 func (a *App) hookHTTP() *http.Client {
 	if a.hookClient != nil {
@@ -187,9 +227,11 @@ func noted(err error) bool {
 // secureBase is PROSPECTOR_URL when a link to it can be handed to someone else to call:
 // https, or plain http on this host, which browsers treat as secure too, so a server run
 // for tests can make its own links. Nil when there is none.
-func (a *App) secureBase() *url.URL {
-	u, err := url.Parse(a.base)
-	if a.base == "" || err != nil {
+func (a *App) secureBase() *url.URL { return secureAddress(a.base) }
+
+func secureAddress(base string) *url.URL {
+	u, err := url.Parse(base)
+	if base == "" || err != nil {
 		return nil
 	}
 	if u.Scheme == "https" {
@@ -272,7 +314,7 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 				signedOut(api.ProblemTypeSessionLimited)
 				return
 			}
-			if a.auth().SSORequired(org, u, m, sess) {
+			if a.auth.SSORequired(org, u, m, sess) {
 				refuse(http.StatusForbidden, api.ProblemTypeSsoRequired, say.Errorf("%s requires its single sign-on: reload the page to go through it", org.Name),
 					identity.SSOPageURL(org, u.Email, r.URL.RequestURI()))
 				return
@@ -330,15 +372,15 @@ func (a *App) Routes() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = fmt.Fprintln(w, "ok") })
 	mux.Handle("GET /assets/", assetHandler())
 	a.signInRoutes(mux)
-	mux.HandleFunc("GET /login/with/{way}", func(w http.ResponseWriter, r *http.Request) { a.auth().LoginWith(w, r) })
-	mux.HandleFunc("GET /login/sso/start", func(w http.ResponseWriter, r *http.Request) { a.auth().SSOStart(w, r) })
-	mux.HandleFunc("GET /login/callback", func(w http.ResponseWriter, r *http.Request) { a.auth().LoginCallback(w, r) })
+	mux.HandleFunc("GET /login/with/{way}", func(w http.ResponseWriter, r *http.Request) { a.auth.LoginWith(w, r) })
+	mux.HandleFunc("GET /login/sso/start", func(w http.ResponseWriter, r *http.Request) { a.auth.SSOStart(w, r) })
+	mux.HandleFunc("GET /login/callback", func(w http.ResponseWriter, r *http.Request) { a.auth.LoginCallback(w, r) })
 	mux.HandleFunc("GET /u/{token}", a.unsubscribePage)
 	mux.HandleFunc("POST /u/{token}", a.unsubscribe)
 	mux.HandleFunc("POST /hooks/{provider}", hooks.Handler(a.hookProviders(), &a.s.ReceiptStore))
 	// A customer's pages are made per request, so they see the server as it is set up then.
 	customer := func(h func(onboarding.CustomerPages, http.ResponseWriter, *http.Request)) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) { h(a.customers(), w, r) }
+		return func(w http.ResponseWriter, r *http.Request) { h(a.customers, w, r) }
 	}
 	mux.HandleFunc("GET /c", customer(onboarding.CustomerPages.Page))
 	mux.HandleFunc("POST /c/leave", customer(onboarding.CustomerPages.Leave))
@@ -537,31 +579,18 @@ func serve(a *App, addr string) error {
 	return a.serveUntil(asked, ln, stopWithin)
 }
 
-// runner is the app's agent runner, made when first asked for, as tests make Apps of
-// their own.
-func (a *App) runner() *agents.Runner {
-	a.runsOnce.Do(func() {
-		if a.runs == nil {
-			a.runs = &agents.Runner{Store: &a.s.AgentStore, Orgs: &a.s.IdentityStore, App: a}
-		}
-	})
-	return a.runs
-}
-
 // startWorkers sets serve's background work going until ctx ends; serveUntil waits for it.
 func (a *App) startWorkers(ctx context.Context) {
-	runs := a.runner()
+	runs := a.runs
 	runs.Begin(ctx)
 	// Runs a stopped server left going are carried on, here or by another server.
 	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.
-	a.loops.Go(func() { a.sender().KeepSending(ctx, marketing.SendEvery) })
+	a.loops.Go(func() { a.sender.KeepSending(ctx, marketing.SendEvery) })
 	a.loops.Go(func() { marketing.KeepCheckingMail(ctx, &a.s.OutreachStore, 10*time.Minute) })
 	// Webhooks due go out, here or from another server; one cut short goes again later.
-	a.deliverer = a.webhookDeliverer()
 	a.deliverer.Run(ctx, 5*time.Second)
 	// Agreements' mail goes, and those everyone has signed are sealed, here or elsewhere.
-	a.signer = a.signingWorker()
 	a.signer.Run(ctx, 5*time.Second)
 }
 
@@ -590,14 +619,10 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 	finished := make(chan struct{})
 	go func() {
 		a.loops.Wait()
-		a.runner().Wait()
+		a.runs.Wait()
 		a.sending.Wait()
-		if a.deliverer != nil {
-			a.deliverer.Wait()
-		}
-		if a.signer != nil {
-			a.signer.Wait()
-		}
+		a.deliverer.Wait()
+		a.signer.Wait()
 		close(finished)
 	}()
 	select {
@@ -606,10 +631,4 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 		log.Print("stopped with work still in hand")
 	}
 	return nil
-}
-
-// auth is signing in as App is configured now: tests change a field after Routes.
-func (a *App) auth() *identity.Auth {
-	return &identity.Auth{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
-		Logins: &a.logins, IdPs: &a.idps, App: a}
 }

@@ -19,7 +19,7 @@ type Nav struct {
 
 func (a *App) nav(q *request.Req) Nav {
 	n := Nav{Req: q}
-	today := a.today()
+	today := a.today
 	for _, list := range today.DueByStep(q, time.Now()) {
 		n.Today += len(list)
 	}

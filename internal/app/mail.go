@@ -127,7 +127,7 @@ func (a *App) testMail(ctx context.Context, q *request.Req) (string, error) {
 		return "", err
 	}
 	// It goes to whoever asked for it, so it is in the language they asked in.
-	lang := request.LanguageOf(requestFrom(ctx))
+	lang := request.LanguageOf(request.RequestFrom(ctx))
 	err = a.Deliver(ctx, *via, mailer.Message{To: q.User.Email, Subject: say.Errorf("Prospector can send mail for %s", q.Org.Name).In(lang),
 		Body: say.Errorf("This is the test %s asked for in Settings.\n\nIt was sent through %s as %s.\n", q.Actor(), via.Host, via.From).In(lang)})
 	if err != nil {

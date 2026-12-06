@@ -15,7 +15,7 @@ func TestOnlyALinkOthersCanSafelyCallIsHandedOut(t *testing.T) {
 		"http://10.0.0.5:8766":           false,
 		"":                               false,
 	} {
-		if got := (&App{base: base}).secureBase() != nil; got != want {
+		if got := secureAddress(base) != nil; got != want {
 			t.Errorf("secureBase for %q: %v, want %v", base, got, want)
 		}
 	}

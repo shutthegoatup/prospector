@@ -65,7 +65,7 @@ func TestLoginSlowsGuessing(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	app := &App{s: s}
+	app := New(s, Config{})
 	app.logins.Now = func() time.Time { return now }
 	srv := httptest.NewServer(app.Routes())
 	t.Cleanup(srv.Close)
@@ -1039,19 +1039,19 @@ func TestPublicURL(t *testing.T) {
 	}
 
 	// Not set: as before, the request decides.
-	srv, c, h := signIn(&App{s: s}, nil)
+	srv, c, h := signIn(New(s, Config{}), nil)
 	if c.Secure || h.Get("Strict-Transport-Security") != "" {
 		t.Fatal("plain HTTP with no address set was treated as HTTPS")
 	}
 	if !strings.Contains(page(srv, c, "/o/alpha/api/v1/connect"), srv.URL+"/o/alpha/mcp") {
 		t.Fatal("with no address set, the agents page doesn't use the request's host")
 	}
-	if _, c, _ := signIn(&App{s: s}, map[string]string{"X-Forwarded-Proto": "https"}); !c.Secure {
+	if _, c, _ := signIn(New(s, Config{}), map[string]string{"X-Forwarded-Proto": "https"}); !c.Secure {
 		t.Fatal("a proxy's X-Forwarded-Proto no longer marks the cookie Secure")
 	}
 
 	// Set to an https address: Secure whatever the proxy sends, and links use it.
-	srv, c, h = signIn(&App{s: s, base: "https://prospector.example.com"}, nil)
+	srv, c, h = signIn(New(s, Config{Base: "https://prospector.example.com"}), nil)
 	if !c.Secure || h.Get("Strict-Transport-Security") == "" {
 		t.Fatalf("with an https address set: Secure=%v, HSTS=%q", c.Secure, h.Get("Strict-Transport-Security"))
 	}
@@ -1061,7 +1061,7 @@ func TestPublicURL(t *testing.T) {
 	if body := page(srv, c, "/o/alpha/api/v1/people/draft"); !strings.Contains(body, "https://prospector.example.com/o/alpha/add?popup=1") || strings.Contains(body, srv.URL) {
 		t.Fatalf("the API's bookmarklet doesn't use the address that was set: %s", body)
 	}
-	if _, c, _ := signIn(&App{s: s, base: "http://10.0.0.5:8766"}, nil); c.Secure {
+	if _, c, _ := signIn(New(s, Config{Base: "http://10.0.0.5:8766"}), nil); c.Secure {
 		t.Fatal("an http address marked the cookie Secure")
 	}
 
@@ -1080,13 +1080,13 @@ func TestPublicURL(t *testing.T) {
 		res.Body.Close()
 		return res.StatusCode
 	}
-	if got := status(&App{s: s, base: "https://prospector.example.com"}, "https://prospector.example.com"); got != http.StatusOK {
+	if got := status(New(s, Config{Base: "https://prospector.example.com"}), "https://prospector.example.com"); got != http.StatusOK {
 		t.Fatalf("sign-in from the address that was set, behind a proxy that rewrites Host: %d", got)
 	}
-	if got := status(&App{s: s, base: "https://prospector.example.com"}, "https://evil.example"); got != http.StatusForbidden {
+	if got := status(New(s, Config{Base: "https://prospector.example.com"}), "https://evil.example"); got != http.StatusForbidden {
 		t.Fatalf("sign-in from another site with an address set: %d", got)
 	}
-	if got := status(&App{s: s}, "https://prospector.example.com"); got != http.StatusForbidden {
+	if got := status(New(s, Config{}), "https://prospector.example.com"); got != http.StatusForbidden {
 		t.Fatalf("with no address set, an Origin that doesn't match Host: %d", got)
 	}
 }
@@ -1281,7 +1281,7 @@ func TestRequestsHaveDeadlines(t *testing.T) {
 
 	// A body that stops arriving is given up on, wherever it is sent: a page's form, a
 	// path that doesn't exist, and the agents' route before any key has been accepted.
-	serve(&App{s: s, readLimit: limit})
+	serve(New(s, Config{ReadLimit: limit}))
 	for _, path := range []string{"/login", "/nope/mcp", "/o/alpha/mcp", "/o/alpha/api/v1/companies"} {
 		conn, r := dial()
 		fmt.Fprint(conn, head("POST", path, "", 200)+`{"name":`)
@@ -1296,7 +1296,7 @@ func TestRequestsHaveDeadlines(t *testing.T) {
 
 	// A body that arrives slowly but in time is still answered: the answer's clock
 	// starts when the body is in, and an agent's answer has none.
-	serve(&App{s: s, writeLimit: limit})
+	serve(New(s, Config{WriteLimit: limit}))
 	slowly := func(path, body string) (*http.Response, error) {
 		conn, r := dial()
 		fmt.Fprint(conn, head("POST", path, bearer, len(body))+body[:10])
@@ -1314,7 +1314,7 @@ func TestRequestsHaveDeadlines(t *testing.T) {
 	}
 
 	// An agent's listening stream stays open well past both limits.
-	serve(&App{s: s, readLimit: limit, writeLimit: limit})
+	serve(New(s, Config{ReadLimit: limit, WriteLimit: limit}))
 	conn, r := dial()
 	fmt.Fprint(conn, head("POST", "/o/alpha/mcp", bearer, len(initialize))+initialize)
 	if res, err = answer(conn, r, 3*time.Second); err != nil || res.StatusCode != http.StatusOK {
@@ -1346,7 +1346,7 @@ func TestRequestsHaveDeadlines(t *testing.T) {
 	}
 
 	// A page with no body isn't cut short by the limit on bodies.
-	if a := (&App{}); a.readLimit != 0 || bodyLimit < answerLimit {
+	if a := New(s, Config{}); a.readLimit != 0 || bodyLimit < answerLimit {
 		t.Fatal("the defaults changed without this test")
 	}
 }
@@ -1416,7 +1416,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 		}
 	}
 	now := time.Now()
-	app := &App{s: s}
+	app := New(s, Config{})
 	app.logins.Now = func() time.Time { return now }
 	srv := httptest.NewServer(app.Routes())
 	t.Cleanup(srv.Close)

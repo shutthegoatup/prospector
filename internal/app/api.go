@@ -172,7 +172,7 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 				if err != nil {
 					return nil, nil, err
 				}
-				results, err := a.enrichment().Enrich(ctx, o, sessionOf(req), in)
+				results, err := a.enrichment.Enrich(ctx, o, sessionOf(req), in)
 				return nil, &research.EnrichOut{Results: results}, err
 			})
 	}

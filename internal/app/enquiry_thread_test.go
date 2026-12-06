@@ -222,7 +222,7 @@ func TestWhoCanBeRepliedToAndByWhom(t *testing.T) {
 
 func TestNoReplyWithoutAMailServer(t *testing.T) {
 	t.Parallel()
-	s, srv, member, box := mailSite(t, func(a *App) { a.mail = nil })
+	s, srv, member, box := mailSite(t, func(c *Config) { c.Mail = nil })
 	o := must(s.OrgBySlug("alpha"))
 	e := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Message: "Do you cover Leith?"}))
 	base := srv.URL + "/o/alpha/api/v1/enquiries/" + itoa(e.ID)
@@ -404,7 +404,7 @@ func TestTheEnquiriesAPIGivesWhatThePageShows(t *testing.T) {
 		t.Errorf("the members should name the team: %q", members)
 	}
 
-	_, srv, member, _ = mailSite(t, func(a *App) { a.mail = nil })
+	_, srv, member, _ = mailSite(t, func(c *Config) { c.Mail = nil })
 	if read(member, srv.URL+"/o/alpha/api/v1/").CanReply {
 		t.Error("with no mail server, the list should say no reply can be emailed")
 	}

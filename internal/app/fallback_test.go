@@ -18,7 +18,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	first := must(r.s.AgentNamed(r.o.ID, "Prospector"))
 	in := agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model, ToolsURL: first.ToolsURL,
 		Tools: first.AllowedTools(), Fallback: claudeID}
-	if got := must(r.a.runner().SaveAgent(ctx, r.o.ID, in, "Ada Lovelace")); got.FallbackID != claudeID || got.FallbackMinutes != 15 {
+	if got := must(r.a.runs.SaveAgent(ctx, r.o.ID, in, "Ada Lovelace")); got.FallbackID != claudeID || got.FallbackMinutes != 15 {
 		t.Fatalf("a fallback should be kept, waiting 15 minutes unless told: %+v", got)
 	}
 
@@ -33,7 +33,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	was := agents.MaxRunning
 	agents.MaxRunning = 1
 	t.Cleanup(func() { agents.MaxRunning = was })
-	run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
+	run := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
 	if run.Status != agents.RunStopped || !strings.Contains(run.StopReason, "handed the task to Claude") || len(r.sleeps) != 0 {
 		t.Fatalf("a run facing an hour's wait should hand over at once: %+v, waited %v", run, r.sleeps)
 	}
@@ -58,7 +58,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	in.FallbackMinutes = 120
-	must(r.a.runner().SaveAgent(ctx, r.o.ID, in, "Ada Lovelace"))
+	must(r.a.runs.SaveAgent(ctx, r.o.ID, in, "Ada Lovelace"))
 	gateway.chat = func(n int, _ map[string]any) (int, string) {
 		if n == 0 {
 			return http.StatusTooManyRequests, `{"error":{"message":"daily limit"}}`
@@ -69,11 +69,11 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	gateway.chats = 0
 	gateway.mu.Unlock()
 	r.sleeps = nil
-	if run := r.finished(t, must(r.a.runner().StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != agents.RunFinished || len(r.sleeps) != 1 {
+	if run := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != agents.RunFinished || len(r.sleeps) != 1 {
 		t.Fatalf("a wait inside the allowance should be waited out: %+v, waited %v", run, r.sleeps)
 	}
 
-	if err := r.a.runner().DeleteAgent(r.o.ID, claudeID, "Ada Lovelace"); err != nil {
+	if err := r.a.runs.DeleteAgent(r.o.ID, claudeID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if got := must(r.s.AgentByID(r.o.ID, first.ID)); got.FallbackID != 0 {
@@ -86,7 +86,7 @@ func TestAFallbackIsAnotherOfTheOrganisationsAgents(t *testing.T) {
 	r, _, _ := claudeSetup(t)
 	c := must(r.s.AgentByID(r.o.ID, r.agent))
 	first := must(r.s.AgentNamed(r.o.ID, "Prospector"))
-	must(r.a.runner().SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model,
+	must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model,
 		ToolsURL: first.ToolsURL, Tools: first.AllowedTools(), Fallback: c.ID}, "Ada Lovelace"))
 	base := agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model, ToolsURL: c.ToolsURL, Tools: []string{searchTool}}
 	for _, bad := range []struct {
@@ -95,7 +95,7 @@ func TestAFallbackIsAnotherOfTheOrganisationsAgents(t *testing.T) {
 	}{{c.ID, 0}, {first.ID, 0}, {999, 0}, {0, -5}, {0, 7*24*60 + 1}} {
 		in := base
 		in.Fallback, in.FallbackMinutes = bad.fallback, bad.minutes
-		if _, err := r.a.runner().SaveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"); err == nil {
+		if _, err := r.a.runs.SaveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"); err == nil {
 			t.Fatalf("fallback %d after %d minutes was taken", bad.fallback, bad.minutes)
 		}
 	}

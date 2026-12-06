@@ -28,8 +28,7 @@ func TestACallerPastItsBurstWaitsAndOthersDont(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
-	a := &App{s: s}
-	a.rates.On, a.rates.Now = true, func() time.Time { return clock }
+	a := New(s, Config{RateLimit: true, Clock: func() time.Time { return clock }})
 	srv := httptest.NewServer(a.Routes())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
@@ -93,8 +92,7 @@ func TestACallerPastItsBurstWaitsAndOthersDont(t *testing.T) {
 func TestAMembersPagesAreNotCountedOnlyTheirCalls(t *testing.T) {
 	s, _, _, _ := signedIn(t)
 	clock := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
-	a := &App{s: s}
-	a.rates.On, a.rates.Now = true, func() time.Time { return clock }
+	a := New(s, Config{RateLimit: true, Clock: func() time.Time { return clock }})
 	srv := httptest.NewServer(a.Routes())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
@@ -150,7 +148,7 @@ func TestRatesAreOffUntilServeTurnsThemOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(main), "serve(&App{s: s, rates: ratelimit.Guard{On: true},") {
+	if !strings.Contains(string(main), "serve(New(s, Config{RateLimit: true,") {
 		t.Error("serve should start the App it serves with rates on")
 	}
 }

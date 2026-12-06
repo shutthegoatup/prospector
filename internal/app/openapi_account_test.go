@@ -272,8 +272,7 @@ func TestFindingSingleSignOnThroughTheAPI(t *testing.T) {
 	bob := mustUser(t, s, alpha, "bob@alpha.example", "Bob Stone", "member")
 	okta := newIdP(t, "", false)
 	dns := map[string][]string{}
-	app, srv := ssoServer(t, s, dns, okta, okta)
-	app.social = []identity.SocialWay{okta.way("okta")}
+	_, srv := ssoServerWith(t, s, dns, func(c *Config) { c.Social = []identity.SocialWay{okta.way("okta")} }, okta, okta)
 	connected(t, srv, dns, s, "alpha", "alpha.example", okta, map[string]any{"required": true})
 
 	res := asBrowser(t, freshBrowser(), "GET", srv.URL+"/api/v1/sign-in", nil)

@@ -71,7 +71,7 @@ func TestAFailedQueryIsntTakenForNothingThere(t *testing.T) {
 	if _, err := firstOf(s.History(o.ID, co.ID, 1)); err == nil {
 		t.Error("a company's history came back as if complete when its people couldn't be read")
 	}
-	srv := newAPIServer(&App{s: s})
+	srv := newAPIServer(New(s, Config{}))
 	ctx := context.WithValue(context.Background(), request.ReqKey{}, &request.Req{Org: o, User: &store.User{}, Member: &store.Membership{}})
 	if _, err := srv.GetCompanyOverview(ctx, api.GetCompanyOverviewRequestObject{Id: co.ID}); err == nil {
 		t.Error("a company's overview with its people unreadable came back instead of failing")

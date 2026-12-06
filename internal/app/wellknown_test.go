@@ -26,7 +26,7 @@ func getText(t *testing.T, url string) (*http.Response, string) {
 
 func TestWellKnownFilesAreServedSignedOut(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer((&App{s: tempStore(t), securityContact: "mailto:security@prospector.example"}).Routes())
+	srv := httptest.NewServer(New(tempStore(t), Config{SecurityContact: "mailto:security@prospector.example"}).Routes())
 	t.Cleanup(srv.Close)
 	for path, kind := range map[string]string{
 		"/robots.txt":               "text/plain; charset=utf-8",
@@ -46,7 +46,7 @@ func TestWellKnownFilesAreServedSignedOut(t *testing.T) {
 
 func TestRobotsKeepsPublicPagesOpen(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer((&App{s: tempStore(t), base: "https://prospector.example"}).Routes())
+	srv := httptest.NewServer(New(tempStore(t), Config{Base: "https://prospector.example"}).Routes())
 	t.Cleanup(srv.Close)
 	_, body := getText(t, srv.URL+"/robots.txt")
 	if !strings.Contains(body, "Disallow: /o/\n") {
@@ -71,7 +71,7 @@ func TestRobotsKeepsPublicPagesOpen(t *testing.T) {
 
 func TestLLMsTxtLinksWork(t *testing.T) {
 	t.Parallel()
-	srv := httptest.NewServer((&App{s: tempStore(t)}).Routes())
+	srv := httptest.NewServer(New(tempStore(t), Config{}).Routes())
 	t.Cleanup(srv.Close)
 	_, body := getText(t, srv.URL+"/llms.txt")
 	if !strings.HasPrefix(body, "# Prospector\n\n> ") {
@@ -102,13 +102,13 @@ func TestLLMsTxtLinksWork(t *testing.T) {
 func TestSecurityTxt(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
-	none := httptest.NewServer((&App{s: s}).Routes())
+	none := httptest.NewServer(New(s, Config{}).Routes())
 	t.Cleanup(none.Close)
 	if res, _ := getText(t, none.URL+"/.well-known/security.txt"); res.StatusCode != http.StatusNotFound {
 		t.Errorf("served with no contact to give: %d", res.StatusCode)
 	}
 
-	srv := httptest.NewServer((&App{s: s, base: "https://prospector.example", securityContact: "https://prospector.example/security"}).Routes())
+	srv := httptest.NewServer(New(s, Config{Base: "https://prospector.example", SecurityContact: "https://prospector.example/security"}).Routes())
 	t.Cleanup(srv.Close)
 	_, body := getText(t, srv.URL+"/.well-known/security.txt")
 	fields := map[string]string{}
