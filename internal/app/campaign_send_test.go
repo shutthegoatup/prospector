@@ -100,7 +100,7 @@ func TestACampaignIsSentOnceToEachPersonThroughTheOrganisationsOwnServer(t *test
 	if code, _ := call(t, member, "PATCH", list+"/"+itoa(c.ID), "application/json", map[string]any{"body": "Changed after"}); code != http.StatusBadRequest {
 		t.Errorf("changing a campaign that is sending: %d", code)
 	}
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if got := box.to(); len(got) != 3 {
 		t.Fatalf("one round sent %v", got)
 	}
@@ -114,8 +114,8 @@ func TestACampaignIsSentOnceToEachPersonThroughTheOrganisationsOwnServer(t *test
 		t.Errorf("subject %q, unsubscribe %q", m.Subject, m.Unsubscribe)
 	}
 	// Run again, and again: nobody is mailed twice, and the campaign is done.
-	a.sender().sendRound(context.Background(), time.Now())
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if got := box.to(); len(got) != 3 {
 		t.Errorf("rounds after the last mailed %v", got)
 	}
@@ -194,7 +194,7 @@ func TestACampaignOnlyGoesWhereItShould(t *testing.T) {
 	if err := s.SaveOrg(o); err != nil {
 		t.Fatal(err)
 	}
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if got := box.to(); len(got) != 1 || got[0] != "hannah@larkmoor.example" {
 		t.Errorf("mailed %v", got)
 	}
@@ -210,12 +210,12 @@ func TestAMailServerThatIsDownPausesACampaignWithoutLosingAnyone(t *testing.T) {
 	c := draft(t, s, o)
 	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
 	box.answer = func(string) error { return fmt.Errorf("%w: reach smtp.alpha.example:587: refused", mailer.ErrUnsent) }
-	for range failuresToPause {
-		a.sender().sendRound(context.Background(), time.Now())
+	for range marketing.FailuresToPause {
+		a.sender().Round(context.Background(), time.Now())
 	}
 	now := must(s.Campaign(o.ID, c.ID))
 	if now.Status != marketing.CampaignPaused || !strings.Contains(now.Paused, "mail server") {
-		t.Fatalf("after the mail server failed %d times: %+v", failuresToPause, now)
+		t.Fatalf("after the mail server failed %d times: %+v", marketing.FailuresToPause, now)
 	}
 	for addr, r := range mailOf(t, s, o, c) {
 		if r.Status != marketing.MailQueued {
@@ -224,14 +224,14 @@ func TestAMailServerThatIsDownPausesACampaignWithoutLosingAnyone(t *testing.T) {
 	}
 	// Paused, nothing goes until someone resumes it.
 	box.answer = nil
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if len(box.to()) != 0 {
 		t.Error("a paused campaign sent mail")
 	}
 	if code, body := call(t, member, "POST", list+"/"+itoa(c.ID)+"/resume", "application/json", map[string]any{}); code != http.StatusOK {
 		t.Fatalf("resuming: %d %s", code, body)
 	}
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if got := box.to(); len(got) != 3 {
 		t.Errorf("after resuming: %v", got)
 	}
@@ -251,9 +251,9 @@ func TestAMailThatMayHaveGoneIsNeverSentAgain(t *testing.T) {
 		}
 		return nil
 	}
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	box.answer = nil
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if got := box.to(); len(got) != 1 || got[0] != "hannah@larkmoor.example" {
 		t.Errorf("mailed %v", got)
 	}
@@ -276,12 +276,12 @@ func TestAMailClaimedByAServerThatStoppedIsGivenUp(t *testing.T) {
 	c := draft(t, s, o)
 	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
 	// As if a server claimed one and stopped before settling it.
-	long := time.Now().Add(-2 * claimStale)
+	long := time.Now().Add(-2 * marketing.ClaimStale)
 	if err := s.DB.Model(&store.CampaignRecipient{}).Where("address = ?", "hannah@larkmoor.example").Updates(map[string]any{"status": marketing.MailSending, "claimed_at": long}).Error; err != nil {
 		t.Fatal(err)
 	}
-	a.sender().sendRound(context.Background(), time.Now())
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	for _, to := range box.to() {
 		if to == "hannah@larkmoor.example" {
 			t.Error("a mail claimed by a server that stopped was sent again")
@@ -309,7 +309,7 @@ func TestAStoppingServerFinishesTheMailItIsSendingAndSendsNoMore(t *testing.T) {
 		}
 		return box.send(ctx, via, m)
 	}
-	a.sender().sendRound(stopping, time.Now())
+	a.sender().Round(stopping, time.Now())
 	if got := box.to(); len(got) != 1 {
 		t.Fatalf("a server asked to stop as it sent a mail sent %v", got)
 	}
@@ -330,7 +330,7 @@ func TestACancelledCampaignSendsNoMore(t *testing.T) {
 	if code, body := call(t, member, "POST", list+"/"+itoa(c.ID)+"/cancel", "application/json", map[string]any{}); code != http.StatusOK || !strings.Contains(body, `"cancelled":3`) {
 		t.Fatalf("cancelling: %d %s", code, body)
 	}
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if len(box.to()) != 0 {
 		t.Error("a cancelled campaign sent mail")
 	}
@@ -371,7 +371,7 @@ func TestErasingSomeoneScrubsTheirCampaignMail(t *testing.T) {
 	a, s, o, _, _, _ := campaignSite(t)
 	c := draft(t, s, o)
 	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	hannah := mailOf(t, s, o, c)["hannah@larkmoor.example"]
 	if export := must(s.ExportPerson(o.ID, *hannah.ContactID, "Ada Lovelace")); len(export.CampaignMail) != 1 {
 		t.Errorf("her export of campaign mail: %+v", export.CampaignMail)
@@ -399,14 +399,14 @@ func TestAMailReadBeforeAnErasureIsNotSent(t *testing.T) {
 	t.Parallel()
 	a, s, o, _, _, box := campaignSite(t)
 	c := must(s.SendCampaign(o, draft(t, s, o).ID, "Ada Lovelace"))
-	via := must(a.sender().campaignMail(o.ID))
+	via := must(a.sender().MailServer(o.ID))
 	gate := must(s.Gate(s.DB, o))
 	hannah := mailOf(t, s, o, c)["hannah@larkmoor.example"]
 
 	if err := s.ErasePerson(o.ID, *hannah.ContactID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	a.sender().sendOne(context.Background(), o, *c, via, gate, nil, hannah)
+	a.sender().SendOne(context.Background(), o, *c, via, gate, nil, hannah)
 	if got := box.to(); len(got) != 0 {
 		t.Fatalf("mail went to someone erased while it was being sent: %v", got)
 	}
@@ -448,7 +448,7 @@ func TestCampaignSendingHoldsAtItsEdges(t *testing.T) {
 	if err := s.DeleteOrgMail(o.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if len(box.to()) != 0 || must(s.Campaign(o.ID, c.ID)).Status != marketing.CampaignPaused {
 		t.Fatalf("with its mail server gone: mailed %v, campaign %s", box.to(), must(s.Campaign(o.ID, c.ID)).Status)
 	}
@@ -462,7 +462,7 @@ func TestCampaignSendingHoldsAtItsEdges(t *testing.T) {
 		t.Fatal(err)
 	}
 	must(s.ResumeCampaign(o.ID, c.ID, "Owner One"))
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if got := box.to(); len(got) != 2 {
 		t.Errorf("after erasing someone still waiting, mailed %v", got)
 	}
@@ -480,14 +480,14 @@ func TestCampaignSendingHoldsAtItsEdges(t *testing.T) {
 	second := draft(t, s, o)
 	must(s.SendCampaign(o, second.ID, "Ada Lovelace"))
 	box.answer = func(string) error { return fmt.Errorf("%w: 550 relaying denied", mailer.ErrRefusedRecipient) }
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	refused := 0
 	for _, r := range mailOf(t, s, o, second) {
 		if r.Status == marketing.MailFailed {
 			refused++
 		}
 	}
-	if now := must(s.Campaign(o.ID, second.ID)); now.Status != marketing.CampaignPaused || refused != failuresToPause {
+	if now := must(s.Campaign(o.ID, second.ID)); now.Status != marketing.CampaignPaused || refused != marketing.FailuresToPause {
 		t.Errorf("a server refusing everyone: campaign %s after %d refused", now.Status, refused)
 	}
 	box.answer = nil
@@ -534,7 +534,7 @@ func TestAServiceNoticeReachesCustomersWhoUnsubscribedButNobodyElse(t *testing.T
 	}
 
 	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	sent := map[string]mailer.Message{}
 	for _, m := range box.sent {
 		sent[m.To] = m
@@ -558,7 +558,7 @@ func TestAServiceNoticeReachesCustomersWhoUnsubscribedButNobodyElse(t *testing.T
 	box.mu.Unlock()
 	marketing := must(s.AddCampaign(o.ID, marketing.CampaignIn{Name: "Offer", Audience: store.AudienceCustomers, Subject: "An offer", Body: "Buy more."}, "Ada Lovelace"))
 	must(s.SendCampaign(o, marketing.ID, "Ada Lovelace"))
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	for _, to := range box.to() {
 		if to == "tom@larkmoor.example" {
 			t.Error("a marketing campaign went to someone who unsubscribed")
@@ -612,7 +612,7 @@ func TestAServiceNoticeStopsAtSomeoneNoLongerACustomer(t *testing.T) {
 	if err := s.DB.Model(&store.Subscription{}).Where("id = ?", sub.ID).Update("ended_on", "2026-02-01").Error; err != nil {
 		t.Fatal(err)
 	}
-	a.sender().sendRound(context.Background(), time.Now())
+	a.sender().Round(context.Background(), time.Now())
 	if to := box.to(); len(to) != 0 {
 		t.Errorf("a service notice went to %v after their subscription ended", to)
 	}

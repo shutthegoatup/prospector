@@ -18,7 +18,7 @@ func TestMailSettingsThatCantBeReadAreNotNone(t *testing.T) {
 	if via, err := a.MailFor(o.ID); err != nil || via != site {
 		t.Fatalf("with none of its own: %v %v", via, err)
 	}
-	if via, err := a.sender().campaignMail(o.ID); err != nil || via != nil {
+	if via, err := a.sender().MailServer(o.ID); err != nil || via != nil {
 		t.Fatalf("campaigns with none of its own: %v %v", via, err)
 	}
 	if err := s.DB.Exec("drop table org_mails").Error; err != nil {
@@ -27,7 +27,7 @@ func TestMailSettingsThatCantBeReadAreNotNone(t *testing.T) {
 	if via, err := a.MailFor(o.ID); err == nil {
 		t.Fatalf("settings that can't be read were taken as none: %v", via)
 	}
-	if via, err := a.sender().campaignMail(o.ID); err == nil {
+	if via, err := a.sender().MailServer(o.ID); err == nil {
 		t.Fatalf("campaigns: settings that can't be read were taken as none: %v", via)
 	}
 }
