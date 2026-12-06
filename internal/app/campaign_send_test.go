@@ -548,7 +548,7 @@ func TestAServiceNoticeReachesCustomersWhoUnsubscribedButNobodyElse(t *testing.T
 		}
 	}
 	m := sent["hannah@larkmoor.example"]
-	if m.Unsubscribe != "" || strings.Contains(m.Body, "/u/") || !strings.Contains(m.Body, "as a customer of") || !strings.Contains(m.Body, "1 Example Street") {
+	if m.Unsubscribe != "" || strings.Contains(m.Body, "/u/") || !strings.Contains(m.Body, "even if you unsubscribed from their marketing.") || !strings.Contains(m.Body, "1 Example Street") {
 		t.Errorf("a service notice's mail:\n%s\nunsubscribe %q", m.Body, m.Unsubscribe)
 	}
 

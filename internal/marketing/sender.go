@@ -246,7 +246,7 @@ func (s *Sender) SendOne(ctx context.Context, o *store.Org, c store.Campaign, vi
 	var token, unsubscribe, body string
 	if c.Kind == store.KindService {
 		// About what they have, so not something to unsubscribe from: the foot says why it came.
-		body = foot + "You are getting this as a customer of " + o.Name + ": it is about the service you have with them, so it reaches you even if you unsubscribed from their \n"
+		body = foot + "You are getting this as a customer of " + o.Name + ": it is about the service you have with them, so it reaches you even if you unsubscribed from their marketing.\n"
 	} else {
 		var err error
 		if token, err = s.Campaigns.UnsubscribeLink(o.ID, r.Address); err != nil {
