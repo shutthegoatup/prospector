@@ -84,6 +84,8 @@ type ResearchAPI struct {
 	Finding  *prospecting.ProspectingStore
 	Records  *crm.CRMStore
 	Runs     researchRuns
+	// Enrichment asks the organisation's paid vendors for what someone lacks.
+	Enrichment *Enrichment
 }
 
 // researchRuns is what research asks of the app: starting an agent on a task.

@@ -1,4 +1,4 @@
-package app
+package research
 
 import (
 	"context"
@@ -14,7 +14,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-func enricherOut(s *Store, e store.Enricher, now time.Time) api.Enricher {
+func enricherOut(s *prospecting.ProspectingStore, e store.Enricher, now time.Time) api.Enricher {
 	var fields []string
 	if v := prospecting.Vendors[e.Kind]; v != nil {
 		fields = v.Fields()
@@ -24,8 +24,8 @@ func enricherOut(s *Store, e store.Enricher, now time.Time) api.Enricher {
 		UpdatedBy: e.UpdatedBy, UpdatedAt: e.UpdatedAt}
 }
 
-func (s apiServer) ListEnrichers(ctx context.Context, in api.ListEnrichersRequestObject) (api.ListEnrichersResponseObject, error) {
-	list, err := s.a.s.Enrichers(request.ReqFrom(ctx).Org.ID)
+func (s ResearchAPI) ListEnrichers(ctx context.Context, in api.ListEnrichersRequestObject) (api.ListEnrichersResponseObject, error) {
+	list, err := s.Finding.Enrichers(request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -37,39 +37,39 @@ func (s apiServer) ListEnrichers(ctx context.Context, in api.ListEnrichersReques
 	out.Body.Items, out.Body.NextCursor = []api.Enricher{}, next
 	now := time.Now()
 	for _, e := range list {
-		out.Body.Items = append(out.Body.Items, enricherOut(s.a.s, e, now))
+		out.Body.Items = append(out.Body.Items, enricherOut(s.Finding, e, now))
 	}
 	return out, nil
 }
 
-func (s apiServer) SaveEnricher(ctx context.Context, in api.SaveEnricherRequestObject) (api.SaveEnricherResponseObject, error) {
+func (s ResearchAPI) SaveEnricher(ctx context.Context, in api.SaveEnricherRequestObject) (api.SaveEnricherResponseObject, error) {
 	if in.Body == nil {
 		return nil, say.New(`send the vendor, such as {"kind": "hunter", "api_key": "…", "monthly_limit": 100}`)
 	}
 	q := request.ReqFrom(ctx)
-	e, err := s.a.s.SaveEnricher(q.Org.ID, prospecting.EnricherIn{Kind: string(in.Body.Kind), APIKey: in.Body.ApiKey,
+	e, err := s.Finding.SaveEnricher(q.Org.ID, prospecting.EnricherIn{Kind: string(in.Body.Kind), APIKey: in.Body.ApiKey,
 		Position: in.Body.Position, MonthlyLimit: in.Body.MonthlyLimit}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	return api.SaveEnricher200JSONResponse(enricherOut(s.a.s, *e, time.Now())), nil
+	return api.SaveEnricher200JSONResponse(enricherOut(s.Finding, *e, time.Now())), nil
 }
 
-func (s apiServer) DeleteEnricher(ctx context.Context, in api.DeleteEnricherRequestObject) (api.DeleteEnricherResponseObject, error) {
+func (s ResearchAPI) DeleteEnricher(ctx context.Context, in api.DeleteEnricherRequestObject) (api.DeleteEnricherResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.a.s.DeleteEnricher(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Finding.DeleteEnricher(q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.DeleteEnricher204Response{}, nil
 }
 
-func (s apiServer) EnrichContact(ctx context.Context, in api.EnrichContactRequestObject) (api.EnrichContactResponseObject, error) {
+func (s ResearchAPI) EnrichContact(ctx context.Context, in api.EnrichContactRequestObject) (api.EnrichContactResponseObject, error) {
 	if in.Body == nil {
 		return nil, say.New(`send the fields to look for, such as {"fields": ["email"]}`)
 	}
 	q := request.ReqFrom(ctx)
 	// Read afresh, so a never-contact entry added a moment ago holds.
-	o, err := s.a.s.OrgBySlug(q.Org.Slug)
+	o, err := s.Research.Identity.OrgBySlug(q.Org.Slug)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func (s apiServer) EnrichContact(ctx context.Context, in api.EnrichContactReques
 	for i, f := range in.Body.Fields {
 		fields[i] = string(f)
 	}
-	results, err := s.a.Enrich(ctx, o, who, EnrichIn{ContactID: in.Id, Fields: fields, Task: in.Body.Task})
+	results, err := s.Enrichment.Enrich(ctx, o, who, EnrichIn{ContactID: in.Id, Fields: fields, Task: in.Body.Task})
 	if err != nil {
 		return nil, err
 	}

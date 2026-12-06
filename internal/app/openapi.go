@@ -53,7 +53,7 @@ type apiServer struct {
 // newAPIServer hands each product's operations the part of the store they use.
 func newAPIServer(a *App) apiServer {
 	return apiServer{a: a,
-		ResearchAPI: research.ResearchAPI{Research: &a.s.ResearchStore, Finding: &a.s.ProspectingStore, Records: &a.s.CRMStore, Runs: a.runner()},
+		ResearchAPI: research.ResearchAPI{Research: &a.s.ResearchStore, Finding: &a.s.ProspectingStore, Records: &a.s.CRMStore, Runs: a.runner(), Enrichment: a.enrichment()},
 		Runner:      a.runner(),
 		PrivacyAPI:  privacy.PrivacyAPI{Store: &a.s.PrivacyStore},
 		Endpoints:   &a.s.WebhookStore,
