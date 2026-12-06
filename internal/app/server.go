@@ -28,6 +28,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tickets"
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
 
@@ -36,7 +37,7 @@ type App struct {
 	mu        sync.Mutex
 	mcp       map[int64]builtMCP
 	logins    identity.LoginGuard
-	enquiries enquiryGuard
+	enquiries tickets.EnquiryGuard
 	rates     rateGuard
 	// base is the address people reach the app at, when the operator has said: then
 	// links and the cookie's Secure mark don't depend on what a proxy forwards.
@@ -349,8 +350,9 @@ func (a *App) Routes() http.Handler {
 		http.Redirect(w, r, q.Base()+identity.Landing(q.Member), http.StatusSeeOther)
 	}))
 	a.appRoutes(mux)
-	mux.HandleFunc("OPTIONS "+intakePattern, a.intakePreflight)
-	mux.HandleFunc("POST "+intakePattern, a.intake)
+	enquiries := tickets.Intake{Store: &a.s.EnquiryStore, Orgs: &a.s.IdentityStore, Fail: fail, Guard: &a.enquiries}
+	mux.HandleFunc("OPTIONS "+tickets.IntakePattern, enquiries.Preflight)
+	mux.HandleFunc("POST "+tickets.IntakePattern, enquiries.Post)
 
 	a.apiRoutes(mux)
 	a.routeAPI(mux)
@@ -360,7 +362,7 @@ func (a *App) Routes() http.Handler {
 	sameOrigin := http.NewCrossOriginProtection()
 	// Enquiry forms live on other sites. The route checks the origin against the
 	// organisation's own list, and reads no session.
-	sameOrigin.AddInsecureBypassPattern("POST " + intakePattern)
+	sameOrigin.AddInsecureBypassPattern("POST " + tickets.IntakePattern)
 	// A mail provider asks to unsubscribe from its own servers, and a webmail page may
 	// ask from its own origin. The link's secret is what gives the right, and all it
 	// can do is stop mail.

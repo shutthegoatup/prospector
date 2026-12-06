@@ -1,9 +1,10 @@
-package app
+package tickets
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"sync"
@@ -12,22 +13,23 @@ import (
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
-	"github.com/shutthegoatup/prospector/internal/tickets"
 )
 
 const (
 	enquiryBodyLimit = 64 << 10
+	// maxTracked caps how many senders the guard remembers at once.
+	maxTracked = 10000
 )
 
 const (
-	enquiriesPerSender = 5
+	EnquiriesPerSender = 5
 	enquiriesPerOrg    = 300
 	enquiryWindow      = time.Hour
 )
 
-// enquiryGuard bounds what the open form route will store. Behind a proxy every
+// EnquiryGuard bounds what the open form route will store. Behind a proxy every
 // request shares an address, so it counts per sender email and per organisation.
-type enquiryGuard struct {
+type EnquiryGuard struct {
 	mu   sync.Mutex
 	seen map[string]*enquiryCount
 	now  func() time.Time
@@ -38,7 +40,7 @@ type enquiryCount struct {
 	since time.Time
 }
 
-func (g *enquiryGuard) allow(key string, limit int) bool {
+func (g *EnquiryGuard) allow(key string, limit int) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	now := time.Now()
@@ -67,14 +69,22 @@ func (g *enquiryGuard) allow(key string, limit int) bool {
 	return c.n <= limit
 }
 
-const intakePattern = "/o/{org}/intake"
+const IntakePattern = "/o/{org}/intake"
+
+// Intake takes enquiries from an organisation's own sites' forms.
+type Intake struct {
+	Store *EnquiryStore
+	Orgs  *identity.IdentityStore
+	Fail  func(w http.ResponseWriter, r *http.Request, err error, code int)
+	Guard *EnquiryGuard
+}
 
 // intakeOrigin answers for a site allowed to post this organisation's enquiries, and
 // refuses any other. A browser enforces it; anything else could claim an origin, which
-// is why the route can only add enquiries and is bounded by enquiryGuard.
-func (a *App) intakeOrigin(w http.ResponseWriter, r *http.Request) *store.Org {
+// is why the route can only add enquiries and is bounded by EnquiryGuard.
+func (in Intake) origin(w http.ResponseWriter, r *http.Request) *store.Org {
 	origin := r.Header.Get("Origin")
-	org, err := a.s.OrgBySlug(r.PathValue("org"))
+	org, err := in.Orgs.OrgBySlug(r.PathValue("org"))
 	if err != nil || origin == "" || !org.Settings.TakesEnquiriesFrom(origin) {
 		http.Error(w, "this site isn't set up to send enquiries here", http.StatusForbidden)
 		return nil
@@ -84,8 +94,8 @@ func (a *App) intakeOrigin(w http.ResponseWriter, r *http.Request) *store.Org {
 	return org
 }
 
-func (a *App) intakePreflight(w http.ResponseWriter, r *http.Request) {
-	if a.intakeOrigin(w, r) == nil {
+func (in Intake) Preflight(w http.ResponseWriter, r *http.Request) {
+	if in.origin(w, r) == nil {
 		return
 	}
 	w.Header().Set("Access-Control-Allow-Methods", "POST")
@@ -94,31 +104,36 @@ func (a *App) intakePreflight(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (a *App) intake(w http.ResponseWriter, r *http.Request) {
-	org := a.intakeOrigin(w, r)
+func (in Intake) Post(w http.ResponseWriter, r *http.Request) {
+	org := in.origin(w, r)
 	if org == nil {
 		return
 	}
-	var in tickets.EnquiryIn
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, enquiryBodyLimit)).Decode(&in); err != nil {
-		fail(w, r, say.New("the enquiry couldn't be read"), http.StatusBadRequest)
+	var e EnquiryIn
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, enquiryBodyLimit)).Decode(&e); err != nil {
+		in.Fail(w, r, say.New("the enquiry couldn't be read"), http.StatusBadRequest)
 		return
 	}
-	in.Site = r.Header.Get("Origin")
+	e.Site = r.Header.Get("Origin")
 	orgKey := fmt.Sprintf("%d", org.ID)
-	if !a.enquiries.allow(orgKey+"\x00"+identity.LoginKey(in.Email), enquiriesPerSender) || !a.enquiries.allow(orgKey, enquiriesPerOrg) {
+	if !in.Guard.allow(orgKey+"\x00"+identity.LoginKey(e.Email), EnquiriesPerSender) || !in.Guard.allow(orgKey, enquiriesPerOrg) {
 		// The longest it can be: the count starts again an hour after its first enquiry.
 		w.Header().Set("Retry-After", strconv.Itoa(int(enquiryWindow.Seconds())))
 		http.Error(w, "too many enquiries just now; please email us instead", http.StatusTooManyRequests)
 		return
 	}
-	if _, err := a.s.AddEnquiry(org.ID, "form", in); err != nil {
+	if _, err := in.Store.AddEnquiry(org.ID, "form", e); err != nil {
 		code := http.StatusInternalServerError
-		if errors.Is(err, tickets.ErrEnquiryEmail) {
+		if errors.Is(err, ErrEnquiryEmail) {
 			code = http.StatusBadRequest
 		}
-		fail(w, r, err, code)
+		in.Fail(w, r, err, code)
 		return
 	}
-	writeJSON(w, ok{true})
+	w.Header().Set("content-type", "application/json")
+	if err := json.NewEncoder(w).Encode(struct {
+		OK bool `json:"ok"`
+	}{true}); err != nil {
+		log.Print(err)
+	}
 }

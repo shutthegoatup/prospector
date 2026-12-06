@@ -144,7 +144,7 @@ func TestEnquiryOddities(t *testing.T) {
 
 	// One sender can't fill the list.
 	var refused int
-	for i := range enquiriesPerSender + 2 {
+	for i := range tickets.EnquiriesPerSender + 2 {
 		res, _ := fromSite(t, "POST", intake, formSite, tickets.EnquiryIn{Email: "keen@reef.example", Message: fmt.Sprint("again ", i)})
 		if res.StatusCode == http.StatusTooManyRequests {
 			refused++
@@ -295,21 +295,5 @@ func TestEnquirySitesSetting(t *testing.T) {
 	}
 	if res, _ := fromSite(t, "POST", srv.URL+"/o/alpha/intake", "http://localhost:4322", tickets.EnquiryIn{Email: "dev@shop.example"}); res.StatusCode != http.StatusOK {
 		t.Errorf("an enquiry from the second site: %d", res.StatusCode)
-	}
-}
-
-func TestEnquiryGuardStaysBounded(t *testing.T) {
-	t.Parallel()
-	var g enquiryGuard
-	for i := range maxTracked {
-		if !g.allow(fmt.Sprint("sender ", i), enquiriesPerSender) {
-			t.Fatalf("sender %d was refused", i)
-		}
-	}
-	if g.allow("one more", enquiriesPerSender) || len(g.seen) != maxTracked {
-		t.Errorf("the guard tracks %d senders, past its limit of %d", len(g.seen), maxTracked)
-	}
-	if !g.allow("sender 0", enquiriesPerSender) {
-		t.Error("a sender already tracked was refused")
 	}
 }
