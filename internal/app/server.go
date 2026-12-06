@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
+
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/cleantext"
@@ -34,6 +36,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
 	"github.com/shutthegoatup/prospector/internal/today"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
 
@@ -58,6 +61,7 @@ type App struct {
 	vendorClient                    *http.Client
 	vendorBase                      string
 	readLimit, writeLimit           time.Duration
+	tracer                          trace.TracerProvider
 
 	// The parts, built once by New.
 	auth       *identity.Auth
@@ -91,6 +95,8 @@ type Config struct {
 	Social []identity.SocialWay
 	// RateLimit turns the rate guard on; off, tests can make as many requests as they need.
 	RateLimit bool
+	// Tracer traces each request; nil traces none.
+	Tracer trace.TracerProvider
 
 	// The rest stand in for the real thing in tests; zero is the real thing.
 	// Send and Later stand in for SMTP and for a goroutine.
@@ -119,7 +125,7 @@ func New(s *Store, cfg Config) *App {
 	a := &App{s: s, rates: ratelimit.Guard{On: cfg.RateLimit, Now: cfg.Clock},
 		base: cfg.Base, frontOrg: cfg.FrontOrg, securityContact: cfg.SecurityContact, mail: cfg.Mail, social: cfg.Social,
 		send: cfg.Send, later: cfg.Later, sleep: cfg.Sleep, outbound: cfg.Outbound, txt: cfg.TXT, hookClient: cfg.HookClient,
-		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit}
+		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit, tracer: cfg.Tracer}
 	a.auth = &identity.Auth{Store: &s.IdentityStore, SSO: &s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
 		Logins: &a.logins, IdPs: &a.idps, App: a}
 	a.runs = &agents.Runner{Store: &s.AgentStore, Orgs: &s.IdentityStore, App: a}
@@ -422,7 +428,7 @@ func (a *App) Routes() http.Handler {
 			log.Print(err)
 		}
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return tracing.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		a.setDeadlines(w, r)
 		// A webhook is verified over its body as it came; hooks cleans it once it is.
 		if !strings.HasPrefix(r.URL.Path, "/hooks/") && !cleantext.Request(r) {
@@ -462,7 +468,7 @@ func (a *App) Routes() http.Handler {
 			return
 		}
 		mux.ServeHTTP(w, r)
-	})
+	}), a.tracer)
 }
 
 // signedOutForm is a plain HTML form somebody with no session posts.

@@ -7,6 +7,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 // Serve runs the server at addr over s, set up as the environment getenv reads says,
@@ -46,7 +47,7 @@ func Serve(s *Store, addr string, getenv func(string) string) error {
 	if getenv("PROSPECTOR_FRONT_ORG") != "" {
 		fmt.Fprintf(os.Stderr, "PROSPECTOR_FRONT_ORG is no longer read: the front page's form sends to the %q organisation\n", identity.FrontOrgSlug)
 	}
-	return serve(New(s, Config{RateLimit: true, Base: base, FrontOrg: identity.FrontOrgSlug, SecurityContact: contact, Social: social, Mail: via}), addr)
+	return serve(New(s, Config{RateLimit: true, Base: base, FrontOrg: identity.FrontOrgSlug, SecurityContact: contact, Social: social, Mail: via, Tracer: tracing.Provider()}), addr)
 }
 
 // Runner is what runs agents and saves their settings.

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/prospector/internal/say"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 // notPublic is address space nothing outside lives in: this host, private networks,
@@ -71,7 +72,7 @@ func Client(o Options) *http.Client {
 	}
 	return &http.Client{
 		Timeout:       o.Timeout,
-		Transport:     &http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: o.DialTimeout, IdleConnTimeout: 90 * time.Second},
+		Transport:     tracing.Outbound(&http.Transport{DialContext: dialer.DialContext, TLSHandshakeTimeout: o.DialTimeout, IdleConnTimeout: 90 * time.Second}),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 }

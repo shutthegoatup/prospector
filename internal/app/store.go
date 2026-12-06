@@ -23,6 +23,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
 
@@ -91,6 +92,11 @@ func connect(dsn string) (*Store, error) {
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		return nil, err
+	}
+	if tracing.Enabled() {
+		if err := db.Use(tracing.Gorm(nil)); err != nil {
+			return nil, err
+		}
 	}
 	// Left alone, the pool keeps two idle connections and opens without limit, so a busy
 	// moment opens Postgres connections over and over, and can open more than it allows.
