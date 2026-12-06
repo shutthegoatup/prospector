@@ -38,6 +38,170 @@
 // DATABASE_URL is the Postgres database, as a postgres:// URL. There is no default.
 package main
 
-import "github.com/shutthegoatup/prospector/internal/app"
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	_ "time/tzdata"
 
-func main() { app.Main() }
+	"github.com/shutthegoatup/prospector/internal/app"
+	"github.com/shutthegoatup/prospector/internal/request"
+	"github.com/shutthegoatup/prospector/internal/store"
+)
+
+// version is set at release time by -ldflags "-X main.version=…".
+var version = "dev"
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "prospector:", err)
+		os.Exit(1)
+	}
+}
+
+func defaultDSN() string { return os.Getenv("DATABASE_URL") }
+
+func arg(args []string, i int, fallback string) string {
+	if len(args) > i {
+		return args[i]
+	}
+	return fallback
+}
+
+// flags takes --name=value options out of args.
+func flags(args []string) (map[string]string, []string) {
+	opts := map[string]string{"org": os.Getenv("PROSPECTOR_ORG"), "dir": "."}
+	var rest []string
+	for _, a := range args {
+		if name, value, ok := strings.Cut(strings.TrimPrefix(a, "--"), "="); ok && strings.HasPrefix(a, "--") {
+			opts[name] = value
+		} else {
+			rest = append(rest, a)
+		}
+	}
+	return opts, rest
+}
+
+func remote(method, url string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(context.Background(), method, url, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("content-type", "application/json")
+	if key := os.Getenv("PROSPECTOR_KEY"); key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode != http.StatusOK {
+		msg, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		said := strings.TrimSpace(string(msg))
+		var p request.Problem
+		if json.Unmarshal(msg, &p) == nil && p.Detail != "" {
+			said = p.Detail
+		}
+		return nil, fmt.Errorf("%s: %s %s", url, res.Status, said)
+	}
+	return res, nil
+}
+
+func readPassword() string {
+	fmt.Fprint(os.Stderr, "password: ")
+	pass, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+	return strings.TrimRight(pass, "\r\n")
+}
+
+// redact hides a database URL's password before it is printed.
+func redact(dsn string) string {
+	if u, err := url.Parse(dsn); err == nil && u.User != nil {
+		if _, has := u.User.Password(); has {
+			u.User = url.UserPassword(u.User.Username(), "xxxxx")
+			return u.String()
+		}
+	}
+	return dsn
+}
+
+// The commands, by what each needs: nothing, the store, or one organisation in it.
+type (
+	plainCommand func(opts map[string]string, rest []string) error
+	storeCommand func(s *app.Store, opts map[string]string, rest []string) error
+	orgCommand   func(s *app.Store, org *store.Org, opts map[string]string, rest []string) error
+)
+
+var plainCommands = map[string]plainCommand{
+	"version": func(map[string]string, []string) error { fmt.Println(version); return nil },
+	"help":    help, "-h": help, "--help": help,
+	"push":       push,
+	"pull":       pull,
+	"secret-key": secretKey,
+}
+
+var storeCommands = map[string]storeCommand{
+	"serve":  serveCommand,
+	"sso":    func(s *app.Store, _ map[string]string, rest []string) error { return ssoCommand(s, rest) },
+	"agent":  func(s *app.Store, _ map[string]string, rest []string) error { return agentCommand(s, rest) },
+	"mail":   mailCommand,
+	"user":   userCommand,
+	"org":    orgAdd,
+	"member": memberAdd,
+	"key":    keyAdd,
+}
+
+var orgCommands = map[string]orgCommand{
+	"import":        importRepo,
+	"export":        exportSnapshot,
+	"restore":       restoreSnapshot,
+	"import-legacy": importLegacy,
+	"export-org":    exportOrg,
+	"export-person": exportPerson,
+	"erase":         erasePerson,
+	"mark":          markPerson,
+	"set":           setField,
+	"list":          listDue,
+}
+
+func run(args []string) error {
+	opts, args := flags(args)
+	cmd := arg(args, 0, "help")
+	rest := args[min(1, len(args)):]
+	if f, ok := plainCommands[cmd]; ok {
+		return f(opts, rest)
+	}
+	inStore, onOrg := storeCommands[cmd], orgCommands[cmd]
+	if inStore == nil && onOrg == nil {
+		return fmt.Errorf("unknown command %q (try prospector help)", cmd)
+	}
+	dsn := defaultDSN()
+	s, err := app.Open(dsn)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", redact(dsn), err)
+	}
+	s.DNS = net.DefaultResolver
+	if inStore != nil {
+		return inStore(s, opts, rest)
+	}
+	if opts["org"] == "" {
+		return fmt.Errorf("%s needs an organisation: --org=<slug> or PROSPECTOR_ORG", cmd)
+	}
+	org, err := s.OrgBySlug(opts["org"])
+	if err != nil {
+		return fmt.Errorf("no organisation %q: create it with `prospector org add %s <name>`", opts["org"], opts["org"])
+	}
+	return onOrg(s, org, opts, rest)
+}
+
+func help(map[string]string, []string) error {
+	fmt.Println("usage: prospector serve | user | org | member | key | sso | secret-key | import | export | restore | import-legacy | mark | set | list | push | pull | version\nSee the README for details.")
+	return nil
+}

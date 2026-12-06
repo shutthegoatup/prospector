@@ -65,7 +65,7 @@ func storeOn(t *testing.T, url string) *Store {
 		t.Fatal(err)
 	}
 	limitConnections(s)
-	if s.Keyring, err = parseKeys("1:" + testKey); err != nil {
+	if s.Keyring, err = ParseKeys("1:" + testKey); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeStore(s) })

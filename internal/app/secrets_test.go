@@ -26,7 +26,7 @@ var (
 
 func mustKeys(t *testing.T, spec string) *store.Keyring {
 	t.Helper()
-	k, err := parseKeys(spec)
+	k, err := ParseKeys(spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestSecretKeysAreRefusedWhenMalformed(t *testing.T) {
 		"a version given twice":    "1:" + oldKey + ",1:" + newKey,
 		"the key before a version": newKey + ":1",
 	} {
-		_, err := parseKeys(spec)
+		_, err := ParseKeys(spec)
 		if err == nil {
 			t.Errorf("%s was accepted", what)
 			continue
@@ -56,16 +56,13 @@ func TestSecretKeysAreRefusedWhenMalformed(t *testing.T) {
 			}
 		}
 	}
-	if k, err := parseKeys("  "); k != nil || err != nil {
+	if k, err := ParseKeys("  "); k != nil || err != nil {
 		t.Fatalf("no keys at all: %v %v", k, err)
 	}
-	if fresh := newSecretKey(); len(fresh) != 64 || fresh == newSecretKey() {
+	if fresh := NewSecretKey(); len(fresh) != 64 || fresh == NewSecretKey() {
 		t.Fatalf("a new key: %q", fresh)
-	} else if _, err := parseKeys("1:" + fresh); err != nil {
+	} else if _, err := ParseKeys("1:" + fresh); err != nil {
 		t.Fatalf("a new key isn't accepted: %v", err)
-	}
-	if err := run([]string{"secret-key", "two"}); err == nil {
-		t.Fatal("secret-key took a version that isn't a number")
 	}
 }
 
@@ -342,17 +339,21 @@ func TestTheServerSealsWhatItFindsWhenItStartsWithAKey(t *testing.T) {
 	}
 	closeStore(seed)
 
-	t.Setenv("DATABASE_URL", path)
-	t.Setenv("PROSPECTOR_URL", "")
 	// A social provider with nowhere to send people back stops serve before it listens.
-	t.Setenv("PROSPECTOR_GOOGLE_CLIENT_ID", "id")
-	t.Setenv("PROSPECTOR_GOOGLE_CLIENT_SECRET", "secret")
-	t.Setenv("PROSPECTOR_SECRET_KEYS", newKey+":1")
-	if err := run([]string{"serve", "127.0.0.1:0"}); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") || strings.Contains(err.Error(), newKey) {
+	env := map[string]string{"PROSPECTOR_GOOGLE_CLIENT_ID": "id", "PROSPECTOR_GOOGLE_CLIENT_SECRET": "secret", "PROSPECTOR_SECRET_KEYS": newKey + ":1"}
+	serveWith := func() error {
+		s, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer closeStore(s)
+		return Serve(s, "127.0.0.1:0", func(k string) string { return env[k] })
+	}
+	if err := serveWith(); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") || strings.Contains(err.Error(), newKey) {
 		t.Fatalf("starting with a malformed key: %v", err)
 	}
-	t.Setenv("PROSPECTOR_SECRET_KEYS", "1:"+newKey)
-	if err := run([]string{"serve", "127.0.0.1:0"}); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_URL") {
+	env["PROSPECTOR_SECRET_KEYS"] = "1:" + newKey
+	if err := serveWith(); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_URL") {
 		t.Fatalf("serve should have stopped for want of an address: %v", err)
 	}
 

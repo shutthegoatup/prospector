@@ -1,4 +1,4 @@
-package app
+package main
 
 import (
 	"strings"
@@ -16,6 +16,9 @@ func TestACommandThatNeedsNoDatabaseOpensNone(t *testing.T) {
 	}
 	if err := run([]string{"frobnicate"}); err == nil || !strings.Contains(err.Error(), "unknown command") {
 		t.Errorf("a mistyped command: %v", err)
+	}
+	if err := run([]string{"secret-key", "two"}); err == nil {
+		t.Error("secret-key took a version that isn't a number")
 	}
 	for name := range storeCommands {
 		if _, ok := orgCommands[name]; ok {

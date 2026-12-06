@@ -144,7 +144,7 @@ func TestRatesAreOffUntilServeTurnsThemOn(t *testing.T) {
 			t.Fatalf("an App the tests make shouldn't limit: wait %v", wait)
 		}
 	}
-	main, err := os.ReadFile("main.go")
+	main, err := os.ReadFile("serve.go")
 	if err != nil {
 		t.Fatal(err)
 	}

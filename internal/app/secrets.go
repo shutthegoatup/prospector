@@ -15,10 +15,11 @@ import (
 
 var purposes = []store.Purpose{store.Sealing, identity.Attempts, identity.Sessions, identity.ApiKeys}
 
-// parseKeys reads PROSPECTOR_SECRET_KEYS, deriving a key for each of the server's purposes.
-func parseKeys(spec string) (*store.Keyring, error) { return store.ParseKeys(spec, purposes) }
+// ParseKeys reads PROSPECTOR_SECRET_KEYS, deriving a key for each of the server's purposes.
+func ParseKeys(spec string) (*store.Keyring, error) { return store.ParseKeys(spec, purposes) }
 
-func newSecretKey() string {
+// NewSecretKey is a fresh key for PROSPECTOR_SECRET_KEYS, in hex.
+func NewSecretKey() string {
 	b := make([]byte, store.KeySize)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)

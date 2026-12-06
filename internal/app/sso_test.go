@@ -656,10 +656,8 @@ func TestRequiredSingleSignOn(t *testing.T) {
 		t.Fatalf("an API key where single sign-on is required: %v %v", res.Status, err)
 	}
 
-	// The command line is the way back in when the provider is gone and no owner can sign in.
-	if err := ssoCommand(s, []string{"off", "alpha"}); err != nil {
-		t.Fatal(err)
-	}
+	// `prospector sso off` is the way back in when the provider is gone and no owner can sign in.
+	stopRequiringSSO(t, s, "alpha")
 	fresh := newBrowser(t, srv.URL)
 	fresh.login("bob@alpha.example", "correct horse battery")
 	if code, _, _ := fresh.get("/o/alpha/today"); code != http.StatusOK {
@@ -897,9 +895,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 
 	member := newBrowser(t, srv.URL)
 	member.login("bob@alpha.example", "correct horse battery")
-	if err := ssoCommand(s, []string{"off", "alpha"}); err != nil {
-		t.Fatal(err)
-	}
+	stopRequiringSSO(t, s, "alpha")
 	for _, change := range []struct{ method, path string }{{"PUT", ""}, {"POST", "/domains"}, {"DELETE", "/domains/alpha.example"}, {"POST", "/domains/alpha.example/verify"}} {
 		if code, _ := member.send(change.method, "/o/alpha/api/v1/sso"+change.path, map[string]string{"domain": "alpha.example"}); code != http.StatusForbidden {
 			t.Errorf("a member changing single sign-on at %s %q: %d", change.method, change.path, code)
@@ -1050,5 +1046,19 @@ func TestASignInThatCantGoAheadSaysSoOnItsOwnPage(t *testing.T) {
 	}
 	if served(t, body).Back != "/login?next=%2F" {
 		t.Fatalf("the page should lead back to signing in, and nowhere else: %s", body)
+	}
+}
+
+// stopRequiringSSO does what `prospector sso off` does: passwords work again, and the
+// connection stays.
+func stopRequiringSSO(t *testing.T, s *Store, slug string) {
+	t.Helper()
+	sso := must(s.SSO(must(s.OrgBySlug(slug)).ID))
+	if !sso.Required {
+		t.Fatalf("%s doesn't require single sign-on", slug)
+	}
+	sso.Required = false
+	if err := s.SaveSSO(&sso.SSOConnection, "cli"); err != nil {
+		t.Fatal(err)
 	}
 }
