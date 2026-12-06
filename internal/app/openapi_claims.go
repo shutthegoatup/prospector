@@ -30,7 +30,7 @@ func claimOut(c store.OutreachClaim, holder string) api.OutreachClaim {
 
 func (s apiServer) ClaimCompany(ctx context.Context, in api.ClaimCompanyRequestObject) (api.ClaimCompanyResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	c, err := s.a.s.ContactByID(q.Org.ID, in.Body.ContactId)
+	c, err := s.ResearchAPI.Records.ContactByID(q.Org.ID, in.Body.ContactId)
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +38,7 @@ func (s apiServer) ClaimCompany(ctx context.Context, in api.ClaimCompanyRequestO
 		return nil, say.New("someone with no company can't be claimed")
 	}
 	holder := claimHolder(q)
-	claim, taken, err := s.a.s.ClaimCompany(q.Org.ID, *c.CompanyID, c.OfferingID, holder, q.Actor(), in.Body.TakeOver, time.Now())
+	claim, taken, err := s.ResearchAPI.Records.ClaimCompany(q.Org.ID, *c.CompanyID, c.OfferingID, holder, q.Actor(), in.Body.TakeOver, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,7 @@ func (s apiServer) ClaimCompany(ctx context.Context, in api.ClaimCompanyRequestO
 
 func (s apiServer) LetGoOfClaim(ctx context.Context, in api.LetGoOfClaimRequestObject) (api.LetGoOfClaimResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.a.s.LetGoOfClaim(q.Org.ID, in.Id, claimHolder(q)); err != nil {
+	if err := s.ResearchAPI.Records.LetGoOfClaim(q.Org.ID, in.Id, claimHolder(q)); err != nil {
 		return nil, err
 	}
 	return api.LetGoOfClaim204Response{}, nil
@@ -58,15 +58,15 @@ func (s apiServer) LetGoOfClaim(ctx context.Context, in api.LetGoOfClaimRequestO
 
 func (s apiServer) MarkOutcome(ctx context.Context, in api.MarkOutcomeRequestObject) (api.MarkOutcomeResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	err := s.a.s.AgentMark(q.Org.ID, request.Worker(q), research.MarkIn{ContactID: in.Body.ContactId, Step: string(in.Body.Step), Date: in.Body.Date, Note: in.Body.Note, FromCard: string(in.Body.FromCard)})
+	err := s.ResearchAPI.Research.AgentMark(q.Org.ID, request.Worker(q), research.MarkIn{ContactID: in.Body.ContactId, Step: string(in.Body.Step), Date: in.Body.Date, Note: in.Body.Note, FromCard: string(in.Body.FromCard)})
 	if marked, ok := errors.AsType[crm.AlreadyMarked](err); ok {
 		return nil, request.Typed{Status: http.StatusConflict, Kind: api.ProblemTypeAlreadyMarked, Text: marked.Text}
 	}
 	if err != nil {
 		return nil, err
 	}
-	if c, err := s.a.s.ContactByID(q.Org.ID, in.Body.ContactId); err == nil && c.CompanyID != nil {
-		if err := s.a.s.ClaimDone(q.Org.ID, *c.CompanyID, c.OfferingID, claimHolder(q)); err != nil {
+	if c, err := s.ResearchAPI.Records.ContactByID(q.Org.ID, in.Body.ContactId); err == nil && c.CompanyID != nil {
+		if err := s.ResearchAPI.Records.ClaimDone(q.Org.ID, *c.CompanyID, c.OfferingID, claimHolder(q)); err != nil {
 			return nil, err
 		}
 	}
