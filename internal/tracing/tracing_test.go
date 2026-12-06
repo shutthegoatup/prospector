@@ -140,6 +140,24 @@ func TestTracingIsOnOnlyWhenTheEnvironmentAsks(t *testing.T) {
 	}
 }
 
+// Serial: it sets the global provider, as Start does.
+func TestAWorkersRoundGathersWhatItDoes(t *testing.T) {
+	was := otel.GetTracerProvider()
+	tp, exp := recorder()
+	otel.SetTracerProvider(tp)
+	t.Cleanup(func() { otel.SetTracerProvider(was) })
+
+	round, span := Round(t.Context(), "campaign mail")
+	_, query := tp.Tracer("test").Start(round, "select campaigns")
+	query.End()
+	span.End()
+
+	spans := exp.GetSpans()
+	if len(spans) != 2 || spans[1].Name != "campaign mail" || spans[0].Parent.SpanID() != spans[1].SpanContext.SpanID() {
+		t.Fatalf("the round's query isn't its child: %+v", spans)
+	}
+}
+
 func TestACallMadeForARequestIsAChildOfItsSpan(t *testing.T) {
 	t.Parallel()
 	tp, exp := recorder()

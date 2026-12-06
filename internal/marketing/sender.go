@@ -14,6 +14,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 const (
@@ -98,7 +99,9 @@ func (s *Sender) Sendable(ctx context.Context, o *store.Org) error {
 // KeepSending runs a round of every campaign being sent, as long as the server runs.
 func (s *Sender) KeepSending(ctx context.Context, every time.Duration) {
 	for {
-		s.Round(ctx, time.Now())
+		round, span := tracing.Round(ctx, "campaign mail")
+		s.Round(round, time.Now())
+		span.End()
 		if s.pause(ctx, every) != nil {
 			return
 		}

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 // backoff is how long after each failed attempt the next is made, as Standard Webhooks
@@ -235,7 +237,9 @@ func (d *Deliverer) Run(ctx context.Context, every time.Duration) {
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
-			d.Round(ctx)
+			round, span := tracing.Round(ctx, "webhook deliveries")
+			d.Round(round)
+			span.End()
 			select {
 			case <-ctx.Done():
 				return

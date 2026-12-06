@@ -16,6 +16,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 const (
@@ -70,12 +71,14 @@ func (w *Worker) now() time.Time {
 // Run keeps agreements moving until ctx ends; Wait waits for it to stop. Mail has its own
 // loop, so sealing and ending agreements never wait behind a mail server taking its time.
 func (w *Worker) Run(ctx context.Context, every time.Duration) {
-	loop := func(step func(context.Context)) {
+	loop := func(name string, step func(context.Context)) {
 		w.wg.Go(func() {
 			t := time.NewTicker(every)
 			defer t.Stop()
 			for {
-				step(ctx)
+				round, span := tracing.Round(ctx, name)
+				step(round)
+				span.End()
 				select {
 				case <-ctx.Done():
 					return
@@ -84,8 +87,8 @@ func (w *Worker) Run(ctx context.Context, every time.Duration) {
 			}
 		})
 	}
-	loop(w.Upkeep)
-	loop(w.SendMail)
+	loop("agreement upkeep", w.Upkeep)
+	loop("agreement mail", w.SendMail)
 }
 
 func (w *Worker) Wait() { w.wg.Wait() }

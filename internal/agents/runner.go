@@ -25,6 +25,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 const (
@@ -249,7 +250,9 @@ func (r *Runner) Running() int {
 // servers only one carries a run on.
 func (r *Runner) KeepRunsGoing(ctx context.Context, every time.Duration) {
 	for {
-		r.ResumeLapsed(ctx, time.Now())
+		round, span := tracing.Round(ctx, "lapsed agent runs")
+		r.ResumeLapsed(round, time.Now())
+		span.End()
 		if r.pause(ctx, every) != nil {
 			return
 		}

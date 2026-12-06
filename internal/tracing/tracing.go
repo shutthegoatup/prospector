@@ -16,6 +16,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
+	"gorm.io/gorm"
+	gormtracing "gorm.io/plugin/opentelemetry/tracing"
 )
 
 // Enabled is whether the standard OTEL_ variables ask for traces: an exporter other
@@ -75,6 +77,23 @@ func Handler(h http.Handler, tp trace.TracerProvider) http.Handler {
 		otelhttp.WithFilter(func(r *http.Request) bool {
 			return r.URL.Path != "/healthz" && !strings.HasPrefix(r.URL.Path, "/assets/")
 		}))
+}
+
+// Round starts the span of one go of a background worker's loop, so what it queries
+// and calls is traced together under it. The caller ends the span.
+func Round(ctx context.Context, name string) (context.Context, trace.Span) {
+	return otel.Tracer("github.com/shutthegoatup/prospector").Start(ctx, name)
+}
+
+// Gorm traces each query as a child of the span in its ctx, with its text and none of
+// the values bound to it, which may be someone's address or a secret. A nil tp is the
+// global provider.
+func Gorm(tp trace.TracerProvider) gorm.Plugin {
+	opts := []gormtracing.Option{gormtracing.WithoutQueryVariables(), gormtracing.WithoutMetrics()}
+	if tp != nil {
+		opts = append(opts, gormtracing.WithTracerProvider(tp))
+	}
+	return gormtracing.NewPlugin(opts...)
 }
 
 // Outbound traces the calls rt makes, when tracing is on. It sends no trace context:
