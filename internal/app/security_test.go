@@ -1351,6 +1351,101 @@ func TestRequestsHaveDeadlines(t *testing.T) {
 	}
 }
 
+func TestEveryRequestHasACeiling(t *testing.T) {
+	t.Parallel()
+	s := tempStore(t)
+	o := mustOrg(t, s, "alpha")
+	u, err := s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+		t.Fatal(err)
+	}
+	key, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read", "research:write"}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(New(s, Config{MaxBody: 4 << 10}).Routes())
+	t.Cleanup(srv.Close)
+	member := signInAs(t, srv, "ada@example.com", "correct horse battery")
+	send := func(c *http.Client, path, auth, name string) int {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"name": name})
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+path, bytes.NewReader(body))
+		req.Header.Set("content-type", "application/json")
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		res, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	// A member's writes had no cap of their own before; a key's are held to it too.
+	for _, c := range []struct {
+		who, path, auth string
+		client          *http.Client
+		ok              int
+	}{
+		{"a member", "/o/alpha/api/v1/people", "", member, http.StatusCreated},
+		{"a key", "/o/alpha/api/v1/companies", "Bearer " + key, http.DefaultClient, http.StatusOK},
+	} {
+		if code := send(c.client, c.path, c.auth, "Quay Marine"); code != c.ok {
+			t.Fatalf("%s sending a little: %d", c.who, code)
+		}
+		if code := send(c.client, c.path, c.auth, strings.Repeat("a", 8<<10)); code != http.StatusBadRequest {
+			t.Fatalf("%s sending more than the most any request may: %d", c.who, code)
+		}
+	}
+	// The largest body any route takes still fits.
+	if bodyCeiling < agentBodyLimit {
+		t.Fatal("the ceiling is below what an agent may send")
+	}
+
+	// A path with a character that doesn't print names nothing, where the same path
+	// without it is answered.
+	for _, c := range [][2]string{
+		{"/u/abcd", "/u/ab%07cd"},
+		{"/u/abcd", "/u/ab%0Acd"},
+		{"/u/abcd", "/u/ab%C2%A0cd"},
+		{"/o/alpha/companies/1", "/o/alpha/companies/1%09"},
+	} {
+		if code, _ := call(t, member, "GET", srv.URL+c[0], "", nil); code != http.StatusOK {
+			t.Fatalf("GET %s: %d", c[0], code)
+		}
+		if code, _ := call(t, member, "GET", srv.URL+c[1], "", nil); code != http.StatusNotFound {
+			t.Errorf("GET %s: %d", c[1], code)
+		}
+	}
+}
+
+// A read stops working once its answer could no longer be written; a change, and an
+// agent's stream, don't.
+func TestReadsStopWithTheirAnswer(t *testing.T) {
+	t.Parallel()
+	a := New(tempStore(t), Config{WriteLimit: time.Minute})
+	for _, c := range []struct {
+		method, path string
+		bounded      bool
+	}{
+		{"GET", "/o/alpha/api/v1/companies", true},
+		{"HEAD", "/o/alpha/today", true},
+		{"POST", "/o/alpha/api/v1/companies", false},
+		{"GET", "/o/alpha/mcp", false},
+		{"POST", "/o/alpha/mcp", false},
+	} {
+		r, cancel := a.bound(httptest.NewRecorder(), httptest.NewRequest(c.method, c.path, nil))
+		deadline, has := r.Context().Deadline()
+		cancel()
+		if has != c.bounded || has && time.Until(deadline) > time.Minute {
+			t.Errorf("%s %s: deadline %v, %v", c.method, c.path, deadline, has)
+		}
+	}
+}
+
 func TestFontsAreServedFromHere(t *testing.T) {
 	t.Parallel()
 	_, _, srv, client := signedIn(t)

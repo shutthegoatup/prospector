@@ -75,10 +75,15 @@ func Handler(h http.Handler, tp trace.TracerProvider) http.Handler {
 		return h
 	}
 	return otelhttp.NewHandler(h, "prospector", otelhttp.WithTracerProvider(tp), otelhttp.WithPublicEndpointFn(func(*http.Request) bool { return true }),
+		otelhttp.WithRouteTracking(),
 		otelhttp.WithFilter(func(r *http.Request) bool {
 			return r.URL.Path != "/healthz" && !strings.HasPrefix(r.URL.Path, "/assets/")
 		}))
 }
+
+// Routed names a request's span by the route mux matches. It goes directly around the
+// mux, since the handlers between it and Handler hand on copies of the request.
+func Routed(mux http.Handler) http.Handler { return otelhttp.RouteMiddleware(mux) }
 
 // Round starts the span of one go of a background worker's loop, so what it queries
 // and calls is traced together under it. The caller ends the span.
