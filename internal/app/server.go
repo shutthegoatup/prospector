@@ -1,3 +1,4 @@
+// Package app is Prospector's server: the wiring between the products, set up from a Config.
 package app
 
 import (
