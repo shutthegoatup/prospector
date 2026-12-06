@@ -125,7 +125,7 @@ prospector serve                                          # http://127.0.0.1:876
 | `PROSPECTOR_GOOGLE_CLIENT_ID`, `PROSPECTOR_GOOGLE_CLIENT_SECRET` | Offer "Continue with Google" on the sign-in page. The same pair exists for `MICROSOFT` and `LINKEDIN`. Each needs `PROSPECTOR_URL` (see [Signing in](#signing-in)) |
 | `PROSPECTOR_SECURITY_CONTACT` | Where to report a security problem with this server, as a `mailto:`, `https://` or `tel:` address. It is served as the `Contact` of `/.well-known/security.txt`, which isn't served without it |
 | `TZ` | The time zone "today" is counted in |
-| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_TRACES_EXPORTER` | Turn on OpenTelemetry tracing of `serve`: requests, database queries and calls to other services, sent over OTLP to that endpoint (or `console`). The other standard `OTEL_` variables apply (`OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER`, headers). Off when neither is set. Spans are named by route; tokens in paths, query strings, values bound to queries and callers' addresses are never recorded, and no trace context is sent to other services |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_TRACES_EXPORTER` | Turn on OpenTelemetry tracing of `serve`: requests and calls to other services, sent over OTLP to that endpoint (or `console`). The other standard `OTEL_` variables apply (`OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER`, headers). Off when neither is set. Spans are named by route; tokens in paths, query strings and callers' addresses are never recorded, and no trace context is sent to other services |
 | `PROSPECTOR_ORG` | Default organisation for CLI commands (`--org=` overrides it) |
 | `PROSPECTOR_KEY` | API key for `push` and `pull` |
 

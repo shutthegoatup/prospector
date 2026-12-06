@@ -16,8 +16,6 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
-	"gorm.io/gorm"
-	gormtracing "gorm.io/plugin/opentelemetry/tracing"
 )
 
 // Enabled is whether the standard OTEL_ variables ask for traces: an exporter other
@@ -90,13 +88,4 @@ func Outbound(rt http.RoundTripper) http.RoundTripper {
 
 func outbound(rt http.RoundTripper, tp trace.TracerProvider) http.RoundTripper {
 	return otelhttp.NewTransport(rt, otelhttp.WithTracerProvider(tp), otelhttp.WithPropagators(propagation.NewCompositeTextMapPropagator()))
-}
-
-// Gorm traces queries through tp, nil for the global one, without the values bound to them.
-func Gorm(tp trace.TracerProvider) gorm.Plugin {
-	opts := []gormtracing.Option{gormtracing.WithoutQueryVariables(), gormtracing.WithoutMetrics()}
-	if tp != nil {
-		opts = append(opts, gormtracing.WithTracerProvider(tp))
-	}
-	return gormtracing.NewPlugin(opts...)
 }

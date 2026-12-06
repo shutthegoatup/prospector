@@ -139,3 +139,34 @@ func TestTracingIsOnOnlyWhenTheEnvironmentAsks(t *testing.T) {
 		t.Error("a nil provider wrapped the handler")
 	}
 }
+
+func TestACallMadeForARequestIsAChildOfItsSpan(t *testing.T) {
+	t.Parallel()
+	tp, exp := recorder()
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer other.Close()
+	client := &http.Client{Transport: outbound(http.DefaultTransport, tp)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /work", func(_ http.ResponseWriter, r *http.Request) {
+		req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, other.URL, nil)
+		if res, err := client.Do(req); err == nil {
+			res.Body.Close()
+		}
+	})
+	srv := httptest.NewServer(Handler(mux, tp))
+	defer srv.Close()
+	res, err := http.Get(srv.URL + "/work")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+
+	byKind := map[string]tracetest.SpanStub{}
+	for _, s := range exp.GetSpans() {
+		byKind[s.SpanKind.String()] = s
+	}
+	server, call := byKind["server"], byKind["client"]
+	if !call.SpanContext.IsValid() || call.Parent.SpanID() != server.SpanContext.SpanID() || call.SpanContext.TraceID() != server.SpanContext.TraceID() {
+		t.Fatalf("the call isn't the request's child: server %v, call parent %v", server.SpanContext, call.Parent)
+	}
+}
