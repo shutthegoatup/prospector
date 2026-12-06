@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/privacy"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 func push(opts map[string]string, rest []string) error {
@@ -69,6 +71,18 @@ func serveCommand(s *app.Store, _ map[string]string, rest []string) error {
 	if port := os.Getenv("PORT"); port != "" {
 		addr = ":" + port
 	}
+	stopTracing, err := tracing.Start(context.Background(), version)
+	if err != nil {
+		return fmt.Errorf("tracing, as the OTEL_ variables ask: %w", err)
+	}
+	// Serve returns once the server has stopped; what traces are still queued go then.
+	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := stopTracing(ctx); err != nil {
+			log.Printf("tracing: %v", err)
+		}
+	}()
 	return app.Serve(s, arg(rest, 0, addr), os.Getenv)
 }
 
