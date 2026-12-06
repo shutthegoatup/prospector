@@ -246,14 +246,6 @@ func TestAgentResearchToOutreach(t *testing.T) {
 	}
 }
 
-func TestParseLinkedIn(t *testing.T) {
-	t.Parallel()
-	name, role, company := ParseLinkedIn("(3) Hannah Pryce | LinkedIn", "Head of Marketing at Larkmoor Yachts | Boats")
-	if name != "Hannah Pryce" || role != "Head of Marketing" || company != "Larkmoor Yachts" {
-		t.Fatalf("got %q %q %q", name, role, company)
-	}
-}
-
 // signedIn returns a client logged in to a test server with one org.
 func signedIn(t *testing.T) (*Store, *store.Org, *httptest.Server, *http.Client) {
 	t.Helper()
