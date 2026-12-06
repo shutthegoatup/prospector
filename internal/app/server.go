@@ -168,8 +168,6 @@ func (a *App) setDeadlines(w http.ResponseWriter, r *http.Request) {
 	_ = rc.SetWriteDeadline(time.Now().Add(write))
 }
 
-// streaming lifts the answer deadline for a route whose answer stays open. It sits
-// behind the key check, so only a request that has shown a key is left unbounded.
 // finishedOnceBegun is whether a request goes on when its caller goes away: one that
 // changes something, which may mail someone, call a vendor or take a webhook before it
 // records that it did, and the sign-in callback, which spends the provider's code. Its
@@ -186,6 +184,8 @@ func finishedOnceBegun(r *http.Request) bool {
 	return r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
 }
 
+// streaming lifts the answer deadline for a route whose answer stays open. It sits
+// behind the key check, so only a request that has shown a key is left unbounded.
 func streaming(next http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
