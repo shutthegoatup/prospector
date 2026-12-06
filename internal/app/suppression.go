@@ -63,7 +63,7 @@ func (a *App) unsubscribe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *App) unsubscribeRender(w http.ResponseWriter, r *http.Request, v UnsubscribeView) {
-	customerHeaders(w)
+	request.OutsiderHeaders(w)
 	v.Page = "unsubscribe"
 	writeShell(w, request.LanguageFor(r, v.lang), http.StatusOK, v, "This page needs a browser with JavaScript.\n")
 }
