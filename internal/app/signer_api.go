@@ -32,7 +32,21 @@ const (
 // signerRate is how often one address may open links and ask for codes.
 var signerRate = rateLimit{0.5, 20}
 
-type signerServer struct{ a *App }
+// signerServer answers the signing API from the agreements' store, asking the app only
+// for what is the server's: its mail, whether a request came over https, and a rate limit.
+type signerServer struct {
+	Store *signing.AgreementStore
+	App   signerApp
+	// Limit lets a request on under the caller's bucket who, or refuses it.
+	Limit func(w http.ResponseWriter, r *http.Request, who string) bool
+}
+
+// signerApp is what the signing API asks of the app.
+type signerApp interface {
+	Secure(r *http.Request) bool
+	SiteMail() *mailer.Server
+	Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error
+}
 
 var _ signer.StrictServerInterface = signerServer{}
 
@@ -49,11 +63,13 @@ type signerRequest struct {
 var errSignerOut = say.New("this browser has no signing session, or it has run out: open the link in the email again")
 
 func (a *App) routeSigning(mux *http.ServeMux) {
-	strict := signer.NewStrictHandlerWithOptions(signerServer{a}, nil, signer.StrictHTTPServerOptions{
+	s := signerServer{Store: &a.s.AgreementStore, App: a,
+		Limit: func(w http.ResponseWriter, r *http.Request, who string) bool { return a.limited(w, r, who, signerRate) }}
+	strict := signer.NewStrictHandlerWithOptions(s, nil, signer.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			request.WriteProblem(w, r, http.StatusBadRequest, say.New(err.Error()))
 		},
-		ResponseErrorHandlerFunc: signerFail,
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { signerFail(w, r, err, apiFail) },
 	})
 	var router signer.ServeMux = mux
 	if watchSigner != nil {
@@ -61,7 +77,7 @@ func (a *App) routeSigning(mux *http.ServeMux) {
 	}
 	signer.HandlerWithOptions(strict, signer.StdHTTPServerOptions{
 		BaseRouter:  router,
-		Middlewares: []signer.MiddlewareFunc{a.signerSession},
+		Middlewares: []signer.MiddlewareFunc{s.session},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			request.WriteProblem(w, r, http.StatusBadRequest, say.New(err.Error()))
 		},
@@ -78,7 +94,7 @@ var watchSigner func(*http.ServeMux) signer.ServeMux
 // included, are in the language the organisation that sent it speaks to its customers
 // when the browser asks for none Prospector has. The link is in the page's address:
 // nothing it opens sends it on as a Referer.
-func (a *App) signerSession(next http.Handler) http.Handler {
+func (s signerServer) session(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
@@ -87,12 +103,12 @@ func (a *App) signerSession(next http.Handler) http.Handler {
 		// Opening a link and asking for a code make rows and mail: each address gets a
 		// few at once, then one now and then.
 		if r.Method == http.MethodPost && (strings.HasSuffix(r.URL.Path, "/open") || strings.HasSuffix(r.URL.Path, "/code")) &&
-			!a.limited(w, r, "signer\x00"+request.ClientIP(r), signerRate) {
+			!s.Limit(w, r, "signer\x00"+request.ClientIP(r)) {
 			return
 		}
 		sr := &signerRequest{r: r}
 		if c, err := r.Cookie(signerCookie); err == nil {
-			if g, err := a.s.SigningBySession(c.Value); err == nil {
+			if g, err := s.Store.SigningBySession(c.Value); err == nil {
 				sr.token, sr.g = c.Value, g
 				r = request.Outsider(r, g.Org.Settings.WithDefaults().CustomerLanguage)
 			}
@@ -104,8 +120,8 @@ func (a *App) signerSession(next http.Handler) http.Handler {
 
 func signerOf(ctx context.Context) *signerRequest { return ctx.Value(signingKey{}).(*signerRequest) }
 
-// session is the signing the request's cookie names.
-func (s signerServer) session(ctx context.Context) (*signing.Signing, string, error) {
+// signing is the signing the request's cookie names.
+func (s signerServer) signing(ctx context.Context) (*signing.Signing, string, error) {
 	sr := signerOf(ctx)
 	if sr.g == nil {
 		return nil, "", errSignerOut
@@ -115,7 +131,7 @@ func (s signerServer) session(ctx context.Context) (*signing.Signing, string, er
 
 // proven is a session that has given its code back.
 func (s signerServer) proven(ctx context.Context) (*signing.Signing, string, error) {
-	g, token, err := s.session(ctx)
+	g, token, err := s.signing(ctx)
 	if err == nil && !g.Session.Proven {
 		err = signing.ErrCodeFirst
 	}
@@ -128,8 +144,8 @@ func signerFrom(ctx context.Context) signing.Who {
 }
 
 // signerFail answers a signer with what went wrong: a typed problem where the page acts
-// on it, else as any API caller is told.
-func signerFail(w http.ResponseWriter, r *http.Request, err error) {
+// on it, else as otherwise tells any API caller.
+func signerFail(w http.ResponseWriter, r *http.Request, err error, otherwise func(http.ResponseWriter, *http.Request, error)) {
 	typedAs := func(status int, kind api.ProblemType, text *say.Text) { request.WriteTyped(w, r, status, kind, text) }
 	switch {
 	case errors.Is(err, errSignerOut):
@@ -149,11 +165,8 @@ func signerFail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, signing.ErrCodeNotSent):
 		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
 		request.WriteProblem(w, r, http.StatusBadGateway, signing.ErrCodeNotSent)
-	case errors.Is(err, signing.ErrNotSent), errors.Is(err, signing.ErrNotYourTurn), errors.Is(err, signing.ErrAlreadyDone), errors.Is(err, signing.ErrExpiredToSig):
-		_, detail := telling(r.Method+" "+r.URL.Path, err, http.StatusConflict)
-		request.WriteProblem(w, r, http.StatusConflict, detail)
 	default:
-		apiFail(w, r, err)
+		otherwise(w, r, err)
 	}
 }
 
@@ -166,7 +179,7 @@ func (s signerServer) view(ctx context.Context, g *signing.Signing) (signer.Sign
 		return out, nil
 	}
 	out.Name, out.Message, out.Pages, out.ExpiresAt = g.Recipient.SentName, g.Agreement.Message, g.Agreement.PageCount, g.Agreement.ExpiresAt
-	signers, fields, err := s.a.s.SigningView(g)
+	signers, fields, err := s.Store.SigningView(g)
 	if err != nil {
 		return out, err
 	}
@@ -215,7 +228,7 @@ func (s signerServer) OpenSigning(ctx context.Context, in signer.OpenSigningRequ
 		return nil, signing.ErrNoSigning
 	}
 	sr := signerOf(ctx)
-	token, g, err := s.a.s.OpenSigning(strings.TrimSpace(in.Body.Link), sr.token)
+	token, g, err := s.Store.OpenSigning(strings.TrimSpace(in.Body.Link), sr.token)
 	if err != nil {
 		return nil, err
 	}
@@ -225,13 +238,13 @@ func (s signerServer) OpenSigning(ctx context.Context, in signer.OpenSigningRequ
 		return nil, err
 	}
 	// Strict: the session is only ever sent with the signing API's own requests.
-	cookie := &http.Cookie{Name: signerCookie, Value: token, Path: "/s/", HttpOnly: true, Secure: s.a.Secure(sr.r),
+	cookie := &http.Cookie{Name: signerCookie, Value: token, Path: "/s/", HttpOnly: true, Secure: s.App.Secure(sr.r),
 		SameSite: http.SameSiteStrictMode, MaxAge: int(signing.SessionProven / time.Second)}
 	return signer.OpenSigning200JSONResponse{Body: out, Headers: signer.OpenSigning200ResponseHeaders{SetCookie: cookie.String()}}, nil
 }
 
 func (s signerServer) GetSigning(ctx context.Context, _ signer.GetSigningRequestObject) (signer.GetSigningResponseObject, error) {
-	g, _, err := s.session(ctx)
+	g, _, err := s.signing(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -240,13 +253,13 @@ func (s signerServer) GetSigning(ctx context.Context, _ signer.GetSigningRequest
 }
 
 func (s signerServer) SendSigningCode(ctx context.Context, _ signer.SendSigningCodeRequestObject) (signer.SendSigningCodeResponseObject, error) {
-	g, token, err := s.session(ctx)
+	g, token, err := s.signing(ctx)
 	if err != nil {
 		return nil, err
 	}
 	// Through this server's own mail server, never the organisation's: a code that went
 	// through the sender's mail could be read there, and used to sign as the signer.
-	if s.a.mail == nil {
+	if s.App.SiteMail() == nil {
 		return nil, signing.ErrCodeNotSent
 	}
 	// As the link's own mail is: someone put on the never-contact list since is sent nothing.
@@ -255,8 +268,8 @@ func (s signerServer) SendSigningCode(ctx context.Context, _ signer.SendSigningC
 	}
 	lang := request.LanguageOf(signerOf(ctx).r)
 	who := signerFrom(ctx)
-	_, err = s.a.s.SigningCode(g, token, who.IP, who.Browser, func(to, code string) error {
-		return s.a.Deliver(ctx, *s.a.mail, signing.CodeMail(g.Agreement, to, code, lang))
+	_, err = s.Store.SigningCode(g, token, who.IP, who.Browser, func(to, code string) error {
+		return s.App.Deliver(ctx, *s.App.SiteMail(), signing.CodeMail(g.Agreement, to, code, lang))
 	})
 	if err != nil {
 		return nil, err
@@ -265,7 +278,7 @@ func (s signerServer) SendSigningCode(ctx context.Context, _ signer.SendSigningC
 }
 
 func (s signerServer) CheckSigningCode(ctx context.Context, in signer.CheckSigningCodeRequestObject) (signer.CheckSigningCodeResponseObject, error) {
-	g, token, err := s.session(ctx)
+	g, token, err := s.signing(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -273,10 +286,10 @@ func (s signerServer) CheckSigningCode(ctx context.Context, in signer.CheckSigni
 		return nil, say.New("send the code")
 	}
 	who := signerFrom(ctx)
-	if err := s.a.s.ProveSigning(g, token, in.Body.Code, who.IP, who.Browser); err != nil {
+	if err := s.Store.ProveSigning(g, token, in.Body.Code, who.IP, who.Browser); err != nil {
 		return nil, err
 	}
-	if g, err = s.a.s.SigningBySession(token); err != nil {
+	if g, err = s.Store.SigningBySession(token); err != nil {
 		return nil, err
 	}
 	out, err := s.view(ctx, g)
@@ -288,7 +301,7 @@ func (s signerServer) GetSigningDocument(ctx context.Context, _ signer.GetSignin
 	if err != nil {
 		return nil, err
 	}
-	_, data, err := s.a.s.SignerDocument(g, signerFrom(ctx))
+	_, data, err := s.Store.SignerDocument(g, signerFrom(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -303,7 +316,7 @@ func (s signerServer) GetSealedDocument(ctx context.Context, _ signer.GetSealedD
 	if g.Agreement.Status != store.AgreementCompleted {
 		return nil, signing.ErrNotSent
 	}
-	ag, data, err := s.a.s.SealedDocument(g.Org.ID, g.Agreement.ID)
+	ag, data, err := s.Store.SealedDocument(g.Org.ID, g.Agreement.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -323,10 +336,10 @@ func (s signerServer) SignAgreement(ctx context.Context, in signer.SignAgreement
 	for _, v := range in.Body.Values {
 		values[v.Field] = v.Value
 	}
-	if _, err := s.a.s.SignerSigns(g, signing.SignIn{Typed: in.Body.TypedName, Consent: in.Body.Consent, Values: values}, signerFrom(ctx)); err != nil {
+	if _, err := s.Store.SignerSigns(g, signing.SignIn{Typed: in.Body.TypedName, Consent: in.Body.Consent, Values: values}, signerFrom(ctx)); err != nil {
 		return nil, err
 	}
-	if g, err = s.a.s.SigningBySession(token); err != nil {
+	if g, err = s.Store.SigningBySession(token); err != nil {
 		return nil, err
 	}
 	out, err := s.view(ctx, g)
@@ -342,10 +355,10 @@ func (s signerServer) DeclineAgreement(ctx context.Context, in signer.DeclineAgr
 	if in.Body != nil {
 		reason = in.Body.Reason
 	}
-	if _, err := s.a.s.SignerDeclines(g, reason, signerFrom(ctx)); err != nil {
+	if _, err := s.Store.SignerDeclines(g, reason, signerFrom(ctx)); err != nil {
 		return nil, err
 	}
-	if g, err = s.a.s.SigningBySession(token); err != nil {
+	if g, err = s.Store.SigningBySession(token); err != nil {
 		return nil, err
 	}
 	out, err := s.view(ctx, g)
