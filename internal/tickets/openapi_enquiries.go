@@ -43,7 +43,7 @@ func (s TicketsAPI) ReplyToEnquiry(ctx context.Context, in api.ReplyToEnquiryReq
 	if q.Key == nil && q.User != nil {
 		answers = q.User.Email
 	}
-	m, err := s.Mail.ReplyEnquiry(ctx, q.Org, in.Id, in.Body.Text, q.Actor(), answers)
+	m, err := s.replyEnquiry(ctx, q.Org, in.Id, in.Body.Text, q.Actor(), answers)
 	if err != nil {
 		return nil, err
 	}
@@ -163,10 +163,10 @@ type TicketsAPI struct {
 }
 
 // ticketMail is what tickets asks of the app: the server an organisation mails from,
-// and sending a reply to whoever wrote in.
+// and sending through it.
 type ticketMail interface {
 	MailFor(org int64) (*mailer.Server, error)
-	ReplyEnquiry(ctx context.Context, o *store.Org, enquiry int64, text, actor, answers string) (*store.EnquiryMessage, error)
+	Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error
 }
 
 // AgentAddEnquiry records an enquiry sent with a key, as the form's would be but never
