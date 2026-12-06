@@ -7,9 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -85,19 +89,25 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	return s, nil
 }
 
-// connect opens a database without touching its schema.
-func connect(dsn string) (*Store, error) {
+// connect opens a database without touching its schema, its queries traced when
+// tracing is on.
+func connect(dsn string) (*Store, error) { return connectTraced(dsn, tracing.Provider()) }
+
+// connectTraced is connect with queries traced through tp; nil traces none.
+func connectTraced(dsn string, tp trace.TracerProvider) (*Store, error) {
 	if !strings.HasPrefix(dsn, "postgres://") && !strings.HasPrefix(dsn, "postgresql://") {
 		return nil, errors.New("set DATABASE_URL to a postgres:// URL")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
 	}
-	if tracing.Enabled() {
-		if err := db.Use(tracing.Gorm(nil)); err != nil {
-			return nil, err
-		}
+	if tp != nil {
+		cfg.Tracer = tracing.Postgres(tp)
+	}
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: stdlib.OpenDB(*cfg)}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		return nil, err
 	}
 	// Left alone, the pool keeps two idle connections and opens without limit, so a busy
 	// moment opens Postgres connections over and over, and can open more than it allows.

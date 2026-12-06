@@ -17,6 +17,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 // apiRoutes holds the one route the spec doesn't: MCP, a protocol of its own.
@@ -79,6 +80,7 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	current := func(ctx context.Context) (*store.Org, error) { return a.s.OrgByID(ctx, org.ID) }
 	s := mcp.NewServer(&mcp.Implementation{Name: "prospector", Title: "Prospector: " + org.Name, Version: "1"},
 		&mcp.ServerOptions{Instructions: agents.Instructions(org, k)})
+	s.AddReceivingMiddleware(a.traceCalls)
 	if k.Has("read") {
 		addTool(s, &mcp.Tool{Name: "guidance", Description: "How to research and draft for this organisation: the same text as the server instructions. Read it first if your client doesn't show those."},
 			func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, *GuidanceOut, error) {
@@ -218,4 +220,18 @@ type SearchOut struct {
 
 type GuidanceOut struct {
 	Guidance string `json:"guidance"`
+}
+
+// traceCalls gives each call on an MCP session a span of its own, named by its method
+// and, for a tool, the tool.
+func (a *App) traceCalls(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		name := method
+		if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
+			name += " " + p.Name
+		}
+		ctx, span := tracing.Call(ctx, a.tracer, name)
+		defer span.End()
+		return next(ctx, method, req)
+	}
 }

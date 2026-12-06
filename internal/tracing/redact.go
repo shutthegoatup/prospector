@@ -3,6 +3,7 @@ package tracing
 import (
 	"context"
 	"regexp"
+	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -62,11 +63,29 @@ func (c cleaned) Name() string { return clean(c.ReadOnlySpan.Name()) }
 
 func (c cleaned) Attributes() []attribute.KeyValue { return cleanAttrs(c.ReadOnlySpan.Attributes()) }
 
+// query is whether the span is a database query's, whose error Postgres words with the
+// value it couldn't take (`invalid input syntax for type bigint: "…"`). Such a span
+// keeps the error's type and SQLSTATE, not its message.
+func (c cleaned) query() bool {
+	for _, kv := range c.ReadOnlySpan.Attributes() {
+		if kv.Key == "db.system.name" || kv.Key == "db.system" {
+			return true
+		}
+	}
+	return false
+}
+
 func (c cleaned) Events() []sdktrace.Event {
 	in := c.ReadOnlySpan.Events()
+	query := c.query()
 	out := make([]sdktrace.Event, len(in))
 	for i, e := range in {
 		e.Attributes = cleanAttrs(e.Attributes)
+		if query {
+			e.Attributes = slices.DeleteFunc(e.Attributes, func(kv attribute.KeyValue) bool {
+				return kv.Key == "exception.message" || kv.Key == "exception.stacktrace"
+			})
+		}
 		out[i] = e
 	}
 	return out
@@ -85,5 +104,8 @@ func (c cleaned) Links() []sdktrace.Link {
 func (c cleaned) Status() sdktrace.Status {
 	st := c.ReadOnlySpan.Status()
 	st.Description = clean(st.Description)
+	if c.query() {
+		st.Description = ""
+	}
 	return st
 }

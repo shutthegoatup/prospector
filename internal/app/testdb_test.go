@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.opentelemetry.io/otel/trace"
+
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/shutthegoatup/prospector/internal/dbtest"
@@ -61,7 +63,19 @@ func freshDatabase(t *testing.T) string { return testDB.Fresh(t) }
 // database it is on is given back.
 func storeOn(t *testing.T, url string) *Store {
 	t.Helper()
-	s, err := connect(url)
+	s, err := connectTraced(url, nil)
+	return ready(t, s, err)
+}
+
+// tracedStore is tempStore with its queries traced through tp.
+func tracedStore(t *testing.T, tp trace.TracerProvider) *Store {
+	t.Helper()
+	s, err := connectTraced(testDB.Borrow(t), tp)
+	return ready(t, s, err)
+}
+
+func ready(t *testing.T, s *Store, err error) *Store {
+	t.Helper()
 	if err != nil {
 		t.Fatal(err)
 	}

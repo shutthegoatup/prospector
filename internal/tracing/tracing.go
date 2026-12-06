@@ -8,16 +8,17 @@ import (
 	"os"
 	"strings"
 
+	"github.com/exaring/otelpgx"
+	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/contrib/exporters/autoexport"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
-	"gorm.io/gorm"
-	gormtracing "gorm.io/plugin/opentelemetry/tracing"
 )
 
 // Enabled is whether the standard OTEL_ variables ask for traces: an exporter other
@@ -85,15 +86,23 @@ func Round(ctx context.Context, name string) (context.Context, trace.Span) {
 	return otel.Tracer("github.com/shutthegoatup/prospector").Start(ctx, name)
 }
 
-// Gorm traces each query as a child of the span in its ctx, with its text and none of
-// the values bound to it, which may be someone's address or a secret. A nil tp is the
-// global provider.
-func Gorm(tp trace.TracerProvider) gorm.Plugin {
-	opts := []gormtracing.Option{gormtracing.WithoutQueryVariables(), gormtracing.WithoutMetrics()}
-	if tp != nil {
-		opts = append(opts, gormtracing.WithTracerProvider(tp))
+// Call starts the span of a call that arrives on a session rather than as an HTTP
+// request of its own, as an agent's MCP tool call does: its ctx is the session's, under
+// whatever request opened it, so the call is a trace of its own. A nil tp is the global
+// provider.
+func Call(ctx context.Context, tp trace.TracerProvider, name string) (context.Context, trace.Span) {
+	if tp == nil {
+		tp = otel.GetTracerProvider()
 	}
-	return gormtracing.NewPlugin(opts...)
+	return tp.Tracer("github.com/shutthegoatup/prospector").Start(ctx, name, trace.WithNewRoot(), trace.WithSpanKind(trace.SpanKindServer))
+}
+
+// Postgres traces each query as a child of the span in its ctx, with its text and none
+// of the values bound to it (otelpgx leaves them out unless asked), which may be
+// someone's address or a secret. A query with no span in its ctx isn't traced.
+func Postgres(tp trace.TracerProvider) pgx.QueryTracer {
+	return otelpgx.NewTracer(otelpgx.WithTracerProvider(tp), otelpgx.WithMeterProvider(noop.NewMeterProvider()),
+		otelpgx.WithDisableConnectionDetailsInAttributes())
 }
 
 // Outbound traces the calls rt makes, when tracing is on. It sends no trace context:
