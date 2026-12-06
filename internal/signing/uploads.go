@@ -1,4 +1,4 @@
-package app
+package signing
 
 import (
 	"context"
@@ -9,13 +9,12 @@ import (
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
-	"github.com/shutthegoatup/prospector/internal/signing"
 )
 
-// uploads holds the one operation that takes a file: the body must be a PDF and not
+// Uploads holds the one operation that takes a file: the body must be a PDF and not
 // declared past the limit, both told before any of it is read; and the answer gets its
 // own time (answer) once the body is in, so a slow upload that was kept is not reported as failed.
-func uploads(answer time.Duration) api.StrictMiddlewareFunc {
+func Uploads(answer time.Duration) api.StrictMiddlewareFunc {
 	return func(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc {
 		if op != "PutAgreementDocument" {
 			return f
@@ -25,8 +24,8 @@ func uploads(answer time.Duration) api.StrictMiddlewareFunc {
 				request.WriteProblem(w, r, http.StatusUnsupportedMediaType, say.New("send the document as application/pdf"))
 				return nil, nil
 			}
-			if r.ContentLength > signing.AgreementFileLimit {
-				request.WriteProblem(w, r, http.StatusRequestEntityTooLarge, say.Errorf("a document is %d MB at most", signing.AgreementFileLimit>>20))
+			if r.ContentLength > AgreementFileLimit {
+				request.WriteProblem(w, r, http.StatusRequestEntityTooLarge, say.Errorf("a document is %d MB at most", AgreementFileLimit>>20))
 				return nil, nil
 			}
 			out, err := f(ctx, w, r, in)

@@ -101,7 +101,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 		_, _ = w.Write(doc)
 	})
 
-	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{a.apiScope(scopes), func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, uploads(answerLimit), answerAfterBody(agentOps), withRequest, a.withSite}, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{a.apiScope(scopes), func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, signing.Uploads(answerLimit), answerAfterBody(agentOps), withRequest, a.withSite}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			// The agents' operations say it as the routes they came from did.
 			if keysOnly[r.Pattern] {

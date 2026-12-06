@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net/http"
 	"strings"
+
+	"github.com/shutthegoatup/prospector/internal/mailer"
 
 	"github.com/shutthegoatup/prospector/internal/slicesx"
 
@@ -276,11 +279,14 @@ func (s SigningAPI) GetAgreementDocument(ctx context.Context, in api.GetAgreemen
 // SigningAPI is the signing product's operations, which apiServer embeds.
 type SigningAPI struct {
 	Store *AgreementStore
-	App   signingApp
+	App   SigningApp
 }
 
-// signingApp is what signing asks of the app: whether an organisation's agreements can
-// be sent from this server.
-type signingApp interface {
+// SigningApp is what signing asks of the app: whether an organisation's agreements can
+// be sent from this server, its own mail, and whether a request came over https.
+type SigningApp interface {
 	CanSendAgreements(o *store.Org) error
+	Secure(r *http.Request) bool
+	SiteMail() *mailer.Server
+	Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error
 }
