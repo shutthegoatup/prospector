@@ -1,4 +1,4 @@
-package app
+package research
 
 import (
 	"context"
@@ -12,10 +12,10 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/egress"
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/prospecting"
-	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -40,7 +40,7 @@ type EnrichIn struct {
 
 // Enrichment looks up what someone lacks with the organisation's data vendors.
 type Enrichment struct {
-	Research *research.ResearchStore
+	Research *ResearchStore
 	// Client and VendorBase stand in for the vendors in tests: nil and "" are the real ones.
 	Client     *http.Client
 	VendorBase string
@@ -138,13 +138,13 @@ func (en *Enrichment) enrichField(ctx context.Context, o *store.Org, who store.A
 		value := strings.TrimSpace(found.Value)
 		if value == "" {
 			asked = EnrichAsked{Field: field, Vendor: e.Kind, Outcome: "none"}
-			en.logEnrich(o.ID, who, c, field, e.Kind+": "+research.LookupNone)
+			en.logEnrich(o.ID, who, c, field, e.Kind+": "+LookupNone)
 			continue
 		}
 		kept := en.keepFind(o, who, c, field, e.Kind, value, found.EmailStatus)
 		if kept.Outcome == "skipped" {
 			// Asking again would only spend another lookup on the same answer.
-			en.logEnrich(o.ID, who, c, field, e.Kind+": "+research.LookupNotKept)
+			en.logEnrich(o.ID, who, c, field, e.Kind+": "+LookupNotKept)
 		}
 		return kept
 	}
@@ -171,7 +171,7 @@ func (en *Enrichment) keepFind(o *store.Org, who store.Actor, c store.Contact, f
 	if err := s.CRM.Erased(o.ID, email, link); err != nil {
 		return EnrichAsked{Field: field, Vendor: kind, Outcome: "skipped", Detail: "it belongs to someone erased on request"}
 	}
-	if field == "phone" && phoneLooksWrong(value) {
+	if field == "phone" && crm.PhoneLooksWrong(value) {
 		return EnrichAsked{Field: field, Vendor: kind, Outcome: "skipped", Detail: "it isn't a number that can be called"}
 	}
 	if field == "email" && s.Outreach.TakesMail(context.Background(), store.AddressDomain(value)) == marketing.MailRefused {

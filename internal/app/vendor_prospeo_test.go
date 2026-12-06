@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -191,7 +192,7 @@ func TestAVendorThatFindsNothingGivesWayToTheNext(t *testing.T) {
 	nell := atCompany(t, s, o, "Nell Achterberg", "Wrenfield Kitchens", "wrenfield.example")
 	f.people["Nell Achterberg@wrenfield.example"] = map[string]any{"email": "nell@wrenfield.example", "email_status": "UNAVAILABLE"}
 
-	if _, out := enrich(t, client, api, nell.ID, "email"); out.Results[0] != (EnrichAsked{Field: "email", Vendor: "prospeo", Outcome: "suggested"}) {
+	if _, out := enrich(t, client, api, nell.ID, "email"); out.Results[0] != (research.EnrichAsked{Field: "email", Vendor: "prospeo", Outcome: "suggested"}) {
 		t.Fatalf("asked: %+v", out)
 	}
 	var sg store.Suggestion

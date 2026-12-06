@@ -167,13 +167,13 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	}
 	if k.Has("enrich:spend") {
 		addTool(s, &mcp.Tool{Name: "enrich_contact", Description: "Ask the organisation's paid data vendors for an email, phone or profile someone already here lacks. It costs the organisation money, so call it only after your own research found nothing. What is found waits for a person to accept, like a detail you suggest."},
-			func(ctx context.Context, req *mcp.CallToolRequest, in EnrichIn) (*mcp.CallToolResult, *EnrichOut, error) {
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.EnrichIn) (*mcp.CallToolResult, *research.EnrichOut, error) {
 				o, err := current()
 				if err != nil {
 					return nil, nil, err
 				}
 				results, err := a.enrichment().Enrich(ctx, o, sessionOf(req), in)
-				return nil, &EnrichOut{Results: results}, err
+				return nil, &research.EnrichOut{Results: results}, err
 			})
 	}
 	if k.Has("drafts:write") {

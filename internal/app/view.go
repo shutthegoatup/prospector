@@ -166,13 +166,13 @@ func badges(c store.Contact, name string, now time.Time, noMail map[string]bool)
 	if strings.Contains(store.Deref(c.Flags), "INFERRED") {
 		b = append(b, Badge{say.New("Email may be a guess: verify"), "warn"})
 	}
-	if dead := deadAddress(store.Deref(c.Email), noMail); dead != "" {
+	if dead := crm.DeadAddress(store.Deref(c.Email), noMail); dead != "" {
 		b = append(b, Badge{say.Errorf("%s takes no mail: find another address", dead[strings.IndexByte(dead, '@')+1:]), "warn"})
 	}
-	if role := roleAddress(store.Deref(c.Email)); role != "" && !strings.HasPrefix(c.Key, "org:") {
+	if role := crm.RoleAddress(store.Deref(c.Email)); role != "" && !strings.HasPrefix(c.Key, "org:") {
 		b = append(b, Badge{say.Errorf("%s is a shared inbox: ask for %s's own", role, name), ""})
 	}
-	if phoneLooksWrong(phone) {
+	if crm.PhoneLooksWrong(phone) {
 		b = append(b, Badge{say.New("Phone number isn't one any country uses: check it"), "warn"})
 	}
 	if store.Deref(c.Email) == "" {

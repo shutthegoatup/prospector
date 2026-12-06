@@ -56,3 +56,18 @@ func answerOf(takes bool) MailAnswer {
 	}
 	return MailRefused
 }
+
+// A domain that takes mail rarely stops; one that doesn't may be set up next week.
+
+// KeepCheckingMail asks about the domains of addresses already here, a few each
+// round, so people and imports get the same check agents do without waiting on DNS.
+func KeepCheckingMail(ctx context.Context, s *OutreachStore, every time.Duration) {
+	for {
+		s.CheckSomeMail(ctx, 100)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(every):
+		}
+	}
+}
