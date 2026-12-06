@@ -75,7 +75,7 @@ var frontPages = func() map[string]builtFront {
 var apiReferencePage = builtPage("api.html", nil)
 
 func (a *App) frontPage(w http.ResponseWriter, r *http.Request) {
-	lang := a.pickLanguage(w, r)
+	lang := request.PickLanguage(w, r, a.Secure(r))
 	intake, origin := a.frontIntake(r)
 	read := func(p builtFront) ([]byte, error) {
 		if intake != "" {

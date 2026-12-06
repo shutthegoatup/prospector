@@ -13,34 +13,6 @@ import (
 	"github.com/shutthegoatup/prospector/internal/say"
 )
 
-// wantsPage is a person's browser opening a page or submitting a form, as opposed to
-// the page script, the CLI or an agent, which read an error as plain text.
-func wantsPage(r *http.Request) bool {
-	return strings.Contains(r.Header.Get("Accept"), "text/html") && !hasKey(r)
-}
-
-// forAPI is a call to the API, which is answered with a Problem whatever goes wrong.
-func forAPI(r *http.Request) bool {
-	return strings.Contains(r.URL.Path, "/api/v1/")
-}
-
-// refuseAs answers an API call with a Problem, and anything else as text, which a
-// browser is shown as a page.
-func refuseAs(w http.ResponseWriter, r *http.Request, status int, text string) {
-	if forAPI(r) {
-		request.WriteProblem(w, r, status, say.New(text))
-		return
-	}
-	http.Error(w, text, status)
-}
-
-// hasKey is a request carrying an API key. A browser never attaches a Bearer header by
-// itself, unlike the Basic one it resends once a proxy in front has asked for it, so
-// only Bearer can stand in for the checks that guard a signed-in browser.
-func hasKey(r *http.Request) bool {
-	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
-}
-
 // problemPage turns a plain-text error on its way to a browser into a page that looks
 // like the rest of the app, so handlers can keep calling http.Error.
 type problemPage struct {

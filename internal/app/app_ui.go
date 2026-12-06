@@ -85,7 +85,7 @@ func writeShell(w http.ResponseWriter, lang string, code int, page any, fallback
 
 // shell serves the React app: everything it shows, it reads through the API.
 func (a *App) shell(w http.ResponseWriter, r *http.Request) {
-	b, err := shellIn(a.pickLanguage(w, r))
+	b, err := shellIn(request.PickLanguage(w, r, a.Secure(r)))
 	if err != nil {
 		fail(w, r, err, http.StatusInternalServerError)
 		return
