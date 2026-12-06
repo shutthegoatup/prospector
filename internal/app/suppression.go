@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"log"
 	"net/http"
 
@@ -25,13 +26,13 @@ func (a *App) unsubscribePage(w http.ResponseWriter, r *http.Request) {
 	if !linkToken(token) {
 		token = ""
 	}
-	a.unsubscribeRender(w, r, UnsubscribeView{Token: token, lang: a.unsubscribeLanguage(token)})
+	a.unsubscribeRender(w, r, UnsubscribeView{Token: token, lang: a.unsubscribeLanguage(r.Context(), token)})
 }
 
 // unsubscribeLanguage is the language of the organisation whose link token is, for a
 // browser that asks for none Prospector has.
-func (a *App) unsubscribeLanguage(token string) string {
-	if org, err := a.s.UnsubscribeLinkOrg(token); err == nil {
+func (a *App) unsubscribeLanguage(ctx context.Context, token string) string {
+	if org, err := a.s.UnsubscribeLinkOrg(ctx, token); err == nil {
 		return org.Settings.CustomerLanguage
 	}
 	return ""
@@ -54,12 +55,12 @@ func linkToken(t string) bool {
 // sends for the List-Unsubscribe-Post header. RFC 8058 has it answered without a
 // redirect, and it comes with no cookie and no origin.
 func (a *App) unsubscribe(w http.ResponseWriter, r *http.Request) {
-	if err := a.s.UnsubscribeByToken(r.PathValue("token")); err != nil {
+	if err := a.s.UnsubscribeByToken(r.Context(), r.PathValue("token")); err != nil {
 		log.Printf("an unsubscribe wasn't recorded: %v", err)
 		http.Error(w, "that couldn't be saved; try the link again", http.StatusInternalServerError)
 		return
 	}
-	a.unsubscribeRender(w, r, UnsubscribeView{Done: true, lang: a.unsubscribeLanguage(r.PathValue("token"))})
+	a.unsubscribeRender(w, r, UnsubscribeView{Done: true, lang: a.unsubscribeLanguage(r.Context(), r.PathValue("token"))})
 }
 
 func (a *App) unsubscribeRender(w http.ResponseWriter, r *http.Request, v UnsubscribeView) {

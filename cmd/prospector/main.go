@@ -60,7 +60,7 @@ import (
 var version = "dev"
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	if err := run(context.Background(), os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "prospector:", err)
 		os.Exit(1)
 	}
@@ -89,8 +89,8 @@ func flags(args []string) (map[string]string, []string) {
 	return opts, rest
 }
 
-func remote(method, url string, body io.Reader) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(context.Background(), method, url, body)
+func remote(ctx context.Context, method, url string, body io.Reader) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, url, body)
 	if err != nil {
 		return nil, err
 	}
@@ -134,13 +134,13 @@ func redact(dsn string) string {
 
 // The commands, by what each needs: nothing, the store, or one organisation in it.
 type (
-	plainCommand func(opts map[string]string, rest []string) error
-	storeCommand func(s *app.Store, opts map[string]string, rest []string) error
-	orgCommand   func(s *app.Store, org *store.Org, opts map[string]string, rest []string) error
+	plainCommand func(ctx context.Context, opts map[string]string, rest []string) error
+	storeCommand func(ctx context.Context, s *app.Store, opts map[string]string, rest []string) error
+	orgCommand   func(ctx context.Context, s *app.Store, org *store.Org, opts map[string]string, rest []string) error
 )
 
 var plainCommands = map[string]plainCommand{
-	"version": func(map[string]string, []string) error { fmt.Println(version); return nil },
+	"version": func(context.Context, map[string]string, []string) error { fmt.Println(version); return nil },
 	"help":    help, "-h": help, "--help": help,
 	"push":       push,
 	"pull":       pull,
@@ -148,9 +148,13 @@ var plainCommands = map[string]plainCommand{
 }
 
 var storeCommands = map[string]storeCommand{
-	"serve":  serveCommand,
-	"sso":    func(s *app.Store, _ map[string]string, rest []string) error { return ssoCommand(s, rest) },
-	"agent":  func(s *app.Store, _ map[string]string, rest []string) error { return agentCommand(s, rest) },
+	"serve": serveCommand,
+	"sso": func(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
+		return ssoCommand(ctx, s, rest)
+	},
+	"agent": func(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
+		return agentCommand(ctx, s, rest)
+	},
 	"mail":   mailCommand,
 	"user":   userCommand,
 	"org":    orgAdd,
@@ -171,37 +175,37 @@ var orgCommands = map[string]orgCommand{
 	"list":          listDue,
 }
 
-func run(args []string) error {
+func run(ctx context.Context, args []string) error {
 	opts, args := flags(args)
 	cmd := arg(args, 0, "help")
 	rest := args[min(1, len(args)):]
 	if f, ok := plainCommands[cmd]; ok {
-		return f(opts, rest)
+		return f(ctx, opts, rest)
 	}
 	inStore, onOrg := storeCommands[cmd], orgCommands[cmd]
 	if inStore == nil && onOrg == nil {
 		return fmt.Errorf("unknown command %q (try prospector help)", cmd)
 	}
 	dsn := defaultDSN()
-	s, err := app.Open(dsn)
+	s, err := app.Open(ctx, dsn)
 	if err != nil {
 		return fmt.Errorf("open %s: %w", redact(dsn), err)
 	}
 	s.DNS = net.DefaultResolver
 	if inStore != nil {
-		return inStore(s, opts, rest)
+		return inStore(ctx, s, opts, rest)
 	}
 	if opts["org"] == "" {
 		return fmt.Errorf("%s needs an organisation: --org=<slug> or PROSPECTOR_ORG", cmd)
 	}
-	org, err := s.OrgBySlug(opts["org"])
+	org, err := s.OrgBySlug(ctx, opts["org"])
 	if err != nil {
 		return fmt.Errorf("no organisation %q: create it with `prospector org add %s <name>`", opts["org"], opts["org"])
 	}
-	return onOrg(s, org, opts, rest)
+	return onOrg(ctx, s, org, opts, rest)
 }
 
-func help(map[string]string, []string) error {
+func help(context.Context, map[string]string, []string) error {
 	fmt.Println("usage: prospector serve | user | org | member | key | sso | secret-key | import | export | restore | import-legacy | mark | set | list | push | pull | version\nSee the README for details.")
 	return nil
 }

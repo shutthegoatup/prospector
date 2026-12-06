@@ -165,7 +165,7 @@ func TestWhateverPointsAtAPersonGoesWhenTheyDo(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	add := func(name string) *store.Contact {
-		return must(s.QuickAddPerson(o, crm.QuickAdd{Name: name, Company: "Larkmoor"}, "Nia"))
+		return must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: "Larkmoor"}, "Nia"))
 	}
 
 	erased := add("Ada Vale")
@@ -173,7 +173,7 @@ func TestWhateverPointsAtAPersonGoesWhenTheyDo(t *testing.T) {
 	if len(left()) < len(privacy.PointAtContacts) {
 		t.Fatalf("the test put rows in fewer tables than point at a contact: %v", left())
 	}
-	if err := s.ErasePerson(o.ID, erased.ID, "Nia"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, erased.ID, "Nia"); err != nil {
 		t.Fatal(err)
 	}
 	if still := left(); len(still) > 0 {
@@ -182,7 +182,7 @@ func TestWhateverPointsAtAPersonGoesWhenTheyDo(t *testing.T) {
 
 	stays, dropped := add("Bram Osei"), add("Cleo Marsh")
 	left = pointingAt(t, s, o.ID, dropped.ID)
-	if _, err := s.ReplaceContacts(o.ID, []store.Contact{*stays}, nil); err != nil {
+	if _, err := s.ReplaceContacts(t.Context(), o.ID, []store.Contact{*stays}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if still := left(); len(still) > 0 {

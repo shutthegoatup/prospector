@@ -22,35 +22,35 @@ func TestExportOrg(t *testing.T) {
 		}
 	}
 	for _, org := range []*store.Org{o, other} {
-		if _, err := s.Import(org.ID, readFixtures(t), "import"); err != nil {
+		if _, err := s.Import(t.Context(), org.ID, readFixtures(t), "import"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	do(s.DB.Model(&store.Org{}).Where("id = ?", other.ID).Update("name", "Betamax Holdings").Error)
-	hannah := must(s.FindOne(o.ID, "Hannah"))
-	do(s.Update(o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
+	hannah := must(s.FindOne(t.Context(), o.ID, "Hannah"))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
 	do(s.DB.Create(&store.Fact{OrgID: o.ID, CompanyID: *hannah.CompanyID, ContactID: &hannah.ID, Field: "role", Value: "Head of Marketing", SourceURL: "https://larkmoor.example/team"}).Error)
 	do(s.DB.Create(&[]store.Enquiry{
 		{OrgID: o.ID, Name: "Hannah Pryce", Email: hannahEmail, Message: "Could you send pricing?"},
 		{OrgID: other.ID, Name: "Hannah Pryce", Email: hannahEmail, Message: "A note to the other organisation"},
 	}).Error)
-	jonas := must(s.FindOne(o.ID, "Jonas"))
-	do(s.ErasePerson(o.ID, jonas.ID, "ada"))
-	key, _, err := s.CreateKey(o.ID, "scout", []string{"read", "research:write", "outcomes:write", "import"}, "ada")
+	jonas := must(s.FindOne(t.Context(), o.ID, "Jonas"))
+	do(s.ErasePerson(t.Context(), o.ID, jonas.ID, "ada"))
+	key, _, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write", "outcomes:write", "import"}, "ada")
 	do(err)
-	theirKey, _, err := s.CreateKey(other.ID, "their-bot", []string{"read"}, "test")
+	theirKey, _, err := s.CreateKey(t.Context(), other.ID, "their-bot", []string{"read"}, "test")
 	do(err)
-	outsider := must(s.CreateUser("carol@example.com", "Carol Outsider", "correct horse battery"))
-	do(s.AddMember(other.ID, outsider.ID, "owner", outsider.Name, "Owner One"))
-	do(s.SaveSSO(&store.SSOConnection{OrgID: o.ID, Issuer: "https://id.larkmoor.example", ClientID: "prospector-client", ClientSecret: "s3cret-client-value"}, "ada"))
+	outsider := must(s.CreateUser(t.Context(), "carol@example.com", "Carol Outsider", "correct horse battery"))
+	do(s.AddMember(t.Context(), other.ID, outsider.ID, "owner", outsider.Name, "Owner One"))
+	do(s.SaveSSO(t.Context(), &store.SSOConnection{OrgID: o.ID, Issuer: "https://id.larkmoor.example", ClientID: "prospector-client", ClientSecret: "s3cret-client-value"}, "ada"))
 	do(s.DB.Create(&store.SSODomain{OrgID: o.ID, Domain: "alpha.example", Token: "dns-proof-token"}).Error)
-	do(s.SaveOrgMail(o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "mailer", Password: "sealed-mail-password", Sender: "Alpha <hello@alpha.example>"}, "Owner One"))
-	do(s.SaveOrgMail(other.ID, &store.OrgMail{OrgID: other.ID, Host: "smtp.beta.example", Port: 587, Sender: "beta@beta.example"}, "Owner One"))
+	do(s.SaveOrgMail(t.Context(), o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "mailer", Password: "sealed-mail-password", Sender: "Alpha <hello@alpha.example>"}, "Owner One"))
+	do(s.SaveOrgMail(t.Context(), other.ID, &store.OrgMail{OrgID: other.ID, Host: "smtp.beta.example", Port: 587, Sender: "beta@beta.example"}, "Owner One"))
 
 	jar, _ := cookiejar.New(nil)
 	bob := &http.Client{Jar: jar}
-	u := must(s.CreateUser("bob@example.com", "Bob", "correct horse battery"))
-	do(s.AddMember(o.ID, u.ID, "member", u.Name, "Owner One"))
+	u := must(s.CreateUser(t.Context(), "bob@example.com", "Bob", "correct horse battery"))
+	do(s.AddMember(t.Context(), o.ID, u.ID, "member", u.Name, "Owner One"))
 	res, err := signInWith(bob, srv.URL, "bob@example.com", "correct horse battery")
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("login: %v", err)
@@ -90,10 +90,10 @@ func TestExportOrg(t *testing.T) {
 		t.Fatalf("organisation and members: %+v %+v", out.Organisation, out.Members)
 	}
 	var contacts, companies, events, facts int64
-	s.InOrg(o.ID).Model(&store.Contact{}).Count(&contacts)
-	s.InOrg(o.ID).Model(&store.Fact{}).Count(&facts)
-	s.InOrg(o.ID).Model(&store.Company{}).Count(&companies)
-	s.InOrg(o.ID).Model(&store.Event{}).Count(&events)
+	s.InOrg(t.Context(), o.ID).Model(&store.Contact{}).Count(&contacts)
+	s.InOrg(t.Context(), o.ID).Model(&store.Fact{}).Count(&facts)
+	s.InOrg(t.Context(), o.ID).Model(&store.Company{}).Count(&companies)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Count(&events)
 	if contacts == 0 || int64(len(out.Contacts)) != contacts || int64(len(out.Companies)) != companies || int64(len(out.History)) != events {
 		t.Fatalf("%d of %d contacts, %d of %d companies, %d of %d history lines", len(out.Contacts), contacts, len(out.Companies), companies, len(out.History), events)
 	}
@@ -122,7 +122,7 @@ func TestExportOrg(t *testing.T) {
 	var users []store.User
 	do(s.DB.Find(&users).Error)
 	var erasures []store.Erasure
-	do(s.InOrg(o.ID).Find(&erasures).Error)
+	do(s.InOrg(t.Context(), o.ID).Find(&erasures).Error)
 	secrets := []string{key, theirKey, "s3cret-client-value", conn.ClientSecret, "dns-proof-token", "correct horse battery", "sealed-mail-password"}
 	for _, k := range keys {
 		secrets = append(secrets, k.Hash, k.Prefix)
@@ -151,7 +151,7 @@ func TestExportOrg(t *testing.T) {
 	}
 
 	var noted []store.Event
-	do(s.InOrg(o.ID).Where("action = ?", "export:org").Find(&noted).Error)
+	do(s.InOrg(t.Context(), o.ID).Where("action = ?", "export:org").Find(&noted).Error)
 	if len(noted) != 1 || noted[0].User == "" || noted[0].Value != nil {
 		t.Fatalf("one export should be on the record, by name: %+v", noted)
 	}

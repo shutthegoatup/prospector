@@ -37,20 +37,20 @@ func TestASnapshotCarriesEveryContactColumn(t *testing.T) {
 func suggestedAndWorked(t *testing.T, s *Store, o *store.Org) (suggested, worked int64) {
 	t.Helper()
 	agent := store.Actor{Name: "agent:scout", KeyID: 1}
-	co := must(s.AgentAddCompany(o.ID, agent, research.AddCompanyIn{Name: "Larkmoor", Domain: "larkmoor.example"}))
+	co := must(s.AgentAddCompany(t.Context(), o.ID, agent, research.AddCompanyIn{Name: "Larkmoor", Domain: "larkmoor.example"}))
 	add := func(name, email string) int64 {
 		return must(s.AgentAddContact(t.Context(), o, agent, prospecting.AddContactIn{Company: co.Name, Name: name, Title: "Head of Digital",
 			Email: email, EmailStatus: "guess", SourceURL: "https://larkmoor.example/team"})).ID
 	}
 	suggested, worked = add("Ada Vale", "ada.vale@larkmoor.example"), add("Bram Osei", "bram.osei@larkmoor.example")
 	for _, err := range []error{
-		s.PickContact(o.ID, o, worked, "Nia"),
-		s.AgentDraft(o.ID, agent, research.DraftIn{ContactID: worked, Kind: "email", Subject: "Hello", Text: "A few words."}),
-		s.Mark(o.ID, worked, "replied", "2020-01-02", "Nia"),
-		s.Update(o.ID, worked, "stage", store.Stages[1].Key, "Nia"),
-		s.Update(o.ID, worked, "next_step", "send the proposal", "Nia"),
-		s.Update(o.ID, worked, "next_date", "2030-01-02", "Nia"),
-		s.Update(o.ID, worked, "lost_reason", "no budget this year", "Nia"),
+		s.PickContact(t.Context(), o.ID, o, worked, "Nia"),
+		s.AgentDraft(t.Context(), o.ID, agent, research.DraftIn{ContactID: worked, Kind: "email", Subject: "Hello", Text: "A few words."}),
+		s.Mark(t.Context(), o.ID, worked, "replied", "2020-01-02", "Nia"),
+		s.Update(t.Context(), o.ID, worked, "stage", store.Stages[1].Key, "Nia"),
+		s.Update(t.Context(), o.ID, worked, "next_step", "send the proposal", "Nia"),
+		s.Update(t.Context(), o.ID, worked, "next_date", "2030-01-02", "Nia"),
+		s.Update(t.Context(), o.ID, worked, "lost_reason", "no budget this year", "Nia"),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -62,7 +62,7 @@ func suggestedAndWorked(t *testing.T, s *Store, o *store.Org) (suggested, worked
 func contactsOf(t *testing.T, s *Store, org int64) []store.Contact {
 	t.Helper()
 	var rows []store.Contact
-	if err := s.InOrg(org).Order("id").Find(&rows).Error; err != nil {
+	if err := s.InOrg(t.Context(), org).Order("id").Find(&rows).Error; err != nil {
 		t.Fatal(err)
 	}
 	return rows
@@ -82,18 +82,18 @@ func TestRestoreBringsBackEveryColumn(t *testing.T) {
 			}
 		}
 	}
-	snapshot := must(s.SnapshotText(o.ID))
-	if _, err := s.Restore(o.ID, snapshot); err != nil {
+	snapshot := must(s.SnapshotText(t.Context(), o.ID))
+	if _, err := s.Restore(t.Context(), o.ID, snapshot); err != nil {
 		t.Fatal(err)
 	}
 	after := contactsOf(t, s, o.ID)
 	if !reflect.DeepEqual(before, after) {
 		t.Fatalf("a restore of its own snapshot changed the contacts:\nbefore %+v\nafter  %+v", before, after)
 	}
-	if again := must(s.SnapshotText(o.ID)); again != snapshot {
+	if again := must(s.SnapshotText(t.Context(), o.ID)); again != snapshot {
 		t.Fatal("the snapshot of a restored snapshot differs from it")
 	}
-	if c := must(s.FindOne(o.ID, "Ada Vale")); c.Status != store.ContactSuggested || c.Open() {
+	if c := must(s.FindOne(t.Context(), o.ID, "Ada Vale")); c.Status != store.ContactSuggested || c.Open() {
 		t.Fatalf("someone an agent suggested came back as picked: status %q", c.Status)
 	}
 }
@@ -115,7 +115,7 @@ func TestAnOlderSnapshotLeavesLaterColumnsAlone(t *testing.T) {
 	if err != nil || len(rows) != len(before) || !slices.Equal(absent, privacy.LaterColumns) {
 		t.Fatalf("an older snapshot should name none of the later columns: %d rows, absent %v, %v", len(rows), absent, err)
 	}
-	if _, err := s.Restore(o.ID, older); err != nil {
+	if _, err := s.Restore(t.Context(), o.ID, older); err != nil {
 		t.Fatal(err)
 	}
 	for i, c := range contactsOf(t, s, o.ID) {

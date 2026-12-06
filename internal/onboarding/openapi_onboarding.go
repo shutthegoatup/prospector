@@ -33,13 +33,13 @@ func onboardingOut(row OnboardingRow, invites []CustomerInvite) api.Onboarding {
 	return out
 }
 
-func (s OnboardingAPI) Onboardings(org, company int64) ([]api.Onboarding, error) {
-	rows, err := s.Steps.Onboardings(org, company, store.Today())
+func (s OnboardingAPI) Onboardings(ctx context.Context, org, company int64) ([]api.Onboarding, error) {
+	rows, err := s.Steps.Onboardings(ctx, org, company, store.Today())
 	if err != nil {
 		return nil, err
 	}
 	// Who has been and could be invited, and whether mail can go, as the page shows them.
-	if err := s.App.CustomerControls(org, rows); err != nil {
+	if err := s.App.CustomerControls(ctx, org, rows); err != nil {
 		return nil, err
 	}
 	out := []api.Onboarding{}
@@ -50,7 +50,7 @@ func (s OnboardingAPI) Onboardings(org, company int64) ([]api.Onboarding, error)
 }
 
 func (s OnboardingAPI) ListOnboardings(ctx context.Context, in api.ListOnboardingsRequestObject) (api.ListOnboardingsResponseObject, error) {
-	all, err := s.Onboardings(request.ReqFrom(ctx).Org.ID, in.Params.Company)
+	all, err := s.Onboardings(ctx, request.ReqFrom(ctx).Org.ID, in.Params.Company)
 	if err != nil {
 		return nil, err
 	}
@@ -72,11 +72,11 @@ func (s OnboardingAPI) StartOnboarding(ctx context.Context, in api.StartOnboardi
 	if start == "" {
 		start = store.Today()
 	}
-	ob, err := s.Steps.StartOnboarding(q.Org.ID, OnboardingIn{Company: in.Body.Company, Name: in.Body.Name, Start: start}, q.Actor())
+	ob, err := s.Steps.StartOnboarding(ctx, q.Org.ID, OnboardingIn{Company: in.Body.Company, Name: in.Body.Name, Start: start}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	all, err := s.Onboardings(q.Org.ID, ob.CompanyID)
+	all, err := s.Onboardings(ctx, q.Org.ID, ob.CompanyID)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (s OnboardingAPI) StartOnboarding(ctx context.Context, in api.StartOnboardi
 
 func (s OnboardingAPI) RemoveOnboarding(ctx context.Context, in api.RemoveOnboardingRequestObject) (api.RemoveOnboardingResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Steps.RemoveOnboarding(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Steps.RemoveOnboarding(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveOnboarding204Response{}, nil
@@ -102,7 +102,7 @@ func (s OnboardingAPI) ChangeOnboardingStep(ctx context.Context, in api.ChangeOn
 	}
 	q := request.ReqFrom(ctx)
 	if in.Body.Due != nil {
-		if err := s.Steps.SetOnboardingStep(q.Org.ID, in.Id, "due", *in.Body.Due, q.Actor()); err != nil {
+		if err := s.Steps.SetOnboardingStep(ctx, q.Org.ID, in.Id, "due", *in.Body.Due, q.Actor()); err != nil {
 			return nil, err
 		}
 	}
@@ -111,11 +111,11 @@ func (s OnboardingAPI) ChangeOnboardingStep(ctx context.Context, in api.ChangeOn
 		if *in.Body.Done {
 			value = "yes"
 		}
-		if err := s.Steps.SetOnboardingStep(q.Org.ID, in.Id, "done", value, q.Actor()); err != nil {
+		if err := s.Steps.SetOnboardingStep(ctx, q.Org.ID, in.Id, "done", value, q.Actor()); err != nil {
 			return nil, err
 		}
 	}
-	st, err := s.Steps.OnboardingStepByID(q.Org.ID, in.Id)
+	st, err := s.Steps.OnboardingStepByID(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -128,16 +128,16 @@ func (s OnboardingAPI) InviteCustomer(ctx context.Context, in api.InviteCustomer
 	}
 	q := request.ReqFrom(ctx)
 	// Checked before anyone is let in: access with no way to send the link is no use.
-	if !s.App.CustomerMailOn(q.Org.ID) {
+	if !s.App.CustomerMailOn(ctx, q.Org.ID) {
 		return nil, ErrNoCustomerMail
 	}
-	token, c, err := s.Customers.InviteCustomer(q.Org, in.Id, in.Body.Contact, q.Actor())
+	token, c, err := s.Customers.InviteCustomer(ctx, q.Org, in.Id, in.Body.Contact, q.Actor())
 	if err != nil {
 		return nil, err
 	}
 	if err := s.App.CustomerLinkMail(ctx, q.Org, store.Deref(c.Email), token); err != nil {
 		// Nothing was sent, so the wait before another try doesn't apply.
-		s.Customers.DropCustomerLink(token)
+		s.Customers.DropCustomerLink(ctx, token)
 		log.Printf("a customer's link wasn't sent: %v", err)
 		return nil, store.NotSent{Err: say.New("they were let in, but the mail server didn't take the link; invite them again to send another")}
 	}
@@ -146,7 +146,7 @@ func (s OnboardingAPI) InviteCustomer(ctx context.Context, in api.InviteCustomer
 
 func (s OnboardingAPI) WithdrawCustomerInvite(ctx context.Context, in api.WithdrawCustomerInviteRequestObject) (api.WithdrawCustomerInviteResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Customers.RevokeCustomer(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Customers.RevokeCustomer(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.WithdrawCustomerInvite204Response{}, nil
@@ -163,7 +163,7 @@ type OnboardingAPI struct {
 // onboardingApp is what onboarding asks of the app: whether it can mail a customer, the
 // mail with their link, and what an organisation's customers may do.
 type onboardingApp interface {
-	CustomerMailOn(org int64) bool
+	CustomerMailOn(ctx context.Context, org int64) bool
 	CustomerLinkMail(ctx context.Context, org *store.Org, to, token string) error
-	CustomerControls(org int64, rows []OnboardingRow) error
+	CustomerControls(ctx context.Context, org int64, rows []OnboardingRow) error
 }

@@ -50,7 +50,7 @@ func TestTheResearchQueueIsInTheAPI(t *testing.T) {
 		map[string]any{"name": "Alpha", "color": "#56c5f4", "look_for": criteriaLookFor}); code != http.StatusOK {
 		t.Fatalf("saving what we look for: %d %s", code, body)
 	}
-	task := must(s.CreateTask(o.ID, "Makers", "Boat makers with a configurator.", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "Makers", "Boat makers with a configurator.", "Ada Lovelace"))
 	bot := store.Actor{Name: "agent:bot"}
 	fact := func(field, site, answer string) research.FactIn {
 		return research.FactIn{Field: field, Value: answer + " " + field, SourceURL: "https://" + site + "/" + field, Answer: answer}
@@ -63,12 +63,12 @@ func TestTheResearchQueueIsInTheAPI(t *testing.T) {
 		{"Brine Boats", []research.FactIn{fact("configurator", "brine.example", "yes")}},
 		{"Anchor Works", []research.FactIn{fact("configurator", "anchor.example", "no"), fact("payments", "anchor.example", "yes")}},
 	} {
-		if _, err := s.AgentAddCompany(o.ID, bot, research.AddCompanyIn{Name: c.name, Domain: strings.ToLower(strings.Fields(c.name)[0]) + ".example",
+		if _, err := s.AgentAddCompany(t.Context(), o.ID, bot, research.AddCompanyIn{Name: c.name, Domain: strings.ToLower(strings.Fields(c.name)[0]) + ".example",
 			Facts: c.facts, Task: task.ID}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	key, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "Ada Lovelace")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestTheResearchQueueIsInTheAPI(t *testing.T) {
 	}
 
 	// What else the page shows of a company: its other facts and its people, with what waits.
-	if _, err := s.AgentAddFact(o.ID, bot, research.AddFactIn{Company: "Corran Craft", Field: "team_page",
+	if _, err := s.AgentAddFact(t.Context(), o.ID, bot, research.AddFactIn{Company: "Corran Craft", Field: "team_page",
 		Value: "Lists the sales team", SourceURL: "https://corran.example/team"}); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestTheResearchQueueIsInTheAPI(t *testing.T) {
 	if code, _, _ := list("?filter=sideways"); code != http.StatusBadRequest {
 		t.Fatalf("an unknown filter: %d", code)
 	}
-	theirs := must(s.CreateTask(mustOrg(t, s, "beta").ID, "Theirs", "Not yours.", "Grace Hopper"))
+	theirs := must(s.CreateTask(t.Context(), mustOrg(t, s, "beta").ID, "Theirs", "Not yours.", "Grace Hopper"))
 	if code, _, _ := list(fmt.Sprintf("?task=%d", theirs.ID)); code != http.StatusNotFound {
 		t.Fatalf("another organisation's search: %d", code)
 	}

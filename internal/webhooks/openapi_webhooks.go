@@ -24,7 +24,7 @@ func endpointOut(e store.WebhookEndpoint, names map[int64]string, lang string) a
 }
 
 func (s WebhooksAPI) one(ctx context.Context, org int64, e *store.WebhookEndpoint) (api.WebhookEndpoint, error) {
-	names, err := s.Endpoints.KeyNames(org)
+	names, err := s.Endpoints.KeyNames(ctx, org)
 	if err != nil {
 		return api.WebhookEndpoint{}, err
 	}
@@ -46,7 +46,7 @@ func (s WebhooksAPI) ListWebhookEvents(ctx context.Context, in api.ListWebhookEv
 
 func (s WebhooksAPI) ListWebhooks(ctx context.Context, in api.ListWebhooksRequestObject) (api.ListWebhooksResponseObject, error) {
 	org := request.ReqFrom(ctx).Org.ID
-	all, err := s.Endpoints.Webhooks(org)
+	all, err := s.Endpoints.Webhooks(ctx, org)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func (s WebhooksAPI) ListWebhooks(ctx context.Context, in api.ListWebhooksReques
 	if err != nil {
 		return nil, err
 	}
-	names, err := s.Endpoints.KeyNames(org)
+	names, err := s.Endpoints.KeyNames(ctx, org)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +71,7 @@ func (s WebhooksAPI) CreateWebhook(ctx context.Context, in api.CreateWebhookRequ
 		return nil, say.New(`send {"url": "https://…", "key": 1, "events": ["company.added"]}`)
 	}
 	q := request.ReqFrom(ctx)
-	e, secret, err := s.Endpoints.AddWebhook(q.Org.ID, in.Body.Key, in.Body.Url, in.Body.Events, q.Actor())
+	e, secret, err := s.Endpoints.AddWebhook(ctx, q.Org.ID, in.Body.Key, in.Body.Url, in.Body.Events, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (s WebhooksAPI) CreateWebhook(ctx context.Context, in api.CreateWebhookRequ
 
 func (s WebhooksAPI) GetWebhook(ctx context.Context, in api.GetWebhookRequestObject) (api.GetWebhookResponseObject, error) {
 	org := request.ReqFrom(ctx).Org.ID
-	e, err := s.Endpoints.Webhook(org, in.Id)
+	e, err := s.Endpoints.Webhook(ctx, org, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +100,7 @@ func (s WebhooksAPI) ChangeWebhook(ctx context.Context, in api.ChangeWebhookRequ
 		return nil, say.New(`send what changes, such as {"enabled": true}`)
 	}
 	q := request.ReqFrom(ctx)
-	e, err := s.Endpoints.ChangeWebhook(q.Org.ID, in.Id, WebhookChange{URL: in.Body.Url, Events: in.Body.Events, Enabled: in.Body.Enabled}, q.Actor())
+	e, err := s.Endpoints.ChangeWebhook(ctx, q.Org.ID, in.Id, WebhookChange{URL: in.Body.Url, Events: in.Body.Events, Enabled: in.Body.Enabled}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (s WebhooksAPI) ChangeWebhook(ctx context.Context, in api.ChangeWebhookRequ
 
 func (s WebhooksAPI) DeleteWebhook(ctx context.Context, in api.DeleteWebhookRequestObject) (api.DeleteWebhookResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Endpoints.DeleteWebhook(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Endpoints.DeleteWebhook(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.DeleteWebhook204Response{}, nil
@@ -121,7 +121,7 @@ func (s WebhooksAPI) DeleteWebhook(ctx context.Context, in api.DeleteWebhookRequ
 
 func (s WebhooksAPI) RotateWebhookSecret(ctx context.Context, in api.RotateWebhookSecretRequestObject) (api.RotateWebhookSecretResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	secret, err := s.Endpoints.RotateWebhookSecret(q.Org.ID, in.Id, q.Actor())
+	secret, err := s.Endpoints.RotateWebhookSecret(ctx, q.Org.ID, in.Id, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (s WebhooksAPI) ListWebhookDeliveries(ctx context.Context, in api.ListWebho
 	if err != nil {
 		return nil, err
 	}
-	rows, next, err := s.Endpoints.Deliveries(request.ReqFrom(ctx).Org.ID, in.Id, page)
+	rows, next, err := s.Endpoints.Deliveries(ctx, request.ReqFrom(ctx).Org.ID, in.Id, page)
 	if err != nil {
 		return nil, err
 	}

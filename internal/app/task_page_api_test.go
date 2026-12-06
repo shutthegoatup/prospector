@@ -20,18 +20,18 @@ func TestTheTaskListTakesClosedTasksAfterTheOpenOnes(t *testing.T) {
 	s, o, srv, ada := signedIn(t)
 	var ids []int64
 	for _, title := range []string{"Yachts", "Kitchens", "Bikes", "Tents"} {
-		ids = append(ids, must(s.CreateTask(o.ID, title, title+" makers with showrooms.", "Ada Lovelace")).ID)
+		ids = append(ids, must(s.CreateTask(t.Context(), o.ID, title, title+" makers with showrooms.", "Ada Lovelace")).ID)
 	}
 	for _, id := range []int64{ids[0], ids[2]} {
-		if err := s.SetTaskClosed(o.ID, id, true, "Ada Lovelace"); err != nil {
+		if err := s.SetTaskClosed(t.Context(), o.ID, id, true, "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	scoutKey, k, err := s.CreateKey(o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
+	scoutKey, k, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	must(s.AgentTask(o.ID, store.Actor{Name: "agent:scout", KeyID: k.ID}, ids[3], paging.Page{}))
+	must(s.AgentTask(t.Context(), o.ID, store.Actor{Name: "agent:scout", KeyID: k.ID}, ids[3], paging.Page{}))
 
 	type list struct {
 		Items []struct {
@@ -76,7 +76,7 @@ func TestTheTaskListTakesClosedTasksAfterTheOpenOnes(t *testing.T) {
 	if fmt.Sprint(got) != fmt.Sprint(want) || statuses[2] != research.TaskClosed || statuses[3] != research.TaskClosed {
 		t.Fatalf("with closed, a page at a time: %v %v, want %v", got, statuses, want)
 	}
-	views, _, err := s.Tasks(o.ID, true, 1, time.Now())
+	views, _, err := s.Tasks(t.Context(), o.ID, true, 1, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,16 +96,16 @@ func TestTheTaskListTakesClosedTasksAfterTheOpenOnes(t *testing.T) {
 func TestATasksPageReadsItsPromptNotesAndWorkThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
-	_, k, err := s.CreateKey(o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
+	_, k, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
 	scout := store.Actor{Name: "agent:scout", KeyID: k.ID}
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Task: task.ID,
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Task: task.ID,
 		Facts: []research.FactIn{{Field: "configurator", Value: "Day cruiser builder", SourceURL: "https://larkmoor.example/build"}}}))
-	first := must(s.AgentNote(o.ID, scout, research.NoteIn{Task: task.ID, Kind: "dead_end", Text: "No listing of dealers anywhere."}))
-	about := must(s.AgentNote(o.ID, scout, research.NoteIn{Task: task.ID, Company: "Larkmoor Yachts", Kind: "next", Text: "Look at their dealer list."}))
+	first := must(s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Task: task.ID, Kind: "dead_end", Text: "No listing of dealers anywhere."}))
+	about := must(s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Task: task.ID, Company: "Larkmoor Yachts", Kind: "next", Text: "Look at their dealer list."}))
 	base := fmt.Sprintf("%s/o/alpha/api/v1/tasks/%d/", srv.URL, task.ID)
 
 	code, body := call(t, ada, "GET", base+"prompt", "", nil)
@@ -156,7 +156,7 @@ func TestATasksPageReadsItsPromptNotesAndWorkThroughTheAPI(t *testing.T) {
 
 	// Another organisation's task has none of these here.
 	beta := mustOrg(t, s, "beta")
-	theirs := must(s.CreateTask(beta.ID, "Theirs", "Not yours.", "someone"))
+	theirs := must(s.CreateTask(t.Context(), beta.ID, "Theirs", "Not yours.", "someone"))
 	for _, p := range []string{"prompt", "notes", "work"} {
 		if code, body := call(t, ada, "GET", fmt.Sprintf("%s/o/alpha/api/v1/tasks/%d/%s", srv.URL, theirs.ID, p), "", nil); code != http.StatusNotFound {
 			t.Errorf("another organisation's task's %s: %d %s", p, code, body)
@@ -171,8 +171,8 @@ func TestDeletingANoteIsSalesWorkThroughTheAPI(t *testing.T) {
 	s, o, srv, ada := signedIn(t)
 	grace := mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
-	note := must(s.AgentNote(o.ID, store.Actor{Name: "Ada Lovelace"}, research.NoteIn{Task: task.ID, Kind: "next", Text: "Look at their dealer list."}))
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	note := must(s.AgentNote(t.Context(), o.ID, store.Actor{Name: "Ada Lovelace"}, research.NoteIn{Task: task.ID, Kind: "next", Text: "Look at their dealer list."}))
 	one := fmt.Sprintf("%s/o/alpha/api/v1/notes/%d", srv.URL, note.ID)
 	areas := func(to ...string) {
 		t.Helper()
@@ -185,7 +185,7 @@ func TestDeletingANoteIsSalesWorkThroughTheAPI(t *testing.T) {
 	if code, body := call(t, asGrace, "DELETE", one, "", nil); code != http.StatusForbidden || !strings.Contains(body, "Team list") {
 		t.Errorf("support-only deleting a note: %d %s", code, body)
 	}
-	agent, _, err := s.CreateKey(o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
+	agent, _, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,8 +193,8 @@ func TestDeletingANoteIsSalesWorkThroughTheAPI(t *testing.T) {
 		t.Errorf("a research key deleting a note: %d %s", code, body)
 	}
 	beta := mustOrg(t, s, "beta")
-	theirTask := must(s.CreateTask(beta.ID, "Theirs", "Not yours.", "someone"))
-	theirs := must(s.AgentNote(beta.ID, store.Actor{Name: "someone"}, research.NoteIn{Task: theirTask.ID, Kind: "next", Text: "Theirs."}))
+	theirTask := must(s.CreateTask(t.Context(), beta.ID, "Theirs", "Not yours.", "someone"))
+	theirs := must(s.AgentNote(t.Context(), beta.ID, store.Actor{Name: "someone"}, research.NoteIn{Task: theirTask.ID, Kind: "next", Text: "Theirs."}))
 	if code, _ := call(t, ada, "DELETE", fmt.Sprintf("%s/o/alpha/api/v1/notes/%d", srv.URL, theirs.ID), "", nil); code != http.StatusNotFound {
 		t.Errorf("another organisation's note: %d", code)
 	}
@@ -203,13 +203,13 @@ func TestDeletingANoteIsSalesWorkThroughTheAPI(t *testing.T) {
 	if code, body := call(t, asGrace, "DELETE", one, "", nil); code != http.StatusNoContent {
 		t.Fatalf("a person in sales deleting a note: %d %s", code, body)
 	}
-	if n, _, _ := s.TaskNotesPage(o.ID, task.ID, 1); len(n) != 0 {
+	if n, _, _ := s.TaskNotesPage(t.Context(), o.ID, task.ID, 1); len(n) != 0 {
 		t.Fatalf("the note should be gone: %+v", n)
 	}
 	if code, _ := call(t, asGrace, "DELETE", one, "", nil); code != http.StatusNotFound {
 		t.Errorf("deleting it again: %d", code)
 	}
-	if n, _, _ := s.TaskNotesPage(beta.ID, theirTask.ID, 1); len(n) != 1 {
+	if n, _, _ := s.TaskNotesPage(t.Context(), beta.ID, theirTask.ID, 1); len(n) != 1 {
 		t.Fatal("another organisation's note went too")
 	}
 }

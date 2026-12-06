@@ -28,7 +28,7 @@ import (
 
 func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 	t.Helper()
-	o, err := s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:])
+	o, err := s.CreateOrg(t.Context(), slug, strings.ToUpper(slug[:1])+slug[1:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,10 +68,10 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "acme")
-	if _, err := s.Import(o.ID, readFixtures(t), "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, readFixtures(t), "import"); err != nil {
 		t.Fatal(err)
 	}
-	want, err := s.SnapshotText(o.ID)
+	want, err := s.SnapshotText(t.Context(), o.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +80,10 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	}
 	s2 := tempStore(t)
 	o2 := mustOrg(t, s2, "acme")
-	if _, err := s2.Restore(o2.ID, want); err != nil {
+	if _, err := s2.Restore(t.Context(), o2.ID, want); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s2.SnapshotText(o2.ID)
+	got, err := s2.SnapshotText(t.Context(), o2.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 	}
 	s, o = s2, o2
 	var linked int64
-	s.InOrg(o.ID).Model(&store.Contact{}).Where("company_id is not null").Count(&linked)
+	s.InOrg(t.Context(), o.ID).Model(&store.Contact{}).Where("company_id is not null").Count(&linked)
 	if linked == 0 {
 		t.Fatal("restore linked no contacts to companies")
 	}
@@ -101,7 +101,7 @@ func TestSnapshotRoundTrip(t *testing.T) {
 func TestOnlyPostgresIsOpened(t *testing.T) {
 	t.Parallel()
 	for _, dsn := range []string{"", "prospector.sqlite", "mysql://localhost/prospector"} {
-		if _, err := Open(dsn); err == nil || !strings.Contains(err.Error(), "postgres://") {
+		if _, err := Open(t.Context(), dsn); err == nil || !strings.Contains(err.Error(), "postgres://") {
 			t.Errorf("opening %q: %v", dsn, err)
 		}
 	}
@@ -120,12 +120,12 @@ func TestImportLegacy(t *testing.T) {
 	old.Exec("insert into contacts (id, key, file, maker, person, first, linkedin_added, accepted) values (7, 'Ada Lovelace', 'x.md', 'Analytical Engines (UK)', 'Ada Lovelace, Countess', 'Ada', '2026-11-20', '2026-11-22')")
 	s := tempStore(t)
 	o := mustOrg(t, s, "acme")
-	n, err := s.ImportLegacy(o.ID, path)
+	n, err := s.ImportLegacy(t.Context(), o.ID, path)
 	if err != nil || n != 1 {
 		t.Fatalf("imported %d: %v", n, err)
 	}
 	var c store.Contact
-	s.InOrg(o.ID).First(&c, 7)
+	s.InOrg(t.Context(), o.ID).First(&c, 7)
 	if c.Key != "Ada Lovelace" || store.Deref(c.Accepted) != "2026-11-22" || c.CompanyID == nil {
 		t.Fatalf("legacy row not carried over: %+v", c)
 	}
@@ -136,17 +136,17 @@ func TestImportKeepsRecordedDates(t *testing.T) {
 	p := readFixtures(t)
 	s := tempStore(t)
 	o := mustOrg(t, s, "acme")
-	if _, err := s.Import(o.ID, p, "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, p, "import"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.FindOne(o.ID, p.Drafts[len(p.Drafts)-1].Person)
+	c, err := s.FindOne(t.Context(), o.ID, p.Drafts[len(p.Drafts)-1].Person)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Mark(o.ID, c.ID, "email", "2026-01-02", "test"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, c.ID, "email", "2026-01-02", "test"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Import(o.ID, p, "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, p, "import"); err != nil {
 		t.Fatal(err)
 	}
 	var after store.Contact
@@ -160,20 +160,20 @@ func TestOrganisationsAreIsolated(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	a, b := mustOrg(t, s, "alpha"), mustOrg(t, s, "beta")
-	if _, err := s.QuickAddPerson(a, crm.QuickAdd{Name: "Ada Lovelace", Company: "Analytical Engines"}, "test"); err != nil {
+	if _, err := s.QuickAddPerson(t.Context(), a, crm.QuickAdd{Name: "Ada Lovelace", Company: "Analytical Engines"}, "test"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.QuickAddPerson(b, crm.QuickAdd{Name: "Ada Lovelace", Company: "Analytical Engines"}, "test"); err != nil {
+	if _, err := s.QuickAddPerson(t.Context(), b, crm.QuickAdd{Name: "Ada Lovelace", Company: "Analytical Engines"}, "test"); err != nil {
 		t.Fatalf("the same person in a second org: %v", err)
 	}
-	ca, _ := s.FindOne(a.ID, "Ada")
-	if err := s.Mark(b.ID, ca.ID, "linkedin", store.Today(), "test"); err == nil {
+	ca, _ := s.FindOne(t.Context(), a.ID, "Ada")
+	if err := s.Mark(t.Context(), b.ID, ca.ID, "linkedin", store.Today(), "test"); err == nil {
 		t.Fatal("org beta marked org alpha's contact")
 	}
-	if err := s.Update(b.ID, ca.ID, "email", "x@y.z", "test"); err == nil {
+	if err := s.Update(t.Context(), b.ID, ca.ID, "email", "x@y.z", "test"); err == nil {
 		t.Fatal("org beta edited org alpha's contact")
 	}
-	if hits, _, _ := s.AgentSearch(b.ID, store.Actor{}, "analytical", paging.Page{}); len(hits) != 2 {
+	if hits, _, _ := s.AgentSearch(t.Context(), b.ID, store.Actor{}, "analytical", paging.Page{}); len(hits) != 2 {
 		t.Fatalf("beta's search should see only its own company and person, got %+v", hits)
 	}
 	for _, h := range mustSearch(t, s, b.ID, "ada") {
@@ -184,7 +184,7 @@ func TestOrganisationsAreIsolated(t *testing.T) {
 }
 
 func mustSearch(t *testing.T, s *Store, org int64, q string) []research.SearchHit {
-	hits, _, err := s.AgentSearch(org, store.Actor{}, q, paging.Page{})
+	hits, _, err := s.AgentSearch(t.Context(), org, store.Actor{}, q, paging.Page{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,13 +196,13 @@ func TestAgentResearchToOutreach(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	o.Settings.NeverContact = "blocked.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Ostrel Aviation", Facts: []research.FactIn{{Field: "configurator", Value: "3D"}}}); err == nil {
+	if _, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Ostrel Aviation", Facts: []research.FactIn{{Field: "configurator", Value: "3D"}}}); err == nil {
 		t.Fatal("a fact without a source was accepted")
 	}
-	out, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Ostrel Aviation", Country: "CH",
+	out, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Ostrel Aviation", Country: "CH",
 		Facts: []research.FactIn{{Field: "configurator", Value: "3D", SourceURL: "https://ostrel.example/configure"}}})
 	if err != nil || out.Existed || out.Stage != prospecting.CompanyReview {
 		t.Fatalf("add company: %+v %v", out, err)
@@ -217,30 +217,30 @@ func TestAgentResearchToOutreach(t *testing.T) {
 	if err != nil || c.Status != store.ContactSuggested {
 		t.Fatalf("add contact: %+v %v", c, err)
 	}
-	if due, _ := s.Due(o.ID, "linkedin", time.Now(), o.Settings); len(due) != 0 {
+	if due, _ := s.Due(t.Context(), o.ID, "linkedin", time.Now(), o.Settings); len(due) != 0 {
 		t.Fatal("a suggested contact reached the LinkedIn queue before anyone picked them")
 	}
-	if rows, _, _ := s.Research(o.ID, "review", 1); len(rows) != 1 || len(rows[0].Facts) != 1 || len(rows[0].People) != 1 {
+	if rows, _, _ := s.Research(t.Context(), o.ID, "review", 1); len(rows) != 1 || len(rows[0].Facts) != 1 || len(rows[0].People) != 1 {
 		t.Fatalf("research review: %+v", rows)
 	}
-	if err := s.PickContact(o.ID, o, c.ID, "ada"); err != nil {
+	if err := s.PickContact(t.Context(), o.ID, o, c.ID, "ada"); err != nil {
 		t.Fatal(err)
 	}
-	due, _ := s.Due(o.ID, "linkedin", time.Now(), o.Settings)
+	due, _ := s.Due(t.Context(), o.ID, "linkedin", time.Now(), o.Settings)
 	if len(due) != 1 || !strings.Contains(store.Deref(due[0].Note), "Jonas") {
 		t.Fatalf("picked contact not queued with a note: %+v", due)
 	}
-	if err := s.AgentDraft(o.ID, store.Actor{Name: "agent:bot"}, research.DraftIn{ContactID: c.ID, Kind: "note", Text: strings.Repeat("x", 301)}); err == nil {
+	if err := s.AgentDraft(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.DraftIn{ContactID: c.ID, Kind: "note", Text: strings.Repeat("x", 301)}); err == nil {
 		t.Fatal("a note over 300 characters was accepted")
 	}
-	corvane, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Corvane", Facts: []research.FactIn{{Field: "configurator", Value: "Vela builder", SourceURL: "https://corvane.example"}}})
+	corvane, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Corvane", Facts: []research.FactIn{{Field: "configurator", Value: "Vela builder", SourceURL: "https://corvane.example"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetCompanyStage(o.ID, corvane.ID, prospecting.CompanyRejected, "", "ada"); err != nil {
+	if err := s.SetCompanyStage(t.Context(), o.ID, corvane.ID, prospecting.CompanyRejected, "", "ada"); err != nil {
 		t.Fatal(err)
 	}
-	scores := s.AgentScores(o.ID)
+	scores := s.AgentScores(t.Context(), o.ID)
 	if len(scores) != 1 || scores[0] != (research.AgentScore{Agent: "bot", Companies: 2, Qualified: 1, Rejected: 1, Contacts: 1, Picked: 1}) {
 		t.Fatalf("agent scores: %+v", scores)
 	}
@@ -251,11 +251,11 @@ func signedIn(t *testing.T) (*Store, *store.Org, *httptest.Server, *http.Client)
 	t.Helper()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	u, err := s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery")
+	u, err := s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(New(s, Config{}).Routes())
@@ -330,8 +330,8 @@ func TestUI(t *testing.T) {
 	if _, body := call(t, client, "GET", base+"api/v1/today?step=linkedin", "", nil); !strings.Contains(body, "Hannah Pryce") || !strings.Contains(body, `"open_url":"https://www.linkedin.com/in/hannah-pryce"`) || !strings.Contains(body, `"open_label":"Open + copy"`) {
 		t.Fatalf("quick-added person missing from the LinkedIn queue: %s", body)
 	}
-	c, _ := s.FindOne(o.ID, "Hannah")
-	if err := s.Update(o.ID, c.ID, "linkedin", "javascript:alert(1)", "test"); err != nil {
+	c, _ := s.FindOne(t.Context(), o.ID, "Hannah")
+	if err := s.Update(t.Context(), o.ID, c.ID, "linkedin", "javascript:alert(1)", "test"); err != nil {
 		t.Fatal(err)
 	}
 	_, body = call(t, client, "GET", base+"api/v1/today?step=linkedin", "", nil)
@@ -360,9 +360,9 @@ func TestAPIKeys(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
 	other := mustOrg(t, s, "beta")
-	readOnly, _, _ := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
-	writer, writerKey, _ := s.CreateKey(o.ID, "bot", []string{"read", "research:write"}, "test")
-	betaKey, _, _ := s.CreateKey(other.ID, "beta-bot", []string{"read", "research:write"}, "test")
+	readOnly, _, _ := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
+	writer, writerKey, _ := s.CreateKey(t.Context(), o.ID, "bot", []string{"read", "research:write"}, "test")
+	betaKey, _, _ := s.CreateKey(t.Context(), other.ID, "beta-bot", []string{"read", "research:write"}, "test")
 	api := srv.URL + "/o/alpha/api/v1/"
 	keyed := func(key string) *http.Client {
 		return &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
@@ -386,7 +386,7 @@ func TestAPIKeys(t *testing.T) {
 	if code, body := call(t, keyed(readOnly), "GET", api+"search?q=fjord", "", nil); code != http.StatusOK || !strings.Contains(body, "Fjordline") {
 		t.Fatalf("search: %d %s", code, body)
 	}
-	if err := s.RevokeKey(o.ID, writerKey.ID, "Owner One"); err != nil {
+	if err := s.RevokeKey(t.Context(), o.ID, writerKey.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := call(t, keyed(writer), "GET", api+"due", "", nil); code != http.StatusUnauthorized {
@@ -402,10 +402,10 @@ func TestMCP(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
 	o.Settings.AgentGuidance = "Never suggest anyone at Brandtech."
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	key, _, _ := s.CreateKey(o.ID, "claude", []string{"read", "research:write"}, "test")
+	key, _, _ := s.CreateKey(t.Context(), o.ID, "claude", []string{"read", "research:write"}, "test")
 	transport := &mcp.StreamableClientTransport{Endpoint: srv.URL + "/o/alpha/mcp", HTTPClient: &http.Client{
 		Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 			r.Header.Set("Authorization", "Bearer "+key)
@@ -439,7 +439,7 @@ func TestMCP(t *testing.T) {
 		t.Fatalf("a fact sent twice should say it existed: %v %+v", err, res)
 	}
 	var keyed int64
-	if s.InOrg(o.ID).Model(&store.Event{}).Where("key_id > 0").Count(&keyed); keyed != 1 {
+	if s.InOrg(ctx, o.ID).Model(&store.Event{}).Where("key_id > 0").Count(&keyed); keyed != 1 {
 		t.Fatalf("want the one change recorded against its key, got %d events", keyed)
 	}
 	res, err = session.CallTool(ctx, &mcp.CallToolParams{Name: "get_company", Arguments: map[string]any{"company": "Larkmoor Yachts"}})
@@ -459,7 +459,7 @@ func TestMCP(t *testing.T) {
 	if err != nil || g.IsError || !strings.Contains(fmt.Sprint(g.StructuredContent), "Never suggest anyone at Brandtech.") {
 		t.Fatalf("guidance tool: %v %+v", err, g)
 	}
-	if rows, _, _ := s.Research(o.ID, "review", 1); len(rows) != 1 || rows[0].FoundBy != "agent:claude" {
+	if rows, _, _ := s.Research(ctx, o.ID, "review", 1); len(rows) != 1 || rows[0].FoundBy != "agent:claude" {
 		t.Fatalf("MCP-added company not waiting in Research: %+v", rows)
 	}
 }
@@ -468,7 +468,7 @@ func TestAgentMarks(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	if _, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Larkmoor Yachts",
+	if _, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Larkmoor Yachts",
 		Facts: []research.FactIn{{Field: "configurator", Value: "Day Cruiser 45", SourceURL: "https://larkmoor.example"}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -476,32 +476,32 @@ func TestAgentMarks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AgentMark(o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "declined"}); err == nil {
+	if err := s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "declined"}); err == nil {
 		t.Fatal("an agent marked a contact nobody has picked yet")
 	}
-	if err := s.PickContact(o.ID, o, c.ID, "ada"); err != nil {
+	if err := s.PickContact(t.Context(), o.ID, o, c.ID, "ada"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AgentMark(o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "accepted", Date: "2999-01-01"}); err == nil {
+	if err := s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "accepted", Date: "2999-01-01"}); err == nil {
 		t.Fatal("a future date was accepted")
 	}
-	if err := s.AgentMark(o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "sent"}); err == nil {
+	if err := s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "sent"}); err == nil {
 		t.Fatal("an unknown step was accepted")
 	}
-	if err := s.AgentMark(o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "accepted", Note: "seen on LinkedIn"}); err != nil {
+	if err := s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "accepted", Note: "seen on LinkedIn"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AgentMark(o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "declined", Date: "2026-11-24", Note: "Allan says no"}); err != nil {
+	if err := s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.MarkIn{ContactID: c.ID, Step: "declined", Date: "2026-11-24", Note: "Allan says no"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Mark(o.ID, c.ID, "accepted", store.Today(), "ada"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, c.ID, "accepted", store.Today(), "ada"); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.AgentMarks(o.ID, []int64{c.ID})[c.ID]; len(got) != 1 || got["declined"] != "agent:bot" {
+	if got := s.AgentMarks(t.Context(), o.ID, []int64{c.ID})[c.ID]; len(got) != 1 || got["declined"] != "agent:bot" {
 		t.Fatalf("agent marks should keep the agent's decline and drop the accept Ada re-marked: %v", got)
 	}
 	var h []crm.HistoryItem
-	for _, it := range must(firstOf(s.History(o.ID, must(s.AgentCompany(o.ID, store.Actor{}, "Larkmoor Yachts", paging.Page{})).Company.ID, 1))) {
+	for _, it := range must(firstOf(s.History(t.Context(), o.ID, must(s.AgentCompany(t.Context(), o.ID, store.Actor{}, "Larkmoor Yachts", paging.Page{})).Company.ID, 1))) {
 		if it.Action == "mark:declined" {
 			h = append(h, it)
 		}

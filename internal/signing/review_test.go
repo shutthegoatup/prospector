@@ -18,7 +18,7 @@ import (
 func TestAnEditWaitsForASendAndIsRefused(t *testing.T) {
 	t.Parallel()
 	x := newSite(t)
-	fields := must(x.s.AgreementFields(x.o.ID, x.a.ID))
+	fields := must(x.s.AgreementFields(t.Context(), x.o.ID, x.a.ID))
 	// What SendAgreement does between its last check and its commit: the row held, sent.
 	tx := x.s.DB.Begin()
 	if _, err := store.LockAgreement(tx, x.o.ID, x.a.ID); err != nil {
@@ -30,9 +30,9 @@ func TestAnEditWaitsForASendAndIsRefused(t *testing.T) {
 	moved := append([]store.AgreementField(nil), fields...)
 	moved[0].Page = 2
 	edits := make(chan error, 2)
-	go func() { _, err := x.s.PutAgreementFields(x.o.ID, x.a.ID, moved); edits <- err }()
+	go func() { _, err := x.s.PutAgreementFields(t.Context(), x.o.ID, x.a.ID, moved); edits <- err }()
 	go func() {
-		_, err := x.s.AddRecipient(x.o, x.a.ID, signing.RecipientSigner, &x.hannah.ID, nil, "Ada Lovelace")
+		_, err := x.s.AddRecipient(t.Context(), x.o, x.a.ID, signing.RecipientSigner, &x.hannah.ID, nil, "Ada Lovelace")
 		edits <- err
 	}()
 	select {
@@ -48,10 +48,10 @@ func TestAnEditWaitsForASendAndIsRefused(t *testing.T) {
 			t.Error("an edit landed on an agreement that had been sent")
 		}
 	}
-	if got := must(x.s.AgreementFields(x.o.ID, x.a.ID)); got[0].Page != fields[0].Page {
+	if got := must(x.s.AgreementFields(t.Context(), x.o.ID, x.a.ID)); got[0].Page != fields[0].Page {
 		t.Errorf("a field moved after sending: page %d", got[0].Page)
 	}
-	if got := must(x.s.AgreementRecipients(x.o.ID, x.a.ID)); len(got) != 1 {
+	if got := must(x.s.AgreementRecipients(t.Context(), x.o.ID, x.a.ID)); len(got) != 1 {
 		t.Errorf("recipients after sending: %d", len(got))
 	}
 }
@@ -63,11 +63,11 @@ func TestOpeningALinkAgainAndAgainSendsNoMoreCodes(t *testing.T) {
 	x := newSite(t)
 	x.send(t)
 	link := x.link(t, "Hannah Pryce")
-	session, g := must2(x.s.OpenSigning(link, ""))
-	must(x.s.SigningCode(g, session, "", "", nil))
+	session, g := must2(x.s.OpenSigning(t.Context(), link, ""))
+	must(x.s.SigningCode(t.Context(), g, session, "", "", nil))
 	for range 10 {
-		other, og := must2(x.s.OpenSigning(link, ""))
-		if _, err := x.s.SigningCode(og, other, "", "", nil); !errors.Is(err, signing.ErrCodeTooSoon) {
+		other, og := must2(x.s.OpenSigning(t.Context(), link, ""))
+		if _, err := x.s.SigningCode(t.Context(), og, other, "", "", nil); !errors.Is(err, signing.ErrCodeTooSoon) {
 			t.Fatalf("a code a moment after the last, from another browser: %v", err)
 		}
 	}
@@ -80,14 +80,14 @@ func TestOpeningALinkAgainAndAgainSendsNoMoreCodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	failing := func(string, string) error { return errors.New("the mail server is away") }
-	if _, err := x.s.SigningCode(must(x.s.SigningBySession(session)), session, "", "", failing); !errors.Is(err, signing.ErrCodeNotSent) {
+	if _, err := x.s.SigningCode(t.Context(), must(x.s.SigningBySession(t.Context(), session)), session, "", "", failing); !errors.Is(err, signing.ErrCodeNotSent) {
 		t.Fatalf("a code that didn't go: %v", err)
 	}
 	var after store.SignerLink
 	if err := x.s.DB.First(&after, g.Link.ID).Error; err != nil || after.Codes != 1 || after.CodeSentAt != nil {
 		t.Fatalf("after a code that didn't go: %d codes, last at %v (%v)", after.Codes, after.CodeSentAt, err)
 	}
-	if _, err := x.s.SigningCode(must(x.s.SigningBySession(session)), session, "", "", nil); err != nil {
+	if _, err := x.s.SigningCode(t.Context(), must(x.s.SigningBySession(t.Context(), session)), session, "", "", nil); err != nil {
 		t.Errorf("asking again straight after one that didn't go: %v", err)
 	}
 }
@@ -99,10 +99,10 @@ func TestAWaitingSignerMayDeclineButNotSign(t *testing.T) {
 	x := newSite(t)
 	grace := x.member(t, "grace@alpha.example", "Grace Hopper")
 	x.send(t)
-	if _, err := x.s.MemberSign(x.o, x.a.ID, grace, signs("Grace Hopper"), who); !errors.Is(err, signing.ErrNotYourTurn) {
+	if _, err := x.s.MemberSign(t.Context(), x.o, x.a.ID, grace, signs("Grace Hopper"), who); !errors.Is(err, signing.ErrNotYourTurn) {
 		t.Fatalf("signing out of turn: %v", err)
 	}
-	a := must(x.s.MemberDecline(x.o, x.a.ID, grace, "not ours to sign", who))
+	a := must(x.s.MemberDecline(t.Context(), x.o, x.a.ID, grace, "not ours to sign", who))
 	if a.Status != store.AgreementDeclined {
 		t.Errorf("declined out of turn: %s", a.Status)
 	}
@@ -113,7 +113,7 @@ func TestAWaitingSignerMayDeclineButNotSign(t *testing.T) {
 func TestATitleIsntPartOfASignersName(t *testing.T) {
 	t.Parallel()
 	x := newSite(t)
-	if p := must(x.s.AgreementRecipients(x.o.ID, x.a.ID)); p[0].Name != "Hannah Pryce" {
+	if p := must(x.s.AgreementRecipients(t.Context(), x.o.ID, x.a.ID)); p[0].Name != "Hannah Pryce" {
 		t.Fatalf("a signer with a title is named %q", p[0].Name)
 	}
 	x.send(t)
@@ -130,7 +130,7 @@ func TestAFailingSealBacksOff(t *testing.T) {
 	x := newSite(t)
 	x.send(t)
 	session, g := x.prove(t, x.link(t, "Hannah Pryce"))
-	if _, err := x.s.SignerSigns(g, signs("Hannah Pryce"), who); err != nil {
+	if _, err := x.s.SignerSigns(t.Context(), g, signs("Hannah Pryce"), who); err != nil {
 		t.Fatal(err)
 	}
 	_ = session

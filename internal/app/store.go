@@ -1,14 +1,19 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"log"
 	"strings"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -23,6 +28,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
 
@@ -72,23 +78,34 @@ var models = []any{&store.User{}, &store.Org{}, &store.Membership{}, &store.Sess
 	&store.Task{}, &store.TaskRequest{}, &store.TaskNote{}, &store.RequestClaim{}, &store.PasswordToken{}, &store.OrgMail{}, &store.Agent{}, &store.AgentRun{}, &store.Deal{}, &store.Subscription{}, &store.Onboarding{}, &store.OnboardingStep{}, &store.CustomerGrant{}, &store.CustomerLink{}, &store.CustomerSession{}, &store.MailDomain{}, &store.Enricher{}, &store.EnrichUsage{}, &store.Offering{}, &store.Verdict{}, &store.Role{}, &store.WebhookEndpoint{}, &store.WebhookDelivery{}, &store.HookReceipt{}, &store.HookKey{}, &store.EndpointKey{}, &store.OutreachClaim{}, &store.AgreementSealed{}, &store.SignerLink{}, &store.SignerSession{}, &store.AgreementMail{}}
 
 // Open takes a postgres:// URL and brings its schema up to date.
-func Open(dsn string) (*Store, error) {
+func Open(ctx context.Context, dsn string) (*Store, error) {
 	s, err := connect(dsn)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(ctx); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-// connect opens a database without touching its schema.
-func connect(dsn string) (*Store, error) {
+// connect opens a database without touching its schema, its queries traced when
+// tracing is on.
+func connect(dsn string) (*Store, error) { return connectTraced(dsn, tracing.Provider()) }
+
+// connectTraced is connect with queries traced through tp; nil traces none.
+func connectTraced(dsn string, tp trace.TracerProvider) (*Store, error) {
 	if !strings.HasPrefix(dsn, "postgres://") && !strings.HasPrefix(dsn, "postgresql://") {
 		return nil, errors.New("set DATABASE_URL to a postgres:// URL")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	cfg, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if tp != nil {
+		cfg.Tracer = tracing.Postgres(tp)
+	}
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: stdlib.OpenDB(*cfg)}), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		return nil, err
 	}
@@ -107,8 +124,8 @@ func connect(dsn string) (*Store, error) {
 // oneNameWhateverItsCapitals backs ensureCompany's look-up with an index. Companies
 // that already differ only in capitals keep it from being built, which costs the
 // check its backing and nothing else, so the server still starts.
-func (s *Store) oneNameWhateverItsCapitals() {
-	err := s.DB.Exec("create unique index if not exists idx_companies_org_name_folded on companies (org_id, lower(name))").Error
+func (s *Store) oneNameWhateverItsCapitals(ctx context.Context) {
+	err := s.DB.WithContext(ctx).Exec("create unique index if not exists idx_companies_org_name_folded on companies (org_id, lower(name))").Error
 	if err != nil {
 		log.Printf("companies in one organisation share a name but for its capitals, so nothing but the look-up keeps another out: %v", err)
 	}

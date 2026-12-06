@@ -25,7 +25,7 @@ func verdictOut(v VerdictRow) api.Verdict {
 }
 
 func (s ResearchAPI) ListOfferings(ctx context.Context, in api.ListOfferingsRequestObject) (api.ListOfferingsResponseObject, error) {
-	rows, err := s.Research.Offerings(request.ReqFrom(ctx).Org.ID)
+	rows, err := s.Research.Offerings(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (s ResearchAPI) AddOffering(ctx context.Context, in api.AddOfferingRequestO
 		return nil, say.New("send the offering: {\"name\": …}")
 	}
 	q, b := request.ReqFrom(ctx), in.Body
-	o, err := s.Research.AddOffering(q.Org.ID, store.Offering{Name: b.Name, LookFor: b.LookFor, Pitch: b.Pitch, NoteTemplate: b.NoteTemplate, HasRoles: b.HasRoles}, q.Actor())
+	o, err := s.Research.AddOffering(ctx, q.Org.ID, store.Offering{Name: b.Name, LookFor: b.LookFor, Pitch: b.Pitch, NoteTemplate: b.NoteTemplate, HasRoles: b.HasRoles}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func (s ResearchAPI) ChangeOffering(ctx context.Context, in api.ChangeOfferingRe
 		return nil, say.New("send what changes, such as {\"name\": …}")
 	}
 	q, c := request.ReqFrom(ctx), in.Body
-	o, err := s.Research.ChangeOffering(q.Org.ID, in.Id, func(o *store.Offering) {
+	o, err := s.Research.ChangeOffering(ctx, q.Org.ID, in.Id, func(o *store.Offering) {
 		request.Put(&o.Name, c.Name)
 		request.Put(&o.LookFor, c.LookFor)
 		request.Put(&o.Pitch, c.Pitch)
@@ -70,7 +70,7 @@ func (s ResearchAPI) ChangeOffering(ctx context.Context, in api.ChangeOfferingRe
 
 func (s ResearchAPI) RemoveOffering(ctx context.Context, in api.RemoveOfferingRequestObject) (api.RemoveOfferingResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Research.RemoveOffering(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Research.RemoveOffering(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveOffering204Response{}, nil
@@ -82,7 +82,7 @@ func (s ResearchAPI) ListVerdicts(ctx context.Context, in api.ListVerdictsReques
 	default:
 		return nil, say.Errorf("stage is review, qualified or rejected, not %q", stage)
 	}
-	rows, err := s.Research.Judged(request.ReqFrom(ctx).Org.ID, in.Id, string(in.Params.Stage))
+	rows, err := s.Research.Judged(ctx, request.ReqFrom(ctx).Org.ID, in.Id, string(in.Params.Stage))
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (s ResearchAPI) ListVerdicts(ctx context.Context, in api.ListVerdictsReques
 }
 
 func (s ResearchAPI) ListCompanyVerdicts(ctx context.Context, in api.ListCompanyVerdictsRequestObject) (api.ListCompanyVerdictsResponseObject, error) {
-	rows, err := s.Research.Verdicts(request.ReqFrom(ctx).Org.ID, in.Id)
+	rows, err := s.Research.Verdicts(ctx, request.ReqFrom(ctx).Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func roleOut(r store.Role) api.Role {
 }
 
 func (s ResearchAPI) ListCompanyRoles(ctx context.Context, in api.ListCompanyRolesRequestObject) (api.ListCompanyRolesResponseObject, error) {
-	rows, err := s.Research.Roles(request.ReqFrom(ctx).Org.ID, in.Id, in.Params.Offering)
+	rows, err := s.Research.Roles(ctx, request.ReqFrom(ctx).Org.ID, in.Id, in.Params.Offering)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (s ResearchAPI) AddRole(ctx context.Context, in api.AddRoleRequestObject) (
 		return nil, say.New("send the role: {\"offering\": …, \"title\": …}")
 	}
 	q, b := request.ReqFrom(ctx), in.Body
-	r, err := s.Research.AddRole(q.Org.ID, b.Offering, in.Id, RoleIn{Title: b.Title, SourceURL: b.SourceUrl, Details: b.Details}, q.Actor())
+	r, err := s.Research.AddRole(ctx, q.Org.ID, b.Offering, in.Id, RoleIn{Title: b.Title, SourceURL: b.SourceUrl, Details: b.Details}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -145,7 +145,7 @@ func (s ResearchAPI) JudgeRole(ctx context.Context, in api.JudgeRoleRequestObjec
 		return nil, say.New("send the stage: {\"stage\": \"pursued\"}")
 	}
 	q := request.ReqFrom(ctx)
-	r, err := s.Research.JudgeRole(q.Org.ID, in.Id, string(in.Body.Stage), in.Body.Reason, q.Actor())
+	r, err := s.Research.JudgeRole(ctx, q.Org.ID, in.Id, string(in.Body.Stage), in.Body.Reason, q.Actor())
 	if err != nil {
 		return nil, err
 	}

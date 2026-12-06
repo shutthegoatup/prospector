@@ -18,11 +18,11 @@ import (
 
 func toCall(t *testing.T, s *Store, o *store.Org, name, company, phone string) *store.Contact {
 	t.Helper()
-	c := must(s.QuickAddPerson(o, crm.QuickAdd{Name: name, Company: company}, "Ada Lovelace"))
-	if err := s.Update(o.ID, c.ID, "phone", phone, "Ada Lovelace"); err != nil {
+	c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: company}, "Ada Lovelace"))
+	if err := s.Update(t.Context(), o.ID, c.ID, "phone", phone, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	return must(s.ContactByID(o.ID, c.ID))
+	return must(s.ContactByID(t.Context(), o.ID, c.ID))
 }
 
 func claimOf(t *testing.T, client *http.Client, base string, body map[string]any) (int, api.OutreachClaim, string) {
@@ -103,7 +103,7 @@ func TestAClaimMovesACompanyDownForEveryoneElse(t *testing.T) {
 	if code, said := call(t, ada, "POST", base+"marks", "application/json", map[string]any{"contact_id": iris.ID, "step": "call"}); code != http.StatusOK {
 		t.Fatalf("marking: %d %s", code, said)
 	}
-	if left := must(s.LiveClaims(o.ID, time.Now())); len(left) != 0 {
+	if left := must(s.LiveClaims(t.Context(), o.ID, time.Now())); len(left) != 0 {
 		t.Errorf("marking should end your claim: %+v", left)
 	}
 
@@ -117,20 +117,20 @@ func TestAClaimLapsesByItself(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	c := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Iris Vane", Company: "Corvane Boats"}, "Ada Lovelace"))
+	c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Iris Vane", Company: "Corvane Boats"}, "Ada Lovelace"))
 	company, now := *c.CompanyID, time.Now()
-	if _, taken, err := s.ClaimCompany(o.ID, company, 0, "user:1", "Ada", false, now); err != nil || !taken {
+	if _, taken, err := s.ClaimCompany(t.Context(), o.ID, company, 0, "user:1", "Ada", false, now); err != nil || !taken {
 		t.Fatal(taken, err)
 	}
 	later := now.Add(crm.ClaimFor + time.Second)
-	if live := must(s.LiveClaims(o.ID, later)); len(live) != 0 {
+	if live := must(s.LiveClaims(t.Context(), o.ID, later)); len(live) != 0 {
 		t.Errorf("a claim past its time is still live: %+v", live)
 	}
-	claim, taken, err := s.ClaimCompany(o.ID, company, 0, "user:2", "Grace", false, later)
+	claim, taken, err := s.ClaimCompany(t.Context(), o.ID, company, 0, "user:2", "Grace", false, later)
 	if err != nil || !taken || claim.Actor != "Grace" || claim.ClaimedAt.Sub(later).Abs() > time.Millisecond {
 		t.Errorf("a lapsed claim should go to whoever asks next, starting afresh: %+v %v %v", claim, taken, err)
 	}
-	if _, _, err := s.ClaimCompany(o.ID, company+1000, 0, "user:2", "Grace", false, later); !errors.As(err, new(store.NotFound)) {
+	if _, _, err := s.ClaimCompany(t.Context(), o.ID, company+1000, 0, "user:2", "Grace", false, later); !errors.As(err, new(store.NotFound)) {
 		t.Errorf("claiming a company that isn't here: %v", err)
 	}
 }
@@ -141,7 +141,7 @@ func TestAnotherOfferingsClaimLeavesTheCompanyFree(t *testing.T) {
 	mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	grace := signInAs(t, srv, "grace@example.com", "correct horse battery")
 	base := srv.URL + "/o/alpha/api/v1/"
-	retainers := must(s.AddOffering(o.ID, store.Offering{Name: "Retainers"}, "Ada Lovelace"))
+	retainers := must(s.AddOffering(t.Context(), o.ID, store.Offering{Name: "Retainers"}, "Ada Lovelace"))
 	ours := toCall(t, s, o, "Iris Vane", "Corvane Boats", "+44 20 7946 0321")
 	theirs := toCall(t, s, o, "Kit Moreau", "Corvane Boats", "+44 20 7946 0324")
 	if err := s.DB.Model(&store.Contact{}).Where("id = ?", theirs.ID).Update("offering_id", retainers.ID).Error; err != nil {
@@ -203,13 +203,13 @@ func TestOfTwoMarksAtOnceOnlyOneIsTaken(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	for round := range 8 {
-		c := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Iris Vane " + strconv.Itoa(round), Company: "Corvane Boats"}, "Ada Lovelace"))
+		c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Iris Vane " + strconv.Itoa(round), Company: "Corvane Boats"}, "Ada Lovelace"))
 		var wg sync.WaitGroup
 		var mu sync.Mutex
 		took, refused := 0, 0
 		for who, step := range map[string]string{"Ada Lovelace": "call", "Grace Hopper": "declined"} {
 			wg.Go(func() {
-				err := s.AgentMark(o.ID, store.Actor{Name: who}, research.MarkIn{ContactID: c.ID, Step: step, FromCard: "call"})
+				err := s.AgentMark(t.Context(), o.ID, store.Actor{Name: who}, research.MarkIn{ContactID: c.ID, Step: step, FromCard: "call"})
 				mu.Lock()
 				defer mu.Unlock()
 				switch {

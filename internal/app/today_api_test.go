@@ -47,21 +47,21 @@ func cardOf(t *testing.T, page todayPage, step string) api.DueCard {
 func TestTodaysQueueIsInTheAPI(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	ada := must(s.UserByEmail("ada@example.com"))
-	if err := s.SaveVoice(o.ID, ada.ID, "Ada Lovelace", "Ada\nAlpha Ltd"); err != nil {
+	ada := must(s.UserByEmail(t.Context(), "ada@example.com"))
+	if err := s.SaveVoice(t.Context(), o.ID, ada.ID, "Ada Lovelace", "Ada\nAlpha Ltd"); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Linkedin: "https://www.linkedin.com/in/hannah-pryce"}, "Ada Lovelace"))
-	tobias := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Tobias Wren", Company: "Fjordline Saunas"}, "Ada Lovelace"))
-	if err := s.Update(o.ID, tobias.ID, "body", "Hi Tobias, a short note about your configurator.", "Ada Lovelace"); err != nil {
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Linkedin: "https://www.linkedin.com/in/hannah-pryce"}, "Ada Lovelace"))
+	tobias := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Tobias Wren", Company: "Fjordline Saunas"}, "Ada Lovelace"))
+	if err := s.Update(t.Context(), o.ID, tobias.ID, "body", "Hi Tobias, a short note about your configurator.", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	added := time.Now().AddDate(0, 0, -10).Format("2006-01-02")
-	if err := s.AgentMark(o.ID, store.Actor{Name: "agent:scout"}, research.MarkIn{ContactID: tobias.ID, Step: "linkedin", Date: added}); err != nil {
+	if err := s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.MarkIn{ContactID: tobias.ID, Step: "linkedin", Date: added}); err != nil {
 		t.Fatal(err)
 	}
-	iris := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Iris Vane", Company: "Corvane Boats"}, "Ada Lovelace"))
-	if err := s.Update(o.ID, iris.ID, "phone", "+41 44 668 1800", "Ada Lovelace"); err != nil {
+	iris := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Iris Vane", Company: "Corvane Boats"}, "Ada Lovelace"))
+	if err := s.Update(t.Context(), o.ID, iris.ID, "phone", "+41 44 668 1800", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	repliedPerson(t, s, o, "Nia Brook")
@@ -137,7 +137,7 @@ func TestTodaysQueueIsInTheAPI(t *testing.T) {
 func TestMarkingIsRefusedToWhoeverMayNot(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	c := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	marks := srv.URL + "/o/alpha/api/v1/marks"
 	mark := map[string]any{"contact_id": c.ID, "step": "linkedin"}
 
@@ -158,7 +158,7 @@ func TestMarkingIsRefusedToWhoeverMayNot(t *testing.T) {
 	}
 
 	u := mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
-	if err := s.SetAreas(o.ID, u.ID, []string{identity.AreaSupport}); err != nil {
+	if err := s.SetAreas(t.Context(), o.ID, u.ID, []string{identity.AreaSupport}); err != nil {
 		t.Fatal(err)
 	}
 	grace := signInAs(t, srv, "grace@example.com", "correct horse battery")
@@ -186,7 +186,7 @@ func TestMarkingIsRefusedToWhoeverMayNot(t *testing.T) {
 
 func apiKey(t *testing.T, s *Store, o *store.Org, name string, scopes ...string) (string, *store.APIKey) {
 	t.Helper()
-	secret, k, err := s.CreateKey(o.ID, name, scopes, "test")
+	secret, k, err := s.CreateKey(t.Context(), o.ID, name, scopes, "test")
 	if err != nil {
 		t.Fatal(err)
 	}

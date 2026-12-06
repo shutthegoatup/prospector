@@ -18,29 +18,29 @@ func TestTheBoardIsReadThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	s, o, srv, owner := signedIn(t)
 	o.Settings.OnboardingSteps = "them: Send your product files, 7 days\nus: Go live"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	day := store.Today()
 	hannah := repliedPerson(t, s, o, "Hannah Pryce")
 	for field, value := range map[string]string{"call_notes": "Wants a configurator by spring", "deal_amount": "14,000", "deal_owner": "Ada Lovelace", "stage": "won"} {
-		if err := s.Update(o.ID, hannah.ID, field, value, "Ada Lovelace"); err != nil {
+		if err := s.Update(t.Context(), o.ID, hannah.ID, field, value, "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	renewal := must(s.StartDeal(o.ID, hannah.ID, "renewal", "Ada Lovelace"))
-	must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: day}, "Ada Lovelace"))
+	renewal := must(s.StartDeal(t.Context(), o.ID, hannah.ID, "renewal", "Ada Lovelace"))
+	must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: day}, "Ada Lovelace"))
 
-	ines := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ines Moreau", Company: "Belair Kitchens"}, "Ada Lovelace"))
-	if err := s.Mark(o.ID, ines.ID, "replied", day, "Ada Lovelace"); err != nil {
+	ines := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Ines Moreau", Company: "Belair Kitchens"}, "Ada Lovelace"))
+	if err := s.Mark(t.Context(), o.ID, ines.ID, "replied", day, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Update(o.ID, ines.ID, "stage", "won", "Ada Lovelace"); err != nil {
+	if err := s.Update(t.Context(), o.ID, ines.ID, "stage", "won", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *ines.CompanyID, Start: day}, "Ada Lovelace"))
-	for _, step := range must(s.Onboardings(o.ID, *ines.CompanyID, day))[0].Steps {
-		if err := s.SetOnboardingStep(o.ID, step.ID, "done", "yes", "Ada Lovelace"); err != nil {
+	must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *ines.CompanyID, Start: day}, "Ada Lovelace"))
+	for _, step := range must(s.Onboardings(t.Context(), o.ID, *ines.CompanyID, day))[0].Steps {
+		if err := s.SetOnboardingStep(t.Context(), o.ID, step.ID, "done", "yes", "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -108,11 +108,11 @@ func TestTheBoardIsReadThroughTheAPI(t *testing.T) {
 		t.Errorf("the members: %d %s", code, body)
 	}
 
-	reader, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "Ada Lovelace")
+	reader, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	stranger, _, err := s.CreateKey(mustOrg(t, s, "beta").ID, "theirs", []string{"read", "pipeline:write"}, "Grace Hopper")
+	stranger, _, err := s.CreateKey(t.Context(), mustOrg(t, s, "beta").ID, "theirs", []string{"read", "pipeline:write"}, "Grace Hopper")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,11 +134,11 @@ func TestTheBoardsWritesAreRefusedOutsideTheirArea(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
 	o.Settings.OnboardingSteps = "us: Go live"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	c := repliedPerson(t, s, o, "Hannah Pryce")
-	renewal := must(s.StartDeal(o.ID, c.ID, "renewal", "Ada Lovelace"))
+	renewal := must(s.StartDeal(t.Context(), o.ID, c.ID, "renewal", "Ada Lovelace"))
 	base := srv.URL + "/o/alpha/api/v1/"
 	writes := []struct {
 		method, path string
@@ -151,7 +151,7 @@ func TestTheBoardsWritesAreRefusedOutsideTheirArea(t *testing.T) {
 		{"DELETE", "deals/" + itoa(renewal.ID), nil},
 	}
 	support := mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
-	if err := s.SetAreas(o.ID, support.ID, []string{identity.AreaSupport}); err != nil {
+	if err := s.SetAreas(t.Context(), o.ID, support.ID, []string{identity.AreaSupport}); err != nil {
 		t.Fatal(err)
 	}
 	asSupport := signInAs(t, srv, "grace@example.com", "correct horse battery")
@@ -163,12 +163,12 @@ func TestTheBoardsWritesAreRefusedOutsideTheirArea(t *testing.T) {
 			t.Errorf("support doing %s %s: %d %s", w.method, w.path, code, body)
 		}
 	}
-	if d := must(s.Deals(o.ID)); len(d) != 0 {
+	if d := must(s.Deals(t.Context(), o.ID)); len(d) != 0 {
 		t.Errorf("a refused write left a deal: %+v", d)
 	}
 
 	nobody := mustUser(t, s, o, "carol@example.com", "Carol Shaw", "member")
-	if err := s.SetAreas(o.ID, nobody.ID, nil); err != nil {
+	if err := s.SetAreas(t.Context(), o.ID, nobody.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	asNobody := signInAs(t, srv, "carol@example.com", "correct horse battery")

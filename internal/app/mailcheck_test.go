@@ -77,7 +77,7 @@ func TestAnAgentsAddressOnADomainThatTakesNoMailIsTurnedAway(t *testing.T) {
 	dns := &fakeDNS{mx: map[string][]*net.MX{"corvane.example": {{Host: "mx.corvane.example."}}},
 		fail: map[string]bool{"mx flaky.example": true}}
 	s.DNS = dns
-	must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Corvane Boats"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Corvane Boats"}))
 	add := func(name, email string) error {
 		_, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: "Corvane Boats", Name: name,
 			Email: email, SourceURL: "https://corvane.example/team"})
@@ -150,14 +150,14 @@ func TestACampaignLeavesOutAnAddressWhoseDomainTakesNoMail(t *testing.T) {
 	person(t, s, o, "Hannah Pryce", "Larkmoor Yachts", "hannah@larkmoor.example", true)
 	person(t, s, o, "Sven Dahl", "Nordkap Boats", "sven@nordkap.example", true)
 	s.DB.Create(&store.MailDomain{Domain: "nordkap.example", CheckedAt: time.Now()})
-	c := must(s.AddCampaign(o.ID, marketing.CampaignIn{Name: "Spring price list", Subject: "Our spring prices", Body: "Hello"}, "Ada Lovelace"))
-	got := leftOut(must(s.Audience(o, *c)))
+	c := must(s.AddCampaign(t.Context(), o.ID, marketing.CampaignIn{Name: "Spring price list", Subject: "Our spring prices", Body: "Hello"}, "Ada Lovelace"))
+	got := leftOut(must(s.Audience(t.Context(), o, *c)))
 	if got["Hannah Pryce"] != "" || got["Sven Dahl"] != "its domain takes no mail" {
 		t.Errorf("left out: %+v", got)
 	}
 	// An answer gone stale no longer counts against them, and asking again replaces it.
 	s.DB.Model(&store.MailDomain{}).Where("domain = ?", "nordkap.example").Update("checked_at", time.Now().Add(-marketing.MailRefusedFor-time.Hour))
-	if got := leftOut(must(s.Audience(o, *c))); got["Sven Dahl"] != "" {
+	if got := leftOut(must(s.Audience(t.Context(), o, *c))); got["Sven Dahl"] != "" {
 		t.Errorf("a stale answer left them out: %q", got["Sven Dahl"])
 	}
 	s.DNS = &fakeDNS{mx: map[string][]*net.MX{"nordkap.example": {{Host: "mx.nordkap.example."}}}}
@@ -176,7 +176,7 @@ func TestErasingSomeoneForgetsWhatWasAskedAboutTheirDomain(t *testing.T) {
 	p := person(t, s, o, "Hannah Pryce", "Larkmoor Yachts", "hannah@pryce.example", true)
 	s.DB.Create(&store.MailDomain{Domain: "pryce.example", TakesMail: true, CheckedAt: time.Now()})
 	s.DB.Create(&store.MailDomain{Domain: "larkmoor.example", TakesMail: true, CheckedAt: time.Now()})
-	if err := s.ErasePerson(o.ID, p.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, p.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var left []string
@@ -205,7 +205,7 @@ func (a *askedDNS) LookupMX(ctx context.Context, name string) ([]*net.MX, error)
 func TestAnAgentsMailCheckEndsWithItsRequest(t *testing.T) {
 	t.Parallel()
 	s, o, _, _ := signedIn(t)
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ines Ward", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Ines Ward", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	dns := &askedDNS{fakeDNS: &fakeDNS{mx: map[string][]*net.MX{"nomail.example": {{Host: ".", Pref: 0}}}}}
 	s.DNS = dns
 	gone, cancel := context.WithCancel(t.Context())

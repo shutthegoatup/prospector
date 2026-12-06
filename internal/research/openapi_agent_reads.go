@@ -18,7 +18,7 @@ func (s ResearchAPI) AgentSearch(ctx context.Context, in api.AgentSearchRequestO
 	if err != nil {
 		return nil, err
 	}
-	hits, next, err := s.Research.AgentSearch(q.Org.ID, q.Agent(), in.Params.Q, page)
+	hits, next, err := s.Research.AgentSearch(ctx, q.Org.ID, q.Agent(), in.Params.Q, page)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (s ResearchAPI) AgentCompany(ctx context.Context, in api.AgentCompanyReques
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.Research.AgentCompany(q.Org.ID, q.Agent(), in.Id, page)
+	c, err := s.Research.AgentCompany(ctx, q.Org.ID, q.Agent(), in.Id, page)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func (s ResearchAPI) AgentDue(ctx context.Context, in api.AgentDueRequestObject)
 	if err != nil {
 		return nil, err
 	}
-	due, err := s.Research.AgentDue(q.Org, page)
+	due, err := s.Research.AgentDue(ctx, q.Org, page)
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (s ResearchAPI) AgentAddCompany(ctx context.Context, in api.AgentAddCompany
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Research.AgentAddCompany(q.Org.ID, q.Agent(), body)
+	out, err := s.Research.AgentAddCompany(ctx, q.Org.ID, q.Agent(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (s ResearchAPI) AgentAddFact(ctx context.Context, in api.AgentAddFactReques
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Research.AgentAddFact(q.Org.ID, q.Agent(), body)
+	out, err := s.Research.AgentAddFact(ctx, q.Org.ID, q.Agent(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +118,7 @@ func (s ResearchAPI) AgentDraft(ctx context.Context, in api.AgentDraftRequestObj
 	if err != nil {
 		return nil, err
 	}
-	if err := s.Research.AgentDraft(q.Org.ID, q.Agent(), body); err != nil {
+	if err := s.Research.AgentDraft(ctx, q.Org.ID, q.Agent(), body); err != nil {
 		return nil, err
 	}
 	return api.AgentDraft200JSONResponse{Ok: true}, nil

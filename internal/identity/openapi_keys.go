@@ -18,7 +18,7 @@ func keyOut(k store.APIKey) api.APIKey {
 }
 
 func (s IdentityAPI) ListKeys(ctx context.Context, in api.ListKeysRequestObject) (api.ListKeysResponseObject, error) {
-	keys, err := s.Store.Keys(request.ReqFrom(ctx).Org.ID)
+	keys, err := s.Store.Keys(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -31,8 +31,8 @@ func (s IdentityAPI) ListKeys(ctx context.Context, in api.ListKeysRequestObject)
 	return out, nil
 }
 
-func (s IdentityAPI) keyByID(org, id int64) (api.APIKey, error) {
-	keys, err := s.Store.Keys(org)
+func (s IdentityAPI) keyByID(ctx context.Context, org, id int64) (api.APIKey, error) {
+	keys, err := s.Store.Keys(ctx, org)
 	if err != nil {
 		return api.APIKey{}, err
 	}
@@ -49,7 +49,7 @@ func (s IdentityAPI) CreateKey(ctx context.Context, in api.CreateKeyRequestObjec
 		return nil, say.New("send the key's name and scopes")
 	}
 	q := request.ReqFrom(ctx)
-	secret, k, err := s.Store.CreateKey(q.Org.ID, in.Body.Name, in.Body.Scopes, q.Actor())
+	secret, k, err := s.Store.CreateKey(ctx, q.Org.ID, in.Body.Name, in.Body.Scopes, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -61,10 +61,10 @@ func (s IdentityAPI) ChangeKey(ctx context.Context, in api.ChangeKeyRequestObjec
 		return nil, say.New("send the key's scopes")
 	}
 	org := request.ReqFrom(ctx).Org.ID
-	if err := s.Store.SetKeyScopes(org, in.Id, in.Body.Scopes, request.ReqFrom(ctx).Actor()); err != nil {
+	if err := s.Store.SetKeyScopes(ctx, org, in.Id, in.Body.Scopes, request.ReqFrom(ctx).Actor()); err != nil {
 		return nil, err
 	}
-	k, err := s.keyByID(org, in.Id)
+	k, err := s.keyByID(ctx, org, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (s IdentityAPI) ChangeKey(ctx context.Context, in api.ChangeKeyRequestObjec
 
 func (s IdentityAPI) RevokeKey(ctx context.Context, in api.RevokeKeyRequestObject) (api.RevokeKeyResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Store.RevokeKey(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Store.RevokeKey(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RevokeKey204Response{}, nil

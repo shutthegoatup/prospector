@@ -148,8 +148,8 @@ func drawStamp(p *fpdf.Fpdf, st Stamp, pw, ph float64) {
 
 // ReadForSealing reads a document as uploads are read: not validated, since real PDFs
 // often break a rule of their own version that doesn't stop them being filled in.
-func ReadForSealing(doc []byte) (*model.Context, error) {
-	rc, err := api.ReadContext(context.Background(), bytes.NewReader(doc), model.NewDefaultConfiguration())
+func ReadForSealing(ctx context.Context, doc []byte) (*model.Context, error) {
+	rc, err := api.ReadContext(ctx, bytes.NewReader(doc), model.NewDefaultConfiguration())
 	if err != nil {
 		return nil, fmt.Errorf("reading the document to fill it in: %w", err)
 	}
@@ -162,11 +162,10 @@ func ReadForSealing(doc []byte) (*model.Context, error) {
 // FillIn draws each stamp onto its page of a document read for sealing. The fields'
 // places are fractions of the page as a reader shows it, its crop box turned by its
 // rotation, which is how they were placed.
-func FillIn(rc *model.Context, stamps []Stamp) error {
+func FillIn(ctx context.Context, rc *model.Context, stamps []Stamp) error {
 	if len(stamps) == 0 {
 		return nil
 	}
-	ctx := context.Background()
 	bounds, err := rc.PageBoundaries(ctx, nil)
 	if err != nil {
 		return err

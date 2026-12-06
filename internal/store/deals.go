@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -106,8 +107,8 @@ func (c Changes) Set(field string, value *string) Changes {
 
 // Apply makes each change through apply in one transaction, or none: one that is
 // refused takes back those before it.
-func (c *Core) Apply(changes []Change, apply func(tx *gorm.DB, ch Change) error) error {
-	return c.DB.Transaction(func(tx *gorm.DB) error {
+func (c *Core) Apply(ctx context.Context, changes []Change, apply func(tx *gorm.DB, ch Change) error) error {
+	return c.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, ch := range changes {
 			if err := apply(tx, ch); err != nil {
 				return err

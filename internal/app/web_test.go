@@ -60,7 +60,7 @@ func TestAnAgentSearchesAndReadsTheWebWithNoPaidService(t *testing.T) {
 	web := newFakeWeb(t, fake)
 	r := newRunSetup(t, fake)
 	r.a.runs.PageClient = fake.srv.Client()
-	c := must(r.s.AgentByID(r.o.ID, r.agent))
+	c := must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))
 	saved := must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: web.srv.URL}, "Ada Lovelace"))
 	if saved.SearchURL != web.srv.URL || saved.Problem != "" {
@@ -81,11 +81,11 @@ func TestAnAgentSearchesAndReadsTheWebWithNoPaidService(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	run := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	run := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if run.Status != agents.RunFinished || run.Added != 1 {
 		t.Fatalf("a run on free search: %+v", run)
 	}
-	facts := must(r.s.Facts(r.o.ID, must(r.s.CompanyRef(r.o.ID, "Larkmoor Yachts")).ID))
+	facts := must(r.s.Facts(t.Context(), r.o.ID, must(r.s.CompanyRef(t.Context(), r.o.ID, "Larkmoor Yachts")).ID))
 	if len(facts) != 1 || facts[0].SourceURL != page {
 		t.Fatalf("only the fact from the page the agent read should be stored: %+v", facts)
 	}
@@ -102,7 +102,7 @@ func TestASearchThatDoesntAnswerIsReportedOnSave(t *testing.T) {
 	fake := newFakeEndpoint(t)
 	web := newFakeWeb(t, fake)
 	r := newRunSetup(t, fake)
-	c := must(r.s.AgentByID(r.o.ID, r.agent))
+	c := must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))
 	web.search = func(w http.ResponseWriter, r *http.Request) bool { w.WriteHeader(http.StatusForbidden); return true }
 	saved := must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model,
 		SearchURL: web.srv.URL}, "Ada Lovelace"))

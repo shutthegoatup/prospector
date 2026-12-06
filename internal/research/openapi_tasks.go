@@ -25,7 +25,7 @@ func (s ResearchAPI) CreateTask(ctx context.Context, in api.CreateTaskRequestObj
 	if len(in.Body.Agents) > 0 && q.Key != nil && !q.Key.Has("agents:run") {
 		return nil, request.Refused{Text: say.New("starting agents on the task needs the agents:run scope as well")}
 	}
-	t, err := s.Research.CreateTaskWanting(q.Org.ID, in.Body.Offering, in.Body.Want, in.Body.Title, in.Body.Brief, q.Actor())
+	t, err := s.Research.CreateTaskWanting(ctx, q.Org.ID, in.Body.Offering, in.Body.Want, in.Body.Title, in.Body.Brief, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +33,7 @@ func (s ResearchAPI) CreateTask(ctx context.Context, in api.CreateTaskRequestObj
 	started := api.TaskStarted{Id: out.Id, Title: out.Title, CreatedBy: out.CreatedBy, CreatedAt: out.CreatedAt, ClosedAt: out.ClosedAt, OfferingId: out.OfferingId, Want: out.Want,
 		Runs: []api.Run{}, NotStarted: []string{}}
 	for _, agent := range in.Body.Agents {
-		run, err := s.Runs.StartRun(q.Org.ID, t.ID, agent, q.Actor())
+		run, err := s.Runs.StartRun(ctx, q.Org.ID, t.ID, agent, q.Actor())
 		if err != nil {
 			started.NotStarted = append(started.NotStarted, err.Error())
 			continue
@@ -45,10 +45,10 @@ func (s ResearchAPI) CreateTask(ctx context.Context, in api.CreateTaskRequestObj
 
 func (s ResearchAPI) ChangeTask(ctx context.Context, in api.ChangeTaskRequestObject) (api.ChangeTaskResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Research.SetTaskClosed(q.Org.ID, in.Id, in.Body.Closed, q.Actor()); err != nil {
+	if err := s.Research.SetTaskClosed(ctx, q.Org.ID, in.Id, in.Body.Closed, q.Actor()); err != nil {
 		return nil, err
 	}
-	t, err := s.Research.TaskByID(q.Org.ID, in.Id)
+	t, err := s.Research.TaskByID(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (s ResearchAPI) ChangeTask(ctx context.Context, in api.ChangeTaskRequestObj
 
 func (s ResearchAPI) AskTask(ctx context.Context, in api.AskTaskRequestObject) (api.AskTaskResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	r, err := s.Research.AskTask(q.Org.ID, in.Id, in.Body.Text, q.Actor())
+	r, err := s.Research.AskTask(ctx, q.Org.ID, in.Id, in.Body.Text, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -66,10 +66,10 @@ func (s ResearchAPI) AskTask(ctx context.Context, in api.AskTaskRequestObject) (
 
 func (s ResearchAPI) ChangeTaskRequest(ctx context.Context, in api.ChangeTaskRequestRequestObject) (api.ChangeTaskRequestResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Research.SetRequestDone(q.Org.ID, in.Id, in.Body.Done, q.Actor()); err != nil {
+	if err := s.Research.SetRequestDone(ctx, q.Org.ID, in.Id, in.Body.Done, q.Actor()); err != nil {
 		return nil, err
 	}
-	r, err := s.Research.RequestByID(q.Org.ID, in.Id)
+	r, err := s.Research.RequestByID(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ type ResearchAPI struct {
 
 // researchRuns is what research asks of the app: starting an agent on a task.
 type researchRuns interface {
-	StartRun(org, task, agent int64, by string) (*store.AgentRun, error)
+	StartRun(ctx context.Context, org, task, agent int64, by string) (*store.AgentRun, error)
 }
 
 func RunOut(r store.AgentRun) api.Run {

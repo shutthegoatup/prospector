@@ -1,6 +1,7 @@
 package sales
 
 import (
+	"context"
 	"strings"
 
 	"gorm.io/gorm"
@@ -14,9 +15,9 @@ import (
 type DealStore struct{ *store.Core }
 
 // Deals are an organisation's deals by the contact each belongs to.
-func (s *DealStore) Deals(org int64) (map[int64]store.Deal, error) {
+func (s *DealStore) Deals(ctx context.Context, org int64) (map[int64]store.Deal, error) {
 	var rows []store.Deal
-	if err := s.InOrg(org).Where("seq = 0").Find(&rows).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("seq = 0").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := make(map[int64]store.Deal, len(rows))
@@ -72,16 +73,16 @@ func (s *DealStore) SetDeal(tx *gorm.DB, org, contact int64, field, value, actor
 // OtherDeals are the renewals, expansions and further deals, by the stage each stands
 // at. One stays on the board when its person later declines, unlike their conversation:
 // it has a value and an outcome of its own, and somebody has to close it.
-func (s *DealStore) OtherDeals(org int64) (map[string][]OtherDeal, error) {
+func (s *DealStore) OtherDeals(ctx context.Context, org int64) (map[string][]OtherDeal, error) {
 	var deals []store.Deal
-	if err := s.InOrg(org).Where("seq > 0").Order("next_date nulls first, id").Find(&deals).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("seq > 0").Order("next_date nulls first, id").Find(&deals).Error; err != nil {
 		return nil, err
 	}
 	if len(deals) == 0 {
 		return map[string][]OtherDeal{}, nil
 	}
 	var people []store.Contact
-	if err := s.InOrg(org).Where("id in (?)", s.InOrg(org).Model(&store.Deal{}).Select("contact_id").Where("seq > 0")).Find(&people).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id in (?)", s.InOrg(ctx, org).Model(&store.Deal{}).Select("contact_id").Where("seq > 0")).Find(&people).Error; err != nil {
 		return nil, err
 	}
 	with := make(map[int64]store.Contact, len(people))
@@ -98,19 +99,19 @@ func (s *DealStore) OtherDeals(org int64) (map[string][]OtherDeal, error) {
 }
 
 // OwnDeal is the deal a conversation is, empty if it has none yet.
-func (s *DealStore) OwnDeal(org, contact int64) (*store.Deal, error) {
+func (s *DealStore) OwnDeal(ctx context.Context, org, contact int64) (*store.Deal, error) {
 	var d store.Deal
-	return &d, s.InOrg(org).Where("contact_id = ? and seq = 0", contact).Limit(1).Find(&d).Error
+	return &d, s.InOrg(ctx, org).Where("contact_id = ? and seq = 0", contact).Limit(1).Find(&d).Error
 }
 
 // StartDeal opens another deal with someone already in conversation: a renewal, an
 // expansion or a second piece of new business. It starts at the first stage.
-func (s *DealStore) StartDeal(org, contact int64, kind, actor string) (*store.Deal, error) {
+func (s *DealStore) StartDeal(ctx context.Context, org, contact int64, kind, actor string) (*store.Deal, error) {
 	if !kindOfDeal(kind) {
 		return nil, say.Errorf("unknown kind of deal %q", kind)
 	}
 	var d store.Deal
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Held, so two started together are numbered one after the other.
 		if err := store.Hold(tx, &store.Contact{}, org, contact); err != nil {
 			return err
@@ -157,21 +158,21 @@ func (s *DealStore) otherDeal(tx *gorm.DB, org, id int64) (store.Deal, store.Con
 
 // ChangeDeal sets one field of a deal after the conversation's own. Those hold their
 // stage and next step themselves; the conversation's own are still its contact's.
-func (s *DealStore) ChangeDeal(org, id int64, field, value, actor string) error {
-	return s.ChangeDealFields(org, id, []store.Change{{Field: field, Value: value}}, actor)
+func (s *DealStore) ChangeDeal(ctx context.Context, org, id int64, field, value, actor string) error {
+	return s.ChangeDealFields(ctx, org, id, []store.Change{{Field: field, Value: value}}, actor)
 }
 
 // ChangeDealFields makes several changes to a deal after the conversation's own, or
 // none: one that is refused takes back those before it.
-func (s *DealStore) ChangeDealFields(org, id int64, changes []store.Change, actor string) error {
-	return s.Apply(changes, func(tx *gorm.DB, ch store.Change) error {
+func (s *DealStore) ChangeDealFields(ctx context.Context, org, id int64, changes []store.Change, actor string) error {
+	return s.Apply(ctx, changes, func(tx *gorm.DB, ch store.Change) error {
 		return s.changeDeal(tx, org, id, ch.Field, strings.TrimSpace(ch.Value), actor)
 	})
 }
 
 // SetDealFields does the same for a conversation's own deal, which is its contact's.
-func (s *DealStore) SetDealFields(org, contact int64, changes []store.Change, actor string) error {
-	return s.Apply(changes, func(tx *gorm.DB, ch store.Change) error {
+func (s *DealStore) SetDealFields(ctx context.Context, org, contact int64, changes []store.Change, actor string) error {
+	return s.Apply(ctx, changes, func(tx *gorm.DB, ch store.Change) error {
 		return s.SetDeal(tx, org, contact, ch.Field, ch.Value, actor)
 	})
 }
@@ -201,8 +202,8 @@ func (s *DealStore) changeDeal(tx *gorm.DB, org, id int64, field, value, actor s
 
 // RemoveDeal takes back a deal that was started by mistake. One that ran its course is
 // marked won or lost instead, and the conversation's own can't be removed.
-func (s *DealStore) RemoveDeal(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *DealStore) RemoveDeal(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		d, c, err := s.otherDeal(tx, org, id)
 		if err != nil {
 			return err

@@ -61,7 +61,7 @@ func TestSafeNext(t *testing.T) {
 func TestLoginSlowsGuessing(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
-	if _, err := s.CreateUser("ada@example.com", "Ada", "correct horse battery"); err != nil {
+	if _, err := s.CreateUser(t.Context(), "ada@example.com", "Ada", "correct horse battery"); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
@@ -139,7 +139,7 @@ func TestLoginSlowsGuessing(t *testing.T) {
 func TestChangePassword(t *testing.T) {
 	t.Parallel()
 	s, _, srv, client := signedIn(t)
-	elsewhere, _, err := s.Login("ada@example.com", "correct horse battery")
+	elsewhere, _, err := s.Login(t.Context(), "ada@example.com", "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,20 +159,20 @@ func TestChangePassword(t *testing.T) {
 	if code, _ := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/me", "", nil); code != http.StatusOK {
 		t.Fatalf("the session that changed the password was signed out: %d", code)
 	}
-	if _, err := s.SessionUser(elsewhere); err == nil {
+	if _, err := s.SessionUser(t.Context(), elsewhere); err == nil {
 		t.Fatal("another session survived the password change")
 	}
-	if _, _, err := s.Login("ada@example.com", "correct horse battery"); err == nil {
+	if _, _, err := s.Login(t.Context(), "ada@example.com", "correct horse battery"); err == nil {
 		t.Fatal("the old password still works")
 	}
-	fresh, _, err := s.Login("ada@example.com", "a brand new password")
+	fresh, _, err := s.Login(t.Context(), "ada@example.com", "a brand new password")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetPassword("ada@example.com", "set from the command line"); err != nil {
+	if err := s.SetPassword(t.Context(), "ada@example.com", "set from the command line"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SessionUser(fresh); err == nil {
+	if _, err := s.SessionUser(t.Context(), fresh); err == nil {
 		t.Fatal("a session survived a password reset from the CLI")
 	}
 	if code, _ := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/me", "", nil); code != http.StatusUnauthorized {
@@ -200,24 +200,24 @@ func TestNeverContactCatchesMistakes(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	p := readFixtures(t)
-	if _, err := s.Import(o.ID, p, "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, p, "import"); err != nil {
 		t.Fatal(err)
 	}
-	c, err := s.FindOne(o.ID, "Hannah")
+	c, err := s.FindOne(t.Context(), o.ID, "Hannah")
 	if err != nil {
 		t.Fatal(err)
 	}
 	o.Settings.NeverContact = "blocked.example\nlinkedin.com/in/off-limits"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Update(o.ID, c.ID, "email", "hannah@blocked.example", "test"); err == nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "email", "hannah@blocked.example", "test"); err == nil {
 		t.Fatal("an edit set a never-contact email")
 	}
-	if err := s.Update(o.ID, c.ID, "linkedin", "https://www.linkedin.com/in/off-limits", "test"); err == nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "linkedin", "https://www.linkedin.com/in/off-limits", "test"); err == nil {
 		t.Fatal("an edit set a never-contact profile")
 	}
-	if err := s.Update(o.ID, c.ID, "email", "hannah@notblocked.example", "test"); err != nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "email", "hannah@notblocked.example", "test"); err != nil {
 		t.Fatalf("an address that only ends like a listed domain was refused: %v", err)
 	}
 	fresh := readFixtures(t)
@@ -225,24 +225,24 @@ func TestNeverContactCatchesMistakes(t *testing.T) {
 		t.Fatal("the fixture draft has no email to list")
 	}
 	o.Settings.NeverContact = "blocked.example\n" + fresh.Drafts[1].Email
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Import(o.ID, fresh, "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, fresh, "import"); err != nil {
 		t.Fatalf("listing someone already stored broke the next import: %v", err)
 	}
 	fresh.Drafts[1].Linkedin = "https://www.linkedin.com/in/a-new-profile"
 	fresh.Drafts[1].Email = strings.ToUpper(fresh.Drafts[1].Email)
-	if _, err := s.Import(o.ID, fresh, "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, fresh, "import"); err != nil {
 		t.Fatalf("a listed person's unlisted link couldn't change: %v", err)
 	}
 	p.Drafts[0].Email = "someone@blocked.example"
 	p.Drafts[0].Note = "changed"
-	if _, err := s.Import(o.ID, p, "import"); err == nil || !strings.Contains(err.Error(), p.Drafts[0].Key) {
+	if _, err := s.Import(t.Context(), o.ID, p, "import"); err == nil || !strings.Contains(err.Error(), p.Drafts[0].Key) {
 		t.Fatalf("an import with a never-contact address went through: %v", err)
 	}
 	var kept store.Contact
-	s.InOrg(o.ID).Where("key = ?", p.Drafts[0].Key).First(&kept)
+	s.InOrg(t.Context(), o.ID).Where("key = ?", p.Drafts[0].Key).First(&kept)
 	if store.Deref(kept.Note) == "changed" {
 		t.Fatal("a refused import still wrote")
 	}
@@ -251,11 +251,11 @@ func TestNeverContactCatchesMistakes(t *testing.T) {
 func TestMCPSessionsBelongToOneKey(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	owner, _, err := s.CreateKey(o.ID, "claude", []string{"read", "research:write"}, "test")
+	owner, _, err := s.CreateKey(t.Context(), o.ID, "claude", []string{"read", "research:write"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
+	other, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestMCPSessionsBelongToOneKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.Settings.NeverContact = "blocked.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(ctx, o); err != nil {
 		t.Fatal(err)
 	}
 	res, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "add_contact", Arguments: map[string]any{
@@ -319,7 +319,7 @@ func TestMCPSessionsBelongToOneKey(t *testing.T) {
 	if err != nil || !res.IsError {
 		t.Fatalf("an open session ignored a new never-contact entry: %v %+v", err, res)
 	}
-	if got, _ := s.AgentActivity(o.ID, 1); len(got) != 1 || got[0].Actor != "claude" {
+	if got, _ := s.AgentActivity(ctx, o.ID, 1); len(got) != 1 || got[0].Actor != "claude" {
 		t.Fatalf("agent activity: %+v", got)
 	}
 }
@@ -327,7 +327,7 @@ func TestMCPSessionsBelongToOneKey(t *testing.T) {
 func TestOnlyAssetsAreKeptByABrowser(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	key, _, err := s.CreateKey(o.ID, "bot", []string{"read"}, "test")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,13 +412,13 @@ func TestRemoveMember(t *testing.T) {
 	other := mustOrg(t, s, "beta")
 	join := func(email string, org *store.Org, role string) (*store.User, *http.Client) {
 		t.Helper()
-		u, err := s.UserByEmail(email)
+		u, err := s.UserByEmail(t.Context(), email)
 		if err != nil {
-			if u, err = s.CreateUser(email, strings.Split(email, "@")[0], "correct horse battery"); err != nil {
+			if u, err = s.CreateUser(t.Context(), email, strings.Split(email, "@")[0], "correct horse battery"); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if err := s.AddMember(org.ID, u.ID, role, u.Name, "Owner One"); err != nil {
+		if err := s.AddMember(t.Context(), org.ID, u.ID, role, u.Name, "Owner One"); err != nil {
 			t.Fatal(err)
 		}
 		jar, _ := cookiejar.New(nil)
@@ -432,7 +432,7 @@ func TestRemoveMember(t *testing.T) {
 	}
 	bob, bobClient := join("bob@example.com", o, "member")
 	join("bob@example.com", other, "owner")
-	adaUser, err := s.UserByEmail("ada@example.com")
+	adaUser, err := s.UserByEmail(t.Context(), "ada@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,7 +450,7 @@ func TestRemoveMember(t *testing.T) {
 		map[string]string{"email": "ada@example.com", "role": "member"}); code != http.StatusBadRequest {
 		t.Fatalf("the last owner was demoted: %d", code)
 	}
-	if m, err := s.Membership(o.ID, adaUser.ID); err != nil || m.Role != "owner" {
+	if m, err := s.Membership(t.Context(), o.ID, adaUser.ID); err != nil || m.Role != "owner" {
 		t.Fatalf("the last owner is now %+v %v", m, err)
 	}
 	if code, _ := remove(ada, 987654); code != http.StatusNotFound {
@@ -473,7 +473,7 @@ func TestRemoveMember(t *testing.T) {
 	if code, _ := call(t, bobClient, "GET", srv.URL+"/o/beta/api/v1/me", "", nil); code != http.StatusOK {
 		t.Fatalf("removal from one organisation reached another: %d", code)
 	}
-	if _, err := s.UserByEmail("bob@example.com"); err != nil {
+	if _, err := s.UserByEmail(t.Context(), "bob@example.com"); err != nil {
 		t.Fatal("removing a member deleted their account")
 	}
 
@@ -484,18 +484,18 @@ func TestRemoveMember(t *testing.T) {
 	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/today", "", nil); code != http.StatusNotFound {
 		t.Fatalf("an owner who left still reaches the organisation: %d", code)
 	}
-	carol, _ := s.UserByEmail("carol@example.com")
-	if m, err := s.Membership(o.ID, carol.ID); err != nil || m.Role != "owner" {
+	carol, _ := s.UserByEmail(t.Context(), "carol@example.com")
+	if m, err := s.Membership(t.Context(), o.ID, carol.ID); err != nil || m.Role != "owner" {
 		t.Fatalf("the remaining owner is now %+v %v", m, err)
 	}
-	if _, err := s.RemoveMember(o.ID, carol.ID, "test"); err == nil {
+	if _, err := s.RemoveMember(t.Context(), o.ID, carol.ID, "test"); err == nil {
 		t.Fatal("the organisation was left with no owner")
 	}
-	if err := s.AddMember(o.ID, carol.ID, "", carol.Name, "Owner One"); err == nil {
+	if err := s.AddMember(t.Context(), o.ID, carol.ID, "", carol.Name, "Owner One"); err == nil {
 		t.Fatal("an empty role was accepted")
 	}
 	var removals int64
-	s.InOrg(o.ID).Model(&store.Event{}).Where("action = ?", "member:remove").Count(&removals)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("action = ?", "member:remove").Count(&removals)
 	if removals != 2 {
 		t.Fatalf("%d removals in the history, want 2", removals)
 	}
@@ -504,7 +504,7 @@ func TestRemoveMember(t *testing.T) {
 func TestNeverContactLeavesTheQueue(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	c, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah.pryce@larkmoor.example",
+	c, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah.pryce@larkmoor.example",
 		Linkedin: "https://www.linkedin.com/in/hannah-pryce"}, "test")
 	if err != nil {
 		t.Fatal(err)
@@ -514,7 +514,7 @@ func TestNeverContactLeavesTheQueue(t *testing.T) {
 	now := time.Now()
 	queued := func(step, list string) bool {
 		t.Helper()
-		rows, err := s.Due(o.ID, step, now, store.OrgSettings{NeverContact: list})
+		rows, err := s.Due(t.Context(), o.ID, step, now, store.OrgSettings{NeverContact: list})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -536,10 +536,10 @@ func TestNeverContactLeavesTheQueue(t *testing.T) {
 		reach func()
 	}{
 		{"linkedin", func() {}},
-		{"call", func() { do(s.Update(o.ID, c.ID, "phone", "+44 20 7946 0000", "test")) }},
-		{"email", func() { do(s.Mark(o.ID, c.ID, "linkedin", "2020-01-01", "test")) }},
-		{"accepted", func() { do(s.Mark(o.ID, c.ID, "accepted", "2020-01-02", "test")) }},
-		{"followup", func() { do(s.Mark(o.ID, c.ID, "email", "2020-01-03", "test")) }},
+		{"call", func() { do(s.Update(t.Context(), o.ID, c.ID, "phone", "+44 20 7946 0000", "test")) }},
+		{"email", func() { do(s.Mark(t.Context(), o.ID, c.ID, "linkedin", "2020-01-01", "test")) }},
+		{"accepted", func() { do(s.Mark(t.Context(), o.ID, c.ID, "accepted", "2020-01-02", "test")) }},
+		{"followup", func() { do(s.Mark(t.Context(), o.ID, c.ID, "email", "2020-01-03", "test")) }},
 	}
 	for _, st := range steps {
 		st.reach()
@@ -565,11 +565,11 @@ func TestNeverContactLeavesTheQueue(t *testing.T) {
 		t.Fatalf("settings reports people held back by an empty list: %s", covers())
 	}
 	o.Settings.NeverContact = domain
-	do(s.SaveOrg(o))
+	do(s.SaveOrg(t.Context(), o))
 	if body := covers(); !strings.Contains(body, `"items":["Hannah Pryce"]`) || !strings.Contains(body, `"total":1`) {
 		t.Fatalf("settings doesn't name who the list holds back: %s", body)
 	}
-	do(s.Mark(o.ID, c.ID, "replied", "2020-01-04", "test"))
+	do(s.Mark(t.Context(), o.ID, c.ID, "replied", "2020-01-04", "test"))
 	if !strings.Contains(covers(), `"total":0`) {
 		t.Fatalf("settings counts someone who has replied, whom the list doesn't hide: %s", covers())
 	}
@@ -577,11 +577,11 @@ func TestNeverContactLeavesTheQueue(t *testing.T) {
 		t.Fatalf("a listed person who replied left Conversations: %s", body)
 	}
 	var back store.Contact
-	do(s.InOrg(o.ID).First(&back, c.ID).Error)
+	do(s.InOrg(t.Context(), o.ID).First(&back, c.ID).Error)
 	do(s.DB.Model(&back).Updates(map[string]any{"replied": nil, "stage": ""}).Error)
-	fresh, err := s.OrgByID(o.ID)
+	fresh, err := s.OrgByID(t.Context(), o.ID)
 	do(err)
-	due, err := s.AgentDue(fresh, paging.Page{Limit: paging.Most})
+	due, err := s.AgentDue(t.Context(), fresh, paging.Page{Limit: paging.Most})
 	do(err)
 	for _, item := range due.Items {
 		if item.ContactID == c.ID {
@@ -592,7 +592,7 @@ func TestNeverContactLeavesTheQueue(t *testing.T) {
 		t.Fatal("a listed person is on Today")
 	}
 	o.Settings.NeverContact = ""
-	do(s.SaveOrg(o))
+	do(s.SaveOrg(t.Context(), o))
 	if _, body := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/today", "", nil); !strings.Contains(body, "Hannah") {
 		t.Fatalf("unlisting didn't bring the person back to Today: %s", body)
 	}
@@ -638,21 +638,21 @@ func TestNeverContactEntries(t *testing.T) {
 func TestContentPolicy(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	if _, err := s.Import(o.ID, readFixtures(t), "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, readFixtures(t), "import"); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.CreateKey(o.ID, "bot", []string{"read"}, "test"); err != nil {
+	if _, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read"}, "test"); err != nil {
 		t.Fatal(err)
 	}
 	var company store.Company
-	if err := s.InOrg(o.ID).First(&company).Error; err != nil {
+	if err := s.InOrg(t.Context(), o.ID).First(&company).Error; err != nil {
 		t.Fatal(err)
 	}
 	// A task with work and a note on it, so those parts of the pages are rendered.
-	task := must(s.CreateTask(o.ID, "", `Makers with a "configurator" <script>alert(1)</script>`, "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "", `Makers with a "configurator" <script>alert(1)</script>`, "Ada Lovelace"))
 	bot := store.Actor{Name: "agent:bot", KeyID: 1}
-	must(s.AgentAddCompany(o.ID, bot, research.AddCompanyIn{Name: company.Name, Task: task.ID}))
-	must(s.AgentNote(o.ID, bot, research.NoteIn{Task: task.ID, Company: company.Name, Kind: "skipped", Text: `No builder, only a <img src=x onerror=alert(1)> brochure.`}))
+	must(s.AgentAddCompany(t.Context(), o.ID, bot, research.AddCompanyIn{Name: company.Name, Task: task.ID}))
+	must(s.AgentNote(t.Context(), o.ID, bot, research.NoteIn{Task: task.ID, Company: company.Name, Kind: "skipped", Text: `No builder, only a <img src=x onerror=alert(1)> brochure.`}))
 	res, err := http.Get(srv.URL + "/login")
 	if err != nil {
 		t.Fatal(err)
@@ -677,7 +677,7 @@ func TestContentPolicy(t *testing.T) {
 		"/o/alpha/add", "/o/alpha/add?popup=1&name=Hannah", "/o/alpha/settings", "/o/alpha/agents", "/o/alpha/enquiries", "/o/alpha/subscriptions", "/o/alpha/onboarding", "/o/alpha/campaigns", "/c", "/u/never-made",
 		"/s/", "/s/never-made",
 		"/o/alpha/tasks", "/o/alpha/tasks?closed=1", "/o/alpha/tasks/" + strconv.FormatInt(task.ID, 10),
-		"/o/alpha/agreements/" + strconv.FormatInt(must(s.AddAgreement(o.ID, company.ID, "Service agreement", "test")).ID, 10) + "/prepare"}
+		"/o/alpha/agreements/" + strconv.FormatInt(must(s.AddAgreement(t.Context(), o.ID, company.ID, "Service agreement", "test")).ID, 10) + "/prepare"}
 	for _, p := range appPages {
 		pages = append(pages, "/o/alpha/"+p)
 	}
@@ -708,7 +708,7 @@ func TestContentPolicy(t *testing.T) {
 func TestOrgIsCreatedWithItsOwner(t *testing.T) {
 	t.Parallel()
 	s, _, srv, client := signedIn(t)
-	ada, err := s.UserByEmail("ada@example.com")
+	ada, err := s.UserByEmail(t.Context(), "ada@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -716,11 +716,11 @@ func TestOrgIsCreatedWithItsOwner(t *testing.T) {
 	if code != http.StatusCreated || !strings.Contains(body, `"slug":"gamma-boats"`) {
 		t.Fatalf("new organisation: %d %s", code, body)
 	}
-	gamma, err := s.OrgBySlug("gamma-boats")
+	gamma, err := s.OrgBySlug(t.Context(), "gamma-boats")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m, err := s.Membership(gamma.ID, ada.ID); err != nil || m.Role != "owner" || m.CallerName != ada.Name {
+	if m, err := s.Membership(t.Context(), gamma.ID, ada.ID); err != nil || m.Role != "owner" || m.CallerName != ada.Name {
 		t.Fatalf("the creator's membership: %+v %v", m, err)
 	}
 
@@ -729,15 +729,15 @@ func TestOrgIsCreatedWithItsOwner(t *testing.T) {
 	if err := s.DB.Create(&store.Membership{OrgID: gamma.ID + 1, UserID: ada.ID, Role: "member"}).Error; err != nil {
 		t.Fatal(err)
 	}
-	if o, err := s.CreateOrgWithOwner("delta", "Delta", ada); err == nil {
+	if o, err := s.CreateOrgWithOwner(t.Context(), "delta", "Delta", ada); err == nil {
 		t.Fatalf("expected the owner's row to be refused, got organisation %d", o.ID)
 	}
-	if _, err := s.OrgBySlug("delta"); err == nil {
+	if _, err := s.OrgBySlug(t.Context(), "delta"); err == nil {
 		t.Fatal("an organisation was left with nobody in it")
 	}
 	// A name whose address is taken, here by the organisation every server makes, is
 	// refused in words about organisations rather than the database's about an index.
-	if err := s.EnsureFrontOrg(""); err != nil {
+	if err := s.EnsureFrontOrg(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"Prospector", "gamma boats"} {
@@ -756,7 +756,7 @@ func TestOrgIsCreatedWithItsOwner(t *testing.T) {
 func TestTheFirstOrganisationIsStartedThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	s, _, srv, _ := signedIn(t)
-	if _, err := s.CreateUser("grace@example.com", "Grace Hopper", "correct horse battery"); err != nil {
+	if _, err := s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "correct horse battery"); err != nil {
 		t.Fatal(err)
 	}
 	grace := signInAs(t, srv, "grace@example.com", "correct horse battery")
@@ -800,18 +800,18 @@ func TestHistoryNamesPeopleInFull(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("quick add: %d", code)
 	}
-	c, err := s.FindOne(o.ID, "Hannah")
+	c, err := s.FindOne(t.Context(), o.ID, "Hannah")
 	if err != nil {
 		t.Fatal(err)
 	}
-	history, _, err := s.History(o.ID, *c.CompanyID, 1)
+	history, _, err := s.History(t.Context(), o.ID, *c.CompanyID, 1)
 	if err != nil || len(history) != 1 || history[0].Actor != "Ada Lovelace" {
 		t.Fatalf("history: %+v %v", history, err)
 	}
 	if _, body := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/companies/"+strconv.FormatInt(*c.CompanyID, 10)+"/history", "", nil); !strings.Contains(body, `"actor":"Ada Lovelace"`) {
 		t.Fatalf("the company page doesn't name who added the person: %s", body)
 	}
-	if got, _ := s.AgentActivity(o.ID, 1); len(got) != 0 {
+	if got, _ := s.AgentActivity(t.Context(), o.ID, 1); len(got) != 0 {
 		t.Fatalf("a person's action is listed as an agent's: %+v", got)
 	}
 }
@@ -870,10 +870,10 @@ func TestFirstPasswordMustBeChanged(t *testing.T) {
 	if code, body := call(t, bob, "GET", srv.URL+"/o/alpha/api/v1/me", "", nil); code != http.StatusOK || !strings.Contains(body, `"has_password":true`) {
 		t.Fatalf("the API is still closed after choosing a password: %d %s", code, body)
 	}
-	if u, err := s.UserByEmail("bob@example.com"); err != nil || u.MustChangePassword {
+	if u, err := s.UserByEmail(t.Context(), "bob@example.com"); err != nil || u.MustChangePassword {
 		t.Fatalf("still marked for a change: %+v %v", u, err)
 	}
-	if _, _, err := s.Login("bob@example.com", given); err == nil {
+	if _, _, err := s.Login(t.Context(), "bob@example.com", given); err == nil {
 		t.Fatal("the password the inviter saw still signs in")
 	}
 	if code, body := change("a password of my own", "another of my own"); code != http.StatusNoContent {
@@ -882,8 +882,8 @@ func TestFirstPasswordMustBeChanged(t *testing.T) {
 
 	// Being added to another organisation, or made by the CLI, doesn't ask again.
 	other := mustOrg(t, s, "beta")
-	adaUser, _ := s.UserByEmail("ada@example.com")
-	if err := s.AddMember(other.ID, adaUser.ID, "owner", adaUser.Name, "Owner One"); err != nil {
+	adaUser, _ := s.UserByEmail(t.Context(), "ada@example.com")
+	if err := s.AddMember(t.Context(), other.ID, adaUser.ID, "owner", adaUser.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := call(t, ada, "POST", srv.URL+"/o/beta/api/v1/members", "application/json",
@@ -961,8 +961,8 @@ func TestOtherSitesCantPost(t *testing.T) {
 	}
 
 	// A key isn't a browser session, so where the request came from doesn't matter.
-	o, _ := s.OrgBySlug("alpha")
-	key, _, err := s.CreateKey(o.ID, "bot", []string{"read", "research:write"}, "test")
+	o, _ := s.OrgBySlug(t.Context(), "alpha")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read", "research:write"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -996,11 +996,11 @@ func TestPublicURL(t *testing.T) {
 
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	u, err := s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery")
+	u, err := s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	signIn := func(app *App, headers map[string]string) (*httptest.Server, *http.Cookie, http.Header) {
@@ -1169,7 +1169,7 @@ func TestProblemsLookLikeTheApp(t *testing.T) {
 			t.Errorf("%s: %d %s, styled=%v", name, code, ctype, styled(body))
 		}
 	}
-	key, _, err := s.CreateKey(o.ID, "bot", []string{"read"}, "test")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1245,7 +1245,7 @@ func TestRequestsHaveDeadlines(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	key, _, err := s.CreateKey(o.ID, "bot", []string{"read", "research:write"}, "test")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read", "research:write"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1411,7 +1411,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	for _, email := range []string{"ada@example.com", "bob@example.com"} {
-		if _, err := s.CreateUser(email, "Someone", "correct horse battery"); err != nil {
+		if _, err := s.CreateUser(t.Context(), email, "Someone", "correct horse battery"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -1499,7 +1499,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 
 	// Guessing at the sign-in form doesn't hold up a signed-in person changing their
 	// password, and the change leaves their browser known under the new one.
-	session, _, err := s.Login("bob@example.com", right)
+	session, _, err := s.Login(t.Context(), "bob@example.com", right)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1520,7 +1520,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 	if changed.StatusCode != http.StatusNoContent || renewed == nil || renewed.Path != "/" {
 		t.Fatalf("changing a password while the address is held: %d, device cookie %+v", changed.StatusCode, renewed)
 	}
-	if _, ok := s.KnownDevice("bob@example.com", bobs.Value); ok {
+	if _, ok := s.KnownDevice(t.Context(), "bob@example.com", bobs.Value); ok {
 		t.Fatal("the device cookie from before the change still verifies")
 	}
 	if code, _ := try("bob@example.com", "bob's new password", renewed.Value); code != http.StatusOK {
@@ -1532,7 +1532,7 @@ func TestKnownBrowserIsntHeldUpByGuessing(t *testing.T) {
 
 	// Changing the password ends what the old one vouched for.
 	now = now.Add(maxLoginWait + time.Second)
-	if err := s.SetPassword("ada@example.com", "a different password"); err != nil {
+	if err := s.SetPassword(t.Context(), "ada@example.com", "a different password"); err != nil {
 		t.Fatal(err)
 	}
 	for range freeAttempts + 1 {

@@ -19,12 +19,12 @@ func TestDeliveriesAreListedAPageAtATime(t *testing.T) {
 	rcv := newHookReceiver(t)
 	e, _, _ := hooked(t, s, o, rcv, "contact.added")
 	for _, name := range []string{"Ada Brook", "Kit Moreau", "Sol Nakamura", "Ines Ward", "Olu Bright"} {
-		must(s.QuickAddPerson(o, crm.QuickAdd{Name: name, Company: name + " Ltd"}, "Ada Lovelace"))
+		must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: name + " Ltd"}, "Ada Lovelace"))
 	}
 	var seen []int64
 	cursor := ""
 	for range 5 {
-		rows, next, err := s.Deliveries(o.ID, e.ID, paging.Page{Limit: 2, Cursor: cursor})
+		rows, next, err := s.Deliveries(t.Context(), o.ID, e.ID, paging.Page{Limit: 2, Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -52,7 +52,7 @@ func TestOldDeliveriesAreForgotten(t *testing.T) {
 	rcv := newHookReceiver(t)
 	e, _, d := hooked(t, s, o, rcv, "contact.added")
 	for _, name := range []string{"Ada Brook", "Kit Moreau", "Sol Nakamura"} {
-		must(s.QuickAddPerson(o, crm.QuickAdd{Name: name, Company: name + " Ltd"}, "Ada Lovelace"))
+		must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: name + " Ltd"}, "Ada Lovelace"))
 	}
 	rows := deliveriesOf(t, s, o.ID)
 	old := time.Now().Add(-31 * 24 * time.Hour)
@@ -63,7 +63,7 @@ func TestOldDeliveriesAreForgotten(t *testing.T) {
 	if len(left) != 2 || left[0].ID != rows[1].ID {
 		t.Fatalf("after forgetting: %+v", left)
 	}
-	if err := s.DeleteWebhook(o.ID, e.ID, "Ada Lovelace"); err != nil {
+	if err := s.DeleteWebhook(t.Context(), o.ID, e.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if left := deliveriesOf(t, s, o.ID); len(left) != 0 {

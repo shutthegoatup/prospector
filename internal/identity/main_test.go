@@ -32,7 +32,7 @@ func tempStore(t *testing.T) *Store {
 
 func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 	t.Helper()
-	o, err := s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:])
+	o, err := s.CreateOrg(t.Context(), slug, strings.ToUpper(slug[:1])+slug[1:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,12 +41,12 @@ func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 
 func mustUser(t *testing.T, s *Store, o *store.Org, email, name, role string) *store.User {
 	t.Helper()
-	u, err := s.CreateUser(email, name, "correct horse battery")
+	u, err := s.CreateUser(t.Context(), email, name, "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if o != nil {
-		if err := s.AddMember(o.ID, u.ID, role, name, "Owner One"); err != nil {
+		if err := s.AddMember(t.Context(), o.ID, u.ID, role, name, "Owner One"); err != nil {
 			t.Fatal(err)
 		}
 	}

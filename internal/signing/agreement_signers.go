@@ -45,27 +45,27 @@ type Party struct {
 // pdfPages is how many pages a document has, refusing one Prospector couldn't later fill
 // in and seal: encrypted, already signed, or one it can't read at all. It is read, not
 // validated: real PDFs often break a rule of their own version that doesn't matter here.
-func pdfPages(data []byte) (int, error) {
-	ctx, err := api.ReadContext(context.Background(), bytes.NewReader(data), model.NewDefaultConfiguration())
+func pdfPages(ctx context.Context, data []byte) (int, error) {
+	rc, err := api.ReadContext(ctx, bytes.NewReader(data), model.NewDefaultConfiguration())
 	if err != nil {
 		if errors.Is(err, pdfcpu.ErrWrongPassword) || strings.Contains(err.Error(), "password") {
 			return 0, say.New("that PDF is password-protected: save it without a password first")
 		}
 		return 0, say.Errorf("that PDF can't be read to place fields on it: %v", err)
 	}
-	if ctx.XRefTable.Encrypt != nil || ctx.E != nil { //nolint:staticcheck // the xref table's, unlike ctx.E
+	if rc.XRefTable.Encrypt != nil || rc.E != nil { //nolint:staticcheck // the xref table's, unlike rc.E
 		return 0, say.New("that PDF is encrypted: save it without protection first")
 	}
-	if signedPDF(ctx.XRefTable, data) {
+	if signedPDF(rc.XRefTable, data) {
 		return 0, say.New("that PDF is already signed: upload the unsigned version")
 	}
-	if err := ctx.EnsurePageCount(); err != nil {
+	if err := rc.EnsurePageCount(); err != nil {
 		return 0, say.Errorf("that PDF can't be read to place fields on it: %v", err)
 	}
-	if ctx.PageCount < 1 {
+	if rc.PageCount < 1 {
 		return 0, say.New("that PDF has no pages")
 	}
-	return ctx.PageCount, nil
+	return rc.PageCount, nil
 }
 
 // signedPDF is whether a document carries a signature: its form says so, or a signature's

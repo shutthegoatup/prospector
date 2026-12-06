@@ -8,10 +8,13 @@ import (
 	"os"
 	"strings"
 
+	"github.com/exaring/otelpgx"
+	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/contrib/exporters/autoexport"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -75,6 +78,31 @@ func Handler(h http.Handler, tp trace.TracerProvider) http.Handler {
 		otelhttp.WithFilter(func(r *http.Request) bool {
 			return r.URL.Path != "/healthz" && !strings.HasPrefix(r.URL.Path, "/assets/")
 		}))
+}
+
+// Round starts the span of one go of a background worker's loop, so what it queries
+// and calls is traced together under it. The caller ends the span.
+func Round(ctx context.Context, name string) (context.Context, trace.Span) {
+	return otel.Tracer("github.com/shutthegoatup/prospector").Start(ctx, name)
+}
+
+// Call starts the span of a call that arrives on a session rather than as an HTTP
+// request of its own, as an agent's MCP tool call does: its ctx is the session's, under
+// whatever request opened it, so the call is a trace of its own. A nil tp is the global
+// provider.
+func Call(ctx context.Context, tp trace.TracerProvider, name string) (context.Context, trace.Span) {
+	if tp == nil {
+		tp = otel.GetTracerProvider()
+	}
+	return tp.Tracer("github.com/shutthegoatup/prospector").Start(ctx, name, trace.WithNewRoot(), trace.WithSpanKind(trace.SpanKindServer))
+}
+
+// Postgres traces each query as a child of the span in its ctx, with its text and none
+// of the values bound to it (otelpgx leaves them out unless asked), which may be
+// someone's address or a secret. A query with no span in its ctx isn't traced.
+func Postgres(tp trace.TracerProvider) pgx.QueryTracer {
+	return otelpgx.NewTracer(otelpgx.WithTracerProvider(tp), otelpgx.WithMeterProvider(noop.NewMeterProvider()),
+		otelpgx.WithDisableConnectionDetailsInAttributes())
 }
 
 // Outbound traces the calls rt makes, when tracing is on. It sends no trace context:

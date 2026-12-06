@@ -12,7 +12,7 @@ func walkRuns(t *testing.T, s *Store, org int64, limit int) []research.Run {
 	var all []research.Run
 	before := time.Time{}
 	for range 50 {
-		runs, _, next := s.Runs(org, before, limit)
+		runs, _, next := s.Runs(t.Context(), org, before, limit)
 		all = append(all, runs...)
 		if next.IsZero() {
 			break

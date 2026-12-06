@@ -68,7 +68,7 @@ func (s SignerAPI) Session(next http.Handler) http.Handler {
 		}
 		sr := &signerRequest{r: r}
 		if c, err := r.Cookie(SignerCookie); err == nil {
-			if g, err := s.Store.SigningBySession(c.Value); err == nil {
+			if g, err := s.Store.SigningBySession(r.Context(), c.Value); err == nil {
 				sr.token, sr.g = c.Value, g
 				r = request.Outsider(r, g.Org.Settings.WithDefaults().CustomerLanguage)
 			}
@@ -139,7 +139,7 @@ func (s SignerAPI) view(ctx context.Context, g *Signing) (signer.Signing, error)
 		return out, nil
 	}
 	out.Name, out.Message, out.Pages, out.ExpiresAt = g.Recipient.SentName, g.Agreement.Message, g.Agreement.PageCount, g.Agreement.ExpiresAt
-	signers, fields, err := s.Store.SigningView(g)
+	signers, fields, err := s.Store.SigningView(ctx, g)
 	if err != nil {
 		return out, err
 	}
@@ -188,7 +188,7 @@ func (s SignerAPI) OpenSigning(ctx context.Context, in signer.OpenSigningRequest
 		return nil, ErrNoSigning
 	}
 	sr := signerOf(ctx)
-	token, g, err := s.Store.OpenSigning(strings.TrimSpace(in.Body.Link), sr.token)
+	token, g, err := s.Store.OpenSigning(ctx, strings.TrimSpace(in.Body.Link), sr.token)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +228,7 @@ func (s SignerAPI) SendSigningCode(ctx context.Context, _ signer.SendSigningCode
 	}
 	lang := request.LanguageOf(signerOf(ctx).r)
 	who := signerFrom(ctx)
-	_, err = s.Store.SigningCode(g, token, who.IP, who.Browser, func(to, code string) error {
+	_, err = s.Store.SigningCode(ctx, g, token, who.IP, who.Browser, func(to, code string) error {
 		return s.App.Deliver(ctx, *s.App.SiteMail(), CodeMail(g.Agreement, to, code, lang))
 	})
 	if err != nil {
@@ -246,10 +246,10 @@ func (s SignerAPI) CheckSigningCode(ctx context.Context, in signer.CheckSigningC
 		return nil, say.New("send the code")
 	}
 	who := signerFrom(ctx)
-	if err := s.Store.ProveSigning(g, token, in.Body.Code, who.IP, who.Browser); err != nil {
+	if err := s.Store.ProveSigning(ctx, g, token, in.Body.Code, who.IP, who.Browser); err != nil {
 		return nil, err
 	}
-	if g, err = s.Store.SigningBySession(token); err != nil {
+	if g, err = s.Store.SigningBySession(ctx, token); err != nil {
 		return nil, err
 	}
 	out, err := s.view(ctx, g)
@@ -261,7 +261,7 @@ func (s SignerAPI) GetSigningDocument(ctx context.Context, _ signer.GetSigningDo
 	if err != nil {
 		return nil, err
 	}
-	_, data, err := s.Store.SignerDocument(g, signerFrom(ctx))
+	_, data, err := s.Store.SignerDocument(ctx, g, signerFrom(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +276,7 @@ func (s SignerAPI) GetSealedDocument(ctx context.Context, _ signer.GetSealedDocu
 	if g.Agreement.Status != store.AgreementCompleted {
 		return nil, ErrNotSent
 	}
-	ag, data, err := s.Store.SealedDocument(g.Org.ID, g.Agreement.ID)
+	ag, data, err := s.Store.SealedDocument(ctx, g.Org.ID, g.Agreement.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -296,10 +296,10 @@ func (s SignerAPI) SignAgreement(ctx context.Context, in signer.SignAgreementReq
 	for _, v := range in.Body.Values {
 		values[v.Field] = v.Value
 	}
-	if _, err := s.Store.SignerSigns(g, SignIn{Typed: in.Body.TypedName, Consent: in.Body.Consent, Values: values}, signerFrom(ctx)); err != nil {
+	if _, err := s.Store.SignerSigns(ctx, g, SignIn{Typed: in.Body.TypedName, Consent: in.Body.Consent, Values: values}, signerFrom(ctx)); err != nil {
 		return nil, err
 	}
-	if g, err = s.Store.SigningBySession(token); err != nil {
+	if g, err = s.Store.SigningBySession(ctx, token); err != nil {
 		return nil, err
 	}
 	out, err := s.view(ctx, g)
@@ -315,10 +315,10 @@ func (s SignerAPI) DeclineAgreement(ctx context.Context, in signer.DeclineAgreem
 	if in.Body != nil {
 		reason = in.Body.Reason
 	}
-	if _, err := s.Store.SignerDeclines(g, reason, signerFrom(ctx)); err != nil {
+	if _, err := s.Store.SignerDeclines(ctx, g, reason, signerFrom(ctx)); err != nil {
 		return nil, err
 	}
-	if g, err = s.Store.SigningBySession(token); err != nil {
+	if g, err = s.Store.SigningBySession(ctx, token); err != nil {
 		return nil, err
 	}
 	out, err := s.view(ctx, g)

@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -18,8 +19,8 @@ import (
 // but a date or edit recorded in the tracker is never cleared. It is refused whole if it
 // would bring in an address on the never-contact list; one already stored may stay, so
 // listing someone who opted out doesn't break every later import.
-func (s *PrivacyStore) Import(org int64, p *ImportPayload, actor string) (int64, error) {
-	o, err := s.Identity.OrgByID(org)
+func (s *PrivacyStore) Import(ctx context.Context, org int64, p *ImportPayload, actor string) (int64, error) {
+	o, err := s.Identity.OrgByID(ctx, org)
 	if err != nil {
 		return 0, err
 	}
@@ -28,7 +29,7 @@ func (s *PrivacyStore) Import(org int64, p *ImportPayload, actor string) (int64,
 		return strings.EqualFold(strings.TrimSpace(fresh), strings.TrimSpace(store.Deref(have)))
 	}
 	for _, d := range p.Drafts {
-		if err := crm.ErasedIn(s.DB, org, d.Person, d.Maker, d.Email, d.Linkedin); err != nil {
+		if err := crm.ErasedIn(s.DB.WithContext(ctx), org, d.Person, d.Maker, d.Email, d.Linkedin); err != nil {
 			if !errors.Is(err, store.ErrErased) {
 				return 0, err
 			}
@@ -39,7 +40,7 @@ func (s *PrivacyStore) Import(org int64, p *ImportPayload, actor string) (int64,
 			continue
 		}
 		var have store.Contact
-		known := s.InOrg(org).Where("key = ?", d.Key).First(&have).Error == nil
+		known := s.InOrg(ctx, org).Where("key = ?", d.Key).First(&have).Error == nil
 		if email != nil && !(known && stored(d.Email, have.Email)) { //nolint:staticcheck // unless it's already stored
 			blocked = append(blocked, fmt.Sprintf("%s in %s (%v)", d.Key, d.File, email))
 		}
@@ -51,7 +52,7 @@ func (s *PrivacyStore) Import(org int64, p *ImportPayload, actor string) (int64,
 		return 0, say.Errorf("nothing imported: %s", strings.Join(blocked, "; "))
 	}
 	var total int64
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, d := range p.Drafts {
 			if err := upsertDraft(tx, org, d); err != nil {
 				return err

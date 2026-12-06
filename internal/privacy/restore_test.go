@@ -18,26 +18,26 @@ func TestRestoreKeepsHistoryWithItsPerson(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.Import(o.ID, readFixtures(t), "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, readFixtures(t), "import"); err != nil {
 		t.Fatal(err)
 	}
-	hannah, jonas := must(s.FindOne(o.ID, "Hannah")), must(s.FindOne(o.ID, "Jonas"))
-	do(s.Update(o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
-	do(s.Update(o.ID, jonas.ID, "tz", "Europe/Berlin", "ada"))
-	before := must(s.SnapshotText(o.ID))
+	hannah, jonas := must(s.FindOne(t.Context(), o.ID, "Hannah")), must(s.FindOne(t.Context(), o.ID, "Jonas"))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
+	do(s.Update(t.Context(), o.ID, jonas.ID, "tz", "Europe/Berlin", "ada"))
+	before := must(s.SnapshotText(t.Context(), o.ID))
 
-	nia := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Nia Okafor", Company: store.Deref(hannah.Maker), Email: "nia.okafor@larkmoor.example"}, "ada"))
-	do(s.Update(o.ID, nia.ID, "call_notes", "asked for a callback in spring", "ada"))
-	do(s.Mark(o.ID, nia.ID, "replied", "2020-01-02", "ada"))
+	nia := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Nia Okafor", Company: store.Deref(hannah.Maker), Email: "nia.okafor@larkmoor.example"}, "ada"))
+	do(s.Update(t.Context(), o.ID, nia.ID, "call_notes", "asked for a callback in spring", "ada"))
+	do(s.Mark(t.Context(), o.ID, nia.ID, "replied", "2020-01-02", "ada"))
 	do(s.DB.Create(&store.Fact{OrgID: o.ID, CompanyID: *nia.CompanyID, ContactID: &nia.ID, Field: "role", Value: "Head of Digital", SourceURL: "https://larkmoor.example/team"}).Error)
 	do(s.DB.Create(&store.Enquiry{OrgID: o.ID, Name: "Nia Okafor", Email: "nia.okafor@larkmoor.example", Message: "Could you call me?", ContactID: &nia.ID}).Error)
 
-	if _, err := s.Restore(o.ID, before); err != nil {
+	if _, err := s.Restore(t.Context(), o.ID, before); err != nil {
 		t.Fatal(err)
 	}
 	history := func(id int64) map[string]bool {
 		var events []store.Event
-		do(s.InOrg(o.ID).Where("contact_id = ?", id).Find(&events).Error)
+		do(s.InOrg(t.Context(), o.ID).Where("contact_id = ?", id).Find(&events).Error)
 		out := map[string]bool{}
 		for _, e := range events {
 			out[e.Action] = true
@@ -51,7 +51,7 @@ func TestRestoreKeepsHistoryWithItsPerson(t *testing.T) {
 		t.Fatalf("history is still filed under someone the restore dropped, for whoever gets her id next: %v", h)
 	}
 	var events []store.Event
-	do(s.InOrg(o.ID).Find(&events).Error)
+	do(s.InOrg(t.Context(), o.ID).Find(&events).Error)
 	replied := false
 	for _, e := range events {
 		if v := strings.ToLower(store.Deref(e.Value)); strings.Contains(v, "callback") || strings.Contains(v, "nia") {
@@ -63,20 +63,20 @@ func TestRestoreKeepsHistoryWithItsPerson(t *testing.T) {
 		t.Fatal("the history lost that a reply happened, which the counts are built from")
 	}
 	var facts int64
-	s.InOrg(o.ID).Model(&store.Fact{}).Where("contact_id = ?", nia.ID).Count(&facts)
+	s.InOrg(t.Context(), o.ID).Model(&store.Fact{}).Where("contact_id = ?", nia.ID).Count(&facts)
 	if facts != 0 {
 		t.Fatal("a fact about someone the restore dropped is still filed under her id")
 	}
 	var enquiry store.Enquiry
-	do(s.InOrg(o.ID).Where("email = ?", "nia.okafor@larkmoor.example").First(&enquiry).Error)
+	do(s.InOrg(t.Context(), o.ID).Where("email = ?", "nia.okafor@larkmoor.example").First(&enquiry).Error)
 	if enquiry.ContactID != nil || enquiry.Message == "" {
 		t.Fatalf("what she wrote to us should stay, matched to nobody: %+v", enquiry)
 	}
 
-	if _, err := s.Restore(o.ID, "not a snapshot at all"); err == nil {
+	if _, err := s.Restore(t.Context(), o.ID, "not a snapshot at all"); err == nil {
 		t.Fatal("a file with no contacts in it replaced everyone")
 	}
-	if h := history(hannah.ID); !h["set:phone"] || must(s.FindOne(o.ID, "Hannah")) == nil {
+	if h := history(hannah.ID); !h["set:phone"] || must(s.FindOne(t.Context(), o.ID, "Hannah")) == nil {
 		t.Fatal("a refused restore still changed something")
 	}
 
@@ -87,7 +87,7 @@ func TestRestoreKeepsHistoryWithItsPerson(t *testing.T) {
 		return id
 	}
 	var rows []store.Contact
-	do(s.InOrg(o.ID).Find(&rows).Error)
+	do(s.InOrg(t.Context(), o.ID).Find(&rows).Error)
 	for i := range rows {
 		switch rows[i].ID {
 		case hannah.ID:
@@ -96,10 +96,10 @@ func TestRestoreKeepsHistoryWithItsPerson(t *testing.T) {
 			rows[i].ID = hannah.ID
 		}
 	}
-	if _, err := s.ReplaceContacts(o.ID, rows, nil); err != nil {
+	if _, err := s.ReplaceContacts(t.Context(), o.ID, rows, nil); err != nil {
 		t.Fatal(err)
 	}
-	if now := must(s.FindOne(o.ID, "Hannah")); now.ID != jonas.ID {
+	if now := must(s.FindOne(t.Context(), o.ID, "Hannah")); now.ID != jonas.ID {
 		t.Fatalf("the test didn't trade their ids: Hannah is %d", now.ID)
 	}
 	if h := history(jonas.ID); !h["set:phone"] || h["set:tz"] {
@@ -112,13 +112,13 @@ func TestRestoreKeepsHistoryWithItsPerson(t *testing.T) {
 		t.Fatalf("what was suggested for Hannah didn't follow her to her new id: it waits for %d", waitsFor())
 	}
 
-	do(s.InOrg(o.ID).Find(&rows).Error)
+	do(s.InOrg(t.Context(), o.ID).Find(&rows).Error)
 	for i := range rows {
 		if rows[i].ID == jonas.ID {
 			rows[i].Key, rows[i].Person = "omar-haddad", new("Omar Haddad")
 		}
 	}
-	if _, err := s.ReplaceContacts(o.ID, rows, nil); err != nil {
+	if _, err := s.ReplaceContacts(t.Context(), o.ID, rows, nil); err != nil {
 		t.Fatal(err)
 	}
 	if h := history(jonas.ID); len(h) != 0 {

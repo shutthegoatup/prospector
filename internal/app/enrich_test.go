@@ -75,8 +75,8 @@ func vendorsAt(t *testing.T, fake *httptest.Server) (*Store, *store.Org, string,
 	t.Helper()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	u := must(s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery"))
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	u := must(s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(New(s, Config{VendorClient: fake.Client(), VendorBase: fake.URL}).Routes())
@@ -137,7 +137,7 @@ func TestAVendorsKeyIsSealedAndNeverShown(t *testing.T) {
 	if code, _ := call(t, client, "PUT", api+"/enrichers", "application/json", map[string]any{"kind": "nosuch", "api_key": "x", "monthly_limit": 1}); code != http.StatusBadRequest {
 		t.Errorf("an unknown vendor: %d", code)
 	}
-	ex := must(s.ExportOrg(o.ID, "Ada Lovelace"))
+	ex := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace"))
 	if raw, _ := json.Marshal(ex); strings.Contains(string(raw), e.APIKey) || len(ex.Enrichers) != 1 || ex.Enrichers[0].MonthlyLimit != 20 {
 		t.Errorf("the export: %+v", ex.Enrichers)
 	}
@@ -174,7 +174,7 @@ func TestAVendorsFindWaitsForAPersonMarkedWithTheVendor(t *testing.T) {
 	if _, out := enrich(t, client, api, hannah.ID, "email"); out.Results[0].Outcome != "skipped" || !strings.Contains(out.Results[0].Detail, "Hunter was asked on") {
 		t.Errorf("asked twice: %+v", out)
 	}
-	if used := s.EnricherUsed(o.ID, "hunter", time.Now()); used != 1 || f.calls() != 1 {
+	if used := s.EnricherUsed(t.Context(), o.ID, "hunter", time.Now()); used != 1 || f.calls() != 1 {
 		t.Errorf("%d lookups counted and %d made, want 1", used, f.calls())
 	}
 	// Long enough after, it is.
@@ -182,7 +182,7 @@ func TestAVendorsFindWaitsForAPersonMarkedWithTheVendor(t *testing.T) {
 	if _, out := enrich(t, client, api, hannah.ID, "email"); out.Results[0].Outcome != "has" || f.calls() != 2 {
 		t.Errorf("asked a month later: %+v after %d calls", out, f.calls())
 	}
-	if err := s.DecideSuggestion(o.ID, sg.ID, prospecting.SuggestionAccepted, "Ada Lovelace"); err != nil {
+	if err := s.DecideSuggestion(t.Context(), o.ID, sg.ID, prospecting.SuggestionAccepted, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	c := reread(t, s, hannah.ID)
@@ -227,14 +227,14 @@ func TestNobodyTheOrganisationMustntContactIsLookedUp(t *testing.T) {
 	call(t, client, "PUT", api+"/enrichers", "application/json", map[string]any{"kind": "hunter", "api_key": hunterTestKey, "monthly_limit": 10})
 	listed := atCompany(t, s, o, "Sven Dahl", "Nordkap Boats", "nordkap.example")
 	declined := atCompany(t, s, o, "Said No", "Quayside Ltd", "quayside.example")
-	if err := s.Mark(o.ID, declined.ID, "declined", store.Today(), "Ada Lovelace"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, declined.ID, "declined", store.Today(), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	found := atCompany(t, s, o, "Kai Berg", "Bergholm", "bergholm.example")
 	f.found["Kai Berg@bergholm.example"] = "kai@bergholm.example"
 	mailed := person(t, s, o, "Mia Holt", "Holt Marine", "mia@holt.example", false)
 	o.Settings.NeverContact = "nordkap.example\nkai@bergholm.example\nmia@holt.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	for _, who := range []*store.Contact{listed, declined, mailed} {
@@ -284,7 +284,7 @@ func TestOnlyAKeyGivenTheScopeSpendsOnVendors(t *testing.T) {
 	call(t, client, "PUT", api+"/enrichers", "application/json", map[string]any{"kind": "hunter", "api_key": hunterTestKey, "monthly_limit": 10})
 	c := atCompany(t, s, o, "Tom Ellery", "Larkmoor Yachts", "larkmoor.example")
 	for scope, want := range map[string]int{"research:write": http.StatusForbidden, "enrich:spend": http.StatusOK} {
-		secret, _, err := s.CreateKey(o.ID, "bot "+scope, []string{"read", scope}, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), o.ID, "bot "+scope, []string{"read", scope}, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -315,7 +315,7 @@ func TestAVendorIsToldTheWholeNameOfSomeoneAnAgentAdded(t *testing.T) {
 	t.Parallel()
 	s, o, api, client, f := enrichSignedIn(t)
 	call(t, client, "PUT", api+"/enrichers", "application/json", map[string]any{"kind": "hunter", "api_key": hunterTestKey, "monthly_limit": 10})
-	must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Bergholm", Domain: "bergholm.example"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Bergholm", Domain: "bergholm.example"}))
 	added := must(s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: "Bergholm", Name: "Dr. Kai van der Berg", Title: "Head of Digital",
 		SourceURL: "https://bergholm.example/team"}))
 	f.found["Dr. Kai van der Berg@bergholm.example"] = "kai.vanderberg@bergholm.example"
@@ -334,14 +334,14 @@ func TestAnAgentWithTheScopeCanEnrichThroughMCP(t *testing.T) {
 	c := atCompany(t, s, o, "Hannah Pryce", "Larkmoor Yachts", "larkmoor.example")
 	f.found["Hannah Pryce@larkmoor.example"] = "hannah.pryce@larkmoor.example"
 	site := strings.TrimSuffix(api, "/o/alpha/api/v1")
-	research, _, _ := s.CreateKey(o.ID, "researcher", []string{"read", "research:write"}, "Ada Lovelace")
+	research, _, _ := s.CreateKey(t.Context(), o.ID, "researcher", []string{"read", "research:write"}, "Ada Lovelace")
 	tools := must(mcpSession(t, site, research).ListTools(context.Background(), nil))
 	for _, tool := range tools.Tools {
 		if tool.Name == "enrich_contact" {
 			t.Error("a key without enrich:spend is offered enrich_contact")
 		}
 	}
-	key, _, _ := s.CreateKey(o.ID, "enricher", []string{"read", "enrich:spend"}, "Ada Lovelace")
+	key, _, _ := s.CreateKey(t.Context(), o.ID, "enricher", []string{"read", "enrich:spend"}, "Ada Lovelace")
 	res, err := mcpSession(t, site, key).CallTool(context.Background(), &mcp.CallToolParams{Name: "enrich_contact",
 		Arguments: map[string]any{"contact_id": c.ID, "fields": []string{"email"}}})
 	if err != nil || res.IsError {

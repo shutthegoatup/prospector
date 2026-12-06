@@ -17,7 +17,7 @@ func TestTheNavOffersOnlyWorkTheAPIAllows(t *testing.T) {
 	t.Parallel()
 	s, o, srv, owner := signedIn(t)
 	c := repliedPerson(t, s, o, "Hannah Pryce")
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
 	base := srv.URL + "/o/alpha/"
 	pages := append([]string{"companies/" + itoa(*c.CompanyID), "tasks/" + itoa(task.ID), "add?popup=1&name=Hannah", "today?step=linkedin"}, appPages...)
 
@@ -42,7 +42,7 @@ func TestTheNavOffersOnlyWorkTheAPIAllows(t *testing.T) {
 		cl := owner
 		if who.email != "ada@example.com" {
 			u := mustUser(t, s, o, who.email, who.email, "member")
-			if err := s.SetAreas(o.ID, u.ID, who.areas); err != nil {
+			if err := s.SetAreas(t.Context(), o.ID, u.ID, who.areas); err != nil {
 				t.Fatal(err)
 			}
 			cl = signInAs(t, srv, who.email, "correct horse battery")

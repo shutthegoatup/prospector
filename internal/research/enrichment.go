@@ -52,14 +52,14 @@ func (en *Enrichment) Enrich(ctx context.Context, o *store.Org, who store.Actor,
 	s := en.Research
 	if in.Task != 0 {
 		var err error
-		if who, err = s.OnTask(o.ID, who, in.Task); err != nil {
+		if who, err = s.OnTask(ctx, o.ID, who, in.Task); err != nil {
 			return nil, err
 		}
 	}
 	if len(in.Fields) == 0 {
 		return nil, say.New("fields is needed: which of email, phone and linkedin to look for")
 	}
-	found, err := s.CRM.ContactByID(o.ID, in.ContactID)
+	found, err := s.CRM.ContactByID(ctx, o.ID, in.ContactID)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (en *Enrichment) Enrich(ctx context.Context, o *store.Org, who store.Actor,
 	}
 	co := &store.Company{}
 	if c.CompanyID != nil {
-		if co, err = s.CRM.CompanyByID(o.ID, *c.CompanyID); err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+		if co, err = s.CRM.CompanyByID(ctx, o.ID, *c.CompanyID); err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, err
 		}
 	}
@@ -78,7 +78,7 @@ func (en *Enrichment) Enrich(ctx context.Context, o *store.Org, who store.Actor,
 		return nil, store.Conflict{Text: say.New(why)}
 	}
 	person := prospecting.EnrichPerson{Name: store.DisplayName(c), Domain: domain, Company: co.Name, Linkedin: store.Deref(c.Linkedin)}
-	enrichers, err := s.Prospecting.Enrichers(o.ID)
+	enrichers, err := s.Prospecting.Enrichers(ctx, o.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func (en *Enrichment) enrichField(ctx context.Context, o *store.Org, who store.A
 		if v == nil || !slices.Contains(v.Fields(), field) || e.APIKey == "" {
 			continue
 		}
-		if when := s.Prospecting.AskedLately(o.ID, c.ID, field, e.Kind); when != nil {
+		if when := s.Prospecting.AskedLately(ctx, o.ID, c.ID, field, e.Kind); when != nil {
 			if !tried {
 				asked.Detail = v.Name() + " was asked on " + when.Format("2 Jan 2006") + "; it is asked again after " + fmt.Sprint(prospecting.EnrichAgain.Hours()/24) + " days"
 			}
@@ -115,7 +115,7 @@ func (en *Enrichment) enrichField(ctx context.Context, o *store.Org, who store.A
 		if !tried {
 			asked.Detail = "every vendor that looks for " + field + " has used this month's lookups"
 		}
-		took, err := s.Prospecting.Spend(o.ID, e, time.Now())
+		took, err := s.Prospecting.Spend(ctx, o.ID, e, time.Now())
 		if err != nil {
 			return EnrichAsked{Field: field, Vendor: e.Kind, Outcome: "failed", Detail: err.Error()}
 		}
@@ -138,13 +138,13 @@ func (en *Enrichment) enrichField(ctx context.Context, o *store.Org, who store.A
 		value := strings.TrimSpace(found.Value)
 		if value == "" {
 			asked = EnrichAsked{Field: field, Vendor: e.Kind, Outcome: "none"}
-			en.logEnrich(o.ID, who, c, field, e.Kind+": "+LookupNone)
+			en.logEnrich(ctx, o.ID, who, c, field, e.Kind+": "+LookupNone)
 			continue
 		}
-		kept := en.keepFind(o, who, c, field, e.Kind, value, found.EmailStatus)
+		kept := en.keepFind(ctx, o, who, c, field, e.Kind, value, found.EmailStatus)
 		if kept.Outcome == "skipped" {
 			// Asking again would only spend another lookup on the same answer.
-			en.logEnrich(o.ID, who, c, field, e.Kind+": "+LookupNotKept)
+			en.logEnrich(ctx, o.ID, who, c, field, e.Kind+": "+LookupNotKept)
 		}
 		return kept
 	}
@@ -155,7 +155,7 @@ func (en *Enrichment) enrichField(ctx context.Context, o *store.Org, who store.A
 }
 
 // keepFind stores what a vendor found as a suggestion, unless it may not be kept.
-func (en *Enrichment) keepFind(o *store.Org, who store.Actor, c store.Contact, field, kind, value, status string) EnrichAsked {
+func (en *Enrichment) keepFind(ctx context.Context, o *store.Org, who store.Actor, c store.Contact, field, kind, value, status string) EnrichAsked {
 	s := en.Research
 	asked := EnrichAsked{Field: field, Vendor: kind, Outcome: "suggested"}
 	email, link := "", ""
@@ -168,16 +168,16 @@ func (en *Enrichment) keepFind(o *store.Org, who store.Actor, c store.Contact, f
 	if err := s.CRM.Allowed(o, email, link); err != nil {
 		return EnrichAsked{Field: field, Vendor: kind, Outcome: "skipped", Detail: err.Error()}
 	}
-	if err := s.CRM.Erased(o.ID, email, link); err != nil {
+	if err := s.CRM.Erased(ctx, o.ID, email, link); err != nil {
 		return EnrichAsked{Field: field, Vendor: kind, Outcome: "skipped", Detail: "it belongs to someone erased on request"}
 	}
 	if field == "phone" && crm.PhoneLooksWrong(value) {
 		return EnrichAsked{Field: field, Vendor: kind, Outcome: "skipped", Detail: "it isn't a number that can be called"}
 	}
-	if field == "email" && s.Outreach.TakesMail(context.Background(), store.AddressDomain(value)) == marketing.MailRefused {
+	if field == "email" && s.Outreach.TakesMail(ctx, store.AddressDomain(value)) == marketing.MailRefused {
 		return EnrichAsked{Field: field, Vendor: kind, Outcome: "skipped", Detail: "its domain takes no mail"}
 	}
-	made, err := s.Prospecting.KeepFind(o.ID, who, c.ID, field, kind, value, status)
+	made, err := s.Prospecting.KeepFind(ctx, o.ID, who, c.ID, field, kind, value, status)
 	if err != nil {
 		return EnrichAsked{Field: field, Vendor: kind, Outcome: "failed", Detail: err.Error()}
 	}
@@ -187,8 +187,8 @@ func (en *Enrichment) keepFind(o *store.Org, who store.Actor, c store.Contact, f
 	return asked
 }
 
-func (en *Enrichment) logEnrich(org int64, who store.Actor, c store.Contact, field, value string) {
-	if err := en.Research.Prospecting.LogEnrich(org, who, c.ID, field, value); err != nil {
+func (en *Enrichment) logEnrich(ctx context.Context, org int64, who store.Actor, c store.Contact, field, value string) {
+	if err := en.Research.Prospecting.LogEnrich(ctx, org, who, c.ID, field, value); err != nil {
 		log.Printf("database: %v", err)
 	}
 }

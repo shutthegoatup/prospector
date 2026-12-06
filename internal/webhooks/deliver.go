@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 // backoff is how long after each failed attempt the next is made, as Standard Webhooks
@@ -170,7 +172,7 @@ func (d *Deliverer) next(n int, at time.Time, asked time.Duration) time.Time {
 // settle records what came of one attempt.
 func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	if !due.Live {
-		return d.Store.CancelDelivery(due.OrgID, due.ID, "its endpoint was stopped or removed, its key revoked, or its event erased")
+		return d.Store.CancelDelivery(ctx, due.OrgID, due.ID, "its endpoint was stopped or removed, its key revoked, or its event erased")
 	}
 	body, err := json.Marshal(d.payloadOf(due))
 	if err != nil {
@@ -180,17 +182,19 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	if ctx.Err() != nil {
 		return nil //nolint:nilerr // Stopping is no failure of the delivery: its lease sends it again.
 	}
+	// Asked, the answer is recorded even on a server that is stopping, or it would be sent again.
+	sent := context.WithoutCancel(ctx)
 	switch {
 	case why == "":
-		return d.Store.DeliveryTaken(due.OrgID, due.ID, code, d.now())
+		return d.Store.DeliveryTaken(sent, due.OrgID, due.ID, code, d.now())
 	case code == http.StatusGone:
-		return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, why, stoppedGone, d.now())
+		return d.Store.GiveUpDelivery(sent, due.OrgID, due.ID, due.EndpointID, code, why, stoppedGone, d.now())
 	}
 	at := d.now()
 	if next := d.next(due.Attempts, at, asked); next.Before(due.RetryUntil) {
-		return d.Store.RetryDelivery(due.OrgID, due.ID, code, why, next)
+		return d.Store.RetryDelivery(sent, due.OrgID, due.ID, code, why, next)
 	}
-	return d.Store.GiveUpDelivery(due.OrgID, due.ID, due.EndpointID, code, why, unanswered+strconv.Itoa(code), at)
+	return d.Store.GiveUpDelivery(sent, due.OrgID, due.ID, due.EndpointID, code, why, unanswered+strconv.Itoa(code), at)
 }
 
 // pruneEvery is how often a Round forgets old deliveries.
@@ -200,14 +204,14 @@ const pruneEvery = time.Hour
 // hour it also forgets deliveries settled long ago.
 func (d *Deliverer) Round(ctx context.Context) int {
 	if now := d.now(); now.Sub(d.pruned) >= pruneEvery {
-		if err := d.Store.PruneDeliveries(now); err != nil {
+		if err := d.Store.PruneDeliveries(ctx, now); err != nil {
 			log.Printf("webhooks: forgetting old deliveries: %v", err)
 		}
 		d.pruned = now
 	}
 	settled := 0
 	for ctx.Err() == nil {
-		due, err := d.Store.ClaimDue(d.now(), lease, batch)
+		due, err := d.Store.ClaimDue(ctx, d.now(), lease, batch)
 		if err != nil {
 			log.Printf("webhooks: %v", err)
 			return settled
@@ -235,7 +239,9 @@ func (d *Deliverer) Run(ctx context.Context, every time.Duration) {
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
-			d.Round(ctx)
+			round, span := tracing.Round(ctx, "webhook deliveries")
+			d.Round(round)
+			span.End()
 			select {
 			case <-ctx.Done():
 				return
@@ -261,7 +267,7 @@ const testEvent = "webhook.test"
 // Test posts a webhook.test event to an endpoint now, signed as every delivery is, and
 // says what came back. It is neither kept with the deliveries nor tried again.
 func (d *Deliverer) Test(ctx context.Context, org, id int64) (Tested, error) {
-	due, err := d.Store.testDue(org, id)
+	due, err := d.Store.testDue(ctx, org, id)
 	if err != nil {
 		return Tested{}, err
 	}

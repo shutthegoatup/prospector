@@ -28,7 +28,7 @@ func (n *numbered) Handle(context.Context, int64, *http.Request, []byte) error {
 // that failed.
 type remembered map[string]bool
 
-func (m remembered) Receive(_ int64, provider, event string, handle func() error) (bool, error) {
+func (m remembered) Receive(_ context.Context, _ int64, provider, event string, handle func() error) (bool, error) {
 	if m[provider+event] {
 		return true, nil
 	}

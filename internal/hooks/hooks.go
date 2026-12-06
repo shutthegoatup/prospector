@@ -37,7 +37,7 @@ type Identified interface {
 
 // Receipts remember the events taken, by id; ReceiptStore is the one the server uses.
 type Receipts interface {
-	Receive(org int64, provider, event string, handle func() error) (seen bool, err error)
+	Receive(ctx context.Context, org int64, provider, event string, handle func() error) (seen bool, err error)
 }
 
 var (
@@ -80,7 +80,7 @@ func Handler(providers map[string]Provider, receipts Receipts) http.HandlerFunc 
 			event = id.EventID(clean)
 		}
 		if event != "" {
-			_, err = receipts.Receive(org, name, event, handle)
+			_, err = receipts.Receive(r.Context(), org, name, event, handle)
 		} else {
 			err = handle()
 		}

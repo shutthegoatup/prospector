@@ -16,21 +16,21 @@ var errNoReplyMail = say.New("mail isn't set up, so a reply can't be sent from h
 // back, so a form filled in with someone else's address can't be used to send that
 // person words of the sender's choosing. answers is where their answer should go.
 func (s TicketsAPI) replyEnquiry(ctx context.Context, o *store.Org, enquiry int64, text, actor, answers string) (*store.EnquiryMessage, error) {
-	via, err := s.Mail.MailFor(o.ID)
+	via, err := s.Mail.MailFor(ctx, o.ID)
 	if err != nil {
 		return nil, err
 	}
 	if via == nil {
 		return nil, errNoReplyMail
 	}
-	m, to, err := s.Enquiries.StartReply(o, enquiry, text, actor)
+	m, to, err := s.Enquiries.StartReply(ctx, o, enquiry, text, actor)
 	if err != nil {
 		return nil, err
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, mailer.SendLimit)
 	defer cancel()
 	sendErr := s.Mail.Deliver(sendCtx, *via, mailer.Message{To: to, ReplyTo: answers, Subject: "Your message to " + o.Name, Body: m.Text + "\n"})
-	if err := s.Enquiries.SettleReply(o.ID, m, sendErr == nil, actor); err != nil {
+	if err := s.Enquiries.SettleReply(ctx, o.ID, m, sendErr == nil, actor); err != nil {
 		return nil, err
 	}
 	if sendErr != nil {

@@ -100,7 +100,7 @@ func TestSigningInAndOutThroughTheAPI(t *testing.T) {
 		t.Fatalf("signing out when signed out already: %s", res.Status)
 	}
 
-	secret, _, err := s.CreateKey(o.ID, "robot", []string{"read"}, "Ada Lovelace")
+	secret, _, err := s.CreateKey(t.Context(), o.ID, "robot", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,12 +145,12 @@ func TestSigningInThroughTheAPIIsThrottled(t *testing.T) {
 func TestABrowserWithAnOldDeviceCookieStillCountsByItself(t *testing.T) {
 	t.Parallel()
 	s, _, srv, _ := signedIn(t)
-	ada := must(s.UserByEmail("ada@example.com"))
+	ada := must(s.UserByEmail(t.Context(), "ada@example.com"))
 	stale := deviceToken(ada)
-	if err := s.ChangePassword(ada, "correct horse battery", "a password of her own", ""); err != nil {
+	if err := s.ChangePassword(t.Context(), ada, "correct horse battery", "a password of her own", ""); err != nil {
 		t.Fatal(err)
 	}
-	fresh := deviceToken(must(s.UserByEmail("ada@example.com")))
+	fresh := deviceToken(must(s.UserByEmail(t.Context(), "ada@example.com")))
 	for range freeAttempts + 3 {
 		signInWith(http.DefaultClient, srv.URL, "ada@example.com", "a wrong guess")
 	}

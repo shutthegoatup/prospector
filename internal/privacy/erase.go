@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -19,8 +20,8 @@ import (
 // ErasePerson deletes a contact row and everything that says who it was. A row that
 // names alternates ("A or B") goes whole. The company's history keeps that something
 // happened and when, which the counts are built from, but not to whom.
-func (s *PrivacyStore) ErasePerson(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *PrivacyStore) ErasePerson(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var c store.Contact
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&c).Error; err != nil {
 			return store.Missing(err, "no contact %d", id)

@@ -78,14 +78,14 @@ func newSite(t *testing.T) *site {
 // siteOn is a site for an organisation slug on s, beside any others on it.
 func siteOn(t *testing.T, s *Store, slug string) *site {
 	t.Helper()
-	o := must(s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:]))
-	ada := must(s.CreateUser("ada@"+slug+".example", "Ada Lovelace", "correct horse battery"))
-	if err := s.AddMember(o.ID, ada.ID, "owner", "Ada Lovelace", "Ada Lovelace"); err != nil {
+	o := must(s.CreateOrg(t.Context(), slug, strings.ToUpper(slug[:1])+slug[1:]))
+	ada := must(s.CreateUser(t.Context(), "ada@"+slug+".example", "Ada Lovelace", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, ada.ID, "owner", "Ada Lovelace", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Title: "Head of Operations", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "terms.pdf", testPDF(2), "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Title: "Head of Operations", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	a := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
+	must(s.PutAgreementFile(t.Context(), o.ID, a.ID, "terms.pdf", testPDF(2), "Ada Lovelace"))
 	x := &site{s: s, o: o, ada: ada, hannah: hannah, a: a, signers: map[string]store.AgreementRecipient{}}
 	x.addSigner(t, "Hannah Pryce", &hannah.ID, nil)
 	return x
@@ -94,10 +94,10 @@ func siteOn(t *testing.T, s *Store, slug string) *site {
 // addSigner puts a contact or member on the draft as a signer with a signature field.
 func (x *site) addSigner(t *testing.T, name string, contact, member *int64) store.AgreementRecipient {
 	t.Helper()
-	r := must(x.s.AddRecipient(x.o, x.a.ID, signing.RecipientSigner, contact, member, "Ada Lovelace"))
-	fields := must(x.s.AgreementFields(x.o.ID, x.a.ID))
+	r := must(x.s.AddRecipient(t.Context(), x.o, x.a.ID, signing.RecipientSigner, contact, member, "Ada Lovelace"))
+	fields := must(x.s.AgreementFields(t.Context(), x.o.ID, x.a.ID))
 	fields = append(fields, store.AgreementField{RecipientID: r.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1 + 0.1*float64(len(fields)), W: 0.3, H: 0.05})
-	must(x.s.PutAgreementFields(x.o.ID, x.a.ID, fields))
+	must(x.s.PutAgreementFields(t.Context(), x.o.ID, x.a.ID, fields))
 	x.signers[name] = *r
 	return *r
 }
@@ -105,8 +105,8 @@ func (x *site) addSigner(t *testing.T, name string, contact, member *int64) stor
 // member makes a member of the organisation who signs too.
 func (x *site) member(t *testing.T, email, name string) *store.User {
 	t.Helper()
-	u := must(x.s.CreateUser(email, name, "correct horse battery"))
-	if err := x.s.AddMember(x.o.ID, u.ID, "member", name, "Ada Lovelace"); err != nil {
+	u := must(x.s.CreateUser(t.Context(), email, name, "correct horse battery"))
+	if err := x.s.AddMember(t.Context(), x.o.ID, u.ID, "member", name, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	x.addSigner(t, name, nil, &u.ID)
@@ -125,7 +125,7 @@ func (x *site) place(t *testing.T, places map[string]int) {
 
 func (x *site) send(t *testing.T) *store.Agreement {
 	t.Helper()
-	return must(x.s.SendAgreement(x.o, x.a.ID, signing.SendIn{}, x.ada, "Ada Lovelace"))
+	return must(x.s.SendAgreement(t.Context(), x.o, x.a.ID, signing.SendIn{}, x.ada, "Ada Lovelace"))
 }
 
 // status is where a signer stands now.
@@ -140,7 +140,7 @@ func (x *site) status(t *testing.T, name string) string {
 
 func (x *site) agreement(t *testing.T) *store.Agreement {
 	t.Helper()
-	return must(x.s.Agreement(x.o.ID, x.a.ID))
+	return must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID))
 }
 
 // mails are the kinds of mail queued for a signer.
@@ -170,12 +170,12 @@ func (x *site) link(t *testing.T, name string) string {
 // prove opens a link in a new browser and gives back the code mailed for it.
 func (x *site) prove(t *testing.T, link string) (string, *signing.Signing) {
 	t.Helper()
-	session, g := must2(x.s.OpenSigning(link, ""))
-	code := must(x.s.SigningCode(g, session, "203.0.113.24", "Firefox on macOS", nil))
-	if err := x.s.ProveSigning(must(x.s.SigningBySession(session)), session, code, "203.0.113.24", "Firefox on macOS"); err != nil {
+	session, g := must2(x.s.OpenSigning(t.Context(), link, ""))
+	code := must(x.s.SigningCode(t.Context(), g, session, "203.0.113.24", "Firefox on macOS", nil))
+	if err := x.s.ProveSigning(t.Context(), must(x.s.SigningBySession(t.Context(), session)), session, code, "203.0.113.24", "Firefox on macOS"); err != nil {
 		t.Fatal(err)
 	}
-	return session, must(x.s.SigningBySession(session))
+	return session, must(x.s.SigningBySession(t.Context(), session))
 }
 
 var who = signing.Who{IP: "203.0.113.24", Browser: "Firefox on macOS"}

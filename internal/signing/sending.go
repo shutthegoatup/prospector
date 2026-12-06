@@ -1,6 +1,7 @@
 package signing
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -47,8 +48,8 @@ type SendIn struct {
 
 // sendable is why a draft can't go out: anything missing from it, anyone on it who
 // can't be mailed, any text the seal couldn't draw.
-func (s *AgreementStore) sendable(o *store.Org, a *store.Agreement, sentBy string) error {
-	missingParts, err := s.Readiness(o.ID, *a)
+func (s *AgreementStore) sendable(ctx context.Context, o *store.Org, a *store.Agreement, sentBy string) error {
+	missingParts, err := s.Readiness(ctx, o.ID, *a)
 	if err != nil {
 		return err
 	}
@@ -60,14 +61,14 @@ func (s *AgreementStore) sendable(o *store.Org, a *store.Agreement, sentBy strin
 			return err
 		}
 	}
-	parties, err := s.AgreementRecipients(o.ID, a.ID)
+	parties, err := s.AgreementRecipients(ctx, o.ID, a.ID)
 	if err != nil {
 		return err
 	}
 	for _, r := range parties {
 		if r.ContactID != nil {
 			var c store.Contact
-			if err := s.InOrg(o.ID).Where("id = ?", *r.ContactID).First(&c).Error; err != nil {
+			if err := s.InOrg(ctx, o.ID).Where("id = ?", *r.ContactID).First(&c).Error; err != nil {
 				return store.Missing(err, "no contact %d", *r.ContactID)
 			}
 			if err := signable(o, a.CompanyID, c); err != nil {
@@ -78,14 +79,14 @@ func (s *AgreementStore) sendable(o *store.Org, a *store.Agreement, sentBy strin
 			return err
 		}
 	}
-	return s.TrySeal(o, a.ID)
+	return s.TrySeal(ctx, o, a.ID)
 }
 
 // SendAgreement sends a draft for signature: who it goes to is frozen, the first group
 // of signers (or every signer, when they sign in any order) is due, and their mail is
 // queued.
-func (s *AgreementStore) SendAgreement(o *store.Org, id int64, in SendIn, user *store.User, actor string) (*store.Agreement, error) {
-	a, err := s.Agreement(o.ID, id)
+func (s *AgreementStore) SendAgreement(ctx context.Context, o *store.Org, id int64, in SendIn, user *store.User, actor string) (*store.Agreement, error) {
+	a, err := s.Agreement(ctx, o.ID, id)
 	if err != nil {
 		return nil, err
 	}
@@ -105,11 +106,11 @@ func (s *AgreementStore) SendAgreement(o *store.Org, id int64, in SendIn, user *
 	if utf8.RuneCountInString(in.Subject) > 200 || utf8.RuneCountInString(in.Message) > 2000 {
 		return nil, say.New("a subject is 200 characters at most and a message 2,000")
 	}
-	checked, err := draftPrint(s.DB, o.ID, a)
+	checked, err := draftPrint(s.DB.WithContext(ctx), o.ID, a)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.sendable(o, a, actor); err != nil {
+	if err := s.sendable(ctx, o, a, actor); err != nil {
 		return nil, err
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
@@ -118,7 +119,7 @@ func (s *AgreementStore) SendAgreement(o *store.Org, id int64, in SendIn, user *
 	if user != nil {
 		userID = user.ID
 	}
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		a, err = store.LockAgreement(tx, o.ID, id)
 		if err != nil {
 			return err
@@ -169,7 +170,7 @@ func (s *AgreementStore) SendAgreement(o *store.Org, id int64, in SendIn, user *
 	if err != nil {
 		return nil, err
 	}
-	return s.Agreement(o.ID, id)
+	return s.Agreement(ctx, o.ID, id)
 }
 
 // firstGroup is the place in the order of the first signers due: signers who share a
@@ -265,7 +266,7 @@ type Who struct {
 
 // sign records one recipient's signature on a sent agreement, and moves it on: the next
 // group of signers becomes due, or, with nobody left, it goes to be sealed.
-func (s *AgreementStore) sign(org, id, recipient int64, in SignIn, who Who) (*store.Agreement, error) {
+func (s *AgreementStore) sign(ctx context.Context, org, id, recipient int64, in SignIn, who Who) (*store.Agreement, error) {
 	typed := strings.Join(strings.Fields(in.Typed), " ")
 	switch {
 	case !in.Consent:
@@ -279,7 +280,7 @@ func (s *AgreementStore) sign(org, id, recipient int64, in SignIn, who Who) (*st
 		return nil, say.Errorf("your name: %s", err)
 	}
 	var a *store.Agreement
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var err error
 		if a, err = store.LockAgreement(tx, org, id); err != nil {
 			return err
@@ -429,13 +430,13 @@ func initialsOf(name string) string {
 }
 
 // decline records a signer turning an agreement down: it ends, and the sender hears.
-func (s *AgreementStore) decline(org, id, recipient int64, reason string, who Who) (*store.Agreement, error) {
+func (s *AgreementStore) decline(ctx context.Context, org, id, recipient int64, reason string, who Who) (*store.Agreement, error) {
 	reason = strings.TrimSpace(reason)
 	if utf8.RuneCountInString(reason) > 1000 {
 		return nil, say.New("a reason is 1,000 characters at most")
 	}
 	var a *store.Agreement
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var err error
 		if a, err = store.LockAgreement(tx, org, id); err != nil {
 			return err
@@ -473,17 +474,17 @@ func (s *AgreementStore) decline(org, id, recipient int64, reason string, who Wh
 	if err != nil {
 		return nil, err
 	}
-	return s.Agreement(org, id)
+	return s.Agreement(ctx, org, id)
 }
 
 // VoidAgreement withdraws a sent agreement: nobody can sign it, and those already sent
 // it hear so.
-func (s *AgreementStore) VoidAgreement(org, id int64, reason, actor string) (*store.Agreement, error) {
+func (s *AgreementStore) VoidAgreement(ctx context.Context, org, id int64, reason, actor string) (*store.Agreement, error) {
 	reason = strings.TrimSpace(reason)
 	if utf8.RuneCountInString(reason) > 1000 {
 		return nil, say.New("a reason is 1,000 characters at most")
 	}
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		a, err := store.LockAgreement(tx, org, id)
 		if err != nil {
 			return err
@@ -517,32 +518,32 @@ func (s *AgreementStore) VoidAgreement(org, id int64, reason, actor string) (*st
 	if err != nil {
 		return nil, err
 	}
-	return s.Agreement(org, id)
+	return s.Agreement(ctx, org, id)
 }
 
 // MemberSign is a member signing their own place on an agreement, signed in: only the
 // member the place is for, never another, an owner included.
-func (s *AgreementStore) MemberSign(o *store.Org, id int64, u *store.User, in SignIn, from Who) (*store.Agreement, error) {
+func (s *AgreementStore) MemberSign(ctx context.Context, o *store.Org, id int64, u *store.User, in SignIn, from Who) (*store.Agreement, error) {
 	var rec store.AgreementRecipient
-	if err := s.InOrg(o.ID).Where("agreement_id = ? and user_id = ? and role = ?", id, u.ID, RecipientSigner).First(&rec).Error; err != nil {
+	if err := s.InOrg(ctx, o.ID).Where("agreement_id = ? and user_id = ? and role = ?", id, u.ID, RecipientSigner).First(&rec).Error; err != nil {
 		return nil, store.Missing(err, "no place on agreement %d is yours to sign", id)
 	}
-	return s.sign(o.ID, id, rec.ID, in, Who{IP: from.IP, Browser: from.Browser, Via: "typed name · Prospector sign-in", Actor: u.Name})
+	return s.sign(ctx, o.ID, id, rec.ID, in, Who{IP: from.IP, Browser: from.Browser, Via: "typed name · Prospector sign-in", Actor: u.Name})
 }
 
 // MemberDecline is a member declining their own place.
-func (s *AgreementStore) MemberDecline(o *store.Org, id int64, u *store.User, reason string, from Who) (*store.Agreement, error) {
+func (s *AgreementStore) MemberDecline(ctx context.Context, o *store.Org, id int64, u *store.User, reason string, from Who) (*store.Agreement, error) {
 	var rec store.AgreementRecipient
-	if err := s.InOrg(o.ID).Where("agreement_id = ? and user_id = ? and role = ?", id, u.ID, RecipientSigner).First(&rec).Error; err != nil {
+	if err := s.InOrg(ctx, o.ID).Where("agreement_id = ? and user_id = ? and role = ?", id, u.ID, RecipientSigner).First(&rec).Error; err != nil {
 		return nil, store.Missing(err, "no place on agreement %d is yours to sign", id)
 	}
-	return s.decline(o.ID, id, rec.ID, reason, Who{IP: from.IP, Browser: from.Browser, Actor: u.Name})
+	return s.decline(ctx, o.ID, id, rec.ID, reason, Who{IP: from.IP, Browser: from.Browser, Actor: u.Name})
 }
 
 // ResendLink queues a signer's link again, when the first didn't arrive: not within five
 // minutes of the last, and five times a day at most.
-func (s *AgreementStore) ResendLink(org, id, recipient int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *AgreementStore) ResendLink(ctx context.Context, org, id, recipient int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		a, err := store.LockAgreement(tx, org, id)
 		if err != nil {
 			return err
@@ -575,13 +576,13 @@ func (s *AgreementStore) ResendLink(org, id, recipient int64, actor string) erro
 }
 
 // ExpireAgreements ends, across organisations, agreements whose time to sign ran out.
-func (s *AgreementStore) ExpireAgreements(now time.Time) error {
+func (s *AgreementStore) ExpireAgreements(ctx context.Context, now time.Time) error {
 	var due []store.Agreement
-	if err := s.DB.Where("status = ? and expires_at < ?", store.AgreementSent, now).Find(&due).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("status = ? and expires_at < ?", store.AgreementSent, now).Find(&due).Error; err != nil {
 		return err
 	}
 	for _, a := range due {
-		err := s.DB.Transaction(func(tx *gorm.DB) error {
+		err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 			locked, err := store.LockAgreement(tx, a.OrgID, a.ID)
 			if err != nil || locked.Status != store.AgreementSent {
 				return err

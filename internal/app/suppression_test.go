@@ -36,7 +36,7 @@ func TestAnUnsubscribeLinkStopsMarketingMailInOneClick(t *testing.T) {
 	stranger := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	listed := func(org int64) int {
 		t.Helper()
-		rows, _, err := s.Suppressions(org, paging.Page{})
+		rows, _, err := s.Suppressions(t.Context(), org, paging.Page{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -73,7 +73,7 @@ func TestAnUnsubscribeLinkStopsMarketingMailInOneClick(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("a one-click unsubscribe answered %d", res.StatusCode)
 	}
-	rows, _, _ := s.Suppressions(o.ID, paging.Page{})
+	rows, _, _ := s.Suppressions(t.Context(), o.ID, paging.Page{})
 	if len(rows) != 1 || rows[0].Address != "hannah@larkmoor.example" || rows[0].Reason != marketing.SuppressUnsubscribed {
 		t.Fatalf("after unsubscribing: %+v", rows)
 	}
@@ -115,7 +115,7 @@ func TestTheListIsKeptByMembersAndKeys(t *testing.T) {
 	s, o, srv, member := signedIn(t)
 	other := mustOrg(t, s, "beta")
 	key := func(org int64, scopes ...string) string {
-		secret, _, err := s.CreateKey(org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,10 +139,10 @@ func TestTheListIsKeptByMembersAndKeys(t *testing.T) {
 	if code, body := call(t, member, "POST", list, "application/json", map[string]any{"address": "tom@larkmoor.example"}); code != http.StatusCreated {
 		t.Errorf("adding the same address again: %d %s", code, body)
 	}
-	added := must(s.Suppress(o.ID, "tom@larkmoor.example", "Ada Lovelace"))
+	added := must(s.Suppress(t.Context(), o.ID, "tom@larkmoor.example", "Ada Lovelace"))
 
 	// Someone who unsubscribes themselves outranks a member's entry, and can't be taken off.
-	if err := s.UnsubscribeByToken(strings.TrimPrefix(link(t, s, o.ID, "tom@larkmoor.example"), "/u/")); err != nil {
+	if err := s.UnsubscribeByToken(t.Context(), strings.TrimPrefix(link(t, s, o.ID, "tom@larkmoor.example"), "/u/")); err != nil {
 		t.Fatal(err)
 	}
 	theirs := srv.URL + "/o/alpha/api/v1/suppressions/" + itoa(added.ID)
@@ -151,7 +151,7 @@ func TestTheListIsKeptByMembersAndKeys(t *testing.T) {
 	}
 
 	// One a member added can be taken off, by them or a key, but not from elsewhere.
-	sven := must(s.Suppress(o.ID, "sven@nordkap.example", "Ada Lovelace"))
+	sven := must(s.Suppress(t.Context(), o.ID, "sven@nordkap.example", "Ada Lovelace"))
 	if code, body := asKey(t, "DELETE", srv.URL+"/o/beta/api/v1/suppressions/"+itoa(sven.ID), stranger, nil); code != http.StatusNotFound {
 		t.Errorf("another organisation taking ours off by number: %d %s", code, body)
 	}
@@ -164,7 +164,7 @@ func TestTheListIsKeptByMembersAndKeys(t *testing.T) {
 
 	// The list comes a page at a time, newest first.
 	for _, who := range []string{"a@one.example", "b@two.example", "c@three.example"} {
-		must(s.Suppress(o.ID, who, "Ada Lovelace"))
+		must(s.Suppress(t.Context(), o.ID, who, "Ada Lovelace"))
 	}
 	code, body = asKey(t, "GET", list+"?limit=2", reader, nil)
 	if code != http.StatusOK || !strings.Contains(body, "c@three.example") || strings.Contains(body, "a@one.example") || !strings.Contains(body, `"next_cursor":"`) {
@@ -204,17 +204,17 @@ func TestTheListIsKeptByMembersAndKeys(t *testing.T) {
 func TestErasureAndNeverContactKeepAnAddressUnmailed(t *testing.T) {
 	t.Parallel()
 	s, o, _, _ := signedIn(t)
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	if err := s.UnsubscribeByToken(strings.TrimPrefix(link(t, s, o.ID, "hannah@larkmoor.example"), "/u/")); err != nil {
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	if err := s.UnsubscribeByToken(t.Context(), strings.TrimPrefix(link(t, s, o.ID, "hannah@larkmoor.example"), "/u/")); err != nil {
 		t.Fatal(err)
 	}
-	if export := must(s.ExportPerson(o.ID, hannah.ID, "Ada Lovelace")); len(export.Suppressed) != 1 {
+	if export := must(s.ExportPerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace")); len(export.Suppressed) != 1 {
 		t.Errorf("her export of the list: %+v", export.Suppressed)
 	}
-	if export := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(export.Suppressed) != 1 {
+	if export := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(export.Suppressed) != 1 {
 		t.Errorf("the organisation's export of the list: %+v", export.Suppressed)
 	}
-	if err := s.ErasePerson(o.ID, hannah.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var left int64
@@ -228,7 +228,7 @@ func TestErasureAndNeverContactKeepAnAddressUnmailed(t *testing.T) {
 	}
 
 	o.Settings.NeverContact = "nordkap.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Marketable(s.DB, o, "sven@nordkap.example", ""); err == nil {
@@ -274,20 +274,20 @@ func TestTheListHoldsAtItsEdges(t *testing.T) {
 	}
 
 	// A member takes an address off just as the person unsubscribes: theirs stays.
-	added := must(s.Suppress(o.ID, "tom@larkmoor.example", "Ada Lovelace"))
+	added := must(s.Suppress(t.Context(), o.ID, "tom@larkmoor.example", "Ada Lovelace"))
 	if err := s.DB.Model(&store.Suppression{}).Where("id = ?", added.ID).Update("reason", marketing.SuppressUnsubscribed).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Unsuppress(o.ID, added.ID, "Ada Lovelace"); err == nil {
+	if err := s.Unsuppress(t.Context(), o.ID, added.ID, "Ada Lovelace"); err == nil {
 		t.Error("a member took off someone who had unsubscribed")
 	}
 	// And an unsubscribe arriving after a member took the row off is still kept.
-	sven := must(s.Suppress(o.ID, "sven@nordkap.example", "Ada Lovelace"))
+	sven := must(s.Suppress(t.Context(), o.ID, "sven@nordkap.example", "Ada Lovelace"))
 	token := strings.TrimPrefix(link(t, s, o.ID, "sven@nordkap.example"), "/u/")
-	if err := s.Unsuppress(o.ID, sven.ID, "Ada Lovelace"); err != nil {
+	if err := s.Unsuppress(t.Context(), o.ID, sven.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UnsubscribeByToken(token); err != nil {
+	if err := s.UnsubscribeByToken(t.Context(), token); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Marketable(s.DB, o, "sven@nordkap.example", ""); !errors.Is(err, marketing.ErrSuppressed) {
@@ -295,19 +295,19 @@ func TestTheListHoldsAtItsEdges(t *testing.T) {
 	}
 
 	// Erasure and the person's export count the addresses erasure does.
-	jo := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Jo Marsh", Company: "Larkmoor Yachts", Email: "jo@larkmoor.example."}, "Ada Lovelace"))
+	jo := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Jo Marsh", Company: "Larkmoor Yachts", Email: "jo@larkmoor.example."}, "Ada Lovelace"))
 	if err := s.DB.Create(&store.Suggestion{OrgID: o.ID, ContactID: jo.ID, Field: "email", Value: "jo.marsh@larkmoor.example", SourceURL: "https://larkmoor.example/team"}).Error; err != nil {
 		t.Fatal(err)
 	}
 	for _, address := range []string{"jo@larkmoor.example", "jo.marsh@larkmoor.example"} {
-		if err := s.UnsubscribeByToken(strings.TrimPrefix(link(t, s, o.ID, address), "/u/")); err != nil {
+		if err := s.UnsubscribeByToken(t.Context(), strings.TrimPrefix(link(t, s, o.ID, address), "/u/")); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if export := must(s.ExportPerson(o.ID, jo.ID, "Ada Lovelace")); len(export.Suppressed) != 2 {
+	if export := must(s.ExportPerson(t.Context(), o.ID, jo.ID, "Ada Lovelace")); len(export.Suppressed) != 2 {
 		t.Errorf("her export has %d of her 2 addresses on the list: %+v", len(export.Suppressed), export.Suppressed)
 	}
-	if err := s.ErasePerson(o.ID, jo.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, jo.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var left int64

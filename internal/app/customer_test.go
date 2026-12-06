@@ -61,15 +61,15 @@ func ageCustomerLinks(t *testing.T, s *Store) {
 func TestACustomerOpensTheirStepsFromAnEmailedLink(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files, 7 days\nus: Internal credit check, 3 days\nthem: Approve the first renders\nus: Go live"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	noEmail := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Tom Ellery", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	elsewhere := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats", Email: "sven@nordkap.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Name: "Leith site", Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	noEmail := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Tom Ellery", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	elsewhere := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats", Email: "sven@nordkap.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Name: "Leith site", Start: store.Today()}, "Ada Lovelace"))
 	invite := func(contact int64) (int, string) {
 		return call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": contact})
 	}
@@ -167,8 +167,8 @@ func TestACustomerOpensTheirStepsFromAnEmailedLink(t *testing.T) {
 	}
 
 	// What a member marks shows on the customer's page.
-	row := must(s.Onboardings(o.ID, 0, store.Today()))[0]
-	if err := s.SetOnboardingStep(o.ID, row.Steps[0].ID, "done", "yes", "Ada Lovelace"); err != nil {
+	row := must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0]
+	if err := s.SetOnboardingStep(t.Context(), o.ID, row.Steps[0].ID, "done", "yes", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if _, page := as(t, outsider, "GET", srv.URL+"/c"); served(t, page).progress() != "1 of 2" || strings.Contains(page, "Ada Lovelace") {
@@ -176,7 +176,7 @@ func TestACustomerOpensTheirStepsFromAnEmailedLink(t *testing.T) {
 	}
 
 	// Withdrawing access closes the page in every browser at once, and kills the links.
-	grants := must(s.CustomerInvites(o.ID))[ob.ID]
+	grants := must(s.CustomerInvites(t.Context(), o.ID))[ob.ID]
 	if len(grants) != 1 || grants[0].Name != "Hannah Pryce" {
 		t.Fatalf("who can see the onboarding: %+v", grants)
 	}
@@ -203,7 +203,7 @@ func TestACustomerOpensTheirStepsFromAnEmailedLink(t *testing.T) {
 	if _, page := as(t, outsider, "POST", again); served(t, page).progress() != "1 of 2" {
 		t.Fatalf("the page after being invited again: %.200s", page)
 	}
-	if err := s.RemoveOnboarding(o.ID, ob.ID, "Ada Lovelace"); err != nil {
+	if err := s.RemoveOnboarding(t.Context(), o.ID, ob.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if _, page := as(t, outsider, "GET", srv.URL+"/c"); served(t, page).State != "none" {
@@ -220,13 +220,13 @@ func TestACustomerOpensTheirStepsFromAnEmailedLink(t *testing.T) {
 func TestErasingAPersonClosesTheirPage(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	if code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": hannah.ID}); code != http.StatusNoContent {
 		t.Fatalf("inviting: %d %s", code, body)
 	}
@@ -235,10 +235,10 @@ func TestErasingAPersonClosesTheirPage(t *testing.T) {
 	if _, page := as(t, outsider, "POST", link); !strings.Contains(page, "Send your product files") {
 		t.Fatalf("opening the page: %.200s", page)
 	}
-	if export := must(s.ExportPerson(o.ID, hannah.ID, "Ada Lovelace")); len(export.Access) != 1 {
+	if export := must(s.ExportPerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace")); len(export.Access) != 1 {
 		t.Errorf("the person's export of what they can open: %+v", export.Access)
 	}
-	if err := s.ErasePerson(o.ID, hannah.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if _, page := as(t, outsider, "GET", srv.URL+"/c"); served(t, page).State != "none" || strings.Contains(page, "product files") {
@@ -254,13 +254,13 @@ func TestErasingAPersonClosesTheirPage(t *testing.T) {
 func TestACustomersLinkAndBrowserRunOut(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	if code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": hannah.ID}); code != http.StatusNoContent {
 		t.Fatalf("inviting: %d %s", code, body)
 	}
@@ -306,16 +306,16 @@ func TestNobodyIsInvitedWithoutMail(t *testing.T) {
 	t.Parallel()
 	s, o, srv, member := signedIn(t)
 	o.Settings.OnboardingSteps = "them: Send your product files"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": hannah.ID})
 	if code < 300 || !strings.Contains(body, "mail isn't set up") {
 		t.Errorf("inviting with no mail server: %d %s", code, body)
 	}
-	if grants := must(s.CustomerInvites(o.ID)); len(grants) != 0 {
+	if grants := must(s.CustomerInvites(t.Context(), o.ID)); len(grants) != 0 {
 		t.Errorf("someone was let in though no link could be sent: %+v", grants)
 	}
 	// The page says what is missing, rather than offering to invite, when nobody can be.
@@ -328,14 +328,14 @@ func TestNobodyIsInvitedWithoutMail(t *testing.T) {
 func TestACustomersPageClosesWhenTheyNoLongerQualify(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	other := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats", Email: "sven@nordkap.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	other := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats", Email: "sven@nordkap.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	if code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": hannah.ID}); code != http.StatusNoContent {
 		t.Fatalf("inviting: %d %s", code, body)
 	}
@@ -375,14 +375,14 @@ func TestACustomersPageClosesWhenTheyNoLongerQualify(t *testing.T) {
 	}
 
 	o.Settings.NeverContact = "larkmoor.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if open() || again() != 0 {
 		t.Error("someone put on the never-contact list kept the page, or was mailed")
 	}
 	o.Settings.NeverContact = ""
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 
@@ -424,18 +424,18 @@ func TestACustomersPageClosesWhenTheyNoLongerQualify(t *testing.T) {
 		t.Fatal(err)
 	}
 	kept.ID = hannah.ID + 500
-	if _, err := s.ReplaceContacts(o.ID, []store.Contact{kept}, nil); err != nil {
+	if _, err := s.ReplaceContacts(t.Context(), o.ID, []store.Contact{kept}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if grants := must(s.CustomerInvites(o.ID))[ob.ID]; len(grants) != 1 || grants[0].ContactID != kept.ID || !open() {
+	if grants := must(s.CustomerInvites(t.Context(), o.ID))[ob.ID]; len(grants) != 1 || grants[0].ContactID != kept.ID || !open() {
 		t.Errorf("after a restore that renumbered them: %+v, page open %v", grants, open())
 	}
 	someone := "Someone Else"
 	stranger := store.Contact{ID: kept.ID + 1, Key: "someone else", File: "restore", Person: &someone}
-	if _, err := s.ReplaceContacts(o.ID, []store.Contact{stranger}, nil); err != nil {
+	if _, err := s.ReplaceContacts(t.Context(), o.ID, []store.Contact{stranger}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if grants := must(s.CustomerInvites(o.ID)); len(grants) != 0 || open() {
+	if grants := must(s.CustomerInvites(t.Context(), o.ID)); len(grants) != 0 || open() {
 		t.Errorf("after a restore without them: %+v, page open %v", grants, open())
 	}
 }
@@ -445,15 +445,15 @@ func TestACustomersPageClosesWhenTheyNoLongerQualify(t *testing.T) {
 func TestACustomerMarksTheirOwnSteps(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files\nus: Internal credit check\nthem: Approve the first renders"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	sven := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats", Email: "sven@nordkap.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
-	other := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *sven.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	sven := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats", Email: "sven@nordkap.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	other := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *sven.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	browser := func(onboarding, contact int64) *http.Client {
 		t.Helper()
 		ageCustomerLinks(t, s)
@@ -467,7 +467,7 @@ func TestACustomerMarksTheirOwnSteps(t *testing.T) {
 	theirs, svens := browser(ob.ID, hannah.ID), browser(other.ID, sven.ID)
 	steps := func(onboarding int64) []store.OnboardingStep {
 		t.Helper()
-		for _, row := range must(s.Onboardings(o.ID, 0, store.Today())) {
+		for _, row := range must(s.Onboardings(t.Context(), o.ID, 0, store.Today())) {
 			if row.ID == onboarding {
 				return row.Steps
 			}
@@ -526,7 +526,7 @@ func TestACustomerMarksTheirOwnSteps(t *testing.T) {
 	if page := mark(theirs, files.ID, "undone"); served(t, page).progress() != "0 of 2" {
 		t.Errorf("after taking a mark back: %.300s", page)
 	}
-	if err := s.SetOnboardingStep(o.ID, files.ID, "done", "yes", "Ada Lovelace"); err != nil {
+	if err := s.SetOnboardingStep(t.Context(), o.ID, files.ID, "done", "yes", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if page := mark(theirs, files.ID, "undone"); served(t, page).progress() != "1 of 2" || served(t, page).undoable(files.ID) || strings.Contains(page, "Ada Lovelace") {
@@ -542,8 +542,8 @@ func TestACustomerMarksTheirOwnSteps(t *testing.T) {
 	}
 
 	// Withdrawn access marks nothing.
-	grants := must(s.CustomerInvites(o.ID))[ob.ID]
-	if err := s.RevokeCustomer(o.ID, grants[0].ID, "Ada Lovelace"); err != nil {
+	grants := must(s.CustomerInvites(t.Context(), o.ID))[ob.ID]
+	if err := s.RevokeCustomer(t.Context(), o.ID, grants[0].ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	mark(theirs, renders.ID, "done")
@@ -562,19 +562,19 @@ func TestACustomerMarksTheirOwnSteps(t *testing.T) {
 func TestACustomersMarksKeepTheHistoryHonest(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files\nus: Internal credit check"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	if code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": hannah.ID}); code != http.StatusNoContent {
 		t.Fatalf("inviting: %d %s", code, body)
 	}
 	outsider := newMailClient()
 	as(t, outsider, "POST", srv.URL+customerLink.FindStringSubmatch(box.take(t, 1)[0].Body)[1])
-	row := must(s.Onboardings(o.ID, 0, store.Today()))[0]
+	row := must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0]
 	files, credit := row.Steps[0], row.Steps[1]
 	events := func() int64 {
 		t.Helper()
@@ -586,7 +586,7 @@ func TestACustomersMarksKeepTheHistoryHonest(t *testing.T) {
 	}
 	done := func() bool {
 		t.Helper()
-		return must(s.Onboardings(o.ID, 0, store.Today()))[0].Steps[0].DoneOn != nil
+		return must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0].Steps[0].DoneOn != nil
 	}
 	before := events()
 	press := srv.URL + "/c/steps/" + itoa(files.ID)
@@ -620,7 +620,7 @@ func TestACustomersMarksKeepTheHistoryHonest(t *testing.T) {
 
 	// Erasing them leaves the step done by "the customer" and nothing that says who.
 	as(t, outsider, "POST", press+"/done")
-	if err := s.ErasePerson(o.ID, hannah.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var theirs int64
@@ -632,19 +632,19 @@ func TestACustomersMarksKeepTheHistoryHonest(t *testing.T) {
 func TestTakingBackAMarkRemovesOnlyThatMarksEntry(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	ivo := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ivo Marsh", Company: "Larkmoor Yachts", Email: "ivo@larkmoor.example"}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	ivo := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Ivo Marsh", Company: "Larkmoor Yachts", Email: "ivo@larkmoor.example"}, "Ada Lovelace"))
 	if *ivo.CompanyID != *hannah.CompanyID {
 		t.Fatal("they should work at the same company")
 	}
 	// Onboardings at one company are made from the same steps, so their names repeat.
 	start := func() int64 {
-		return must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace")).ID
+		return must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace")).ID
 	}
 	browser := func(onboarding, contact int64) *http.Client {
 		t.Helper()
@@ -658,7 +658,7 @@ func TestTakingBackAMarkRemovesOnlyThatMarksEntry(t *testing.T) {
 	}
 	step := func(onboarding int64) store.OnboardingStep {
 		t.Helper()
-		for _, row := range must(s.Onboardings(o.ID, 0, store.Today())) {
+		for _, row := range must(s.Onboardings(t.Context(), o.ID, 0, store.Today())) {
 			if row.ID == onboarding {
 				return row.Steps[0]
 			}
@@ -719,19 +719,19 @@ func TestTakingBackAMarkRemovesOnlyThatMarksEntry(t *testing.T) {
 func TestTakingBackAMarkFromBeforeEntriesWereKeptLeavesTheEntry(t *testing.T) {
 	t.Parallel()
 	s, srv, member, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	if code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": hannah.ID}); code != http.StatusNoContent {
 		t.Fatalf("inviting: %d %s", code, body)
 	}
 	c := newMailClient()
 	as(t, c, "POST", srv.URL+customerLink.FindStringSubmatch(box.take(t, 1)[0].Body)[1])
-	st := must(s.Onboardings(o.ID, 0, store.Today()))[0].Steps[0]
+	st := must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0].Steps[0]
 	as(t, c, "POST", srv.URL+"/c/steps/"+itoa(st.ID)+"/done")
 	if err := s.DB.Model(&store.OnboardingStep{}).Where("id = ?", st.ID).Update("done_entry", 0).Error; err != nil {
 		t.Fatal(err)
@@ -742,7 +742,7 @@ func TestTakingBackAMarkFromBeforeEntriesWereKeptLeavesTheEntry(t *testing.T) {
 	if err := s.DB.Model(&store.Event{}).Where("org_id = ? and action = ?", o.ID, "onboard:done").Count(&n).Error; err != nil || n != 1 {
 		t.Errorf("after taking back an old mark: %d entries (%v)", n, err)
 	}
-	if got := must(s.Onboardings(o.ID, 0, store.Today()))[0].Steps[0]; got.DoneOn != nil {
+	if got := must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0].Steps[0]; got.DoneOn != nil {
 		t.Errorf("the old mark wasn't taken back: %+v", got)
 	}
 }

@@ -17,7 +17,7 @@ func TestARobotAddsPeopleAndReviewsResearchAsItsScopesAllow(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
 	key := func(name string, scopes ...string) (string, *store.APIKey) {
-		secret, k, err := s.CreateKey(o.ID, name, scopes, "Ada Lovelace")
+		secret, k, err := s.CreateKey(t.Context(), o.ID, name, scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +71,7 @@ func TestARobotAddsPeopleAndReviewsResearchAsItsScopesAllow(t *testing.T) {
 	}
 
 	// An agent's research waits for review, which its own key can't give.
-	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine",
+	co := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine",
 		Facts: []research.FactIn{{Field: "configurator", Value: "Tender builder", SourceURL: "https://corvane.example/build"}}}))
 	suggested := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Corvane Marine", Name: "Tom Ellery", SourceURL: "https://corvane.example/team"}))
 	company := fmt.Sprintf("%scompanies/%d", base, co.ID)

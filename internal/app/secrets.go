@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -46,29 +47,29 @@ type storedSecret struct {
 	Secret string
 }
 
-func (s *Store) stored(in sealedColumn) *gorm.DB {
-	return s.DB.Table(in.table).Select(in.row + " as row_id, org_id, " + in.column + " as secret").Where(in.column + " <> ''")
+func (s *Store) stored(ctx context.Context, in sealedColumn) *gorm.DB {
+	return s.DB.WithContext(ctx).Table(in.table).Select(in.row + " as row_id, org_id, " + in.column + " as secret").Where(in.column + " <> ''")
 }
 
 // Reseal moves every stored secret onto the current key, sealing for the first time any
 // stored before there was one. Once it reports nothing left, an older key can be removed.
-func (s *Store) Reseal() (moved int, err error) {
+func (s *Store) Reseal(ctx context.Context) (moved int, err error) {
 	if s.Keyring == nil {
 		return 0, store.ErrNoKeys
 	}
 	var failed []error
 	for _, in := range sealedColumns {
 		var rows []storedSecret
-		if err := s.stored(in).Scan(&rows).Error; err != nil {
+		if err := s.stored(ctx, in).Scan(&rows).Error; err != nil {
 			return moved, err
 		}
 		for _, row := range rows {
-			was, raced, err := s.resealOne(in, row)
+			was, raced, err := s.resealOne(ctx, in, row)
 			// Somebody else changed it meanwhile: another server sealing it too, or its owner.
 			// What is there now is what counts.
 			if err == nil && raced {
 				var now []storedSecret
-				if err = s.stored(in).Where(in.row+" = ?", row.RowID).Scan(&now).Error; err == nil && len(now) > 0 {
+				if err = s.stored(ctx, in).Where(in.row+" = ?", row.RowID).Scan(&now).Error; err == nil && len(now) > 0 {
 					if _, err = s.Keyring.Open(now[0].Secret); err == nil && s.Keyring.Behind(now[0].Secret) {
 						err = errors.New("changed while it was being sealed again, and is still under an older key: restart to move it")
 					}
@@ -86,7 +87,7 @@ func (s *Store) Reseal() (moved int, err error) {
 
 // resealOne moves one stored secret to the current key, if it isn't under it already.
 // raced is the row having changed between being read and being written.
-func (s *Store) resealOne(in sealedColumn, row storedSecret) (moved, raced bool, err error) {
+func (s *Store) resealOne(ctx context.Context, in sealedColumn, row storedSecret) (moved, raced bool, err error) {
 	// One that names the current key is still opened: a key replaced under the same
 	// version would otherwise pass for current and open nothing.
 	plain, err := s.Keyring.Open(row.Secret)
@@ -98,21 +99,21 @@ func (s *Store) resealOne(in sealedColumn, row storedSecret) (moved, raced bool,
 		return false, false, err
 	}
 	// Only the value that was read is replaced, so an owner's change made meanwhile wins.
-	res := s.DB.Table(in.table).Where(in.row+" = ? and "+in.column+" = ?", row.RowID, row.Secret).Update(in.column, again)
+	res := s.DB.WithContext(ctx).Table(in.table).Where(in.row+" = ? and "+in.column+" = ?", row.RowID, row.Secret).Update(in.column, again)
 	return res.RowsAffected > 0, res.RowsAffected == 0, res.Error
 }
 
 // ResealAtStart runs when the server starts, since a new key only ever arrives with a restart.
-func (s *Store) ResealAtStart() {
+func (s *Store) ResealAtStart(ctx context.Context) {
 	if s.Keyring == nil {
 		var clear int64
-		_ = store.Logged(s.DB.Model(&store.SSOConnection{}).Where("client_secret <> ''").Count(&clear))
+		_ = store.Logged(s.DB.WithContext(ctx).Model(&store.SSOConnection{}).Where("client_secret <> ''").Count(&clear))
 		if clear > 0 {
 			log.Printf("secrets: PROSPECTOR_SECRET_KEYS isn't set: single sign-on secrets kept as stored, which none can be changed from: %d", clear)
 		}
 		return
 	}
-	moved, err := s.Reseal()
+	moved, err := s.Reseal(ctx)
 	current := s.Keyring.Versions[0].Kid
 	if err != nil {
 		log.Printf("secrets: %v", err)
@@ -123,7 +124,7 @@ func (s *Store) ResealAtStart() {
 	// An API key can't be moved until it is next shown, so an old key that is removed
 	// first takes with it whichever haven't been used since.
 	var hashes []string
-	_ = store.Logged(s.DB.Model(&store.APIKey{}).Where("revoked_at is null").Pluck("hash", &hashes))
+	_ = store.Logged(s.DB.WithContext(ctx).Model(&store.APIKey{}).Where("revoked_at is null").Pluck("hash", &hashes))
 	waiting := 0
 	for _, h := range hashes {
 		if s.Keyring.LookupBehind(h) {

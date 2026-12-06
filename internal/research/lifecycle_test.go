@@ -131,7 +131,7 @@ func TestQueriesAgreeWithPhase(t *testing.T) {
 		t.Fatal("the combinations cover no open contact or no conversation")
 	}
 
-	due, err := s.Due(o.ID, "linkedin", time.Now(), o.Settings)
+	due, err := s.Due(t.Context(), o.ID, "linkedin", time.Now(), o.Settings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestQueriesAgreeWithPhase(t *testing.T) {
 		t.Errorf("the LinkedIn queue holds %v, but the open contacts are %v", got, want)
 	}
 
-	board, err := s.Conversations(o.ID)
+	board, err := s.Conversations(t.Context(), o.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +180,7 @@ func TestRejectedCompanysPeopleLeaveTheQueues(t *testing.T) {
 	queued := func() int {
 		n := 0
 		for _, step := range []string{"linkedin", "accepted", "call", "email", "followup"} {
-			rows, err := s.Due(o.ID, step, time.Now(), o.Settings)
+			rows, err := s.Due(t.Context(), o.ID, step, time.Now(), o.Settings)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -198,13 +198,13 @@ func TestRejectedCompanysPeopleLeaveTheQueues(t *testing.T) {
 	if before < 5 {
 		t.Fatalf("only %d queue entries before rejecting: the test covers too little", before)
 	}
-	if err := s.SetCompanyStage(o.ID, co.ID, prospecting.CompanyRejected, "", "ada"); err != nil {
+	if err := s.SetCompanyStage(t.Context(), o.ID, co.ID, prospecting.CompanyRejected, "", "ada"); err != nil {
 		t.Fatal(err)
 	}
 	if n := queued(); n != 0 {
 		t.Fatalf("%d people at a rejected company are still queued", n)
 	}
-	if rows, _ := s.Due(o.ID, "linkedin", time.Now(), o.Settings); len(rows) != 1 || rows[0].Key != "elsewhere" {
+	if rows, _ := s.Due(t.Context(), o.ID, "linkedin", time.Now(), o.Settings); len(rows) != 1 || rows[0].Key != "elsewhere" {
 		t.Fatalf("rejecting one company took someone with no company out of the queue: %+v", rows)
 	}
 	listed := *o
@@ -212,13 +212,13 @@ func TestRejectedCompanysPeopleLeaveTheQueues(t *testing.T) {
 	if err := s.DB.Model(&store.Contact{}).Where("key = ?", "new").Update("email", "hannah.pryce@larkmoor.example").Error; err != nil {
 		t.Fatal(err)
 	}
-	if names := s.NeverContactCovers(&listed); len(names) != 0 {
+	if names := s.NeverContactCovers(t.Context(), &listed); len(names) != 0 {
 		t.Fatalf("the never-contact list is said to hold back %v, whose company is rejected anyway", names)
 	}
-	if err := s.SetCompanyStage(o.ID, co.ID, prospecting.CompanyQualified, "", "ada"); err != nil {
+	if err := s.SetCompanyStage(t.Context(), o.ID, co.ID, prospecting.CompanyQualified, "", "ada"); err != nil {
 		t.Fatal(err)
 	}
-	if names := s.NeverContactCovers(&listed); len(names) != 1 {
+	if names := s.NeverContactCovers(t.Context(), &listed); len(names) != 1 {
 		t.Fatalf("the never-contact list holds back %v once the company is qualified again", names)
 	}
 	if n := queued(); n != before {
@@ -234,25 +234,25 @@ func TestStageIsOneOfTheBoardsColumns(t *testing.T) {
 	if err := s.DB.Create(&c).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Update(o.ID, c.ID, "stage", "meeting", "test"); err == nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "stage", "meeting", "test"); err == nil {
 		t.Fatal("someone who hasn't replied was given a conversation stage")
 	}
-	if err := s.Mark(o.ID, c.ID, "replied", "2020-01-02", "test"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, c.ID, "replied", "2020-01-02", "test"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Update(o.ID, c.ID, "stage", "nearly", "test"); err == nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "stage", "nearly", "test"); err == nil {
 		t.Fatal("a stage the board has no column for was saved")
 	}
 	for _, st := range store.Stages {
-		if err := s.Update(o.ID, c.ID, "stage", st.Key, "test"); err != nil {
+		if err := s.Update(t.Context(), o.ID, c.ID, "stage", st.Key, "test"); err != nil {
 			t.Fatalf("stage %q refused: %v", st.Key, err)
 		}
 	}
-	if err := s.Update(o.ID, c.ID, "stage", "replied", "test"); err != nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "stage", "replied", "test"); err != nil {
 		t.Fatalf("a lost conversation couldn't be reopened: %v", err)
 	}
 	var events int64
-	s.InOrg(o.ID).Model(&store.Event{}).Where("action = ?", "set:stage").Count(&events)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("action = ?", "set:stage").Count(&events)
 	if int(events) != len(store.Stages)+1 {
 		t.Fatalf("%d stage changes logged, want %d: a refused one left a history line", events, len(store.Stages)+1)
 	}
@@ -269,15 +269,15 @@ func TestMarkChecksApplyToEveryCaller(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := s.Mark(o.ID, suggested.ID, "linkedin", store.Today(), "test"); err == nil {
+	if err := s.Mark(t.Context(), o.ID, suggested.ID, "linkedin", store.Today(), "test"); err == nil {
 		t.Fatal("a suggestion nobody picked was marked as contacted")
 	}
 	for _, bad := range []string{"", "yesterday", "02/01/2020", "2999-01-01"} {
-		if err := s.Mark(o.ID, picked.ID, "linkedin", bad, "test"); err == nil {
+		if err := s.Mark(t.Context(), o.ID, picked.ID, "linkedin", bad, "test"); err == nil {
 			t.Fatalf("mark accepted the date %q", bad)
 		}
 	}
-	if err := s.Mark(o.ID, picked.ID, "linkedin", store.Today(), "test"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, picked.ID, "linkedin", store.Today(), "test"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -311,20 +311,20 @@ func TestPickingSomeoneQualifiesTheirCompanyOnTheRecord(t *testing.T) {
 	}
 	qualified := func() int64 {
 		var n int64
-		s.InOrg(o.ID).Model(&store.Event{}).Where("company_id = ? and action = ? and \"user\" = ?", co.ID, "company:"+prospecting.CompanyQualified, "ada").Count(&n)
+		s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("company_id = ? and action = ? and \"user\" = ?", co.ID, "company:"+prospecting.CompanyQualified, "ada").Count(&n)
 		return n
 	}
-	if err := s.PickContact(o.ID, o, people[0].ID, "ada"); err != nil {
+	if err := s.PickContact(t.Context(), o.ID, o, people[0].ID, "ada"); err != nil {
 		t.Fatal(err)
 	}
-	back, err := s.CompanyByID(o.ID, co.ID)
+	back, err := s.CompanyByID(t.Context(), o.ID, co.ID)
 	if err != nil || back.Stage != prospecting.CompanyQualified {
 		t.Fatalf("company stage is %q after a pick (%v)", back.Stage, err)
 	}
 	if qualified() != 1 {
 		t.Fatal("the company was qualified by a pick with no line in its history")
 	}
-	if err := s.PickContact(o.ID, o, people[1].ID, "ada"); err != nil {
+	if err := s.PickContact(t.Context(), o.ID, o, people[1].ID, "ada"); err != nil {
 		t.Fatal(err)
 	}
 	if qualified() != 1 {

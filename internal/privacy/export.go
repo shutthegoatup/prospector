@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -45,9 +46,9 @@ type ExportEvent struct {
 	Value  string    `json:"value,omitempty"`
 }
 
-func (s *PrivacyStore) ExportPerson(org, id int64, actor string) (*PersonExport, error) {
+func (s *PrivacyStore) ExportPerson(ctx context.Context, org, id int64, actor string) (*PersonExport, error) {
 	out := &PersonExport{ExportedAt: time.Now().UTC(), Facts: []store.Fact{}, Enquiries: []store.Enquiry{}, Suggested: []store.Suggestion{}, Deals: []store.Deal{}, Access: []store.CustomerGrant{}, Agreements: []store.AgreementRecipient{}, AgreementEvents: []store.AgreementEvent{}, History: []ExportEvent{}}
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		c := &out.Person
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(c).Error; err != nil {
 			return store.Missing(err, "no contact %d", id)
@@ -255,9 +256,9 @@ type ExportRecord struct {
 	TaskID    int64  `json:"task_id,omitempty"`
 }
 
-func (s *PrivacyStore) ExportOrg(org int64, actor string) (*OrgExport, error) {
+func (s *PrivacyStore) ExportOrg(ctx context.Context, org int64, actor string) (*OrgExport, error) {
 	out := &OrgExport{ExportedAt: time.Now().UTC(), Members: []ExportMember{}, Keys: []ExportKey{}, History: []ExportRecord{}}
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := s.Log(tx, org, 0, nil, actor, store.ActExportOrg, nil); err != nil {
 			return err
 		}

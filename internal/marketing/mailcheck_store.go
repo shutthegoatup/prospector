@@ -18,7 +18,7 @@ func (s *OutreachStore) TakesMail(ctx context.Context, domain string) MailAnswer
 		return MailAnswerUnknown
 	}
 	var kept store.MailDomain
-	if s.DB.Where("domain = ?", domain).Limit(1).Find(&kept).RowsAffected > 0 {
+	if s.DB.WithContext(ctx).Where("domain = ?", domain).Limit(1).Find(&kept).RowsAffected > 0 {
 		fresh := mailTakenFor
 		if !kept.TakesMail {
 			fresh = MailRefusedFor
@@ -35,15 +35,15 @@ func (s *OutreachStore) TakesMail(ctx context.Context, domain string) MailAnswer
 	answer := AskDNS(asking, s.DNS, domain)
 	if answer != MailAnswerUnknown {
 		row := store.MailDomain{Domain: domain, TakesMail: answer == MailTaken, CheckedAt: time.Now()}
-		_ = store.Logged(s.DB.Clauses(clause.OnConflict{UpdateAll: true}).Create(&row))
+		_ = store.Logged(s.DB.WithContext(ctx).Clauses(clause.OnConflict{UpdateAll: true}).Create(&row))
 	}
 	return answer
 }
 
 // NoMailDomains are the domains known not to take mail, for pages that mustn't wait on DNS.
-func (s *OutreachStore) NoMailDomains() map[string]bool {
+func (s *OutreachStore) NoMailDomains(ctx context.Context) map[string]bool {
 	var domains []string
-	_ = store.Logged(s.DB.Model(&store.MailDomain{}).Where("takes_mail = ? and checked_at > ?", false, time.Now().Add(-MailRefusedFor)).Pluck("domain", &domains))
+	_ = store.Logged(s.DB.WithContext(ctx).Model(&store.MailDomain{}).Where("takes_mail = ? and checked_at > ?", false, time.Now().Add(-MailRefusedFor)).Pluck("domain", &domains))
 	out := make(map[string]bool, len(domains))
 	for _, d := range domains {
 		out[d] = true
@@ -76,7 +76,7 @@ func (s *OutreachStore) CheckSomeMail(ctx context.Context, most int) {
 			ID    int64
 			Email string
 		}
-		if err := store.Logged(s.DB.Model(&store.Contact{}).Select("id, email").Where("id > ? and email is not null and email <> ''", after).
+		if err := store.Logged(s.DB.WithContext(ctx).Model(&store.Contact{}).Select("id, email").Where("id > ? and email is not null and email <> ''", after).
 			Order("id").Limit(batch).Scan(&rows)); err != nil || len(rows) == 0 {
 			return
 		}
@@ -96,7 +96,7 @@ func (s *OutreachStore) CheckSomeMail(ctx context.Context, most int) {
 		// Fresh answers are passed over without counting, so a round reaches past them.
 		if len(fresh) > 0 {
 			var kept []store.MailDomain
-			if err := store.Logged(s.DB.Where("domain in ?", fresh).Find(&kept)); err != nil {
+			if err := store.Logged(s.DB.WithContext(ctx).Where("domain in ?", fresh).Find(&kept)); err != nil {
 				return
 			}
 			for _, k := range kept {

@@ -3,6 +3,7 @@
 package webhooks
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"net/netip"
@@ -109,21 +110,21 @@ func heldEndpoint(tx *gorm.DB, org, id int64) (*store.WebhookEndpoint, error) {
 	return &e, nil
 }
 
-func (s *WebhookStore) Webhooks(org int64) ([]store.WebhookEndpoint, error) {
+func (s *WebhookStore) Webhooks(ctx context.Context, org int64) ([]store.WebhookEndpoint, error) {
 	var out []store.WebhookEndpoint
-	return out, s.InOrg(org).Order("id desc").Find(&out).Error
+	return out, s.InOrg(ctx, org).Order("id desc").Find(&out).Error
 }
 
-func (s *WebhookStore) Webhook(org, id int64) (*store.WebhookEndpoint, error) {
+func (s *WebhookStore) Webhook(ctx context.Context, org, id int64) (*store.WebhookEndpoint, error) {
 	var e store.WebhookEndpoint
-	if err := s.InOrg(org).Where("id = ?", id).First(&e).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", id).First(&e).Error; err != nil {
 		return nil, store.Missing(err, "no webhook %d in this organisation", id)
 	}
 	return &e, nil
 }
 
 // AddWebhook sets up an endpoint and gives back its secret, which isn't shown again.
-func (s *WebhookStore) AddWebhook(org, key int64, rawURL string, events []string, actor string) (*store.WebhookEndpoint, string, error) {
+func (s *WebhookStore) AddWebhook(ctx context.Context, org, key int64, rawURL string, events []string, actor string) (*store.WebhookEndpoint, string, error) {
 	u, err := checkURL(rawURL)
 	if err != nil {
 		return nil, "", err
@@ -137,7 +138,7 @@ func (s *WebhookStore) AddWebhook(org, key int64, rawURL string, events []string
 		return nil, "", err
 	}
 	e := store.WebhookEndpoint{OrgID: org, KeyID: key, URL: u, Events: kinds, CreatedBy: actor, CreatedAt: time.Now()}
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -172,8 +173,8 @@ type WebhookChange struct {
 	Enabled *bool
 }
 
-func (s *WebhookStore) ChangeWebhook(org, id int64, c WebhookChange, actor string) (*store.WebhookEndpoint, error) {
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *WebhookStore) ChangeWebhook(ctx context.Context, org, id int64, c WebhookChange, actor string) (*store.WebhookEndpoint, error) {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		e, err := heldEndpoint(tx, org, id)
 		if err != nil {
 			return err
@@ -214,11 +215,11 @@ func (s *WebhookStore) ChangeWebhook(org, id int64, c WebhookChange, actor strin
 	if err != nil {
 		return nil, err
 	}
-	return s.Webhook(org, id)
+	return s.Webhook(ctx, org, id)
 }
 
-func (s *WebhookStore) DeleteWebhook(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *WebhookStore) DeleteWebhook(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		e, err := heldEndpoint(tx, org, id)
 		if err != nil {
 			return err
@@ -238,12 +239,12 @@ func (s *WebhookStore) DeleteWebhook(org, id int64, actor string) error {
 
 // RotateWebhookSecret gives an endpoint a new secret; the one it replaces signs too for
 // store.KeyOverlap. It gives back the new one, which isn't shown again.
-func (s *WebhookStore) RotateWebhookSecret(org, id int64, actor string) (string, error) {
+func (s *WebhookStore) RotateWebhookSecret(ctx context.Context, org, id int64, actor string) (string, error) {
 	secret, sealed, err := s.newSecret()
 	if err != nil {
 		return "", err
 	}
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		e, err := heldEndpoint(tx, org, id)
 		if err != nil {
 			return err
@@ -261,9 +262,9 @@ func (s *WebhookStore) RotateWebhookSecret(org, id int64, actor string) (string,
 }
 
 // KeyNames are the names of the organisation's keys, revoked ones too, by id.
-func (s *WebhookStore) KeyNames(org int64) (map[int64]string, error) {
+func (s *WebhookStore) KeyNames(ctx context.Context, org int64) (map[int64]string, error) {
 	var keys []store.APIKey
-	if err := s.InOrg(org).Select("id, name").Find(&keys).Error; err != nil {
+	if err := s.InOrg(ctx, org).Select("id, name").Find(&keys).Error; err != nil {
 		return nil, err
 	}
 	out := map[int64]string{}

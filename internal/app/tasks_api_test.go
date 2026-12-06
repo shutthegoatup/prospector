@@ -13,9 +13,9 @@ import (
 func TestARobotWorksTasksThroughTheAPIAsItsScopesAllow(t *testing.T) {
 	t.Parallel()
 	s, srv, _ := agentSite(t, newFakeEndpoint(t))
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	key := func(name string, scopes ...string) string {
-		secret, _, err := s.CreateKey(o.ID, name, scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), o.ID, name, scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -68,7 +68,7 @@ func TestARobotWorksTasksThroughTheAPIAsItsScopesAllow(t *testing.T) {
 	}
 
 	beta := mustOrg(t, s, "beta")
-	theirs, _, _ := s.CreateKey(beta.ID, "theirs", []string{"tasks:write"}, "Grace Hopper")
+	theirs, _, _ := s.CreateKey(t.Context(), beta.ID, "theirs", []string{"tasks:write"}, "Grace Hopper")
 	if code, _ := asKey(t, "PATCH", change, theirs, map[string]any{"closed": true}); code != http.StatusForbidden {
 		t.Fatalf("another organisation's key: %d", code)
 	}

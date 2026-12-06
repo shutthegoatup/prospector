@@ -1,6 +1,7 @@
 package signing
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"errors"
@@ -81,18 +82,18 @@ type Signing struct {
 	Org       store.Org
 }
 
-func (s *AgreementStore) signingFor(sess store.SignerSession) (*Signing, error) {
+func (s *AgreementStore) signingFor(ctx context.Context, sess store.SignerSession) (*Signing, error) {
 	g := Signing{Session: sess}
-	if err := s.DB.First(&g.Link, sess.LinkID).Error; err != nil || g.Link.OrgID != sess.OrgID || time.Now().After(g.Link.ExpiresAt) {
+	if err := s.DB.WithContext(ctx).First(&g.Link, sess.LinkID).Error; err != nil || g.Link.OrgID != sess.OrgID || time.Now().After(g.Link.ExpiresAt) {
 		return nil, ErrNoSigning
 	}
-	if err := s.InOrg(g.Link.OrgID).Where("id = ?", g.Link.RecipientID).First(&g.Recipient).Error; err != nil || g.Recipient.Erased {
+	if err := s.InOrg(ctx, g.Link.OrgID).Where("id = ?", g.Link.RecipientID).First(&g.Recipient).Error; err != nil || g.Recipient.Erased {
 		return nil, ErrNoSigning
 	}
-	if err := s.InOrg(g.Link.OrgID).Where("id = ?", g.Link.AgreementID).First(&g.Agreement).Error; err != nil {
+	if err := s.InOrg(ctx, g.Link.OrgID).Where("id = ?", g.Link.AgreementID).First(&g.Agreement).Error; err != nil {
 		return nil, ErrNoSigning
 	}
-	if err := s.DB.First(&g.Org, g.Link.OrgID).Error; err != nil {
+	if err := s.DB.WithContext(ctx).First(&g.Org, g.Link.OrgID).Error; err != nil {
 		return nil, ErrNoSigning
 	}
 	return &g, nil
@@ -101,23 +102,23 @@ func (s *AgreementStore) signingFor(sess store.SignerSession) (*Signing, error) 
 // OpenSigning starts a session in a browser from a mailed link, across organisations:
 // the link's token is all there is to go on. Opening it does nothing else: mail scanners
 // open links too.
-func (s *AgreementStore) OpenSigning(link, current string) (string, *Signing, error) {
+func (s *AgreementStore) OpenSigning(ctx context.Context, link, current string) (string, *Signing, error) {
 	var l store.SignerLink
-	if err := s.DB.Where("token_hash = ?", store.HashToken(link)).First(&l).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("token_hash = ?", store.HashToken(link)).First(&l).Error; err != nil {
 		return "", nil, ErrNoSigning
 	}
 	// A browser that has already given its code for this person keeps its session: opening
 	// the link again doesn't make them ask for another.
-	if g, err := s.SigningBySession(current); err == nil && g.Session.Proven && g.Link.RecipientID == l.RecipientID {
+	if g, err := s.SigningBySession(ctx, current); err == nil && g.Session.Proven && g.Link.RecipientID == l.RecipientID {
 		return current, g, nil
 	}
 	token := store.RandomToken(24)
 	sess := store.SignerSession{OrgID: l.OrgID, LinkID: l.ID, TokenHash: store.HashToken(token), ExpiresAt: time.Now().Add(sessionUnproven)}
-	g, err := s.signingFor(sess)
+	g, err := s.signingFor(ctx, sess)
 	if err != nil {
 		return "", nil, err
 	}
-	if err := s.DB.Create(&sess).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Create(&sess).Error; err != nil {
 		return "", nil, err
 	}
 	g.Session = sess
@@ -127,13 +128,13 @@ func (s *AgreementStore) OpenSigning(link, current string) (string, *Signing, er
 // LinkOrg is, across organisations, the organisation a mailed link is from, so its page
 // can be in the language that organisation speaks to its customers. It opens nothing
 // and records nothing.
-func (s *AgreementStore) LinkOrg(link string) (*store.Org, error) {
+func (s *AgreementStore) LinkOrg(ctx context.Context, link string) (*store.Org, error) {
 	var l store.SignerLink
-	if link == "" || s.DB.Where("token_hash = ? and expires_at > ?", store.HashToken(link), time.Now()).First(&l).Error != nil {
+	if link == "" || s.DB.WithContext(ctx).Where("token_hash = ? and expires_at > ?", store.HashToken(link), time.Now()).First(&l).Error != nil {
 		return nil, ErrNoSigning
 	}
 	var o store.Org
-	if err := s.DB.First(&o, l.OrgID).Error; err != nil {
+	if err := s.DB.WithContext(ctx).First(&o, l.OrgID).Error; err != nil {
 		return nil, ErrNoSigning
 	}
 	return &o, nil
@@ -141,21 +142,21 @@ func (s *AgreementStore) LinkOrg(link string) (*store.Org, error) {
 
 // SigningBySession is, across organisations, the session a browser's cookie names, if
 // it hasn't run out.
-func (s *AgreementStore) SigningBySession(token string) (*Signing, error) {
+func (s *AgreementStore) SigningBySession(ctx context.Context, token string) (*Signing, error) {
 	if token == "" {
 		return nil, ErrNoSigning
 	}
 	var sess store.SignerSession
-	if err := s.DB.Where("token_hash = ? and expires_at > ?", store.HashToken(token), time.Now()).First(&sess).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("token_hash = ? and expires_at > ?", store.HashToken(token), time.Now()).First(&sess).Error; err != nil {
 		return nil, ErrNoSigning
 	}
-	return s.signingFor(sess)
+	return s.signingFor(ctx, sess)
 }
 
 // SigningCode makes a code for a session to give back, and mails it with send. A session
 // has one live code; codes go a minute apart from a link, whichever browser asks, and ten
 // a day from it.
-func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send func(to, code string) error) (code string, err error) {
+func (s *AgreementStore) SigningCode(ctx context.Context, g *Signing, token, ip, browser string, send func(to, code string) error) (code string, err error) {
 	if err := codesFor(g); err != nil {
 		return "", err
 	}
@@ -169,7 +170,7 @@ func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send
 	// one update that only one of two requests at once can make: opening the link in one
 	// browser after another doesn't send codes any faster, or more of them.
 	day := now.UTC().Format(time.DateOnly)
-	res := s.InOrg(g.Org.ID).Model(&store.SignerLink{}).
+	res := s.InOrg(ctx, g.Org.ID).Model(&store.SignerLink{}).
 		Where("id = ? and (code_sent_at is null or code_sent_at < ?) and not (codes_on = ? and codes >= ?)", g.Link.ID, now.Add(-codeGap), day, codesADay).
 		Updates(map[string]any{"codes": gorm.Expr("case when codes_on = ? then codes + 1 else 1 end", day), "codes_on": day, "code_sent_at": now})
 	if res.Error != nil {
@@ -177,7 +178,7 @@ func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send
 	}
 	if res.RowsAffected == 0 {
 		var l store.SignerLink
-		if err := s.InOrg(g.Org.ID).Where("id = ?", g.Link.ID).First(&l).Error; err != nil {
+		if err := s.InOrg(ctx, g.Org.ID).Where("id = ?", g.Link.ID).First(&l).Error; err != nil {
 			return "", err
 		}
 		if l.CodesOn == day && l.Codes >= codesADay {
@@ -185,7 +186,7 @@ func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send
 		}
 		return "", ErrCodeTooSoon
 	}
-	if err := s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Updates(map[string]any{
+	if err := s.InOrg(ctx, g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Updates(map[string]any{
 		"code_hash": codeHash(token, code), "code_expires": now.Add(codeLife), "code_tries": 0, "code_sent_at": now,
 	}).Error; err != nil {
 		return "", err
@@ -194,13 +195,13 @@ func (s *AgreementStore) SigningCode(g *Signing, token, ip, browser string, send
 	// go leaves nothing to enter, isn't counted against the day, and doesn't hold the next back.
 	if send != nil {
 		if err := send(g.Recipient.SentEmail, code); err != nil {
-			_ = store.Logged(s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Updates(map[string]any{"code_hash": "", "code_sent_at": nil}))
-			_ = store.Logged(s.InOrg(g.Org.ID).Model(&store.SignerLink{}).Where("id = ? and codes_on = ? and codes > 0", g.Link.ID, day).
+			_ = store.Logged(s.InOrg(ctx, g.Org.ID).Model(&store.SignerSession{}).Where("id = ?", g.Session.ID).Updates(map[string]any{"code_hash": "", "code_sent_at": nil}))
+			_ = store.Logged(s.InOrg(ctx, g.Org.ID).Model(&store.SignerLink{}).Where("id = ? and codes_on = ? and codes > 0", g.Link.ID, day).
 				Updates(map[string]any{"codes": gorm.Expr("codes - 1"), "code_sent_at": nil}))
 			return "", errors.Join(ErrCodeNotSent, err)
 		}
 	}
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, err := store.LockAgreement(tx, g.Org.ID, g.Agreement.ID); err != nil {
 			return err
 		}
@@ -229,7 +230,7 @@ func codeHash(session, code string) string { return store.HashToken(session + ":
 // ten codes a day from a link, that is fifty guesses a day at a million codes. Wrong
 // guesses never end the link itself, which would let whoever had a forwarded copy of it
 // lock out the person it was sent to.
-func (s *AgreementStore) ProveSigning(g *Signing, token, code, ip, browser string) error {
+func (s *AgreementStore) ProveSigning(ctx context.Context, g *Signing, token, code, ip, browser string) error {
 	if err := codesFor(g); err != nil {
 		return err
 	}
@@ -237,7 +238,7 @@ func (s *AgreementStore) ProveSigning(g *Signing, token, code, ip, browser strin
 	sess := g.Session
 	// A try is claimed before the code is compared, so tries made at once still count
 	// one each: the sixth finds none left, whichever arrived first.
-	res := s.InOrg(g.Org.ID).Model(&store.SignerSession{}).Where("id = ? and code_hash <> '' and code_expires > ? and code_tries < ?", sess.ID, time.Now(), codeTries).
+	res := s.InOrg(ctx, g.Org.ID).Model(&store.SignerSession{}).Where("id = ? and code_hash <> '' and code_expires > ? and code_tries < ?", sess.ID, time.Now(), codeTries).
 		Update("code_tries", gorm.Expr("code_tries + 1"))
 	if res.Error != nil {
 		return res.Error
@@ -245,7 +246,7 @@ func (s *AgreementStore) ProveSigning(g *Signing, token, code, ip, browser strin
 	if res.RowsAffected == 0 {
 		return say.New("that code has run out: ask for a new one")
 	}
-	if err := s.InOrg(g.Org.ID).Where("id = ?", sess.ID).First(&sess).Error; err != nil {
+	if err := s.InOrg(ctx, g.Org.ID).Where("id = ?", sess.ID).First(&sess).Error; err != nil {
 		return err
 	}
 	rid := g.Recipient.ID
@@ -256,7 +257,7 @@ func (s *AgreementStore) ProveSigning(g *Signing, token, code, ip, browser strin
 	if g.Agreement.ExpiresAt != nil && g.Agreement.Status == store.AgreementSent && g.Agreement.ExpiresAt.Before(until) {
 		until = *g.Agreement.ExpiresAt
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, err := store.LockAgreement(tx, g.Org.ID, g.Agreement.ID); err != nil {
 			return err
 		}
@@ -296,33 +297,33 @@ func proven(g *Signing) error {
 }
 
 // SignerSigns is an outsider signing through their proven session.
-func (s *AgreementStore) SignerSigns(g *Signing, in SignIn, from Who) (*store.Agreement, error) {
+func (s *AgreementStore) SignerSigns(ctx context.Context, g *Signing, in SignIn, from Who) (*store.Agreement, error) {
 	if err := proven(g); err != nil {
 		return nil, err
 	}
-	return s.sign(g.Org.ID, g.Agreement.ID, g.Recipient.ID, in, Who{IP: from.IP, Browser: from.Browser, Via: "typed name · code emailed by Prospector", Actor: g.Recipient.SentName})
+	return s.sign(ctx, g.Org.ID, g.Agreement.ID, g.Recipient.ID, in, Who{IP: from.IP, Browser: from.Browser, Via: "typed name · code emailed by Prospector", Actor: g.Recipient.SentName})
 }
 
 // SignerDeclines is an outsider declining through their proven session.
-func (s *AgreementStore) SignerDeclines(g *Signing, reason string, from Who) (*store.Agreement, error) {
+func (s *AgreementStore) SignerDeclines(ctx context.Context, g *Signing, reason string, from Who) (*store.Agreement, error) {
 	if err := proven(g); err != nil {
 		return nil, err
 	}
-	return s.decline(g.Org.ID, g.Agreement.ID, g.Recipient.ID, reason, Who{IP: from.IP, Browser: from.Browser, Actor: g.Recipient.SentName})
+	return s.decline(ctx, g.Org.ID, g.Agreement.ID, g.Recipient.ID, reason, Who{IP: from.IP, Browser: from.Browser, Actor: g.Recipient.SentName})
 }
 
 // SignerDocument is the document as sent, for a proven session: the first time from a
 // browser is recorded.
-func (s *AgreementStore) SignerDocument(g *Signing, from Who) (*store.Agreement, []byte, error) {
+func (s *AgreementStore) SignerDocument(ctx context.Context, g *Signing, from Who) (*store.Agreement, []byte, error) {
 	if err := proven(g); err != nil {
 		return nil, nil, err
 	}
-	a, data, err := s.AgreementDocument(g.Org.ID, g.Agreement.ID)
+	a, data, err := s.AgreementDocument(ctx, g.Org.ID, g.Agreement.ID)
 	if err != nil || g.Session.Downloaded {
 		return a, data, err
 	}
 	rid := g.Recipient.ID
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, err := store.LockAgreement(tx, g.Org.ID, g.Agreement.ID); err != nil {
 			return err
 		}
@@ -337,8 +338,8 @@ func (s *AgreementStore) SignerDocument(g *Signing, from Who) (*store.Agreement,
 }
 
 // SealedDocument is a completed agreement's sealed PDF, checked against its hash.
-func (s *AgreementStore) SealedDocument(org, id int64) (*store.Agreement, []byte, error) {
-	a, err := s.Agreement(org, id)
+func (s *AgreementStore) SealedDocument(ctx context.Context, org, id int64) (*store.Agreement, []byte, error) {
+	a, err := s.Agreement(ctx, org, id)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -346,7 +347,7 @@ func (s *AgreementStore) SealedDocument(org, id int64) (*store.Agreement, []byte
 		return nil, nil, store.NoSuch("agreement %d hasn't been sealed", id)
 	}
 	var sealedCopy store.AgreementSealed
-	if err := s.InOrg(org).Where("agreement_id = ?", id).First(&sealedCopy).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("agreement_id = ?", id).First(&sealedCopy).Error; err != nil {
 		return nil, nil, store.Missing(err, "agreement %d has no sealed copy", id)
 	}
 	if hashBytes(sealedCopy.Data) != a.SealedHash {
@@ -367,10 +368,10 @@ func Masked(email string) string {
 
 // SigningView is who signs a session's agreement, in order, and the places on it that
 // are the session's signer's own.
-func (s *AgreementStore) SigningView(g *Signing) (signers []store.AgreementRecipient, fields []store.AgreementField, err error) {
-	if err := s.InOrg(g.Org.ID).Where("agreement_id = ? and role = ?", g.Agreement.ID, RecipientSigner).Order("position, id").Find(&signers).Error; err != nil {
+func (s *AgreementStore) SigningView(ctx context.Context, g *Signing) (signers []store.AgreementRecipient, fields []store.AgreementField, err error) {
+	if err := s.InOrg(ctx, g.Org.ID).Where("agreement_id = ? and role = ?", g.Agreement.ID, RecipientSigner).Order("position, id").Find(&signers).Error; err != nil {
 		return nil, nil, err
 	}
-	err = s.InOrg(g.Org.ID).Where("agreement_id = ? and round = ? and recipient_id = ?", g.Agreement.ID, g.Agreement.Round, g.Recipient.ID).Order("page, y, x, id").Find(&fields).Error
+	err = s.InOrg(ctx, g.Org.ID).Where("agreement_id = ? and round = ? and recipient_id = ?", g.Agreement.ID, g.Agreement.Round, g.Recipient.ID).Order("page, y, x, id").Find(&fields).Error
 	return signers, fields, err
 }

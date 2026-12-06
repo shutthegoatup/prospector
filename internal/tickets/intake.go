@@ -84,7 +84,7 @@ type Intake struct {
 // is why the route can only add enquiries and is bounded by EnquiryGuard.
 func (in Intake) origin(w http.ResponseWriter, r *http.Request) *store.Org {
 	origin := r.Header.Get("Origin")
-	org, err := in.Orgs.OrgBySlug(r.PathValue("org"))
+	org, err := in.Orgs.OrgBySlug(r.Context(), r.PathValue("org"))
 	if err != nil || origin == "" || !org.Settings.TakesEnquiriesFrom(origin) {
 		http.Error(w, "this site isn't set up to send enquiries here", http.StatusForbidden)
 		return nil
@@ -122,7 +122,7 @@ func (in Intake) Post(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too many enquiries just now; please email us instead", http.StatusTooManyRequests)
 		return
 	}
-	if _, err := in.Store.AddEnquiry(org.ID, "form", e); err != nil {
+	if _, err := in.Store.AddEnquiry(r.Context(), org.ID, "form", e); err != nil {
 		code := http.StatusInternalServerError
 		if errors.Is(err, ErrEnquiryEmail) {
 			code = http.StatusBadRequest

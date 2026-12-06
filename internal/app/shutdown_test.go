@@ -126,7 +126,7 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	r.a.startWorkers(asked)
 	stopped := make(chan error, 1)
 	go func() { stopped <- r.a.serveUntil(asked, ln, time.Minute) }()
-	run := must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	run := must(r.a.runs.StartRun(asked, r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
 	select {
 	case <-turning:
 	case <-time.After(10 * time.Second):

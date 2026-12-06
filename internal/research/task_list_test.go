@@ -32,24 +32,24 @@ func TestTheTaskListTakesNoMoreQueriesForMoreTasks(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	scout, second := store.Actor{Name: "agent:scout", KeyID: 1}, store.Actor{Name: "agent:second", KeyID: 2}
 	work := func(i int) {
-		task := must(s.CreateTask(o.ID, "", fmt.Sprint("Find makers of garden rooms, part ", i), "Nia"))
-		must(s.AgentTask(o.ID, scout, task.ID, paging.Page{}))
-		co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: fmt.Sprint("Larkmoor ", i), Task: task.ID}))
+		task := must(s.CreateTask(t.Context(), o.ID, "", fmt.Sprint("Find makers of garden rooms, part ", i), "Nia"))
+		must(s.AgentTask(t.Context(), o.ID, scout, task.ID, paging.Page{}))
+		co := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: fmt.Sprint("Larkmoor ", i), Task: task.ID}))
 		must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: co.Name, Name: fmt.Sprintf("Ada V%cle", rune(0x61+i)),
 			SourceURL: "https://larkmoor.example/team", Task: task.ID}))
-		must(s.AgentNote(o.ID, second, research.NoteIn{Task: task.ID, Company: "Larkmoor 0", Kind: "skipped", Text: "No team page"}))
-		if _, err := s.AskTask(o.ID, task.ID, "And their head of digital", "Nia"); err != nil {
+		must(s.AgentNote(t.Context(), o.ID, second, research.NoteIn{Task: task.ID, Company: "Larkmoor 0", Kind: "skipped", Text: "No team page"}))
+		if _, err := s.AskTask(t.Context(), o.ID, task.ID, "And their head of digital", "Nia"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	work(0)
 	now := time.Now()
 	var one, many []research.TaskView
-	forOne := queries(t, s, func() { one = must(firstOf(s.Tasks(o.ID, true, 1, now))) })
+	forOne := queries(t, s, func() { one = must(firstOf(s.Tasks(t.Context(), o.ID, true, 1, now))) })
 	for i := 1; i < 12; i++ {
 		work(i)
 	}
-	forMany := queries(t, s, func() { many = must(firstOf(s.Tasks(o.ID, true, 1, now))) })
+	forMany := queries(t, s, func() { many = must(firstOf(s.Tasks(t.Context(), o.ID, true, 1, now))) })
 	if len(one) != 1 || len(many) != 12 {
 		t.Fatalf("listed %d and %d tasks", len(one), len(many))
 	}
@@ -59,7 +59,7 @@ func TestTheTaskListTakesNoMoreQueriesForMoreTasks(t *testing.T) {
 
 	// Each task in the list reads as it does by itself.
 	for _, listed := range many {
-		alone := must(s.Task(o.ID, listed.ID, now))
+		alone := must(s.Task(t.Context(), o.ID, listed.ID, now))
 		if len(listed.Requests) != 2 || len(listed.Companies) != 1 || len(listed.People) != 1 || len(listed.Notes) != 1 || listed.Last == nil {
 			t.Fatalf("task %d in the list is missing what was done for it: %+v", listed.ID, listed)
 		}

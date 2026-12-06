@@ -44,9 +44,9 @@ func TestARobotWorksAgentsThroughTheAPIAsItsScopesAllow(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, srv, _ := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	key := func(scopes ...string) string {
-		secret, _, err := s.CreateKey(o.ID, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), o.ID, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ func TestARobotWorksAgentsThroughTheAPIAsItsScopesAllow(t *testing.T) {
 	if json.Unmarshal([]byte(body), &saved); code != http.StatusCreated || !saved.Agent.Ready || !saved.Agent.HasKey || strings.Contains(body, agentTestKey) {
 		t.Fatalf("a configuring key adding an agent: %d %s", code, body)
 	}
-	if c := must(s.AgentByID(o.ID, saved.Agent.Id)); c.UpdatedBy != "agent:robot agents:configure" {
+	if c := must(s.AgentByID(t.Context(), o.ID, saved.Agent.Id)); c.UpdatedBy != "agent:robot agents:configure" {
 		t.Fatalf("the change should be the key's: %+v", c)
 	}
 	settings["model"], settings["api_key"] = "router/smart", ""
@@ -81,7 +81,7 @@ func TestARobotWorksAgentsThroughTheAPIAsItsScopesAllow(t *testing.T) {
 		t.Fatalf("a body that isn't the spec's: %d %s", code, body)
 	}
 
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
 	runs := fmt.Sprintf("%s/o/alpha/api/v1/tasks/%d/runs", srv.URL, task.ID)
 	if code, body := asKey(t, "POST", runs, reader, map[string]any{"agent": saved.Agent.Id}); code != http.StatusForbidden {
 		t.Fatalf("a read key starting a run: %d %s", code, body)
@@ -120,7 +120,7 @@ func TestARobotWorksAgentsThroughTheAPIAsItsScopesAllow(t *testing.T) {
 	}
 
 	beta := mustOrg(t, s, "beta")
-	theirs, _, _ := s.CreateKey(beta.ID, "theirs", []string{"read", "agents:configure"}, "Grace Hopper")
+	theirs, _, _ := s.CreateKey(t.Context(), beta.ID, "theirs", []string{"read", "agents:configure"}, "Grace Hopper")
 	if code, _ := asKey(t, "GET", agents, theirs, nil); code != http.StatusForbidden {
 		t.Fatalf("another organisation's key: %d", code)
 	}

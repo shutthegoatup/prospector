@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"log"
 	"strings"
 	"time"
@@ -257,7 +258,9 @@ type Core struct {
 
 // InOrg scopes a query to one organisation. Not every query uses it, so what holds the
 // store's exported methods to their organisation is TestNoMethodReachesIntoAnotherOrganisation.
-func (s *Core) InOrg(org int64) *gorm.DB { return s.DB.Where("org_id = ?", org) }
+func (s *Core) InOrg(ctx context.Context, org int64) *gorm.DB {
+	return s.DB.WithContext(ctx).Where("org_id = ?", org)
+}
 
 func (s *Core) Log(tx *gorm.DB, org, contact int64, company *int64, actor string, action Action, value *string) error {
 	return s.LogAs(tx, org, contact, company, Actor{Name: actor}, action, value)

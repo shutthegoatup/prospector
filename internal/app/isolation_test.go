@@ -25,7 +25,7 @@ import (
 
 // Methods that aren't about one organisation: people and their sessions, making
 // organisations, and looking one up to begin with. Every other exported method of
-// the store has to take its organisation first, and is tried below as another one.
+// the store has to take its organisation after its ctx, and is tried below as another one.
 var acrossOrganisations = map[string]bool{
 	// The deliverer's sweep for what is due, in every organisation.
 	"ClaimDue": true, "PruneDeliveries": true,
@@ -264,17 +264,19 @@ func holdingsOn(t *testing.T, s *Store, org int64) (map[string]string, error) {
 func seedFirst(t *testing.T, s *Store) *store.Org {
 	t.Helper()
 	first := mustOrg(t, s, "alpha")
-	owner := must(s.CreateUser("owner@alpha.example", "Owner One", "a long enough password"))
+	owner := must(s.CreateUser(t.Context(), "owner@alpha.example", "Owner One", "a long enough password"))
 	scout := store.Actor{Name: "agent:" + theirs, KeyID: 1}
 	steps := []func() error{
-		func() error { return s.AddMember(first.ID, owner.ID, "owner", "", "Owner One") },
-		func() error { return s.SaveVoice(first.ID, owner.ID, theirs+" caller", theirs+" signature") },
+		func() error { return s.AddMember(t.Context(), first.ID, owner.ID, "owner", "", "Owner One") },
 		func() error {
-			_, _, err := s.CreateKey(first.ID, theirs+" key", []string{"read"}, "Owner One")
+			return s.SaveVoice(t.Context(), first.ID, owner.ID, theirs+" caller", theirs+" signature")
+		},
+		func() error {
+			_, _, err := s.CreateKey(t.Context(), first.ID, theirs+" key", []string{"read"}, "Owner One")
 			return err
 		},
 		func() error {
-			_, err := s.AgentAddCompany(first.ID, scout, research.AddCompanyIn{Name: theirs + " " + findable, Domain: theirDomain, Segment: theirs, Why: theirs,
+			_, err := s.AgentAddCompany(t.Context(), first.ID, scout, research.AddCompanyIn{Name: theirs + " " + findable, Domain: theirDomain, Segment: theirs, Why: theirs,
 				Facts: []research.FactIn{{Field: "press", Value: theirs + " won", SourceURL: "https://" + theirDomain + "/news"}}})
 			return err
 		},
@@ -283,7 +285,7 @@ func seedFirst(t *testing.T, s *Store) *store.Org {
 				Email: theirEmail, SourceURL: "https://" + theirDomain + "/team"})
 			return err
 		},
-		func() error { return s.PickContact(first.ID, first, 1, "Owner One") },
+		func() error { return s.PickContact(t.Context(), first.ID, first, 1, "Owner One") },
 		func() error {
 			_, err := s.AgentAddContact(t.Context(), first, scout, prospecting.AddContactIn{Company: "1", Name: theirs + " " + findable, Phone: "+44 20 7946 0000",
 				SourceURL: "https://" + theirDomain + "/team"})
@@ -291,10 +293,10 @@ func seedFirst(t *testing.T, s *Store) *store.Org {
 		},
 		func() error {
 			// Someone still due, so the queues have one of theirs in them.
-			_, err := s.QuickAddPerson(first, crm.QuickAdd{Name: theirs + " Due", Company: theirs + " " + findable, Note: theirs + " hello"}, "Owner One")
+			_, err := s.QuickAddPerson(t.Context(), first, crm.QuickAdd{Name: theirs + " Due", Company: theirs + " " + findable, Note: theirs + " hello"}, "Owner One")
 			return err
 		},
-		func() error { return s.Mark(first.ID, 1, "replied", "2020-01-02", "Owner One") },
+		func() error { return s.Mark(t.Context(), first.ID, 1, "replied", "2020-01-02", "Owner One") },
 		func() error {
 			// Made directly: an owner has to be a member's name, which wouldn't carry the mark.
 			return s.DB.Create(&store.Deal{OrgID: first.ID, ContactID: 1, Kind: sales.DealNew, Owner: theirs + " owner"}).Error
@@ -303,37 +305,37 @@ func seedFirst(t *testing.T, s *Store) *store.Org {
 			return s.DB.Create(&store.Deal{OrgID: first.ID, ContactID: 1, Seq: 1, Kind: "renewal", Stage: "replied", Owner: theirs + " owner"}).Error
 		},
 		func() error {
-			_, err := s.AddSubscription(first.ID, sales.SubscriptionIn{Company: 1, Name: theirs + " plan", Amount: "100", Start: "2020-01-02", TermMonths: 12}, "Owner One")
+			_, err := s.AddSubscription(t.Context(), first.ID, sales.SubscriptionIn{Company: 1, Name: theirs + " plan", Amount: "100", Start: "2020-01-02", TermMonths: 12}, "Owner One")
 			return err
 		},
 		func() error {
 			first.Settings.OnboardingSteps = "them: " + theirs + " step, 3 days"
-			if err := s.SaveOrg(first); err != nil {
+			if err := s.SaveOrg(t.Context(), first); err != nil {
 				return err
 			}
-			_, err := s.StartOnboarding(first.ID, onboarding.OnboardingIn{Company: 1, Name: theirs + " site", Start: "2020-01-02"}, "Owner One")
+			_, err := s.StartOnboarding(t.Context(), first.ID, onboarding.OnboardingIn{Company: 1, Name: theirs + " site", Start: "2020-01-02"}, "Owner One")
 			return err
 		},
 		func() error {
 			// A real draft with a real document, so the calls on agreements made as another
 			// organisation are refused for being theirs, not for not being drafts.
-			a, err := s.AddAgreement(first.ID, 1, theirs+" agreement", "Owner One")
+			a, err := s.AddAgreement(t.Context(), first.ID, 1, theirs+" agreement", "Owner One")
 			if err != nil {
 				return err
 			}
-			if _, err = s.PutAgreementFile(first.ID, a.ID, theirs+".pdf", testPDF(1, theirs), "Owner One"); err != nil {
+			if _, err = s.PutAgreementFile(t.Context(), first.ID, a.ID, theirs+".pdf", testPDF(1, theirs), "Owner One"); err != nil {
 				return err
 			}
 			// The picked contact, so who signs carries the mark.
 			contact := int64(1)
-			r, err := s.AddRecipient(first, a.ID, signing.RecipientSigner, &contact, nil, "Owner One")
+			r, err := s.AddRecipient(t.Context(), first, a.ID, signing.RecipientSigner, &contact, nil, "Owner One")
 			if err != nil {
 				return err
 			}
-			if _, err = s.PutAgreementFields(first.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}}); err != nil {
+			if _, err = s.PutAgreementFields(t.Context(), first.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}}); err != nil {
 				return err
 			}
-			if _, _, err := s.SealKey(first); err != nil {
+			if _, _, err := s.SealKey(t.Context(), first); err != nil {
 				return err
 			}
 			return s.DB.Transaction(func(tx *gorm.DB) error {
@@ -342,20 +344,20 @@ func seedFirst(t *testing.T, s *Store) *store.Org {
 			})
 		},
 		func() error {
-			_, err := s.CreateTask(first.ID, theirs+" task", theirs+" brief", "Owner One")
+			_, err := s.CreateTask(t.Context(), first.ID, theirs+" task", theirs+" brief", "Owner One")
 			return err
 		},
 		func() error {
-			_, err := s.AgentNote(first.ID, scout, research.NoteIn{Task: 1, Company: "1", Kind: "skipped", Text: theirs + " note"})
+			_, err := s.AgentNote(t.Context(), first.ID, scout, research.NoteIn{Task: 1, Company: "1", Kind: "skipped", Text: theirs + " note"})
 			return err
 		},
 		func() error {
-			_, err := s.AddEnquiry(first.ID, "form", tickets.EnquiryIn{Name: theirs, Email: theirEmail, Message: theirs + " asks"})
+			_, err := s.AddEnquiry(t.Context(), first.ID, "form", tickets.EnquiryIn{Name: theirs, Email: theirEmail, Message: theirs + " asks"})
 			return err
 		},
 		func() error {
 			// One still waiting in Research, which the first is no longer.
-			_, err := s.AgentAddCompany(first.ID, scout, research.AddCompanyIn{Name: theirs + " waiting", Why: theirs})
+			_, err := s.AgentAddCompany(t.Context(), first.ID, scout, research.AddCompanyIn{Name: theirs + " waiting", Why: theirs})
 			return err
 		},
 	}
@@ -481,7 +483,7 @@ func orgArg(m reflect.Method) int {
 }
 
 // orgMethods is every exported method of the store about one organisation, which
-// has to take it first.
+// has to take it after its ctx.
 func orgMethods(t *testing.T) (methods []reflect.Method) {
 	t.Helper()
 	for m := range reflect.TypeFor[*Store]().Methods() {
@@ -490,7 +492,7 @@ func orgMethods(t *testing.T) (methods []reflect.Method) {
 			continue
 		}
 		if at := orgArg(m); m.Type.NumIn() <= at || (m.Type.In(at).Kind() != reflect.Int64 && m.Type.In(at) != reflect.TypeFor[*store.Org]()) {
-			t.Errorf("Store.%s doesn't take its organisation first: give it one, or name it in acrossOrganisations if it isn't about one", m.Name)
+			t.Errorf("Store.%s doesn't take its organisation after its ctx: give it one, or name it in acrossOrganisations if it isn't about one", m.Name)
 			continue
 		}
 		methods = append(methods, m)

@@ -14,6 +14,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 const (
@@ -57,8 +58,8 @@ type Sender struct {
 // meanwhile can't turn into the host's. And it must be a submission server signed in
 // to: one on port 25 with no sign-in would have this host deliver straight to anyone's
 // mail exchanger, as a relay.
-func (s *Sender) MailServer(org int64) (*mailer.Server, error) {
-	m, err := s.Campaigns.Identity.OrgMail(org)
+func (s *Sender) MailServer(ctx context.Context, org int64) (*mailer.Server, error) {
+	m, err := s.Campaigns.Identity.OrgMail(ctx, org)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}
@@ -78,8 +79,8 @@ func (s *Sender) MailServer(org int64) (*mailer.Server, error) {
 }
 
 // Sendable is why a campaign can't be sent from this server for this organisation.
-func (s *Sender) Sendable(o *store.Org) error {
-	via, err := s.MailServer(o.ID)
+func (s *Sender) Sendable(ctx context.Context, o *store.Org) error {
+	via, err := s.MailServer(ctx, o.ID)
 	if err != nil {
 		return err
 	}
@@ -98,7 +99,9 @@ func (s *Sender) Sendable(o *store.Org) error {
 // KeepSending runs a round of every campaign being sent, as long as the server runs.
 func (s *Sender) KeepSending(ctx context.Context, every time.Duration) {
 	for {
-		s.Round(ctx, time.Now())
+		round, span := tracing.Round(ctx, "campaign mail")
+		s.Round(round, time.Now())
+		span.End()
 		if s.pause(ctx, every) != nil {
 			return
 		}
@@ -108,8 +111,8 @@ func (s *Sender) KeepSending(ctx context.Context, every time.Duration) {
 // Round gives up on mails claimed too long ago, then sends up to sendEach of each
 // campaign that is going. It is safe beside another server doing the same.
 func (s *Sender) Round(ctx context.Context, now time.Time) {
-	logged(s.Campaigns.FreeStaleMail(now.Add(-ClaimStale)))
-	going, err := s.Campaigns.CampaignsSending()
+	logged(s.Campaigns.FreeStaleMail(ctx, now.Add(-ClaimStale)))
+	going, err := s.Campaigns.CampaignsSending(ctx)
 	if !logged(err) {
 		return
 	}
@@ -141,28 +144,28 @@ func logged(err error) bool {
 }
 
 func (s *Sender) sendSome(ctx context.Context, c store.Campaign, now time.Time) {
-	o, err := s.Campaigns.Identity.OrgByID(c.OrgID)
+	o, err := s.Campaigns.Identity.OrgByID(ctx, c.OrgID)
 	if err != nil {
 		log.Printf("campaign %d: %v", c.ID, err)
 		return
 	}
-	if err := s.Sendable(o); err != nil {
-		s.pauseCampaign(c, err.Error())
+	if err := s.Sendable(ctx, o); err != nil {
+		s.pauseCampaign(ctx, c, err.Error())
 		return
 	}
-	via, err := s.MailServer(o.ID)
+	via, err := s.MailServer(ctx, o.ID)
 	if err != nil || via == nil {
-		s.pauseCampaign(c, errCampaignMail.Error())
+		s.pauseCampaign(ctx, c, errCampaignMail.Error())
 		return
 	}
-	gate, err := s.Campaigns.MailGate(o)
+	gate, err := s.Campaigns.MailGate(ctx, o)
 	if err != nil {
 		log.Printf("campaign %d: %v", c.ID, err)
 		return
 	}
 	var customers map[int64]bool
 	if c.Kind == store.KindService {
-		ids, err := s.Campaigns.CustomerCompanies(o.ID)
+		ids, err := s.Campaigns.CustomerCompanies(ctx, o.ID)
 		if err != nil {
 			log.Printf("campaign %d: %v", c.ID, err)
 			return
@@ -174,7 +177,7 @@ func (s *Sender) sendSome(ctx context.Context, c store.Campaign, now time.Time) 
 	}
 	// One organisation's day, and one round's time, are bounded: a host carries many,
 	// and a mail server that hangs mustn't hold up the rest.
-	today, err := s.Campaigns.MailSentSince(o.ID, now.Add(-24*time.Hour))
+	today, err := s.Campaigns.MailSentSince(ctx, o.ID, now.Add(-24*time.Hour))
 	if !logged(err) {
 		return
 	}
@@ -183,12 +186,12 @@ func (s *Sender) sendSome(ctx context.Context, c store.Campaign, now time.Time) 
 		if ctx.Err() != nil || time.Since(started) > roundBudget {
 			return
 		}
-		r, err := s.Campaigns.NextQueued(c.OrgID, c.ID)
+		r, err := s.Campaigns.NextQueued(ctx, c.OrgID, c.ID)
 		if !logged(err) {
 			return
 		}
 		if r == nil {
-			logged(s.Campaigns.FinishIfDone(c.OrgID, c.ID))
+			logged(s.Campaigns.FinishIfDone(ctx, c.OrgID, c.ID))
 			return
 		}
 		if !s.SendOne(ctx, o, c, via, gate, customers, *r) {
@@ -203,10 +206,15 @@ func (s *Sender) sendSome(ctx context.Context, c store.Campaign, now time.Time) 
 // the round should go on: not once the mail server can't be reached, nor once the
 // campaign stops.
 func (s *Sender) SendOne(ctx context.Context, o *store.Org, c store.Campaign, via *mailer.Server, gate *MailGate, customers map[int64]bool, r store.CampaignRecipient) bool {
-	skip := func(reason string) bool { return logged(s.Campaigns.SkipMail(o.ID, r.ID, reason)) }
-	settle := func(status, reason string) bool { return logged(s.Campaigns.SettleMail(o.ID, r.ID, status, reason)) }
+	skip := func(reason string) bool { return logged(s.Campaigns.SkipMail(ctx, o.ID, r.ID, reason)) }
+	// A claimed mail isn't cut short when the server is asked to stop: nobody would know
+	// whether it went. One still going when the process exits is given up as unknown.
+	claimed := context.WithoutCancel(ctx)
+	settle := func(status, reason string) bool {
+		return logged(s.Campaigns.SettleMail(claimed, o.ID, r.ID, status, reason))
+	}
 	// Stopped since the round began: this one stays with the rest.
-	if now, err := s.Campaigns.Campaign(o.ID, c.ID); !logged(err) || now.Status != CampaignSending {
+	if now, err := s.Campaigns.Campaign(ctx, o.ID, c.ID); !logged(err) || now.Status != CampaignSending {
 		return false
 	}
 	// Checked again as it goes: someone may have unsubscribed since it was sent.
@@ -214,7 +222,7 @@ func (s *Sender) SendOne(ctx context.Context, o *store.Org, c store.Campaign, vi
 	var who store.Contact
 	found := false
 	if r.ContactID != nil {
-		read, err := s.Contacts.ContactByID(o.ID, *r.ContactID)
+		read, err := s.Contacts.ContactByID(ctx, o.ID, *r.ContactID)
 		var gone store.NotFound
 		if err != nil && !errors.As(err, &gone) && c.Kind == store.KindService {
 			log.Printf("campaign %d: checking a mail: %v", c.ID, err)
@@ -249,7 +257,7 @@ func (s *Sender) SendOne(ctx context.Context, o *store.Org, c store.Campaign, vi
 		body = foot + "You are getting this as a customer of " + o.Name + ": it is about the service you have with them, so it reaches you even if you unsubscribed from their marketing.\n"
 	} else {
 		var err error
-		if token, err = s.Campaigns.UnsubscribeLink(o.ID, r.Address); err != nil {
+		if token, err = s.Campaigns.UnsubscribeLink(ctx, o.ID, r.Address); err != nil {
 			log.Printf("campaign %d: %v", c.ID, err)
 			return false
 		}
@@ -258,51 +266,49 @@ func (s *Sender) SendOne(ctx context.Context, o *store.Org, c store.Campaign, vi
 	}
 	// The link is made before the claim, so an erasure landing any time after deletes it;
 	// one made after the claim could outlast an erasure and keep its address.
-	if claimed, err := s.Campaigns.ClaimMail(o.ID, r.ID, r.Address); !logged(err) || !claimed {
-		s.Campaigns.DropUnsubscribeLink(token)
+	if took, err := s.Campaigns.ClaimMail(ctx, o.ID, r.ID, r.Address); !logged(err) || !took {
+		s.Campaigns.DropUnsubscribeLink(ctx, token)
 		return err == nil
 	}
-	// A claimed mail isn't cut short when the server is asked to stop: nobody would know
-	// whether it went. One still going when the process exits is given up as unknown.
-	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), mailer.SendLimit)
+	sendCtx, cancel := context.WithTimeout(claimed, mailer.SendLimit)
 	defer cancel()
 	sendErr := s.Send(sendCtx, *via, mailer.Message{To: r.Address, Subject: c.Subject, Body: body, Unsubscribe: unsubscribe})
 	switch {
 	case sendErr == nil:
-		logged(s.Campaigns.CampaignWent(o.ID, c.ID))
+		logged(s.Campaigns.CampaignWent(claimed, o.ID, c.ID))
 		return settle(MailSent, "")
 	case errors.Is(sendErr, mailer.ErrRefusedRecipient):
 		// One refused address is that address; several in a row is the server refusing
 		// the campaign, which pauses it before the whole list is used up.
-		s.Campaigns.DropUnsubscribeLink(token)
+		s.Campaigns.DropUnsubscribeLink(claimed, token)
 		log.Printf("campaign %d: %v", c.ID, sendErr)
 		settled := settle(MailFailed, "the mail server refused this address")
-		return s.failedToSend(c) && settled
+		return s.failedToSend(claimed, c) && settled
 	case errors.Is(sendErr, mailer.ErrUnsent):
 		// Nothing went, so it waits for the next round, and the round stops: the server
 		// is likely to refuse the next one too.
-		s.Campaigns.DropUnsubscribeLink(token)
+		s.Campaigns.DropUnsubscribeLink(claimed, token)
 		log.Printf("campaign %d: %v", c.ID, sendErr)
 		settle(MailQueued, "")
-		s.failedToSend(c)
+		s.failedToSend(claimed, c)
 		return false
 	default:
 		log.Printf("campaign %d: %v", c.ID, sendErr)
 		settled := settle(MailUnknown, "the mail server didn't confirm it while it was being sent, so it may have gone")
-		return s.failedToSend(c) && settled
+		return s.failedToSend(claimed, c) && settled
 	}
 }
 
 // failedToSend counts a send that didn't plainly go, and pauses the campaign after
 // several in a row. It reports whether the campaign is still sending.
-func (s *Sender) failedToSend(c store.Campaign) bool {
-	if failures, err := s.Campaigns.CampaignFailed(c.OrgID, c.ID); logged(err) && failures >= FailuresToPause {
-		s.pauseCampaign(c, "the mail server couldn't be reached, refused, or didn't confirm several mails in a row")
+func (s *Sender) failedToSend(ctx context.Context, c store.Campaign) bool {
+	if failures, err := s.Campaigns.CampaignFailed(ctx, c.OrgID, c.ID); logged(err) && failures >= FailuresToPause {
+		s.pauseCampaign(ctx, c, "the mail server couldn't be reached, refused, or didn't confirm several mails in a row")
 		return false
 	}
 	return true
 }
 
-func (s *Sender) pauseCampaign(c store.Campaign, why string) {
-	logged(s.Campaigns.PauseCampaign(c.OrgID, c.ID, why))
+func (s *Sender) pauseCampaign(ctx context.Context, c store.Campaign, why string) {
+	logged(s.Campaigns.PauseCampaign(ctx, c.OrgID, c.ID, why))
 }

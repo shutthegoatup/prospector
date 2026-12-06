@@ -24,23 +24,23 @@ func TestASearchLeavesOutWhatWasAlreadyHere(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	today := time.Now().Format(time.DateOnly)
 
-	rejected := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine", Domain: "corvane.example"}))
-	if err := s.SetCompanyStage(o.ID, rejected.ID, prospecting.CompanyRejected, "", "Ada Lovelace"); err != nil {
+	rejected := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine", Domain: "corvane.example"}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, rejected.ID, prospecting.CompanyRejected, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	customer := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Domain: "belair.example"}))
-	if err := s.SetCompanyStage(o.ID, customer.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
+	customer := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Domain: "belair.example"}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, customer.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: customer.ID, Name: "Support", Amount: "1200", Per: store.PerYear, Start: today, TermMonths: 12, Then: sales.ThenRenews}, "Ada Lovelace"))
-	talking := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	if err := s.SetCompanyStage(o.ID, *talking.CompanyID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
+	must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: customer.ID, Name: "Support", Amount: "1200", Per: store.PerYear, Start: today, TermMonths: 12, Then: sales.ThenRenews}, "Ada Lovelace"))
+	talking := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	if err := s.SetCompanyStage(t.Context(), o.ID, *talking.CompanyID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Mark(o.ID, talking.ID, "email", today, "Ada Lovelace"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, talking.ID, "email", today, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	waiting := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Halvard Marine", Domain: "halvard.example"}))
+	waiting := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Halvard Marine", Domain: "halvard.example"}))
 
 	code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "", "brief": "Boat makers.", "want": 5})
 	var task api.TaskStarted
@@ -49,17 +49,17 @@ func TestASearchLeavesOutWhatWasAlreadyHere(t *testing.T) {
 	}
 	scout.Task = task.Id
 	for _, name := range []string{"Corvane Marine", "Belair Kitchens", "Larkmoor Yachts", "Halvard Marine"} {
-		must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: name, Task: task.Id}))
+		must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: name, Task: task.Id}))
 	}
 	// Found again: it doesn't count twice.
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine", Task: task.Id, Facts: []research.FactIn{{Field: "size", Value: "40 staff", SourceURL: "https://corvane.example/about"}}}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine", Task: task.Id, Facts: []research.FactIn{{Field: "size", Value: "40 staff", SourceURL: "https://corvane.example/about"}}}))
 	// New to the search, rejected during it: not something that was here before.
-	fresh := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Dunmere Tourers", Domain: "dunmere.example", Task: task.Id}))
-	if err := s.SetCompanyStage(o.ID, fresh.ID, prospecting.CompanyRejected, "", "Ada Lovelace"); err != nil {
+	fresh := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Dunmere Tourers", Domain: "dunmere.example", Task: task.Id}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, fresh.ID, prospecting.CompanyRejected, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	// Waiting for review when found, then qualified: the search moved it on, it wasn't held.
-	if err := s.SetCompanyStage(o.ID, waiting.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
+	if err := s.SetCompanyStage(t.Context(), o.ID, waiting.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +97,7 @@ func TestASearchLeavesOutWhatWasAlreadyHere(t *testing.T) {
 		t.Errorf("Corvane should wait in this search's review: %s", queue)
 	}
 	// Qualified after another look, it is someone's decision now, not something left out.
-	if err := s.SetCompanyStage(o.ID, rejected.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
+	if err := s.SetCompanyStage(t.Context(), o.ID, rejected.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if again := leftOutOf(t, ada, srv.URL, task.Id); again.Body.Rejected != 0 || len(again.Body.Items) != 2 {
@@ -111,21 +111,21 @@ func TestACompanyReachedThroughAPersonIsHeldToo(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	belair := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Domain: "belair.example"}))
-	if err := s.SetCompanyStage(o.ID, belair.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
+	belair := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Domain: "belair.example"}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, belair.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: belair.ID, Name: "Support", Amount: "1200", Per: store.PerYear, Start: time.Now().Format(time.DateOnly), TermMonths: 12, Then: sales.ThenRenews}, "Ada Lovelace"))
-	quiet := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Fennholt Campers", Domain: "fennholt.example"}))
-	if err := s.SetCompanyStage(o.ID, quiet.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
+	must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: belair.ID, Name: "Support", Amount: "1200", Per: store.PerYear, Start: time.Now().Format(time.DateOnly), TermMonths: 12, Then: sales.ThenRenews}, "Ada Lovelace"))
+	quiet := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Fennholt Campers", Domain: "fennholt.example"}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, quiet.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 
-	task := must(s.CreateTask(o.ID, "", "Kitchen makers.", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "", "Kitchen makers.", "Ada Lovelace"))
 	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Belair Kitchens", Name: "Mara Quist", SourceURL: "https://belair.example/team", Task: task.ID}))
-	must(s.AgentAddFact(o.ID, scout, research.AddFactIn{Company: "Fennholt Campers", Field: "size", Value: "12 staff", SourceURL: "https://fennholt.example/about", Task: task.ID}))
+	must(s.AgentAddFact(t.Context(), o.ID, scout, research.AddFactIn{Company: "Fennholt Campers", Field: "size", Value: "12 staff", SourceURL: "https://fennholt.example/about", Task: task.ID}))
 	// Added afterwards, it is already this task's: nothing changes.
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Task: task.ID}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Task: task.ID}))
 
 	left := leftOutOf(t, ada, srv.URL, task.ID)
 	if left.Body.Customer != 1 || left.Body.Qualified != 1 || len(left.Body.Items) != 2 {
@@ -139,13 +139,13 @@ func TestARejectionForAnotherOfferingIsntLeftOut(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	cto := must(s.AddOffering(o.ID, store.Offering{Name: "Interim CTO"}, "Ada"))
-	known := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Harbour Analytics", Domain: "harbour.example"}))
-	if err := s.SetCompanyStage(o.ID, known.ID, prospecting.CompanyRejected, "", "Ada"); err != nil {
+	cto := must(s.AddOffering(t.Context(), o.ID, store.Offering{Name: "Interim CTO"}, "Ada"))
+	known := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Harbour Analytics", Domain: "harbour.example"}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, known.ID, prospecting.CompanyRejected, "", "Ada"); err != nil {
 		t.Fatal(err)
 	}
-	task := must(s.CreateTaskFor(o.ID, cto.ID, "", "Scale-ups.", "Ada Lovelace"))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Harbour Analytics", Task: task.ID}))
+	task := must(s.CreateTaskFor(t.Context(), o.ID, cto.ID, "", "Scale-ups.", "Ada Lovelace"))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Harbour Analytics", Task: task.ID}))
 	if left := leftOutOf(t, ada, srv.URL, task.ID); len(left.Body.Items) != 0 || left.Body.Offering != cto.ID {
 		t.Errorf("rejected for the organisation's own, Harbour should wait in this offering's review: %+v", left)
 	}
@@ -157,15 +157,15 @@ func TestASearchCountsThePeopleItWasRefused(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	gone := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ines Ward", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	if err := s.ErasePerson(o.ID, gone.ID, "Ada Lovelace"); err != nil {
+	gone := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Ines Ward", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	if err := s.ErasePerson(t.Context(), o.ID, gone.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	o.Settings.NeverContact = "theo@larkmoor.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	task := must(s.CreateTask(o.ID, "", "Boat makers.", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "", "Boat makers.", "Ada Lovelace"))
 	never := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Theo Marsh", Email: "theo@larkmoor.example", SourceURL: "https://larkmoor.example/team"}
 	erasedOne := prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Ines Ward", SourceURL: "https://larkmoor.example/team"}
 

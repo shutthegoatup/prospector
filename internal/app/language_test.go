@@ -139,13 +139,13 @@ func TestAnOrganisationSpeaksToItsOutsidersInItsLanguage(t *testing.T) {
 	}
 
 	// A customer's link and its page.
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.OnboardingSteps = "them: Send your product files"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	ob := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Name: "Leith site", Start: store.Today()}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Name: "Leith site", Start: store.Today()}, "Ada Lovelace"))
 	if code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/onboardings/"+itoa(ob.ID)+"/invites", "application/json", map[string]any{"contact": hannah.ID}); code != http.StatusNoContent {
 		t.Fatalf("inviting a customer: %d %s", code, body)
 	}
@@ -162,7 +162,7 @@ func TestAnOrganisationSpeaksToItsOutsidersInItsLanguage(t *testing.T) {
 	}
 
 	// An unsubscribe link's page.
-	token := must(s.UnsubscribeLink(o.ID, "sven@nordkap.example"))
+	token := must(s.UnsubscribeLink(t.Context(), o.ID, "sven@nordkap.example"))
 	if got, _ := inLanguage(t, outsider, srv.URL+"/u/"+token, "ja"); got != "en-XA" {
 		t.Errorf("an unsubscribe page: %s", got)
 	}

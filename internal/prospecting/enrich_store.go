@@ -1,6 +1,7 @@
 package prospecting
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -12,14 +13,14 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-func (s *ProspectingStore) Enrichers(org int64) ([]store.Enricher, error) {
+func (s *ProspectingStore) Enrichers(ctx context.Context, org int64) ([]store.Enricher, error) {
 	var out []store.Enricher
-	return out, s.DB.Where("org_id = ?", org).Order("position, id").Find(&out).Error
+	return out, s.DB.WithContext(ctx).Where("org_id = ?", org).Order("position, id").Find(&out).Error
 }
 
 // SaveEnricher adds a vendor, or changes the one of that kind. An empty key keeps
 // the saved one.
-func (s *ProspectingStore) SaveEnricher(org int64, in EnricherIn, by string) (*store.Enricher, error) {
+func (s *ProspectingStore) SaveEnricher(ctx context.Context, org int64, in EnricherIn, by string) (*store.Enricher, error) {
 	kind := strings.ToLower(strings.TrimSpace(in.Kind))
 	if Vendors[kind] == nil {
 		return nil, say.Errorf("unknown vendor %q: one of %s", in.Kind, strings.Join(vendorKinds(), ", "))
@@ -28,7 +29,7 @@ func (s *ProspectingStore) SaveEnricher(org int64, in EnricherIn, by string) (*s
 		return nil, say.Errorf("monthly_limit is from 0 to %d", maxMonthlyLimit)
 	}
 	var e store.Enricher
-	if err := s.DB.Where("org_id = ? and kind = ?", org, kind).Limit(1).Find(&e).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and kind = ?", org, kind).Limit(1).Find(&e).Error; err != nil {
 		return nil, err
 	}
 	key := strings.TrimSpace(in.APIKey)
@@ -43,7 +44,7 @@ func (s *ProspectingStore) SaveEnricher(org int64, in EnricherIn, by string) (*s
 		e.APIKey = sealedKey
 	}
 	e.OrgID, e.Kind, e.Position, e.MonthlyLimit, e.UpdatedBy, e.UpdatedAt = org, kind, in.Position, in.MonthlyLimit, by, time.Now()
-	return &e, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &e, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&e).Error; err != nil {
 			return err
 		}
@@ -51,8 +52,8 @@ func (s *ProspectingStore) SaveEnricher(org int64, in EnricherIn, by string) (*s
 	})
 }
 
-func (s *ProspectingStore) DeleteEnricher(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *ProspectingStore) DeleteEnricher(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var e store.Enricher
 		res := tx.Clauses(clause.Returning{}).Where("org_id = ? and id = ?", org, id).Delete(&e)
 		if res.Error == nil && res.RowsAffected == 0 {
@@ -65,27 +66,27 @@ func (s *ProspectingStore) DeleteEnricher(org, id int64, actor string) error {
 	})
 }
 
-func (s *ProspectingStore) EnricherUsed(org int64, kind string, now time.Time) int {
+func (s *ProspectingStore) EnricherUsed(ctx context.Context, org int64, kind string, now time.Time) int {
 	var u store.EnrichUsage
-	_ = store.Logged(s.DB.Where("org_id = ? and kind = ? and month = ?", org, kind, now.UTC().Format("2006-01")).Limit(1).Find(&u))
+	_ = store.Logged(s.DB.WithContext(ctx).Where("org_id = ? and kind = ? and month = ?", org, kind, now.UTC().Format("2006-01")).Limit(1).Find(&u))
 	return u.Calls
 }
 
 // Spend takes one lookup of a vendor's month, unless its limit is reached. One
 // statement, so two lookups at once can't both take the last.
-func (s *ProspectingStore) Spend(org int64, e store.Enricher, now time.Time) (bool, error) {
+func (s *ProspectingStore) Spend(ctx context.Context, org int64, e store.Enricher, now time.Time) (bool, error) {
 	month := now.UTC().Format("2006-01")
-	if err := s.DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&store.EnrichUsage{OrgID: org, Kind: e.Kind, Month: month}).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&store.EnrichUsage{OrgID: org, Kind: e.Kind, Month: month}).Error; err != nil {
 		return false, err
 	}
-	res := s.DB.Model(&store.EnrichUsage{}).Where("org_id = ? and kind = ? and month = ? and calls < ?", org, e.Kind, month, e.MonthlyLimit).
+	res := s.DB.WithContext(ctx).Model(&store.EnrichUsage{}).Where("org_id = ? and kind = ? and month = ? and calls < ?", org, e.Kind, month, e.MonthlyLimit).
 		Update("calls", gorm.Expr("calls + 1"))
 	return res.RowsAffected == 1, res.Error
 }
 
 // KeepFind suggests what a vendor found for a person, and reports whether it was new.
-func (s *ProspectingStore) KeepFind(org int64, who store.Actor, contact int64, field, kind, value, status string) (made bool, err error) {
-	return made, s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *ProspectingStore) KeepFind(ctx context.Context, org int64, who store.Actor, contact int64, field, kind, value, status string) (made bool, err error) {
+	return made, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.Hold(tx, &store.Contact{}, org, contact); err != nil {
 			return err
 		}
@@ -102,9 +103,9 @@ func (s *ProspectingStore) KeepFind(org int64, who store.Actor, contact int64, f
 
 // AskedLately is when a vendor was last asked for this field of this person, if it
 // was recently enough that asking again would only spend a lookup.
-func (s *ProspectingStore) AskedLately(org, contact int64, field, kind string) *time.Time {
+func (s *ProspectingStore) AskedLately(ctx context.Context, org, contact int64, field, kind string) *time.Time {
 	var e store.Event
-	res := s.DB.Where("org_id = ? and contact_id = ? and action = ? and value like ? and at > ?", org, contact, store.Enriched.Of(field).String(), kind+":%", time.Now().Add(-EnrichAgain)).
+	res := s.DB.WithContext(ctx).Where("org_id = ? and contact_id = ? and action = ? and value like ? and at > ?", org, contact, store.Enriched.Of(field).String(), kind+":%", time.Now().Add(-EnrichAgain)).
 		Order("at desc").Limit(1).Find(&e)
 	if store.Logged(res) != nil || res.RowsAffected == 0 {
 		return nil
@@ -114,13 +115,13 @@ func (s *ProspectingStore) AskedLately(org, contact int64, field, kind string) *
 
 // lookupsOf are each vendor's latest lookup per detail for these people, within the
 // time a vendor isn't asked again, newest first.
-func (s *ProspectingStore) lookupsOf(org int64, people []int64) (map[int64][]Lookup, error) {
+func (s *ProspectingStore) lookupsOf(ctx context.Context, org int64, people []int64) (map[int64][]Lookup, error) {
 	out := map[int64][]Lookup{}
 	if len(people) == 0 {
 		return out, nil
 	}
 	var events []store.Event
-	if err := s.DB.Where("org_id = ? and contact_id in ? and action like ? and at > ?", org, people, store.Enriched.Like(), time.Now().Add(-EnrichAgain)).
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and contact_id in ? and action like ? and at > ?", org, people, store.Enriched.Like(), time.Now().Add(-EnrichAgain)).
 		Order("at desc, id desc").Find(&events).Error; err != nil {
 		return nil, err
 	}
@@ -140,10 +141,10 @@ func (s *ProspectingStore) lookupsOf(org int64, people []int64) (map[int64][]Loo
 }
 
 // LogEnrich records a lookup that kept nothing, so the same one isn't paid for again soon.
-func (s *ProspectingStore) LogEnrich(org int64, who store.Actor, contact int64, field, value string) error {
-	c, err := s.CRM.ContactByID(org, contact)
+func (s *ProspectingStore) LogEnrich(ctx context.Context, org int64, who store.Actor, contact int64, field, value string) error {
+	c, err := s.CRM.ContactByID(ctx, org, contact)
 	if err != nil {
 		return err
 	}
-	return s.LogAs(s.DB, org, c.ID, c.CompanyID, who, store.Enriched.Of(field), &value)
+	return s.LogAs(s.DB.WithContext(ctx), org, c.ID, c.CompanyID, who, store.Enriched.Of(field), &value)
 }

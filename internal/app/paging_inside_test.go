@@ -17,15 +17,15 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	task := must(s.CreateTask(o.ID, "", "Find makers of garden rooms", "Nia"))
-	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor", Task: task.ID}))
+	task := must(s.CreateTask(t.Context(), o.ID, "", "Find makers of garden rooms", "Nia"))
+	co := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor", Task: task.ID}))
 	for i := range 5 {
-		must(s.AgentAddFact(o.ID, scout, research.AddFactIn{Company: co.Name, Task: task.ID,
+		must(s.AgentAddFact(t.Context(), o.ID, scout, research.AddFactIn{Company: co.Name, Task: task.ID,
 			Field: "press", Value: fmt.Sprint("Award number ", i), SourceURL: "https://larkmoor.example/news"}))
 		must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: co.Name, Name: fmt.Sprintf("Quillon V%cle", rune(0x61+i)),
 			SourceURL: "https://larkmoor.example/team", Task: task.ID}))
-		must(s.AgentNote(o.ID, scout, research.NoteIn{Task: task.ID, Company: co.Name, Kind: "next", Text: fmt.Sprint("Note number ", i)}))
-		must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: fmt.Sprint("Fenwick Rooms ", i), Task: task.ID}))
+		must(s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Task: task.ID, Company: co.Name, Kind: "next", Text: fmt.Sprint("Note number ", i)}))
+		must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: fmt.Sprint("Fenwick Rooms ", i), Task: task.ID}))
 	}
 	once := func(what string, seen map[int64]int, want int) {
 		t.Helper()
@@ -43,7 +43,7 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 	facts, people, notes, history := map[int64]int{}, map[int64]int{}, map[int64]int{}, 0
 	in, pages := paging.Page{Limit: 2}, 0
 	for {
-		got := must(s.AgentCompany(o.ID, scout, co.Name, in))
+		got := must(s.AgentCompany(t.Context(), o.ID, scout, co.Name, in))
 		if len(got.Facts) > 2 || len(got.People) > 2 || len(got.History) > 2 || len(got.Notes) > 2 {
 			t.Fatalf("a page of two held more: %d facts, %d people, %d history, %d notes", len(got.Facts), len(got.People), len(got.History), len(got.Notes))
 		}
@@ -63,7 +63,7 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 		in.Cursor = got.NextCursor
 	}
 	var events int64
-	s.InOrg(o.ID).Model(&store.Event{}).Where("company_id = ?", co.ID).Count(&events)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("company_id = ?", co.ID).Count(&events)
 	once("facts", facts, 5)
 	once("people", people, 5)
 	once("notes", notes, 5)
@@ -71,11 +71,11 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 		t.Fatalf("walking a company two at a time: %d of %d lines of history in %d pages", history, events, pages)
 	}
 	// Asked for no particular size, the latest history and notes come as they did.
-	usual := must(s.AgentCompany(o.ID, scout, co.Name, paging.Page{}))
+	usual := must(s.AgentCompany(t.Context(), o.ID, scout, co.Name, paging.Page{}))
 	if len(usual.Facts) != 5 || len(usual.People) != 5 || len(usual.Notes) != research.AgentNotes || usual.NextCursor == "" {
 		t.Fatalf("a company with no limit asked for: %d facts, %d people, %d notes, next %q", len(usual.Facts), len(usual.People), len(usual.Notes), usual.NextCursor)
 	}
-	if _, err := s.AgentCompany(o.ID, scout, co.Name, paging.Page{Cursor: paging.Cursor(1, 2)}); !errors.Is(err, paging.ErrCursor) {
+	if _, err := s.AgentCompany(t.Context(), o.ID, scout, co.Name, paging.Page{Cursor: paging.Cursor(1, 2)}); !errors.Is(err, paging.ErrCursor) {
 		t.Fatalf("a cursor from another list: %v", err)
 	}
 
@@ -84,7 +84,7 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 	companies, found, left := map[int64]int{}, map[int64]int{}, map[int64]int{}
 	in, pages = paging.Page{Limit: 2}, 0
 	for {
-		got := must(s.AgentTask(o.ID, scout, task.ID, in))
+		got := must(s.AgentTask(t.Context(), o.ID, scout, task.ID, in))
 		if got.Found.Companies != 6 || got.Found.People != 5 || len(got.Requests) != 1 || got.Brief == "" {
 			t.Fatalf("a page of a task lost what isn't paged: %+v", got.Found)
 		}
@@ -118,7 +118,7 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 	}
 	left, in, pages = map[int64]int{}, paging.Page{Limit: 50}, 0
 	for {
-		got := must(s.AgentTask(o.ID, scout, task.ID, in))
+		got := must(s.AgentTask(t.Context(), o.ID, scout, task.ID, in))
 		for _, n := range got.Notes {
 			left[n.ID]++
 		}
@@ -133,16 +133,16 @@ func TestTheListsInsideAnAnswerComeInPages(t *testing.T) {
 	}
 
 	// Carrying on from a company's short first answer reads full pages.
-	more := must(s.AgentCompany(o.ID, scout, co.Name, paging.Page{Cursor: usual.NextCursor}))
+	more := must(s.AgentCompany(t.Context(), o.ID, scout, co.Name, paging.Page{Cursor: usual.NextCursor}))
 	if len(more.Notes) != 5-research.AgentNotes || more.NextCursor != "" {
 		t.Fatalf("the rest of a company's notes after its first answer: %d notes, next %q", len(more.Notes), more.NextCursor)
 	}
 
-	if whole := must(s.AgentTask(o.ID, scout, task.ID, paging.Page{})); len(whole.Companies) != 6 || whole.NextCursor != "" {
+	if whole := must(s.AgentTask(t.Context(), o.ID, scout, task.ID, paging.Page{})); len(whole.Companies) != 6 || whole.NextCursor != "" {
 		t.Fatalf("a task that fits one page: %d companies, next %q", len(whole.Companies), whole.NextCursor)
 	}
 
-	key, _, err := s.CreateKey(o.ID, "bot", []string{"read"}, "test")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}

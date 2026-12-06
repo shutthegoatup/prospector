@@ -19,7 +19,7 @@ func TestTheAPISaysWhatEachAgentsCardSays(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, srv, ada := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	settings := func(name string, extra map[string]any) map[string]any {
 		body := map[string]any{"name": name, "base_url": fake.srv.URL + "/v1", "api_key": agentTestKey, "model": "router/auto"}
 		maps.Copy(body, extra)
@@ -28,7 +28,7 @@ func TestTheAPISaysWhatEachAgentsCardSays(t *testing.T) {
 	if code, body := saveAgentAt(t, ada, srv.URL, settings("Local", map[string]any{"thinking_off": true})); code != http.StatusOK {
 		t.Fatalf("adding Local: %d %s", code, body)
 	}
-	local := must(s.AgentNamed(o.ID, "Local"))
+	local := must(s.AgentNamed(t.Context(), o.ID, "Local"))
 	code, body := saveAgentAt(t, ada, srv.URL, settings("Gateway", map[string]any{"tools_url": fake.srv.URL + "/mcp",
 		"tools": []string{"brave-search_brave_web_search"}, "fallback": local.ID}))
 	var saved api.AgentSaved
@@ -81,7 +81,7 @@ func TestTheAPISaysWhatEachAgentsCardSays(t *testing.T) {
 func TestWhatAgentsDidIsInTheAPI(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
-	scout, _, err := s.CreateKey(o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
+	scout, _, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestWhatAgentsDidIsInTheAPI(t *testing.T) {
 	}
 
 	// Activity comes a page at a time, saying how much there is for the page's "Page 1 of 2".
-	_, before := s.AgentEvents(o.ID, 0, 0)
+	_, before := s.AgentEvents(t.Context(), o.ID, 0, 0)
 	start := time.Now().Add(-time.Hour)
 	var events []store.Event
 	for i := range 24 {
@@ -162,7 +162,7 @@ func TestOnlyASignedInOwnerMakesKeysThroughTheAPI(t *testing.T) {
 	}
 
 	// No key makes, widens or revokes a key, not even one that configures agents.
-	configurer, _, err := s.CreateKey(o.ID, "configurer", []string{"read", "agents:configure", "settings:write"}, "Ada Lovelace")
+	configurer, _, err := s.CreateKey(t.Context(), o.ID, "configurer", []string{"read", "agents:configure", "settings:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}

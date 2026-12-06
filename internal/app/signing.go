@@ -58,10 +58,10 @@ type signerShown struct {
 // page draws pdf.js, so it has its policy.
 func (a *App) signerPage(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
-	if o, err := a.s.LinkOrg(token); err == nil {
+	if o, err := a.s.LinkOrg(r.Context(), token); err == nil {
 		r = request.Outsider(r, o.Settings.WithDefaults().CustomerLanguage)
 	} else if c, err := r.Cookie(signing.SignerCookie); err == nil {
-		if g, err := a.s.SigningBySession(c.Value); err == nil {
+		if g, err := a.s.SigningBySession(r.Context(), c.Value); err == nil {
 			r = request.Outsider(r, g.Org.Settings.WithDefaults().CustomerLanguage)
 		}
 	}

@@ -33,7 +33,7 @@ func (a *Auth) passwordSignIn(r *http.Request, email, password string) (token st
 	// A browser can hold two: one from when the cookie was kept to /login, which a
 	// password change since has made worthless, and the one that took its place.
 	for _, c := range r.CookiesNamed(deviceCookie) {
-		if device, ok := a.Store.KnownDevice(email, c.Value); ok {
+		if device, ok := a.Store.KnownDevice(r.Context(), email, c.Value); ok {
 			who, known = device, true
 			break
 		}
@@ -41,7 +41,7 @@ func (a *Auth) passwordSignIn(r *http.Request, email, password string) (token st
 	if held := a.Logins.begin(who); held > 0 {
 		return "", nil, nil, int(held.Seconds()) + 1, nil
 	}
-	token, u, err = a.Store.Login(email, password)
+	token, u, err = a.Store.Login(r.Context(), email, password)
 	// A failure that isn't a wrong password (the database, say) doesn't count against anyone.
 	if err == nil || errors.Is(err, ErrWrongLogin) {
 		a.Logins.record(who, err == nil)
@@ -82,7 +82,7 @@ func (a *Auth) passwordChange(r *http.Request, u *store.User, current, next stri
 	if held := a.Logins.begin(changeBucket(u)); held > 0 {
 		return nil, int(held.Seconds()) + 1, nil
 	}
-	err = a.Store.ChangePassword(u, current, next, keep)
+	err = a.Store.ChangePassword(r.Context(), u, current, next, keep)
 	if err == nil || errors.Is(err, ErrWrongCurrent) {
 		a.Logins.record(changeBucket(u), err == nil)
 	}
@@ -90,7 +90,7 @@ func (a *Auth) passwordChange(r *http.Request, u *store.User, current, next stri
 		return nil, 0, err
 	}
 	// The old password vouched for this browser's device cookie; the new one does now.
-	if changed, err := a.Store.UserByEmail(u.Email); err == nil {
+	if changed, err := a.Store.UserByEmail(r.Context(), u.Email); err == nil {
 		device = a.deviceCookie(r, changed)
 	}
 	return device, 0, nil

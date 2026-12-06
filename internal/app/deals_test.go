@@ -16,8 +16,8 @@ import (
 
 func repliedPerson(t *testing.T, s *Store, o *store.Org, name string) *store.Contact {
 	t.Helper()
-	c := must(s.QuickAddPerson(o, crm.QuickAdd{Name: name, Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	if err := s.Mark(o.ID, c.ID, "replied", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
+	c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	if err := s.Mark(t.Context(), o.ID, c.ID, "replied", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	return c
@@ -57,23 +57,25 @@ func TestADealIsValuedOnceSomeoneReplies(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	u := must(s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery"))
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	u := must(s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	quiet := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats"}, u.Name))
-	if err := s.Update(o.ID, quiet.ID, "deal_amount", "7500", u.Name); err == nil {
+	quiet := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats"}, u.Name))
+	if err := s.Update(t.Context(), o.ID, quiet.ID, "deal_amount", "7500", u.Name); err == nil {
 		t.Error("someone who hasn't replied was given a deal")
 	}
 
 	c := repliedPerson(t, s, o, "Hannah Pryce")
-	set := func(field, value string) error { return s.Update(o.ID, c.ID, "deal_"+field, value, u.Name) }
+	set := func(field, value string) error {
+		return s.Update(t.Context(), o.ID, c.ID, "deal_"+field, value, u.Name)
+	}
 	for field, value := range map[string]string{"amount": "plenty", "close_date": "next month", "kind": "gift", "owner": "Nobody Here", "colour": "red"} {
 		if err := set(field, value); err == nil {
 			t.Errorf("a deal's %s was set to %q", field, value)
 		}
 	}
-	if deals := must(s.Deals(o.ID)); len(deals) != 0 {
+	if deals := must(s.Deals(t.Context(), o.ID)); len(deals) != 0 {
 		t.Fatalf("refused values left a deal behind: %+v", deals)
 	}
 	for _, step := range [][2]string{{"amount", "£14,000.50"}, {"close_date", "2026-12-12"}, {"kind", "renewal"}, {"owner", "Ada Lovelace"}} {
@@ -81,7 +83,7 @@ func TestADealIsValuedOnceSomeoneReplies(t *testing.T) {
 			t.Fatalf("setting a deal's %s: %v", step[0], err)
 		}
 	}
-	d, ok := must(s.Deals(o.ID))[c.ID]
+	d, ok := must(s.Deals(t.Context(), o.ID))[c.ID]
 	if !ok || d.Amount != 1400050 || d.Currency != "GBP" || store.Deref(d.CloseDate) != "2026-12-12" || d.Kind != "renewal" || d.Owner != "Ada Lovelace" {
 		t.Fatalf("the deal holds %+v", d)
 	}
@@ -97,18 +99,18 @@ func TestADealIsValuedOnceSomeoneReplies(t *testing.T) {
 	}
 
 	// The stage and next step are still the contact's, and the board still reads them.
-	if err := s.Update(o.ID, c.ID, "stage", "proposal", u.Name); err != nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "stage", "proposal", u.Name); err != nil {
 		t.Fatal(err)
 	}
-	if board := must(s.Conversations(o.ID)); len(board["proposal"]) != 1 {
+	if board := must(s.Conversations(t.Context(), o.ID)); len(board["proposal"]) != 1 {
 		t.Errorf("the board after a deal was valued: %+v", board)
 	}
 
 	other := mustOrg(t, s, "beta")
-	if err := s.Update(other.ID, c.ID, "deal_amount", "1", "Eve"); err == nil {
+	if err := s.Update(t.Context(), other.ID, c.ID, "deal_amount", "1", "Eve"); err == nil {
 		t.Error("another organisation valued the deal")
 	}
-	if deals := must(s.Deals(other.ID)); len(deals) != 0 {
+	if deals := must(s.Deals(t.Context(), other.ID)); len(deals) != 0 {
 		t.Errorf("another organisation sees deals: %+v", deals)
 	}
 }
@@ -118,19 +120,19 @@ func TestADealIsInBothExportsAndGoesWithItsPerson(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	c := repliedPerson(t, s, o, "Hannah Pryce")
-	if err := s.Update(o.ID, c.ID, "deal_amount", "20000", "Ada Lovelace"); err != nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "deal_amount", "20000", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if person := must(s.ExportPerson(o.ID, c.ID, "Ada Lovelace")); len(person.Deals) != 1 || person.Deals[0].Amount != 2000000 {
+	if person := must(s.ExportPerson(t.Context(), o.ID, c.ID, "Ada Lovelace")); len(person.Deals) != 1 || person.Deals[0].Amount != 2000000 {
 		t.Errorf("the person's export holds deals %+v", person.Deals)
 	}
-	if org := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(org.Deals) != 1 || org.Deals[0].ContactID != c.ID {
+	if org := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(org.Deals) != 1 || org.Deals[0].ContactID != c.ID {
 		t.Errorf("the organisation's export holds deals %+v", org.Deals)
 	}
-	if err := s.ErasePerson(o.ID, c.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, c.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if deals := must(s.Deals(o.ID)); len(deals) != 0 {
+	if deals := must(s.Deals(t.Context(), o.ID)); len(deals) != 0 {
 		t.Errorf("erasing the person left their deal: %+v", deals)
 	}
 	var said []store.Event
@@ -149,14 +151,14 @@ func TestADealKeepsItsCurrencyWhenTheSettingChanges(t *testing.T) {
 	c := repliedPerson(t, s, o, "Hannah Pryce")
 	set := func(value string) store.Deal {
 		t.Helper()
-		if err := s.Update(o.ID, c.ID, "deal_amount", value, "Ada Lovelace"); err != nil {
+		if err := s.Update(t.Context(), o.ID, c.ID, "deal_amount", value, "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
-		return must(s.Deals(o.ID))[c.ID]
+		return must(s.Deals(t.Context(), o.ID))[c.ID]
 	}
 	set("14,000")
 	o.Settings.Currency = "EUR"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if d := set("£14,500"); d.Value() != "£14,500" {
@@ -181,7 +183,7 @@ func TestADealFollowsItsPersonThroughARestore(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	stays, goes := repliedPerson(t, s, o, "Hannah Pryce"), repliedPerson(t, s, o, "Tom Ellery")
 	for _, c := range []*store.Contact{stays, goes} {
-		if err := s.Update(o.ID, c.ID, "deal_amount", "20000", "Ada Lovelace"); err != nil {
+		if err := s.Update(t.Context(), o.ID, c.ID, "deal_amount", "20000", "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -190,10 +192,10 @@ func TestADealFollowsItsPersonThroughARestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	renumbered.ID = goes.ID + 50
-	if _, err := s.ReplaceContacts(o.ID, []store.Contact{renumbered}, nil); err != nil {
+	if _, err := s.ReplaceContacts(t.Context(), o.ID, []store.Contact{renumbered}, nil); err != nil {
 		t.Fatal(err)
 	}
-	deals := must(s.Deals(o.ID))
+	deals := must(s.Deals(t.Context(), o.ID))
 	if d, ok := deals[renumbered.ID]; len(deals) != 1 || !ok || d.Amount != 2000000 {
 		t.Errorf("after a restore that renumbered one person and dropped another, the deals are %+v", deals)
 	}
@@ -267,21 +269,23 @@ func TestAnotherDealWithSomeoneInConversation(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	quiet := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats"}, "Ada Lovelace"))
-	if _, err := s.StartDeal(o.ID, quiet.ID, "renewal", "Ada Lovelace"); err == nil {
+	quiet := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats"}, "Ada Lovelace"))
+	if _, err := s.StartDeal(t.Context(), o.ID, quiet.ID, "renewal", "Ada Lovelace"); err == nil {
 		t.Error("a renewal was started with someone who hasn't replied")
 	}
 	c := repliedPerson(t, s, o, "Hannah Pryce")
-	if _, err := s.StartDeal(o.ID, c.ID, "gift", "Ada Lovelace"); err == nil {
+	if _, err := s.StartDeal(t.Context(), o.ID, c.ID, "gift", "Ada Lovelace"); err == nil {
 		t.Error("a deal of an unknown kind was started")
 	}
-	renewal := must(s.StartDeal(o.ID, c.ID, "renewal", "Ada Lovelace"))
-	expansion := must(s.StartDeal(o.ID, c.ID, "expansion", "Ada Lovelace"))
+	renewal := must(s.StartDeal(t.Context(), o.ID, c.ID, "renewal", "Ada Lovelace"))
+	expansion := must(s.StartDeal(t.Context(), o.ID, c.ID, "expansion", "Ada Lovelace"))
 	if renewal.Seq != 1 || expansion.Seq != 2 || renewal.Stage != "replied" || renewal.Currency != "GBP" {
 		t.Fatalf("the deals started: %+v %+v", renewal, expansion)
 	}
 
-	change := func(field, value string) error { return s.ChangeDeal(o.ID, renewal.ID, field, value, "Ada Lovelace") }
+	change := func(field, value string) error {
+		return s.ChangeDeal(t.Context(), o.ID, renewal.ID, field, value, "Ada Lovelace")
+	}
 	for field, value := range map[string]string{"stage": "signed", "next_date": "soon", "amount": "plenty", "colour": "red"} {
 		if err := change(field, value); err == nil {
 			t.Errorf("a renewal's %s was set to %q", field, value)
@@ -294,15 +298,15 @@ func TestAnotherDealWithSomeoneInConversation(t *testing.T) {
 	}
 	// The conversation's own deal still takes its stage and next step from the contact.
 	for _, field := range []string{"deal_stage", "deal_next_step", "deal_next_date", "deal_lost_reason"} {
-		if err := s.Update(o.ID, c.ID, field, "2026-12-03", "Ada Lovelace"); err == nil {
+		if err := s.Update(t.Context(), o.ID, c.ID, field, "2026-12-03", "Ada Lovelace"); err == nil {
 			t.Errorf("the conversation's own deal was given a %s", field)
 		}
 	}
-	if own := must(s.Deals(o.ID)); len(own) != 0 {
+	if own := must(s.Deals(t.Context(), o.ID)); len(own) != 0 {
 		t.Errorf("starting other deals made the conversation one of its own: %+v", own)
 	}
 
-	board := must(s.OtherDeals(o.ID))
+	board := must(s.OtherDeals(t.Context(), o.ID))
 	if at := board["proposal"]; len(at) != 1 || at[0].ID != renewal.ID || at[0].Value() != "£9,500" || at[0].NextStep != "Send renewal terms" || store.DisplayName(at[0].With) != "Hannah Pryce" {
 		t.Errorf("the renewal on the board: %+v", board)
 	}
@@ -318,13 +322,13 @@ func TestAnotherDealWithSomeoneInConversation(t *testing.T) {
 	}
 
 	// Someone who later declines leaves the conversations, but their deals stay to be closed.
-	if err := s.Mark(o.ID, c.ID, "declined", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, c.ID, "declined", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if left := must(s.OtherDeals(o.ID)); len(left["proposal"]) != 1 || len(left["replied"]) != 1 {
+	if left := must(s.OtherDeals(t.Context(), o.ID)); len(left["proposal"]) != 1 || len(left["replied"]) != 1 {
 		t.Errorf("the deals of someone who declined left the board with nothing to close them from: %+v", left)
 	}
-	if _, err := s.StartDeal(o.ID, c.ID, "renewal", "Ada Lovelace"); err == nil {
+	if _, err := s.StartDeal(t.Context(), o.ID, c.ID, "renewal", "Ada Lovelace"); err == nil {
 		t.Error("another deal was started with someone who declined")
 	}
 	if err := change("stage", "lost"); err != nil {
@@ -335,32 +339,32 @@ func TestAnotherDealWithSomeoneInConversation(t *testing.T) {
 	}
 
 	other := mustOrg(t, s, "beta")
-	if err := s.ChangeDeal(other.ID, renewal.ID, "amount", "1", "Eve"); err == nil {
+	if err := s.ChangeDeal(t.Context(), other.ID, renewal.ID, "amount", "1", "Eve"); err == nil {
 		t.Error("another organisation changed the renewal")
 	}
-	if err := s.RemoveDeal(other.ID, renewal.ID, "Eve"); err == nil {
+	if err := s.RemoveDeal(t.Context(), other.ID, renewal.ID, "Eve"); err == nil {
 		t.Error("another organisation removed the renewal")
 	}
-	if _, err := s.StartDeal(other.ID, c.ID, "renewal", "Eve"); err == nil {
+	if _, err := s.StartDeal(t.Context(), other.ID, c.ID, "renewal", "Eve"); err == nil {
 		t.Error("another organisation started a deal with the first one's contact")
 	}
-	if theirs := must(s.OtherDeals(other.ID)); len(theirs) != 0 {
+	if theirs := must(s.OtherDeals(t.Context(), other.ID)); len(theirs) != 0 {
 		t.Errorf("another organisation sees deals: %+v", theirs)
 	}
 
-	if err := s.Update(o.ID, c.ID, "deal_amount", "20000", "Ada Lovelace"); err != nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "deal_amount", "20000", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveDeal(o.ID, must(s.Deals(o.ID))[c.ID].ID, "Ada Lovelace"); err == nil {
+	if err := s.RemoveDeal(t.Context(), o.ID, must(s.Deals(t.Context(), o.ID))[c.ID].ID, "Ada Lovelace"); err == nil {
 		t.Error("the conversation's own deal was removed")
 	}
-	if err := s.RemoveDeal(o.ID, expansion.ID, "Ada Lovelace"); err != nil {
+	if err := s.RemoveDeal(t.Context(), o.ID, expansion.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if person := must(s.ExportPerson(o.ID, c.ID, "Ada Lovelace")); len(person.Deals) != 2 {
+	if person := must(s.ExportPerson(t.Context(), o.ID, c.ID, "Ada Lovelace")); len(person.Deals) != 2 {
 		t.Errorf("the person's export holds %d deals, want their own and the renewal", len(person.Deals))
 	}
-	if err := s.ErasePerson(o.ID, c.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, c.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var left int64
@@ -429,28 +433,28 @@ func TestTodayPointsAtDealsThatNeedANextStep(t *testing.T) {
 	if prompt, open := state(); prompt || open != 1 {
 		t.Fatalf("before any renewal: prompt shown %v, sidebar counts %d", prompt, open)
 	}
-	renewal := must(s.StartDeal(o.ID, c.ID, "renewal", "Ada Lovelace"))
+	renewal := must(s.StartDeal(t.Context(), o.ID, c.ID, "renewal", "Ada Lovelace"))
 	if prompt, open := state(); !prompt || open != 2 {
 		t.Errorf("with a renewal that has no next step: prompt shown %v, sidebar counts %d", prompt, open)
 	}
-	if err := s.ChangeDeal(o.ID, renewal.ID, "stage", "won", "Ada Lovelace"); err != nil {
+	if err := s.ChangeDeal(t.Context(), o.ID, renewal.ID, "stage", "won", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if prompt, open := state(); prompt || open != 1 {
 		t.Errorf("once the renewal is won: prompt shown %v, sidebar counts %d", prompt, open)
 	}
-	if err := s.ChangeDeal(o.ID, renewal.ID, "stage", "proposal", "Ada Lovelace"); err != nil {
+	if err := s.ChangeDeal(t.Context(), o.ID, renewal.ID, "stage", "proposal", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	for field, value := range map[string]string{"next_step": "Send renewal terms", "next_date": "2199-01-01"} {
-		if err := s.ChangeDeal(o.ID, renewal.ID, field, value, "Ada Lovelace"); err != nil {
+		if err := s.ChangeDeal(t.Context(), o.ID, renewal.ID, field, value, "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if prompt, _ := state(); prompt {
 		t.Error("Today still points at a renewal whose next step is a long way off")
 	}
-	if err := s.ChangeDeal(o.ID, renewal.ID, "next_date", "2020-01-01", "Ada Lovelace"); err != nil {
+	if err := s.ChangeDeal(t.Context(), o.ID, renewal.ID, "next_date", "2020-01-01", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if prompt, _ := state(); !prompt {
@@ -463,7 +467,7 @@ func TestARobotWorksDealsAndEnquiriesAsItsScopesAllow(t *testing.T) {
 	s, o, srv, owner := signedIn(t)
 	other := mustOrg(t, s, "beta")
 	key := func(org int64, scopes ...string) string {
-		secret, _, err := s.CreateKey(org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -486,7 +490,7 @@ func TestARobotWorksDealsAndEnquiriesAsItsScopesAllow(t *testing.T) {
 	if code, body := asKey(t, "PATCH", own, worker, map[string]any{"amount": "14,000", "close_date": "soon"}); code != http.StatusBadRequest {
 		t.Errorf("a change with a bad date: %d %s", code, body)
 	}
-	if deals := must(s.Deals(o.ID)); deals[c.ID].Amount != 0 {
+	if deals := must(s.Deals(t.Context(), o.ID)); deals[c.ID].Amount != 0 {
 		t.Errorf("the part before the refused one was saved: %+v", deals[c.ID])
 	}
 	if code, body := asKey(t, "PATCH", own, worker, map[string]any{"amount": "14,000", "close_date": "2027-01-31", "kind": "expansion"}); code != http.StatusOK || !strings.Contains(body, `"value":"£14,000"`) || !strings.Contains(body, `"close_date":"2027-01-31"`) || !strings.Contains(body, `"kind":"expansion"`) {
@@ -535,7 +539,7 @@ func TestARobotWorksDealsAndEnquiriesAsItsScopesAllow(t *testing.T) {
 		t.Errorf("starting a deal with no kind: %d %s", code, body)
 	}
 	gone := repliedPerson(t, s, o, "Tom Ellery")
-	if err := s.Mark(o.ID, gone.ID, "declined", store.Today(), "Ada Lovelace"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, gone.ID, "declined", store.Today(), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := asKey(t, "PATCH", base+"contacts/"+itoa(gone.ID)+"/deal", worker, map[string]any{"amount": "5,000"}); code != http.StatusOK || !strings.Contains(body, `"value":"£5,000"`) {
@@ -543,8 +547,8 @@ func TestARobotWorksDealsAndEnquiriesAsItsScopesAllow(t *testing.T) {
 	}
 
 	// Enquiries: listed, tracked, and deleted only by a key given that, or an owner.
-	e := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Name: "Tom Ellery", Email: "tom@larkmoor.example", Message: "Do you cover Leith?"}))
-	spam := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Name: "Bot", Email: "bot@spam.example", Message: "hello", Trap: "caught"}))
+	e := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Name: "Tom Ellery", Email: "tom@larkmoor.example", Message: "Do you cover Leith?"}))
+	spam := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Name: "Bot", Email: "bot@spam.example", Message: "hello", Trap: "caught"}))
 	code, body = asKey(t, "GET", base+"enquiries", reader, nil)
 	if code != http.StatusOK || !strings.Contains(body, `"email":"tom@larkmoor.example"`) || strings.Contains(body, "bot@spam.example") || strings.Contains(body, `"next_cursor"`) || !strings.Contains(body, `"state":"open"`) {
 		t.Errorf("listing enquiries: %d %s", code, body)
@@ -575,8 +579,8 @@ func TestARobotWorksDealsAndEnquiriesAsItsScopesAllow(t *testing.T) {
 		t.Errorf("starting a conversation from an enquiry: %d %s", code, body)
 	}
 
-	member := must(s.CreateUser("grace@example.com", "Grace Hopper", "correct horse battery"))
-	if err := s.AddMember(o.ID, member.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
+	member := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, member.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	notOwner := newMailClient()

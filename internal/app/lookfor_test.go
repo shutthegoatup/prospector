@@ -33,13 +33,13 @@ func TestLookForAssets(t *testing.T) {
 	if code, body := save("careers_page: a jobs page on their site\nats: the applicant tracking system they use"); code != http.StatusOK {
 		t.Fatalf("saving what we look for: %d %s", code, body)
 	}
-	o, _ := s.OrgBySlug("alpha")
+	o, _ := s.OrgBySlug(t.Context(), "alpha")
 	k := &store.APIKey{Scopes: "research:write"}
 	if g := agents.Instructions(o, k); !strings.Contains(g, "- careers_page: a jobs page on their site") || !strings.Contains(g, "- ats: the applicant tracking system") {
 		t.Fatalf("agents aren't told what to look for: %q", g)
 	}
 
-	out, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Brightwell Staffing", Domain: "brightwell.example",
+	out, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Brightwell Staffing", Domain: "brightwell.example",
 		Facts: []research.FactIn{{Field: "Careers page", Value: "Lists 14 open roles", SourceURL: "https://brightwell.example/jobs"}}})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestOlderAgentsConfiguratorBecomesFacts(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	out, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Larkmoor Yachts",
+	out, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Larkmoor Yachts",
 		ConfiguratorURL: "https://larkmoor.example/build", Platform: "Kickflip", BuiltBy: "Studio Vell"})
 	if err != nil {
 		t.Fatal(err)
@@ -73,16 +73,16 @@ func TestOlderAgentsConfiguratorBecomesFacts(t *testing.T) {
 	if facts["configurator"] != "https://larkmoor.example/build" || facts["platform"] != "Kickflip" || facts["built_by"] != "Studio Vell" {
 		t.Fatalf("facts: %v", facts)
 	}
-	corvane, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Corvane", Platform: "Kickflip"})
+	corvane, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Corvane", Platform: "Kickflip"})
 	if err != nil {
 		t.Fatalf("an older agent's platform with no configurator link was refused: %v", err)
 	}
 	var uncited store.Fact
-	s.InOrg(o.ID).Where("company_id = ? and field = 'platform'", corvane.ID).First(&uncited)
+	s.InOrg(t.Context(), o.ID).Where("company_id = ? and field = 'platform'", corvane.ID).First(&uncited)
 	if uncited.Value != "Kickflip" || uncited.SourceURL != "" || uncited.Actor != "agent:bot" {
 		t.Fatalf("a platform with nothing to cite: %+v", uncited)
 	}
-	if o, _ = s.OrgBySlug("alpha"); !strings.HasPrefix(o.Settings.LookFor, "configurator:") {
+	if o, _ = s.OrgBySlug(t.Context(), "alpha"); !strings.HasPrefix(o.Settings.LookFor, "configurator:") {
 		t.Fatalf("an organisation given configurators doesn't look for them: %q", o.Settings.LookFor)
 	}
 }
@@ -90,7 +90,7 @@ func TestOlderAgentsConfiguratorBecomesFacts(t *testing.T) {
 func (s *Store) companyFacts(t *testing.T, org, company int64) map[string]string {
 	t.Helper()
 	var facts []store.Fact
-	if err := s.InOrg(org).Where("company_id = ?", company).Find(&facts).Error; err != nil {
+	if err := s.InOrg(t.Context(), org).Where("company_id = ?", company).Find(&facts).Error; err != nil {
 		t.Fatal(err)
 	}
 	out := map[string]string{}
@@ -104,12 +104,12 @@ func TestImportedConfiguratorsShow(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	if _, err := s.Import(o.ID, readFixtures(t), "import"); err != nil {
+	if _, err := s.Import(t.Context(), o.ID, readFixtures(t), "import"); err != nil {
 		t.Fatal(err)
 	}
 	var facts int64
-	s.InOrg(o.ID).Model(&store.Fact{}).Where("field = 'configurator'").Count(&facts)
-	if o, _ = s.OrgBySlug("alpha"); facts == 0 || !strings.HasPrefix(o.Settings.LookFor, "configurator:") {
+	s.InOrg(t.Context(), o.ID).Model(&store.Fact{}).Where("field = 'configurator'").Count(&facts)
+	if o, _ = s.OrgBySlug(t.Context(), "alpha"); facts == 0 || !strings.HasPrefix(o.Settings.LookFor, "configurator:") {
 		t.Fatalf("%d configurator facts imported, looking for %q", facts, o.Settings.LookFor)
 	}
 }

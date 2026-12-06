@@ -15,7 +15,7 @@ import (
 func TestACompanysHistoryAndNotesHavePages(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	co := must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Larkmoor"}))
+	co := must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Larkmoor"}))
 	var events []store.Event
 	for i := range crm.HistoryPageSize + 9 {
 		action := "mark:email"
@@ -36,16 +36,16 @@ func TestACompanysHistoryAndNotesHavePages(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first, pg, err := s.History(o.ID, co.ID, 1)
+	first, pg, err := s.History(t.Context(), o.ID, co.ID, 1)
 	if err != nil || len(first) != crm.HistoryPageSize || pg.Pages() != 2 || pg.Total != len(events)+1 {
 		t.Fatalf("the first page of history: %d rows, %+v, %v", len(first), pg, err)
 	}
-	last, _, err := s.History(o.ID, co.ID, 2)
+	last, _, err := s.History(t.Context(), o.ID, co.ID, 2)
 	if err != nil || len(last) != 10 || !last[len(last)-1].At.Equal(events[0].At) {
 		t.Fatalf("the last page of history should end on the oldest thing: %d rows, %v", len(last), err)
 	}
 	// Half of them were someone being reached out to, whichever page is on show.
-	if n, err := s.Touches(o.ID, co.ID); err != nil || n != (crm.HistoryPageSize+9+1)/2 {
+	if n, err := s.Touches(t.Context(), o.ID, co.ID); err != nil || n != (crm.HistoryPageSize+9+1)/2 {
 		t.Fatalf("touches across the whole history: %d, %v", n, err)
 	}
 
@@ -84,11 +84,11 @@ func TestAgentActivityHasPages(t *testing.T) {
 	if err := s.DB.CreateInBatches(events, 50).Error; err != nil {
 		t.Fatal(err)
 	}
-	first, pg := s.AgentActivity(o.ID, 1)
+	first, pg := s.AgentActivity(t.Context(), o.ID, 1)
 	if len(first) != prospecting.ActivityPageSize || pg.Pages() != 2 {
 		t.Fatalf("the first page of activity: %d rows, %+v", len(first), pg)
 	}
-	if last, _ := s.AgentActivity(o.ID, 2); len(last) != 4 || !last[3].At.Equal(events[0].At) {
+	if last, _ := s.AgentActivity(t.Context(), o.ID, 2); len(last) != 4 || !last[3].At.Equal(events[0].At) {
 		t.Fatalf("the last page of activity: %d rows", len(last))
 	}
 	pages := apiPages(t, client, srv.URL+"/o/alpha/api/v1/agent-activity?limit="+fmt.Sprint(prospecting.ActivityPageSize))

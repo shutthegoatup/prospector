@@ -12,7 +12,7 @@ import (
 
 func (s SalesAPI) ListConversations(ctx context.Context, in api.ListConversationsRequestObject) (api.ListConversationsResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	rows, err := s.board(q.Org.ID)
+	rows, err := s.board(ctx, q.Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +20,7 @@ func (s SalesAPI) ListConversations(ctx context.Context, in api.ListConversation
 	if err != nil {
 		return nil, err
 	}
-	started, err := s.Onboarding.Onboardings(q.Org.ID, 0, store.Today())
+	started, err := s.Onboarding.Onboardings(ctx, q.Org.ID, 0, store.Today())
 	if err != nil {
 		return nil, err
 	}

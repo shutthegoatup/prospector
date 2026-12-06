@@ -96,8 +96,8 @@ func mailApp(t *testing.T, configure func(*Config)) (*App, *Store, *httptest.Ser
 	s := tempStore(t)
 	s.Keyring = mustKeys(t, "1:"+mailTestKey)
 	o := mustOrg(t, s, "alpha")
-	u := must(s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery"))
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	u := must(s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	box := &outbox{}
@@ -265,9 +265,9 @@ func TestPasswordReset(t *testing.T) {
 func TestResetLinksEnd(t *testing.T) {
 	t.Parallel()
 	s, srv, _, _ := mailSite(t, nil)
-	u := must(s.UserByEmail("ada@example.com"))
+	u := must(s.UserByEmail(t.Context(), "ada@example.com"))
 
-	expired := must(s.ResetToken(u.ID))
+	expired := must(s.ResetToken(t.Context(), u.ID))
 	if err := s.DB.Model(&store.PasswordToken{}).Where("user_id = ?", u.ID).Update("expires_at", "2001-01-01").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -276,11 +276,11 @@ func TestResetLinksEnd(t *testing.T) {
 	}
 
 	// Changing the password any other way ends a link that is still out.
-	live := must(s.InviteToken(u.ID))
-	if err := s.SetPassword("ada@example.com", "set from the command line"); err != nil {
+	live := must(s.InviteToken(t.Context(), u.ID))
+	if err := s.SetPassword(t.Context(), "ada@example.com", "set from the command line"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RedeemPasswordToken(live, "whatever comes next"); !errors.Is(err, identity.ErrBadLink) {
+	if err := s.RedeemPasswordToken(t.Context(), live, "whatever comes next"); !errors.Is(err, identity.ErrBadLink) {
 		t.Errorf("a link from before the password changed: %v", err)
 	}
 }
@@ -288,7 +288,7 @@ func TestResetLinksEnd(t *testing.T) {
 func TestSignedOutFormsRefuseOtherSites(t *testing.T) {
 	t.Parallel()
 	s, srv, _, box := mailSite(t, nil)
-	token := must(s.InviteToken(must(s.UserByEmail("ada@example.com")).ID))
+	token := must(s.InviteToken(t.Context(), must(s.UserByEmail(t.Context(), "ada@example.com")).ID))
 	for _, path := range []string{"/api/v1/password-resets", "/api/v1/password-resets/" + token} {
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+path, strings.NewReader(`{"email": "ada@example.com", "password": "chosen by another site"}`))
 		req.Header.Set("content-type", "application/json")
@@ -347,7 +347,7 @@ func TestInvitationByEmail(t *testing.T) {
 	if res, _ := get(t, grace, srv.URL+"/o/alpha/today"); res.Request.URL.Path != "/o/alpha/today" {
 		t.Error("Grace is asked to change a password nobody else has seen")
 	}
-	if u := must(s.UserByEmail("grace@example.com")); u.MustChangePassword {
+	if u := must(s.UserByEmail(t.Context(), "grace@example.com")); u.MustChangePassword {
 		t.Error("the account is still marked as on a first password")
 	}
 
@@ -356,7 +356,7 @@ func TestInvitationByEmail(t *testing.T) {
 		t.Fatal("adding Alan")
 	}
 	first := linkIn(t, box.take(t, 1)[0])
-	alan := must(s.UserByEmail("alan@example.com"))
+	alan := must(s.UserByEmail(t.Context(), "alan@example.com"))
 	// Straight away nothing more is sent, so adding someone repeatedly can't fill their inbox.
 	code, body = call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]string{"email": "alan@example.com"})
 	if code != http.StatusCreated || !strings.Contains(body, "a moment ago") || strings.Contains(body, "first password") {
@@ -388,7 +388,7 @@ func TestInvitationByEmail(t *testing.T) {
 
 	// Someone who already has an account is added without mail.
 	other := mustOrg(t, s, "beta")
-	if err := s.AddMember(other.ID, must(s.UserByEmail("ada@example.com")).ID, "owner", "Ada", "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), other.ID, must(s.UserByEmail(t.Context(), "ada@example.com")).ID, "owner", "Ada", "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := call(t, ada, "POST", srv.URL+"/o/beta/api/v1/members", "application/json", map[string]string{"email": "grace@example.com"}); code != http.StatusCreated {
@@ -407,7 +407,7 @@ func TestInvitationByEmail(t *testing.T) {
 func TestOrganisationMailServer(t *testing.T) {
 	t.Parallel()
 	s, srv, ada, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	save := func(c *http.Client, in map[string]any) (int, string) {
 		t.Helper()
 		return call(t, c, "PUT", srv.URL+"/o/alpha/api/v1/mail-server", "application/json", in)
@@ -429,7 +429,7 @@ func TestOrganisationMailServer(t *testing.T) {
 	if code, body := save(ada, server); code != http.StatusOK {
 		t.Fatalf("saving: %d %s", code, body)
 	}
-	stored := must(s.OrgMail(o.ID))
+	stored := must(s.OrgMail(t.Context(), o.ID))
 	if strings.Contains(stored.Password, "s3cret") || !store.Sealed(stored.Password) {
 		t.Fatalf("the password is stored unsealed: %q", stored.Password)
 	}
@@ -461,17 +461,17 @@ func TestOrganisationMailServer(t *testing.T) {
 
 	// An empty password keeps the saved one; a different server doesn't inherit it.
 	server["password"], server["sender"] = "", "Alpha Team <team@alpha.example>"
-	if code, _ := save(ada, server); code != http.StatusOK || must(s.OrgMail(o.ID)).Password != stored.Password {
+	if code, _ := save(ada, server); code != http.StatusOK || must(s.OrgMail(t.Context(), o.ID)).Password != stored.Password {
 		t.Fatal("saving with an empty password lost the saved one")
 	}
 	server["host"] = "smtp.elsewhere.example"
-	if code, _ := save(ada, server); code != http.StatusOK || must(s.OrgMail(o.ID)).Password != "" {
+	if code, _ := save(ada, server); code != http.StatusOK || must(s.OrgMail(t.Context(), o.ID)).Password != "" {
 		t.Fatal("the saved password followed a change of server")
 	}
 
 	// Only an owner sees or changes any of it.
-	grace := must(s.UserByEmail("grace@example.com"))
-	if err := s.SetPassword(grace.Email, "grace's own password"); err != nil {
+	grace := must(s.UserByEmail(t.Context(), "grace@example.com"))
+	if err := s.SetPassword(t.Context(), grace.Email, "grace's own password"); err != nil {
 		t.Fatal(err)
 	}
 	member := newMailClient()
@@ -486,7 +486,7 @@ func TestOrganisationMailServer(t *testing.T) {
 	if code, _ := save(ada, map[string]any{"host": ""}); code != http.StatusOK {
 		t.Fatal("clearing the server")
 	}
-	if _, err := s.OrgMail(o.ID); err == nil {
+	if _, err := s.OrgMail(t.Context(), o.ID); err == nil {
 		t.Error("the cleared server is still stored")
 	}
 }
@@ -505,7 +505,7 @@ func TestMailPasswordNeedsAKey(t *testing.T) {
 	if code != http.StatusBadRequest || !strings.Contains(body, "no secret key") {
 		t.Fatalf("saving a password with nothing to seal it: %d %s", code, body)
 	}
-	if _, err := s.OrgMail(must(s.OrgBySlug("alpha")).ID); err == nil {
+	if _, err := s.OrgMail(t.Context(), must(s.OrgBySlug(t.Context(), "alpha")).ID); err == nil {
 		t.Error("it was stored anyway")
 	}
 }
@@ -519,14 +519,14 @@ func TestAnotherOrganisationsMailServerNeverCarriesAnExistingAccountsLink(t *tes
 		t.Fatal("adding Grace")
 	}
 	box.take(t, 1)
-	grace := must(s.UserByEmail("grace@example.com"))
+	grace := must(s.UserByEmail(t.Context(), "grace@example.com"))
 	if err := s.DB.Model(&store.PasswordToken{}).Where("user_id = ?", grace.ID).Update("created_at", time.Now().Add(-2*identity.ResetGap)).Error; err != nil {
 		t.Fatal(err)
 	}
 
-	mallory := must(s.CreateUser("mallory@example.com", "Mallory", "mallory's password"))
+	mallory := must(s.CreateUser(t.Context(), "mallory@example.com", "Mallory", "mallory's password"))
 	beta := mustOrg(t, s, "beta")
-	if err := s.AddMember(beta.ID, mallory.ID, "owner", mallory.Name, "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), beta.ID, mallory.ID, "owner", mallory.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	theirs := newMailClient()
@@ -556,7 +556,7 @@ func TestAnotherOrganisationsMailServerNeverCarriesAnExistingAccountsLink(t *tes
 func TestAResetGivesAProviderOnlyAccountAPassword(t *testing.T) {
 	t.Parallel()
 	s, srv, _, box := mailSite(t, nil)
-	dan := must(s.CreateUser("dan@example.com", "Dan Okafor", "a first password"))
+	dan := must(s.CreateUser(t.Context(), "dan@example.com", "Dan Okafor", "a first password"))
 	if err := s.DB.Model(&store.User{}).Where("id = ?", dan.ID).Update("password_hash", store.UnusableHash()).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +565,7 @@ func TestAResetGivesAProviderOnlyAccountAPassword(t *testing.T) {
 	if code, _ := choose(t, srv, link, "dan's chosen password"); code != http.StatusNoContent {
 		t.Fatalf("choosing a password: %d", code)
 	}
-	if u := must(s.UserByEmail("dan@example.com")); !u.HasPassword() {
+	if u := must(s.UserByEmail(t.Context(), "dan@example.com")); !u.HasPassword() {
 		t.Fatal("the account still has no password")
 	}
 	if !signIn(t, newMailClient(), srv, "dan@example.com", "dan's chosen password") {
@@ -581,25 +581,25 @@ func TestAMailPasswordFollowsAKeyChange(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("saving the mail server: %d %s", code, body)
 	}
-	o := must(s.OrgBySlug("alpha"))
-	under1 := must(s.OrgMail(o.ID)).Password
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
+	under1 := must(s.OrgMail(t.Context(), o.ID)).Password
 
 	newKey := strings.Repeat("cd", 32)
 	s.Keyring = mustKeys(t, "2:"+newKey+",1:"+mailTestKey)
-	if moved, err := s.Reseal(); err != nil || moved != 1 {
+	if moved, err := s.Reseal(t.Context()); err != nil || moved != 1 {
 		t.Fatalf("resealing: %d %v", moved, err)
 	}
-	under2 := must(s.OrgMail(o.ID)).Password
+	under2 := must(s.OrgMail(t.Context(), o.ID)).Password
 	if under2 == under1 || store.SealedVersion(under2) != 2 {
 		t.Fatal("the mail password wasn't moved to the new key")
 	}
 	// The old key retired, the password still opens.
 	s.Keyring = mustKeys(t, "2:"+newKey)
-	if via, err := New(s, Config{}).MailFor(o.ID); err != nil || via.Password != "s3cret-smtp-pass" {
+	if via, err := New(s, Config{}).MailFor(t.Context(), o.ID); err != nil || via.Password != "s3cret-smtp-pass" {
 		t.Fatalf("after the old key is removed: %+v %v", via, err)
 	}
 	s.Keyring = nil
-	if _, err := New(s, Config{}).MailFor(o.ID); !errors.Is(err, store.ErrNoKeys) {
+	if _, err := New(s, Config{}).MailFor(t.Context(), o.ID); !errors.Is(err, store.ErrNoKeys) {
 		t.Fatalf("a server with no key read a sealed mail password: %v", err)
 	}
 }

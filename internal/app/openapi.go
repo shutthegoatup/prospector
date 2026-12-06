@@ -228,10 +228,10 @@ func sessionAllowed(op *openapi3.Operation) bool {
 
 func (s apiServer) ListRuns(ctx context.Context, in api.ListRunsRequestObject) (api.ListRunsResponseObject, error) {
 	org := request.ReqFrom(ctx).Org.ID
-	if _, err := s.a.s.TaskByID(org, in.Task); err != nil {
+	if _, err := s.a.s.TaskByID(ctx, org, in.Task); err != nil {
 		return nil, err
 	}
-	runs, err := s.a.s.AgentRuns(org, in.Task, 0)
+	runs, err := s.a.s.AgentRuns(ctx, org, in.Task, 0)
 	if err != nil {
 		return nil, err
 	}

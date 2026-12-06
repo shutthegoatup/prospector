@@ -31,14 +31,14 @@ func TestANeverContactCompanyIsKeptButLeftOut(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	o.Settings.NeverContact = "nordkap.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	task := must(s.CreateTask(o.ID, "", "Boat makers.", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "", "Boat makers.", "Ada Lovelace"))
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	nordkap := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Nordkap Boats", Domain: "nordkap.example", Task: task.ID,
+	nordkap := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Nordkap Boats", Domain: "nordkap.example", Task: task.ID,
 		Facts: []research.FactIn{{Field: "size", Value: "60 staff", SourceURL: "https://nordkap.example/about"}}}))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Halvard Marine", Domain: "halvard.example", Task: task.ID}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Halvard Marine", Domain: "halvard.example", Task: task.ID}))
 
 	// Kept, with what was found.
 	if _, body := call(t, ada, "GET", fmt.Sprintf("%s/o/alpha/api/v1/companies/%d/overview", srv.URL, nordkap.ID), "", nil); !strings.Contains(body, "60 staff") {
@@ -68,7 +68,7 @@ func TestANeverContactCompanyIsKeptButLeftOut(t *testing.T) {
 
 	// Off the list, it waits for review like any other.
 	o.Settings.NeverContact = ""
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(review(), "Nordkap Boats") {
@@ -85,18 +85,18 @@ func TestANeverContactCompanyIsLeftOutOfAnOfferingsSearchToo(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	cto := must(s.AddOffering(o.ID, store.Offering{Name: "Interim CTO"}, "Ada"))
-	belair := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Domain: "belair.example"}))
-	if err := s.SetCompanyStage(o.ID, belair.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
+	cto := must(s.AddOffering(t.Context(), o.ID, store.Offering{Name: "Interim CTO"}, "Ada"))
+	belair := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Domain: "belair.example"}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, belair.ID, prospecting.CompanyQualified, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	o.Settings.NeverContact = "belair.example, nordkap.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	task := must(s.CreateTaskFor(o.ID, cto.ID, "", "Scale-ups.", "Ada Lovelace"))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Nordkap Boats", Domain: "nordkap.example", Task: task.ID}))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Task: task.ID}))
+	task := must(s.CreateTaskFor(t.Context(), o.ID, cto.ID, "", "Scale-ups.", "Ada Lovelace"))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Nordkap Boats", Domain: "nordkap.example", Task: task.ID}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Task: task.ID}))
 
 	_, queue := call(t, ada, "GET", fmt.Sprintf("%s/o/alpha/api/v1/research?task=%d&offering=%d", srv.URL, task.ID, cto.ID), "", nil)
 	if strings.Contains(queue, "Nordkap Boats") || strings.Contains(queue, "Belair Kitchens") {

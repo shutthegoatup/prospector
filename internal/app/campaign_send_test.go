@@ -64,12 +64,12 @@ func campaignSite(t *testing.T) (*App, *Store, *store.Org, string, *http.Client,
 	t.Helper()
 	box := &postbox{}
 	app, s, srv, member, _ := mailApp(t, func(c *Config) { c.Send = box.send })
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.PostalAddress = "Alpha Ltd\n1 Example Street\nLeith EH6 1AA"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveOrgMail(o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
+	if err := s.SaveOrgMail(t.Context(), o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []struct{ name, email string }{{"Hannah Pryce", "hannah@larkmoor.example"}, {"Tom Ellery", "tom@larkmoor.example"}, {"Sven Dahl", "sven@nordkap.example"}} {
@@ -80,13 +80,13 @@ func campaignSite(t *testing.T) (*App, *Store, *store.Org, string, *http.Client,
 
 func draft(t *testing.T, s *Store, o *store.Org) *store.Campaign {
 	t.Helper()
-	return must(s.AddCampaign(o.ID, marketing.CampaignIn{Name: "Spring price list", Subject: "Our spring prices", Body: "Prices change on 1 March."}, "Ada Lovelace"))
+	return must(s.AddCampaign(t.Context(), o.ID, marketing.CampaignIn{Name: "Spring price list", Subject: "Our spring prices", Body: "Prices change on 1 March."}, "Ada Lovelace"))
 }
 
 func mailOf(t *testing.T, s *Store, o *store.Org, c *store.Campaign) map[string]store.CampaignRecipient {
 	t.Helper()
 	out := map[string]store.CampaignRecipient{}
-	for _, r := range must(s.CampaignRecipients(o.ID, c.ID)) {
+	for _, r := range must(s.CampaignRecipients(t.Context(), o.ID, c.ID)) {
 		out[r.Address] = r
 	}
 	return out
@@ -125,7 +125,7 @@ func TestACampaignIsSentOnceToEachPersonThroughTheOrganisationsOwnServer(t *test
 	if got := box.to(); len(got) != 3 {
 		t.Errorf("rounds after the last mailed %v", got)
 	}
-	if now := must(s.Campaign(o.ID, c.ID)); now.Status != marketing.CampaignSent || now.SentAt == nil || now.QueuedBy != "Ada Lovelace" {
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignSent || now.SentAt == nil || now.QueuedBy != "Ada Lovelace" {
 		t.Errorf("the campaign after its last mail: %+v", now)
 	}
 	code, body = call(t, member, "GET", list+"/"+itoa(c.ID)+"/mail", "", nil)
@@ -135,7 +135,7 @@ func TestACampaignIsSentOnceToEachPersonThroughTheOrganisationsOwnServer(t *test
 
 	// The unsubscribe link in the mail works, and that person gets no more.
 	token := strings.TrimPrefix(m.Unsubscribe, testSite+"/u/")
-	if err := s.UnsubscribeByToken(token); err != nil {
+	if err := s.UnsubscribeByToken(t.Context(), token); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Marketable(s.DB, o, m.To, ""); !errors.Is(err, marketing.ErrSuppressed) {
@@ -150,23 +150,23 @@ func TestACampaignIsRefusedWhereItCannotBeSentProperly(t *testing.T) {
 	send := func() (int, string) {
 		return call(t, member, "POST", list+"/"+itoa(c.ID)+"/send", "application/json", map[string]any{})
 	}
-	if err := s.DeleteOrgMail(o.ID, "Owner One"); err != nil {
+	if err := s.DeleteOrgMail(t.Context(), o.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := send(); code != http.StatusBadRequest || !strings.Contains(body, "own mail server") {
 		t.Errorf("sending through the server's own mail: %d %s", code, body)
 	}
-	if err := s.SaveOrgMail(o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
+	if err := s.SaveOrgMail(t.Context(), o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	o.Settings.PostalAddress = " "
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := send(); code != http.StatusBadRequest || !strings.Contains(body, "postal address") {
 		t.Errorf("sending with no postal address: %d %s", code, body)
 	}
-	if now := must(s.Campaign(o.ID, c.ID)); now.Status != marketing.CampaignDraft {
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignDraft {
 		t.Errorf("a refused send left it %s", now.Status)
 	}
 	// The page offers to send only when the list says nothing stops it.
@@ -176,10 +176,10 @@ func TestACampaignIsRefusedWhereItCannotBeSentProperly(t *testing.T) {
 
 	// A key needs the scope to send.
 	o.Settings.PostalAddress = "Alpha Ltd"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	writer, _, err := s.CreateKey(o.ID, "writer", []string{"campaigns:write"}, "Ada Lovelace")
+	writer, _, err := s.CreateKey(t.Context(), o.ID, "writer", []string{"campaigns:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,12 +192,12 @@ func TestACampaignOnlyGoesWhereItShould(t *testing.T) {
 	t.Parallel()
 	a, s, o, _, _, box := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	// Someone who unsubscribes, or is put on the never-contact list, after it was sent
 	// gets nothing.
-	must(s.Suppress(o.ID, "tom@larkmoor.example", "Ada Lovelace"))
+	must(s.Suppress(t.Context(), o.ID, "tom@larkmoor.example", "Ada Lovelace"))
 	o.Settings.NeverContact = "nordkap.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	a.sender.Round(context.Background(), time.Now())
@@ -214,12 +214,12 @@ func TestAMailServerThatIsDownPausesACampaignWithoutLosingAnyone(t *testing.T) {
 	t.Parallel()
 	a, s, o, list, member, box := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	box.answer = func(string) error { return fmt.Errorf("%w: reach smtp.alpha.example:587: refused", mailer.ErrUnsent) }
 	for range marketing.FailuresToPause {
 		a.sender.Round(context.Background(), time.Now())
 	}
-	now := must(s.Campaign(o.ID, c.ID))
+	now := must(s.Campaign(t.Context(), o.ID, c.ID))
 	if now.Status != marketing.CampaignPaused || !strings.Contains(now.Paused, "mail server") {
 		t.Fatalf("after the mail server failed %d times: %+v", marketing.FailuresToPause, now)
 	}
@@ -247,7 +247,7 @@ func TestAMailThatMayHaveGoneIsNeverSentAgain(t *testing.T) {
 	t.Parallel()
 	a, s, o, _, _, box := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	box.answer = func(to string) error {
 		switch to {
 		case "tom@larkmoor.example":
@@ -267,7 +267,7 @@ func TestAMailThatMayHaveGoneIsNeverSentAgain(t *testing.T) {
 	if mail["tom@larkmoor.example"].Status != marketing.MailUnknown || mail["sven@nordkap.example"].Status != marketing.MailFailed {
 		t.Errorf("an uncertain send and a refused address: %+v", mail)
 	}
-	if now := must(s.Campaign(o.ID, c.ID)); now.Status != marketing.CampaignSent {
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignSent {
 		t.Errorf("the campaign is %s", now.Status)
 	}
 	var links int64
@@ -280,7 +280,7 @@ func TestAMailClaimedByAServerThatStoppedIsGivenUp(t *testing.T) {
 	t.Parallel()
 	a, s, o, _, _, box := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	// As if a server claimed one and stopped before settling it.
 	long := time.Now().Add(-2 * marketing.ClaimStale)
 	if err := s.DB.Model(&store.CampaignRecipient{}).Where("address = ?", "hannah@larkmoor.example").Updates(map[string]any{"status": marketing.MailSending, "claimed_at": long}).Error; err != nil {
@@ -296,7 +296,7 @@ func TestAMailClaimedByAServerThatStoppedIsGivenUp(t *testing.T) {
 	if r := mailOf(t, s, o, c)["hannah@larkmoor.example"]; r.Status != marketing.MailUnknown {
 		t.Errorf("a stale claim is %s", r.Status)
 	}
-	if now := must(s.Campaign(o.ID, c.ID)); now.Status != marketing.CampaignSent {
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignSent {
 		t.Errorf("the campaign is %s", now.Status)
 	}
 }
@@ -305,7 +305,7 @@ func TestAStoppingServerFinishesTheMailItIsSendingAndSendsNoMore(t *testing.T) {
 	t.Parallel()
 	a, s, o, _, _, box := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	stopping, stop := context.WithCancel(context.Background())
 	defer stop()
 	box.before = func(ctx context.Context) error {
@@ -329,7 +329,7 @@ func TestACancelledCampaignSendsNoMore(t *testing.T) {
 	t.Parallel()
 	a, s, o, list, member, box := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	if code, body := call(t, member, "POST", list+"/"+itoa(c.ID)+"/cancel", "application/json", map[string]any{}); code != http.StatusOK || !strings.Contains(body, `"cancelled":3`) {
 		t.Fatalf("cancelling: %d %s", code, body)
 	}
@@ -351,7 +351,7 @@ func TestACampaignSentTwiceAtOnceIsSentOnce(t *testing.T) {
 	results := make(chan error, 4)
 	for range 4 {
 		wg.Go(func() {
-			_, err := s.SendCampaign(o, c.ID, "Ada Lovelace")
+			_, err := s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace")
 			results <- err
 		})
 	}
@@ -373,19 +373,19 @@ func TestErasingSomeoneScrubsTheirCampaignMail(t *testing.T) {
 	t.Parallel()
 	a, s, o, _, _, _ := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	a.sender.Round(context.Background(), time.Now())
 	hannah := mailOf(t, s, o, c)["hannah@larkmoor.example"]
-	if export := must(s.ExportPerson(o.ID, *hannah.ContactID, "Ada Lovelace")); len(export.CampaignMail) != 1 {
+	if export := must(s.ExportPerson(t.Context(), o.ID, *hannah.ContactID, "Ada Lovelace")); len(export.CampaignMail) != 1 {
 		t.Errorf("her export of campaign mail: %+v", export.CampaignMail)
 	}
-	if export := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(export.CampaignMail) != 3 {
+	if export := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(export.CampaignMail) != 3 {
 		t.Errorf("the organisation's export has %d of 3 mails", len(export.CampaignMail))
 	}
-	if err := s.ErasePerson(o.ID, *hannah.ContactID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, *hannah.ContactID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	rows := must(s.CampaignRecipients(o.ID, c.ID))
+	rows := must(s.CampaignRecipients(t.Context(), o.ID, c.ID))
 	if len(rows) != 3 {
 		t.Fatalf("erasing her left %d of 3 mails", len(rows))
 	}
@@ -401,12 +401,12 @@ func TestErasingSomeoneScrubsTheirCampaignMail(t *testing.T) {
 func TestAMailReadBeforeAnErasureIsNotSent(t *testing.T) {
 	t.Parallel()
 	a, s, o, _, _, box := campaignSite(t)
-	c := must(s.SendCampaign(o, draft(t, s, o).ID, "Ada Lovelace"))
-	via := must(a.sender.MailServer(o.ID))
+	c := must(s.SendCampaign(t.Context(), o, draft(t, s, o).ID, "Ada Lovelace"))
+	via := must(a.sender.MailServer(t.Context(), o.ID))
 	gate := must(s.Gate(s.DB, o))
 	hannah := mailOf(t, s, o, c)["hannah@larkmoor.example"]
 
-	if err := s.ErasePerson(o.ID, *hannah.ContactID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, *hannah.ContactID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	a.sender.SendOne(context.Background(), o, *c, via, gate, nil, hannah)
@@ -418,7 +418,7 @@ func TestAMailReadBeforeAnErasureIsNotSent(t *testing.T) {
 	if links != 0 {
 		t.Error("an unsubscribe link keeps the erased address")
 	}
-	if r := must(s.CampaignRecipients(o.ID, c.ID)); len(r) != 3 || slices.ContainsFunc(r, func(r store.CampaignRecipient) bool { return r.Status == marketing.MailSending }) {
+	if r := must(s.CampaignRecipients(t.Context(), o.ID, c.ID)); len(r) != 3 || slices.ContainsFunc(r, func(r store.CampaignRecipient) bool { return r.Status == marketing.MailSending }) {
 		t.Errorf("the mail was claimed after the erasure: %+v", r)
 	}
 }
@@ -431,45 +431,45 @@ func TestCampaignSendingHoldsAtItsEdges(t *testing.T) {
 
 	// Never straight to a recipient's server, and never without signing in.
 	for _, m := range []store.OrgMail{{OrgID: o.ID, Host: "mx.larkmoor.example", Port: 25, Username: "x", Sender: "Alpha <news@alpha.example>"}, {OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Sender: "Alpha <news@alpha.example>"}} {
-		if err := s.SaveOrgMail(o.ID, &m, "Owner One"); err != nil {
+		if err := s.SaveOrgMail(t.Context(), o.ID, &m, "Owner One"); err != nil {
 			t.Fatal(err)
 		}
 		c := draft(t, s, o)
 		if code, body := call(t, member, "POST", list+"/"+itoa(c.ID)+"/send", "application/json", map[string]any{}); code != http.StatusBadRequest || !strings.Contains(body, "sign in to") {
 			t.Errorf("sending through %s:%d with username %q: %d %s", m.Host, m.Port, m.Username, code, body)
 		}
-		if err := s.RemoveCampaign(o.ID, c.ID, "Owner One"); err != nil {
+		if err := s.RemoveCampaign(t.Context(), o.ID, c.ID, "Owner One"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.SaveOrgMail(o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
+	if err := s.SaveOrgMail(t.Context(), o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	// A server removed after a campaign is sent pauses it; it never falls back to the host's.
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
-	if err := s.DeleteOrgMail(o.ID, "Owner One"); err != nil {
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
+	if err := s.DeleteOrgMail(t.Context(), o.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	a.sender.Round(context.Background(), time.Now())
-	if len(box.to()) != 0 || must(s.Campaign(o.ID, c.ID)).Status != marketing.CampaignPaused {
-		t.Fatalf("with its mail server gone: mailed %v, campaign %s", box.to(), must(s.Campaign(o.ID, c.ID)).Status)
+	if len(box.to()) != 0 || must(s.Campaign(t.Context(), o.ID, c.ID)).Status != marketing.CampaignPaused {
+		t.Fatalf("with its mail server gone: mailed %v, campaign %s", box.to(), must(s.Campaign(t.Context(), o.ID, c.ID)).Status)
 	}
-	if err := s.SaveOrgMail(o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
+	if err := s.SaveOrgMail(t.Context(), o.ID, &store.OrgMail{OrgID: o.ID, Host: "smtp.alpha.example", Port: 587, Username: "news@alpha.example", Sender: "Alpha <news@alpha.example>"}, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 
 	// Erasing someone whose mail is still waiting skips it, and the rest go.
 	hannah := mailOf(t, s, o, c)["hannah@larkmoor.example"]
-	if err := s.ErasePerson(o.ID, *hannah.ContactID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, *hannah.ContactID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	must(s.ResumeCampaign(o.ID, c.ID, "Owner One"))
+	must(s.ResumeCampaign(t.Context(), o.ID, c.ID, "Owner One"))
 	a.sender.Round(context.Background(), time.Now())
 	if got := box.to(); len(got) != 2 {
 		t.Errorf("after erasing someone still waiting, mailed %v", got)
 	}
-	if now := must(s.Campaign(o.ID, c.ID)); now.Status != marketing.CampaignSent {
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignSent {
 		t.Errorf("the campaign is %s", now.Status)
 	}
 
@@ -481,7 +481,7 @@ func TestCampaignSendingHoldsAtItsEdges(t *testing.T) {
 		person(t, s, o, who, "Larkmoor Yachts", who, true)
 	}
 	second := draft(t, s, o)
-	must(s.SendCampaign(o, second.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, second.ID, "Ada Lovelace"))
 	box.answer = func(string) error { return fmt.Errorf("%w: 550 relaying denied", mailer.ErrRefusedRecipient) }
 	a.sender.Round(context.Background(), time.Now())
 	refused := 0
@@ -490,7 +490,7 @@ func TestCampaignSendingHoldsAtItsEdges(t *testing.T) {
 			refused++
 		}
 	}
-	if now := must(s.Campaign(o.ID, second.ID)); now.Status != marketing.CampaignPaused || refused != marketing.FailuresToPause {
+	if now := must(s.Campaign(t.Context(), o.ID, second.ID)); now.Status != marketing.CampaignPaused || refused != marketing.FailuresToPause {
 		t.Errorf("a server refusing everyone: campaign %s after %d refused", now.Status, refused)
 	}
 	box.answer = nil
@@ -504,16 +504,16 @@ func TestAServiceNoticeReachesCustomersWhoUnsubscribedButNobodyElse(t *testing.T
 	if err := s.DB.Where("org_id = ? and email = ?", o.ID, "hannah@larkmoor.example").First(&hannah).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Start: "2026-01-12", TermMonths: 12}, "Ada Lovelace"); err != nil {
+	if _, err := s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Start: "2026-01-12", TermMonths: 12}, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	person(t, s, o, "Never Mail", "Larkmoor Yachts", "never@larkmoor.example", false)
 	o.Settings.NeverContact = "never@larkmoor.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	person(t, s, o, "Not A Customer", "Quayside Ltd", "cold@quayside.example", true)
-	must(s.Suppress(o.ID, "tom@larkmoor.example", "Ada Lovelace"))
+	must(s.Suppress(t.Context(), o.ID, "tom@larkmoor.example", "Ada Lovelace"))
 
 	// A service notice is for customers only.
 	if code, body := call(t, member, "POST", list, "application/json", map[string]any{"name": "Prices", "kind": "service", "audience": "conversations"}); code != http.StatusBadRequest || !strings.Contains(body, "customers only") {
@@ -523,12 +523,12 @@ func TestAServiceNoticeReachesCustomersWhoUnsubscribedButNobodyElse(t *testing.T
 	if code != http.StatusCreated || !strings.Contains(body, `"kind":"service"`) || !strings.Contains(body, `"audience":"customers"`) {
 		t.Fatalf("starting a service notice: %d %s", code, body)
 	}
-	c := must(s.Campaigns(o.ID))[0]
+	c := must(s.Campaigns(t.Context(), o.ID))[0]
 	if code, _ := call(t, member, "PATCH", list+"/"+itoa(c.ID), "application/json", map[string]any{"audience": "conversations"}); code != http.StatusBadRequest {
 		t.Errorf("moving a service notice to people in conversation: %d", code)
 	}
 
-	got := leftOut(must(s.Audience(o, c)))
+	got := leftOut(must(s.Audience(t.Context(), o, c)))
 	if got["Tom Ellery"] != "" || got["Never Mail"] != "on the never-contact list" {
 		t.Errorf("its audience: unsubscribed %q, never-contact %q", got["Tom Ellery"], got["Never Mail"])
 	}
@@ -536,7 +536,7 @@ func TestAServiceNoticeReachesCustomersWhoUnsubscribedButNobodyElse(t *testing.T
 		t.Error("someone at no current customer is in a service notice's audience")
 	}
 
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	a.sender.Round(context.Background(), time.Now())
 	sent := map[string]mailer.Message{}
 	for _, m := range box.sent {
@@ -559,8 +559,8 @@ func TestAServiceNoticeReachesCustomersWhoUnsubscribedButNobodyElse(t *testing.T
 	box.mu.Lock()
 	box.sent = nil
 	box.mu.Unlock()
-	marketing := must(s.AddCampaign(o.ID, marketing.CampaignIn{Name: "Offer", Audience: store.AudienceCustomers, Subject: "An offer", Body: "Buy more."}, "Ada Lovelace"))
-	must(s.SendCampaign(o, marketing.ID, "Ada Lovelace"))
+	marketing := must(s.AddCampaign(t.Context(), o.ID, marketing.CampaignIn{Name: "Offer", Audience: store.AudienceCustomers, Subject: "An offer", Body: "Buy more."}, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, marketing.ID, "Ada Lovelace"))
 	a.sender.Round(context.Background(), time.Now())
 	for _, to := range box.to() {
 		if to == "tom@larkmoor.example" {
@@ -580,16 +580,16 @@ func TestAServiceNoticeIsCheckedAgainAsItIsSent(t *testing.T) {
 	if err := s.DB.Model(&store.Campaign{}).Where("id = ?", c.ID).Update("kind", store.KindService).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SendCampaign(o, c.ID, "Ada Lovelace"); err == nil || !strings.Contains(err.Error(), "customers only") {
+	if _, err := s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"); err == nil || !strings.Contains(err.Error(), "customers only") {
 		t.Errorf("a service notice to people in conversation was sent: %v", err)
 	}
-	if now := must(s.Campaign(o.ID, c.ID)); now.Status != marketing.CampaignDraft || len(mailOf(t, s, o, c)) != 0 {
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignDraft || len(mailOf(t, s, o, c)) != 0 {
 		t.Errorf("the refused send left it %s with %d mails", now.Status, len(mailOf(t, s, o, c)))
 	}
 
 	// Changing a draft to a service notice takes it to customers.
 	m := draft(t, s, o)
-	changed := must(s.ChangeCampaign(o.ID, m.ID, []store.Change{{Field: "kind", Value: store.KindService}}, "Ada Lovelace"))
+	changed := must(s.ChangeCampaign(t.Context(), o.ID, m.ID, []store.Change{{Field: "kind", Value: store.KindService}}, "Ada Lovelace"))
 	if changed.Kind != store.KindService || changed.Audience != store.AudienceCustomers {
 		t.Errorf("after making it a service notice: %s to %s", changed.Kind, changed.Audience)
 	}
@@ -604,10 +604,10 @@ func TestAServiceNoticeStopsAtSomeoneNoLongerACustomer(t *testing.T) {
 	if err := s.DB.Where("org_id = ? and email = ?", o.ID, "hannah@larkmoor.example").First(&hannah).Error; err != nil {
 		t.Fatal(err)
 	}
-	sub := must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Start: "2026-01-12", TermMonths: 12}, "Ada Lovelace"))
-	must(s.Suppress(o.ID, "tom@larkmoor.example", "Ada Lovelace"))
-	c := must(s.AddCampaign(o.ID, marketing.CampaignIn{Name: "Price change", Kind: store.KindService, Audience: store.AudienceCustomers, Subject: "Your price", Body: "It changes."}, "Ada Lovelace"))
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	sub := must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Start: "2026-01-12", TermMonths: 12}, "Ada Lovelace"))
+	must(s.Suppress(t.Context(), o.ID, "tom@larkmoor.example", "Ada Lovelace"))
+	c := must(s.AddCampaign(t.Context(), o.ID, marketing.CampaignIn{Name: "Price change", Kind: store.KindService, Audience: store.AudienceCustomers, Subject: "Your price", Body: "It changes."}, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	if _, queued := mailOf(t, s, o, c)["tom@larkmoor.example"]; !queued {
 		t.Fatal("the unsubscribed customer was not queued")
 	}
@@ -630,11 +630,11 @@ func TestACampaignsMailIsListedAPageAtATime(t *testing.T) {
 	t.Parallel()
 	_, s, o, _, _, _ := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	var seen []int64
 	cursor := ""
 	for range 5 {
-		rows, next, err := s.CampaignMail(o.ID, c.ID, paging.Page{Limit: 2, Cursor: cursor})
+		rows, next, err := s.CampaignMail(t.Context(), o.ID, c.ID, paging.Page{Limit: 2, Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}

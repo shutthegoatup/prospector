@@ -20,9 +20,9 @@ func TestTheCompaniesListComesThroughTheAPIWithItsFilters(t *testing.T) {
 	other := mustOrg(t, s, "beta")
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	repliedPerson(t, s, o, "Hannah Pryce")
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine", Segment: "tenders"}))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Segment: "kitchens"}))
-	must(s.AgentAddCompany(other.ID, scout, research.AddCompanyIn{Name: "Ostrava Boats", Segment: "dinghies"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Corvane Marine", Segment: "tenders"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Belair Kitchens", Segment: "kitchens"}))
+	must(s.AgentAddCompany(t.Context(), other.ID, scout, research.AddCompanyIn{Name: "Ostrava Boats", Segment: "dinghies"}))
 	base := srv.URL + "/o/alpha/api/v1/"
 	list := func(query string) api.ListCompanies200JSONResponse {
 		t.Helper()
@@ -72,19 +72,19 @@ func TestACompanysPageComesThroughTheAPI(t *testing.T) {
 	s, o, srv, client := signedIn(t)
 	other := mustOrg(t, s, "beta")
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example",
+	co := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example",
 		Facts: []research.FactIn{{Field: "configurator", Value: "Builds to order online", SourceURL: "https://larkmoor.example/build"}}}))
 	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"}))
 	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Email: "hannah@larkmoor.example",
 		EmailStatus: "guess", SourceURL: "https://larkmoor.example/contact"}))
-	if err := s.PickContact(o.ID, o, hannah.ID, "Ada Lovelace"); err != nil {
+	if err := s.PickContact(t.Context(), o.ID, o, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Mark(o.ID, hannah.ID, "linkedin", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, hannah.ID, "linkedin", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	must(s.AgentNote(o.ID, scout, research.NoteIn{Company: "Larkmoor Yachts", Kind: "next", Text: "Their boat show stand lists a buyer."}))
-	theirs := must(s.AgentAddCompany(other.ID, scout, research.AddCompanyIn{Name: "Ostrava Boats"}))
+	must(s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Company: "Larkmoor Yachts", Kind: "next", Text: "Their boat show stand lists a buyer."}))
+	theirs := must(s.AgentAddCompany(t.Context(), other.ID, scout, research.AddCompanyIn{Name: "Ostrava Boats"}))
 	base := srv.URL + "/o/alpha/api/v1/companies/"
 
 	code, body := call(t, client, "GET", base+itoa(co.ID)+"/overview", "", nil)
@@ -137,17 +137,17 @@ func TestOnlyReviewersDeleteAgentsNotes(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
 	note := func() *store.TaskNote {
-		return must(s.AgentNote(o.ID, scout, research.NoteIn{Company: "Larkmoor Yachts", Kind: "dead_end", Text: "No team page."}))
+		return must(s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Company: "Larkmoor Yachts", Kind: "dead_end", Text: "No team page."}))
 	}
 	grace := mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
-	if err := s.SetAreas(o.ID, grace.ID, []string{"support"}); err != nil {
+	if err := s.SetAreas(t.Context(), o.ID, grace.ID, []string{"support"}); err != nil {
 		t.Fatal(err)
 	}
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
-	writer, _ := must2(s.CreateKey(o.ID, "scout", []string{"research:write"}, "Ada Lovelace"))
-	reviewer, _ := must2(s.CreateKey(o.ID, "reviewer", []string{"tasks:write"}, "Ada Lovelace"))
+	writer, _ := must2(s.CreateKey(t.Context(), o.ID, "scout", []string{"research:write"}, "Ada Lovelace"))
+	reviewer, _ := must2(s.CreateKey(t.Context(), o.ID, "reviewer", []string{"tasks:write"}, "Ada Lovelace"))
 	base := srv.URL + "/o/alpha/api/v1/notes/"
 
 	n := note()
@@ -173,11 +173,11 @@ func TestOnlyAnOwnerExportsOrErasesAPersonThroughTheAPI(t *testing.T) {
 	s, o, srv, ada := signedIn(t)
 	other := mustOrg(t, s, "beta")
 	hannah := repliedPerson(t, s, o, "Hannah Pryce")
-	theirs := must(s.QuickAddPerson(other, crm.QuickAdd{Name: "Tom Ellery", Company: "Corvane Marine"}, "someone"))
+	theirs := must(s.QuickAddPerson(t.Context(), other, crm.QuickAdd{Name: "Tom Ellery", Company: "Corvane Marine"}, "someone"))
 	mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
-	reader, _ := must2(s.CreateKey(o.ID, "reader", []string{"read"}, "Ada Lovelace"))
-	privacy, _ := must2(s.CreateKey(o.ID, "privacy", []string{"people:privacy"}, "Ada Lovelace"))
+	reader, _ := must2(s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace"))
+	privacy, _ := must2(s.CreateKey(t.Context(), o.ID, "privacy", []string{"people:privacy"}, "Ada Lovelace"))
 	base := srv.URL + "/o/alpha/api/v1/contacts/"
 
 	for _, do := range []string{"/export", "/erase"} {
@@ -205,7 +205,7 @@ func TestOnlyAnOwnerExportsOrErasesAPersonThroughTheAPI(t *testing.T) {
 		t.Fatalf("an owner erasing her: %d %s", code, body)
 	}
 	var left int64
-	s.InOrg(o.ID).Model(&store.Contact{}).Where("id = ?", hannah.ID).Count(&left)
+	s.InOrg(t.Context(), o.ID).Model(&store.Contact{}).Where("id = ?", hannah.ID).Count(&left)
 	if left != 0 {
 		t.Fatal("she is still held after being erased")
 	}
@@ -217,8 +217,8 @@ func TestOnlyAnOwnerExportsOrErasesAPersonThroughTheAPI(t *testing.T) {
 func TestReadingCompaniesNeedsTheReadScope(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	co := must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout", KeyID: 1}, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
-	writer, _ := must2(s.CreateKey(o.ID, "scout", []string{"research:write"}, "Ada Lovelace"))
+	co := must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout", KeyID: 1}, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
+	writer, _ := must2(s.CreateKey(t.Context(), o.ID, "scout", []string{"research:write"}, "Ada Lovelace"))
 	base := srv.URL + "/o/alpha/api/v1/"
 	for _, path := range []string{"companies", "segments", "companies/" + itoa(co.ID) + "/overview", "companies/" + itoa(co.ID) + "/history", "companies/" + itoa(co.ID) + "/notes"} {
 		if code, body := asKey(t, "GET", base+path, writer, nil); code != http.StatusForbidden || !strings.Contains(body, "read") {

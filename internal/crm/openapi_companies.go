@@ -22,7 +22,7 @@ func (s CRMAPI) ListCompanies(ctx context.Context, in api.ListCompaniesRequestOb
 	if err != nil {
 		return nil, err
 	}
-	rows, total, next, err := s.Records.CompaniesList(q.Org.ID, p.Q, p.Segment, string(p.Stage), page)
+	rows, total, next, err := s.Records.CompaniesList(ctx, q.Org.ID, p.Q, p.Segment, string(p.Stage), page)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func (s CRMAPI) ListCompanies(ctx context.Context, in api.ListCompaniesRequestOb
 }
 
 func (s CRMAPI) ListSegments(ctx context.Context, in api.ListSegmentsRequestObject) (api.ListSegmentsResponseObject, error) {
-	all, err := s.Records.Segments(request.ReqFrom(ctx).Org.ID)
+	all, err := s.Records.Segments(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -51,8 +51,8 @@ func (s CRMAPI) ListSegments(ctx context.Context, in api.ListSegmentsRequestObje
 
 // companyHeld checks a company is this organisation's before one of its lists is read,
 // so a list of another's reads as missing rather than empty.
-func (s CRMAPI) companyHeld(org, id int64) error {
-	if _, err := s.Records.CompanyByID(org, id); err != nil {
+func (s CRMAPI) companyHeld(ctx context.Context, org, id int64) error {
+	if _, err := s.Records.CompanyByID(ctx, org, id); err != nil {
 		return store.Missing(err, "no company %d", id)
 	}
 	return nil
@@ -60,7 +60,7 @@ func (s CRMAPI) companyHeld(org, id int64) error {
 
 func (s CRMAPI) ListCompanyHistory(ctx context.Context, in api.ListCompanyHistoryRequestObject) (api.ListCompanyHistoryResponseObject, error) {
 	org := request.ReqFrom(ctx).Org.ID
-	if err := s.companyHeld(org, in.Id); err != nil {
+	if err := s.companyHeld(ctx, org, in.Id); err != nil {
 		return nil, err
 	}
 	page, err := paging.PageIn(in.Params.Limit, in.Params.Cursor)
@@ -71,11 +71,11 @@ func (s CRMAPI) ListCompanyHistory(ctx context.Context, in api.ListCompanyHistor
 	if err != nil {
 		return nil, err
 	}
-	total, err := s.Records.HistoryCount(org, in.Id)
+	total, err := s.Records.HistoryCount(ctx, org, in.Id)
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.Records.HistoryAt(org, in.Id, from, page.Size())
+	items, err := s.Records.HistoryAt(ctx, org, in.Id, from, page.Size())
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +90,7 @@ func (s CRMAPI) ListCompanyHistory(ctx context.Context, in api.ListCompanyHistor
 
 func (s CRMAPI) ListCompanyNotes(ctx context.Context, in api.ListCompanyNotesRequestObject) (api.ListCompanyNotesResponseObject, error) {
 	org := request.ReqFrom(ctx).Org.ID
-	if err := s.companyHeld(org, in.Id); err != nil {
+	if err := s.companyHeld(ctx, org, in.Id); err != nil {
 		return nil, err
 	}
 	page, err := paging.PageIn(in.Params.Limit, in.Params.Cursor)
@@ -101,7 +101,7 @@ func (s CRMAPI) ListCompanyNotes(ctx context.Context, in api.ListCompanyNotesReq
 	if err != nil {
 		return nil, err
 	}
-	notes, total, err := s.Records.CompanyNotes(org, in.Id, from, page.Size())
+	notes, total, err := s.Records.CompanyNotes(ctx, org, in.Id, from, page.Size())
 	if err != nil {
 		return nil, err
 	}

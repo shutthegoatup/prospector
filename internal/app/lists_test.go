@@ -39,18 +39,18 @@ func TestCompaniesArePaged(t *testing.T) {
 	s, o, srv, client := signedIn(t)
 	seedCompanies(t, s, o.ID, 620, prospecting.CompanyQualified, "Yachts & boats")
 
-	rows, pg, err := s.Companies(o.ID, "", "", "", 1)
+	rows, pg, err := s.Companies(t.Context(), o.ID, "", "", "", 1)
 	if err != nil || len(rows) != crm.CompaniesPageSize || pg.Total != 620 || rows[0].Name != "Maker 001" {
 		t.Fatalf("first page: %d rows, %+v, %v", len(rows), pg, err)
 	}
-	rows, pg, _ = s.Companies(o.ID, "", "", "", pg.Pages())
+	rows, pg, _ = s.Companies(t.Context(), o.ID, "", "", "", pg.Pages())
 	if len(rows) != 20 || rows[len(rows)-1].Name != "Maker 620" {
 		t.Fatalf("the last company, past the old 500 cap, isn't on the last page: %d rows, %+v", len(rows), pg)
 	}
-	if _, pg, _ = s.Companies(o.ID, "", "", "", 999); pg.N != pg.Pages() {
+	if _, pg, _ = s.Companies(t.Context(), o.ID, "", "", "", 999); pg.N != pg.Pages() {
 		t.Fatalf("a page past the end should show the last one, got %+v", pg)
 	}
-	if _, pg, _ = s.Companies(o.ID, "", "", "", -3); pg.N != 1 {
+	if _, pg, _ = s.Companies(t.Context(), o.ID, "", "", "", -3); pg.N != 1 {
 		t.Fatalf("a page before the start should show the first, got %+v", pg)
 	}
 
@@ -122,12 +122,12 @@ func TestPipelineInSQL(t *testing.T) {
 		seedContact(t, s, store.Contact{OrgID: o.ID, CompanyID: &c.ID, Key: "org:" + name, Replied: day, Stage: "won"})
 	}
 
-	rows, pg, err := s.Companies(o.ID, "", "", "", 1)
+	rows, pg, err := s.Companies(t.Context(), o.ID, "", "", "", 1)
 	if err != nil || pg.Total != len(people) {
 		t.Fatalf("%+v %v", pg, err)
 	}
 	for _, r := range rows {
-		listed, _ := s.People(o.ID, r.ID)
+		listed, _ := s.People(t.Context(), o.ID, r.ID)
 		if r.Pipeline != want[r.Name] || r.Pipeline != prospecting.Pipeline(r.Company, listed) || r.People != len(people[r.Name]) {
 			t.Errorf("%s: list says %s with %d people, its own page says %s, want %s with %d",
 				r.Name, r.Pipeline, r.People, prospecting.Pipeline(r.Company, listed), want[r.Name], len(people[r.Name]))
@@ -140,7 +140,7 @@ func TestPipelineInSQL(t *testing.T) {
 				n++
 			}
 		}
-		rows, pg, err := s.Companies(o.ID, "", "", stage, 1)
+		rows, pg, err := s.Companies(t.Context(), o.ID, "", "", stage, 1)
 		if err != nil || len(rows) != n || pg.Total != n {
 			t.Errorf("stage %s: %d rows, total %d, want %d (%v)", stage, len(rows), pg.Total, n, err)
 		}
@@ -150,7 +150,7 @@ func TestPipelineInSQL(t *testing.T) {
 			}
 		}
 	}
-	if rows, _, _ := s.Companies(o.ID, "", "", "nonsense", 1); len(rows) != 0 {
+	if rows, _, _ := s.Companies(t.Context(), o.ID, "", "", "nonsense", 1); len(rows) != 0 {
 		t.Fatal("an unknown stage matched companies")
 	}
 }
@@ -165,11 +165,11 @@ func TestStageFilterPagesInSQL(t *testing.T) {
 			seedContact(t, s, store.Contact{OrgID: o.ID, CompanyID: &c.ID, Key: c.Name, LinkedinAdded: new("2026-01-05")})
 		}
 	}
-	rows, pg, err := s.Companies(o.ID, "", "", "outreach", 2)
+	rows, pg, err := s.Companies(t.Context(), o.ID, "", "", "outreach", 2)
 	if err != nil || pg.Total != 70 || len(rows) != 20 || rows[len(rows)-1].Name != "Maker 700" {
 		t.Fatalf("outreach, page 2: %d rows, %+v, %v", len(rows), pg, err)
 	}
-	if _, pg, _ := s.Companies(o.ID, "", "", "research", 1); pg.Total != 630 {
+	if _, pg, _ := s.Companies(t.Context(), o.ID, "", "", "research", 1); pg.Total != 630 {
 		t.Fatalf("research: %+v", pg)
 	}
 }
@@ -187,21 +187,21 @@ func TestResearchIsPaged(t *testing.T) {
 		}
 		seedContact(t, s, store.Contact{OrgID: o.ID, CompanyID: &c.ID, Key: c.Name, Person: new("Person at " + c.Name), Status: store.ContactSuggested})
 	}
-	if n := s.ResearchCount(o.ID, "review"); n != 230 {
+	if n := s.ResearchCount(t.Context(), o.ID, "review"); n != 230 {
 		t.Fatalf("the count is the whole list, not a page of it: %d", n)
 	}
-	if counts := s.ResearchCounts(o.ID); counts["review"] != 230 || counts["rejected"] != 0 {
+	if counts := s.ResearchCounts(t.Context(), o.ID); counts["review"] != 230 || counts["rejected"] != 0 {
 		t.Fatalf("%+v", counts)
 	}
 	// Newest first, so the first company seeded is the last row of the last page.
-	rows, pg, err := s.Research(o.ID, "review", 1)
+	rows, pg, err := s.Research(t.Context(), o.ID, "review", 1)
 	if err != nil || len(rows) != prospecting.ResearchPageSize || pg.Pages() != 8 || rows[0].Name != "Maker 230" {
 		t.Fatalf("first page: %d rows, %+v, %v", len(rows), pg, err)
 	}
 	if len(rows[0].Facts) != 2 || rows[0].Facts[0].Value != "Maker 230" || len(rows[0].People) != 1 || len(rows[1].Facts) != 0 {
 		t.Fatalf("facts and people landed on the wrong company: %+v", rows[0])
 	}
-	rows, pg, _ = s.Research(o.ID, "review", 99)
+	rows, pg, _ = s.Research(t.Context(), o.ID, "review", 99)
 	last := rows[len(rows)-1]
 	if pg.N != 8 || len(rows) != 20 || last.Name != "Maker 001" || len(last.Facts) != 2 || store.Deref(last.People[0].Person) != "Person at Maker 001" {
 		t.Fatalf("the last page, past the old 200 cap: %d rows, %+v, %+v", len(rows), pg, last)
@@ -255,7 +255,7 @@ func TestSearch(t *testing.T) {
 
 	search := func(q string) string {
 		t.Helper()
-		rows, _, err := s.Companies(a.ID, q, "", "", 1)
+		rows, _, err := s.Companies(t.Context(), a.ID, q, "", "", 1)
 		if err != nil {
 			t.Fatalf("search %q: %v", q, err)
 		}
@@ -296,8 +296,8 @@ func TestSearch(t *testing.T) {
 	if err := s.DB.Model(&store.Company{}).Where("id = ?", lark.ID).Updates(map[string]any{"name": "Windrush Marine"}).Error; err != nil {
 		t.Fatal(err)
 	}
-	p, _ := s.FindOne(a.ID, "Hannah")
-	if err := s.Update(a.ID, p.ID, "person", "Imogen Vale", "test"); err != nil {
+	p, _ := s.FindOne(t.Context(), a.ID, "Hannah")
+	if err := s.Update(t.Context(), a.ID, p.ID, "person", "Imogen Vale", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if search("windrush") != "Windrush Marine" || search("imogen") != "Windrush Marine" {
@@ -319,7 +319,7 @@ func TestSearchIndexIsBuiltForExistingRows(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	if _, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "test"); err != nil {
+	if _, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "test"); err != nil {
 		t.Fatal(err)
 	}
 	indexes := []string{"idx_companies_search", "idx_contacts_person_search", "idx_contacts_search"}
@@ -328,16 +328,16 @@ func TestSearchIndexIsBuiltForExistingRows(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "Imogen Vale", Company: "Windrush Marine"}, "test"); err != nil {
+	if _, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Imogen Vale", Company: "Windrush Marine"}, "test"); err != nil {
 		t.Fatal(err)
 	}
-	s.IndexSearch()
+	s.IndexSearch(t.Context())
 	var built int64
 	if err := s.DB.Raw("select count(*) from pg_indexes where schemaname = current_schema() and indexname in ?", indexes).Scan(&built).Error; err != nil || built != int64(len(indexes)) {
 		t.Fatalf("%d of the %d search indexes were rebuilt: %v", built, len(indexes), err)
 	}
 	for _, q := range []string{"larkmoor", "pryce", "windrush", "imogen"} {
-		if rows, _, err := s.Companies(o.ID, q, "", "", 1); err != nil || len(rows) != 1 {
+		if rows, _, err := s.Companies(t.Context(), o.ID, q, "", "", 1); err != nil || len(rows) != 1 {
 			t.Errorf("search %q after the index was built: %d rows, %v", q, len(rows), err)
 		}
 	}

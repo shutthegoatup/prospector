@@ -149,7 +149,7 @@ func TestARunWaitsOutAGatewaysLimitOnItsTools(t *testing.T) {
 				}
 				return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 			}
-			got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+			got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 			gateway.mu.Lock()
 			refused, calls := gateway.refused, slices.Clone(gateway.calls)
 			gateway.mu.Unlock()
@@ -195,7 +195,7 @@ func TestTheAgentWorksThroughAGatewaysFederatedTools(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFinished || got.Added != 1 {
 		t.Fatalf("a run through a gateway's tools: %+v", got)
 	}
@@ -205,8 +205,8 @@ func TestTheAgentWorksThroughAGatewaysFederatedTools(t *testing.T) {
 	if !slices.Contains(calls, "fetch_fetch") {
 		t.Fatalf("the gateway wasn't asked to fetch the page: %v", calls)
 	}
-	c := must(r.s.CompanyRef(r.o.ID, "Larkmoor Yachts"))
-	facts := must(r.s.Facts(r.o.ID, c.ID))
+	c := must(r.s.CompanyRef(t.Context(), r.o.ID, "Larkmoor Yachts"))
+	facts := must(r.s.Facts(t.Context(), r.o.ID, c.ID))
 	if len(facts) != 1 || facts[0].Field != "founded" || facts[0].SourceURL != about {
 		t.Fatalf("the page it read should count as shown, and nothing else from that call: %+v", facts)
 	}

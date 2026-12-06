@@ -1,6 +1,7 @@
 package crm_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	storetest.Main(m, func(c *store.Core) { (&crm.CRMStore{Core: c}).IndexSearch() })
+	storetest.Main(m, func(c *store.Core) { (&crm.CRMStore{Core: c}).IndexSearch(context.Background()) })
 }
 
 // Store is crm's store and the areas its tests call on, put together as the server does.
@@ -34,7 +35,7 @@ func tempStore(t *testing.T) *Store {
 
 func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 	t.Helper()
-	o, err := s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:])
+	o, err := s.CreateOrg(t.Context(), slug, strings.ToUpper(slug[:1])+slug[1:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,8 +44,8 @@ func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 
 func repliedPerson(t *testing.T, s *Store, o *store.Org, name string) *store.Contact {
 	t.Helper()
-	c := must(s.QuickAddPerson(o, crm.QuickAdd{Name: name, Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	if err := s.Mark(o.ID, c.ID, "replied", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
+	c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	if err := s.Mark(t.Context(), o.ID, c.ID, "replied", time.Now().Format("2006-01-02"), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	return c

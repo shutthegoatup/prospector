@@ -1,6 +1,7 @@
 package onboarding
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -12,19 +13,19 @@ import (
 // CustomerStore is the customers area's queries: who outside the organisation may see their onboarding, and their links and sessions.
 type CustomerStore struct{ *store.Core }
 
-func (s *CustomerStore) customerAccess(grant int64) (*CustomerAccess, error) {
+func (s *CustomerStore) customerAccess(ctx context.Context, grant int64) (*CustomerAccess, error) {
 	var a CustomerAccess
-	if err := s.DB.Where("id = ? and revoked_at is null", grant).First(&a.Grant).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("id = ? and revoked_at is null", grant).First(&a.Grant).Error; err != nil {
 		return nil, ErrNoCustomer
 	}
 	org := a.Grant.OrgID
-	if err := s.DB.First(&a.Org, org).Error; err != nil {
+	if err := s.DB.WithContext(ctx).First(&a.Org, org).Error; err != nil {
 		return nil, ErrNoCustomer
 	}
-	if err := s.DB.Where("org_id = ? and id = ?", org, a.Grant.OnboardingID).First(&a.Onboarding).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and id = ?", org, a.Grant.OnboardingID).First(&a.Onboarding).Error; err != nil {
 		return nil, ErrNoCustomer
 	}
-	if err := s.DB.Where("org_id = ? and id = ?", org, a.Grant.ContactID).First(&a.Contact).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and id = ?", org, a.Grant.ContactID).First(&a.Contact).Error; err != nil {
 		return nil, ErrNoCustomer
 	}
 	// What made them invitable has to hold still, each time: someone who has left the
@@ -38,17 +39,17 @@ func (s *CustomerStore) customerAccess(grant int64) (*CustomerAccess, error) {
 // CustomerByToken is the one look-up that starts from a secret and not an organisation:
 // kind "link" finds by a mailed link, whatever its state, and "session" by a browser's
 // cookie that hasn't expired. Either answers the same when nothing matches.
-func (s *CustomerStore) CustomerByToken(kind, token string) (*CustomerAccess, error) {
+func (s *CustomerStore) CustomerByToken(ctx context.Context, kind, token string) (*CustomerAccess, error) {
 	if token == "" {
 		return nil, ErrNoCustomer
 	}
 	switch kind {
 	case "link":
 		var l store.CustomerLink
-		if err := s.DB.Where("token_hash = ?", store.HashToken(token)).First(&l).Error; err != nil {
+		if err := s.DB.WithContext(ctx).Where("token_hash = ?", store.HashToken(token)).First(&l).Error; err != nil {
 			return nil, ErrNoCustomer
 		}
-		a, err := s.customerAccess(l.GrantID)
+		a, err := s.customerAccess(ctx, l.GrantID)
 		if err != nil {
 			return nil, err
 		}
@@ -56,19 +57,19 @@ func (s *CustomerStore) CustomerByToken(kind, token string) (*CustomerAccess, er
 		return a, nil
 	case "session":
 		var sess store.CustomerSession
-		if err := s.DB.Where("token_hash = ? and expires_at > ?", store.HashToken(token), time.Now()).First(&sess).Error; err != nil {
+		if err := s.DB.WithContext(ctx).Where("token_hash = ? and expires_at > ?", store.HashToken(token), time.Now()).First(&sess).Error; err != nil {
 			return nil, ErrNoCustomer
 		}
-		return s.customerAccess(sess.GrantID)
+		return s.customerAccess(ctx, sess.GrantID)
 	}
 	return nil, ErrNoCustomer
 }
 
 // RedeemCustomerLink spends a link and opens a session for the browser that sent it.
 // The link is spent inside the transaction, so two requests can't both use it.
-func (s *CustomerStore) RedeemCustomerLink(org int64, a *CustomerAccess, token string) (string, error) {
+func (s *CustomerStore) RedeemCustomerLink(ctx context.Context, org int64, a *CustomerAccess, token string) (string, error) {
 	session := store.RandomToken(32)
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		now := time.Now()
 		spent := tx.Model(&store.CustomerLink{}).Where("org_id = ? and grant_id = ? and token_hash = ? and used_at is null and expires_at > ?", org, a.Grant.ID, store.HashToken(token), now).Update("used_at", now)
 		if spent.Error != nil {
@@ -85,8 +86,8 @@ func (s *CustomerStore) RedeemCustomerLink(org int64, a *CustomerAccess, token s
 	return session, err
 }
 
-func (s *CustomerStore) EndCustomerSession(token string) error {
-	return s.DB.Where("token_hash = ?", store.HashToken(token)).Delete(&store.CustomerSession{}).Error
+func (s *CustomerStore) EndCustomerSession(ctx context.Context, token string) error {
+	return s.DB.WithContext(ctx).Where("token_hash = ?", store.HashToken(token)).Delete(&store.CustomerSession{}).Error
 }
 
 // newCustomerLink makes a link for a grant, unless one was made inside customerLinkGap.
@@ -110,15 +111,15 @@ func (s *CustomerStore) newCustomerLink(tx *gorm.DB, org int64, g store.Customer
 }
 
 // Mailable is the people at these companies who could be sent a link: known, with an address.
-func (s *CustomerStore) Mailable(org int64, companies []int64) ([]store.Contact, error) {
+func (s *CustomerStore) Mailable(ctx context.Context, org int64, companies []int64) ([]store.Contact, error) {
 	var people []store.Contact
-	return people, s.InOrg(org).Where("company_id in ? and status <> ? and key not like ?", companies, store.ContactSuggested, "org:%").
+	return people, s.InOrg(ctx, org).Where("company_id in ? and status <> ? and key not like ?", companies, store.ContactSuggested, "org:%").
 		Where("coalesce(email, '') <> ''").Order("id").Find(&people).Error
 }
 
 // FreshCustomerLink makes another link for someone already let in.
-func (s *CustomerStore) FreshCustomerLink(org, grant int64) (token string, err error) {
-	return token, s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *CustomerStore) FreshCustomerLink(ctx context.Context, org, grant int64) (token string, err error) {
+	return token, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var g store.CustomerGrant
 		if err := tx.Where("org_id = ? and id = ?", org, grant).First(&g).Error; err != nil {
 			return store.Missing(err, "no customer %d in this organisation", grant)
@@ -131,10 +132,10 @@ func (s *CustomerStore) FreshCustomerLink(org, grant int64) (token string, err e
 // InviteCustomer lets a contact at the onboarding's company see their steps, and
 // returns the link to mail them. Inviting someone again makes a fresh link, and brings
 // back access that was withdrawn.
-func (s *CustomerStore) InviteCustomer(o *store.Org, onboarding, contact int64, actor string) (string, *store.Contact, error) {
+func (s *CustomerStore) InviteCustomer(ctx context.Context, o *store.Org, onboarding, contact int64, actor string) (string, *store.Contact, error) {
 	var token string
 	var c store.Contact
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, o.ID); err != nil {
 			return err
 		}
@@ -167,8 +168,8 @@ func (s *CustomerStore) InviteCustomer(o *store.Org, onboarding, contact int64, 
 }
 
 // RevokeCustomer withdraws someone's access at once, in every browser.
-func (s *CustomerStore) RevokeCustomer(org, grant int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *CustomerStore) RevokeCustomer(ctx context.Context, org, grant int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var g store.CustomerGrant
 		if err := tx.Where("org_id = ? and id = ?", org, grant).First(&g).Error; err != nil {
 			return store.Missing(err, "no access %d", grant)
@@ -189,9 +190,9 @@ func (s *CustomerStore) RevokeCustomer(org, grant int64, actor string) error {
 
 // CustomerInvites are the people let see each of an organisation's onboardings, by
 // onboarding, with those whose access was withdrawn.
-func (s *CustomerStore) CustomerInvites(org int64) (map[int64][]CustomerInvite, error) {
+func (s *CustomerStore) CustomerInvites(ctx context.Context, org int64) (map[int64][]CustomerInvite, error) {
 	var grants []store.CustomerGrant
-	if err := s.InOrg(org).Order("id").Find(&grants).Error; err != nil {
+	if err := s.InOrg(ctx, org).Order("id").Find(&grants).Error; err != nil {
 		return nil, err
 	}
 	out := map[int64][]CustomerInvite{}
@@ -199,7 +200,7 @@ func (s *CustomerStore) CustomerInvites(org int64) (map[int64][]CustomerInvite, 
 		return out, nil
 	}
 	var people []store.Contact
-	if err := s.InOrg(org).Where("id in (?)", s.InOrg(org).Model(&store.CustomerGrant{}).Select("contact_id")).Find(&people).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id in (?)", s.InOrg(ctx, org).Model(&store.CustomerGrant{}).Select("contact_id")).Find(&people).Error; err != nil {
 		return nil, err
 	}
 	who := make(map[int64]store.Contact, len(people))
@@ -216,20 +217,20 @@ func (s *CustomerStore) CustomerInvites(org int64) (map[int64][]CustomerInvite, 
 
 // CustomerSteps are the steps of an onboarding that are the customer's to do. The
 // organisation's own steps were written for its own eyes and are never read for this page.
-func (s *CustomerStore) CustomerSteps(org int64, a *CustomerAccess) ([]store.OnboardingStep, error) {
+func (s *CustomerStore) CustomerSteps(ctx context.Context, org int64, a *CustomerAccess) ([]store.OnboardingStep, error) {
 	var steps []store.OnboardingStep
-	return steps, s.InOrg(org).Where("onboarding_id = ? and who = ?", a.Onboarding.ID, store.StepTheirs).Order("seq").Find(&steps).Error
+	return steps, s.InOrg(ctx, org).Where("onboarding_id = ? and who = ?", a.Onboarding.ID, store.StepTheirs).Order("seq").Find(&steps).Error
 }
 
-func (s *CustomerStore) DropCustomerLink(token string) {
-	_ = store.Logged(s.DB.Where("token_hash = ?", store.HashToken(token)).Delete(&store.CustomerLink{}))
+func (s *CustomerStore) DropCustomerLink(ctx context.Context, token string) {
+	_ = store.Logged(s.DB.WithContext(ctx).Where("token_hash = ?", store.HashToken(token)).Delete(&store.CustomerLink{}))
 }
 
 // CustomerSetStep marks one of the customer's own steps done, or takes back a mark they
 // made. A step a member marked stays as the member left it, and so does a step that
 // isn't theirs or belongs to another onboarding.
-func (s *CustomerStore) CustomerSetStep(org int64, a *CustomerAccess, step int64, done bool) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *CustomerStore) CustomerSetStep(ctx context.Context, org int64, a *CustomerAccess, step int64, done bool) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Held and read again inside, so access withdrawn or a person erased a moment ago marks nothing.
 		if err := store.Hold(tx, &store.CustomerGrant{}, org, a.Grant.ID); err != nil {
 			return err

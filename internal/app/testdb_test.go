@@ -1,10 +1,13 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
+
+	"go.opentelemetry.io/otel/trace"
 
 	"golang.org/x/crypto/bcrypt"
 
@@ -17,13 +20,13 @@ import (
 var testDB *dbtest.Server
 
 // withDatabases makes the run's databases, runs the tests and drops them again.
-func withDatabases(run func() int) int {
+func withDatabases(ctx context.Context, run func() int) int {
 	// A hash at the real cost takes tens of milliseconds, and most tests sign someone in.
 	identity.PasswordCost = bcrypt.MinCost
 	identity.DummyHash, _ = bcrypt.GenerateFromPassword([]byte("unused"), identity.PasswordCost)
 
 	srv, stop, err := dbtest.Start(func(url string) error {
-		s, err := Open(url)
+		s, err := Open(ctx, url)
 		if err != nil {
 			return err
 		}
@@ -60,7 +63,19 @@ func freshDatabase(t *testing.T) string { return testDB.Fresh(t) }
 // database it is on is given back.
 func storeOn(t *testing.T, url string) *Store {
 	t.Helper()
-	s, err := connect(url)
+	s, err := connectTraced(url, nil)
+	return ready(t, s, err)
+}
+
+// tracedStore is tempStore with its queries traced through tp.
+func tracedStore(t *testing.T, tp trace.TracerProvider) *Store {
+	t.Helper()
+	s, err := connectTraced(testDB.Borrow(t), tp)
+	return ready(t, s, err)
+}
+
+func ready(t *testing.T, s *Store, err error) *Store {
+	t.Helper()
 	if err != nil {
 		t.Fatal(err)
 	}

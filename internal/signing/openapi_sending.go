@@ -24,7 +24,7 @@ func (s SigningAPI) SendAgreement(ctx context.Context, in api.SendAgreementReque
 	if err := s.App.CanSendAgreements(q.Org); err != nil {
 		return nil, err
 	}
-	a, err := s.Store.SendAgreement(q.Org, in.Id, SendIn{Subject: in.Body.Subject, Message: in.Body.Message, Days: in.Body.Days}, q.User, q.Actor())
+	a, err := s.Store.SendAgreement(ctx, q.Org, in.Id, SendIn{Subject: in.Body.Subject, Message: in.Body.Message, Days: in.Body.Days}, q.User, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (s SigningAPI) VoidAgreement(ctx context.Context, in api.VoidAgreementReque
 		reason = in.Body.Reason
 	}
 	q := request.ReqFrom(ctx)
-	a, err := s.Store.VoidAgreement(q.Org.ID, in.Id, reason, q.Actor())
+	a, err := s.Store.VoidAgreement(ctx, q.Org.ID, in.Id, reason, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +49,7 @@ func (s SigningAPI) ResendAgreementLink(ctx context.Context, in api.ResendAgreem
 	if err := s.App.CanSendAgreements(q.Org); err != nil {
 		return nil, err
 	}
-	if err := s.Store.ResendLink(q.Org.ID, in.Id, in.Recipient, q.Actor()); err != nil {
+	if err := s.Store.ResendLink(ctx, q.Org.ID, in.Id, in.Recipient, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.ResendAgreementLink204Response{}, nil
@@ -77,10 +77,10 @@ func (s SigningAPI) SignAgreementAsMember(ctx context.Context, in api.SignAgreem
 	for _, v := range in.Body.Values {
 		sign.Values[v.Field] = v.Value
 	}
-	if _, err := s.Store.MemberSign(q.Org, in.Id, q.User, sign, whoFrom(ctx)); err != nil {
+	if _, err := s.Store.MemberSign(ctx, q.Org, in.Id, q.User, sign, whoFrom(ctx)); err != nil {
 		return nil, err
 	}
-	a, err := s.Store.Agreement(q.Org.ID, in.Id)
+	a, err := s.Store.Agreement(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -96,10 +96,10 @@ func (s SigningAPI) DeclineAgreementAsMember(ctx context.Context, in api.Decline
 	if in.Body != nil {
 		reason = in.Body.Reason
 	}
-	if _, err := s.Store.MemberDecline(q.Org, in.Id, q.User, reason, whoFrom(ctx)); err != nil {
+	if _, err := s.Store.MemberDecline(ctx, q.Org, in.Id, q.User, reason, whoFrom(ctx)); err != nil {
 		return nil, err
 	}
-	a, err := s.Store.Agreement(q.Org.ID, in.Id)
+	a, err := s.Store.Agreement(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (s SigningAPI) DeclineAgreementAsMember(ctx context.Context, in api.Decline
 }
 
 func (s SigningAPI) GetSealedAgreement(ctx context.Context, in api.GetSealedAgreementRequestObject) (api.GetSealedAgreementResponseObject, error) {
-	a, data, err := s.Store.SealedDocument(request.ReqFrom(ctx).Org.ID, in.Id)
+	a, data, err := s.Store.SealedDocument(ctx, request.ReqFrom(ctx).Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}

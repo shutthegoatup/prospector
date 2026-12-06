@@ -76,8 +76,8 @@ func (r *runSetup) setUp(t *testing.T, fake *fakeEndpoint, sleep func(ctx contex
 	r.a.runs.Client, r.a.runs.Sleep = fake.srv.Client(), sleep
 	r.agent = must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey,
 		Model: "router/auto", ToolsURL: fake.srv.URL + "/mcp", Tools: []string{searchTool}}, "Ada Lovelace")).ID
-	r.task = must(r.s.CreateTask(r.o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
-	r.brief = must(r.s.Task(r.o.ID, r.task.ID, time.Now())).Requests[0].ID
+	r.task = must(r.s.CreateTask(t.Context(), r.o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	r.brief = must(r.s.Task(t.Context(), r.o.ID, r.task.ID, time.Now())).Requests[0].ID
 	t.Cleanup(r.a.runs.Wait)
 	return r
 }
@@ -118,7 +118,7 @@ func TestTheAgentWorksATaskToTheEnd(t *testing.T) {
 		}
 		return 200, chatText("I'm done.")
 	}
-	run := must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
 	got := r.finished(t, run.ID)
 	if got.Status != agents.RunFinished || got.StopReason != "the request is done" || got.Turns != 3 || got.Added != 1 || got.RequestID != r.brief {
 		for _, m := range messagesOf(fake.bodies[2]) {
@@ -129,12 +129,12 @@ func TestTheAgentWorksATaskToTheEnd(t *testing.T) {
 		t.Fatalf("the run: %+v", got)
 	}
 
-	c := must(r.s.CompanyRef(r.o.ID, "Larkmoor Yachts"))
-	facts := must(r.s.Facts(r.o.ID, c.ID))
+	c := must(r.s.CompanyRef(t.Context(), r.o.ID, "Larkmoor Yachts"))
+	facts := must(r.s.Facts(t.Context(), r.o.ID, c.ID))
 	if len(facts) != 1 || facts[0].Field != "configurator" {
 		t.Fatalf("only the fact from a page the agent was shown should be stored: %+v", facts)
 	}
-	v := must(r.s.Task(r.o.ID, r.task.ID, time.Now()))
+	v := must(r.s.Task(t.Context(), r.o.ID, r.task.ID, time.Now()))
 	if len(v.Companies) != 1 || v.Requests[0].DoneAt == nil || v.Requests[0].DoneBy != "agent:Prospector (built in)" {
 		t.Fatalf("the task should count the company and the request be done by the agent: %+v %+v", v.Companies, v.Requests[0])
 	}
@@ -191,7 +191,7 @@ func TestTheAgentWaitsOutAnEndpointsLimit(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFinished || got.Turns != 1 {
 		t.Fatalf("after the wait the run should carry on and finish: %+v", got)
 	}
@@ -215,7 +215,7 @@ func TestTheAgentWorksThroughOutagesButNotAWrongModel(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFinished {
 		t.Fatalf("a run should outlast an endpoint that is away for a while: %+v", got)
 	}
@@ -233,17 +233,17 @@ func TestTheAgentWorksThroughOutagesButNotAWrongModel(t *testing.T) {
 	fake.chat = func(int, map[string]any) (int, string) {
 		return http.StatusBadRequest, `{"error":{"code":400,"message":"no such model: router/auto"}}`
 	}
-	if err := r.s.SetRequestDone(r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
+	if err := r.s.SetRequestDone(t.Context(), r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	got = r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got = r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFailed || !strings.Contains(got.StopReason, "no such model") || fake.chats != 1 {
 		t.Fatalf("a refusal that waiting won't fix should end the run, saying why: %+v after %d calls", got, fake.chats)
 	}
 
 	// An address whose /chat/completions is some site's page answers 200, but not a completion.
 	fake.chat = func(int, map[string]any) (int, string) { return 200, `<html><body>Welcome</body></html>` }
-	got = r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got = r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFailed || !strings.Contains(got.StopReason, "wasn't a chat completion") {
 		t.Fatalf("an answer that isn't a completion should end the run, not be waited on: %+v", got)
 	}
@@ -257,13 +257,13 @@ func TestAPersonStopsTheAgent(t *testing.T) {
 		if n == 1 {
 			var run store.AgentRun
 			r.s.DB.Last(&run)
-			if err := r.a.runs.StopRun(r.o.ID, run.ID); err != nil {
+			if err := r.a.runs.StopRun(t.Context(), r.o.ID, run.ID); err != nil {
 				t.Error(err)
 			}
 		}
 		return 200, chatTools(searchTool, `{"query":"more yacht builders"}`)
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunStopped || got.StopReason != "stopped by a person" || got.EndedAt == nil {
 		t.Fatalf("a stopped run: %+v", got)
 	}
@@ -299,10 +299,10 @@ func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 	left := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
 		Owner: "a server that stopped", LeaseUntil: lapsed, StartedAt: time.Now(), Turns: 7}
 	stopped := left
-	stopped.StopAsked, stopped.TaskID = true, must(r.s.CreateTask(r.o.ID, "Kitchens", "Kitchen makers.", "Ada Lovelace")).ID
+	stopped.StopAsked, stopped.TaskID = true, must(r.s.CreateTask(t.Context(), r.o.ID, "Kitchens", "Kitchen makers.", "Ada Lovelace")).ID
 	r.s.DB.Create(&left)
 	r.s.DB.Create(&stopped)
-	held := store.AgentRun{OrgID: r.o.ID, AgentID: r.agent, TaskID: must(r.s.CreateTask(r.o.ID, "Boats", "Boat builders.", "Ada Lovelace")).ID, Status: store.RunWorking,
+	held := store.AgentRun{OrgID: r.o.ID, AgentID: r.agent, TaskID: must(r.s.CreateTask(t.Context(), r.o.ID, "Boats", "Boat builders.", "Ada Lovelace")).ID, Status: store.RunWorking,
 		Owner: "a live server", LeaseUntil: time.Now().Add(time.Minute).UnixMilli(), StartedAt: time.Now()}
 	r.s.DB.Create(&held)
 
@@ -331,7 +331,7 @@ func TestFreshStartsKeepARunsContextBounded(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFinished || got.Episodes != 2 || got.Turns != 3 {
 		t.Fatalf("the run: %+v", got)
 	}
@@ -344,9 +344,9 @@ func TestSeveralAgentsWorkOneTaskEachOnItsOwnRequest(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, srv, ada := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders.", "Ada Lovelace"))
-	if _, err := s.AskTask(o.ID, task.ID, "And Italy.", "Ada Lovelace"); err != nil {
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders.", "Ada Lovelace"))
+	if _, err := s.AskTask(t.Context(), o.ID, task.ID, "And Italy.", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	start := func(c *http.Client, agent int64) (int, string) {
@@ -385,7 +385,7 @@ func TestSeveralAgentsWorkOneTaskEachOnItsOwnRequest(t *testing.T) {
 			"base_url": fake.srv.URL + "/v1", "api_key": agentTestKey, "model": "router/auto"}); code != http.StatusOK {
 			t.Fatalf("setting up %s: %d %s", name, code, body)
 		}
-		saved = append(saved, must(s.AgentNamed(o.ID, name)))
+		saved = append(saved, must(s.AgentNamed(t.Context(), o.ID, name)))
 	}
 	if strings.Join(ready(), " ") != "Claude Gateway" || len(going()) != 0 {
 		t.Fatalf("each agent should be ready, and none going: %v %v", ready(), going())
@@ -407,8 +407,8 @@ func TestSeveralAgentsWorkOneTaskEachOnItsOwnRequest(t *testing.T) {
 		mu.Unlock()
 		return 200, chatText("Nothing more to do.")
 	}
-	grace := must(s.CreateUser("grace@example.com", "Grace Hopper", "grace's own password"))
-	if err := s.AddMember(o.ID, grace.ID, "member", grace.Name, "Owner One"); err != nil {
+	grace := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "grace's own password"))
+	if err := s.AddMember(t.Context(), o.ID, grace.ID, "member", grace.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	member := newMailClient()
@@ -462,7 +462,7 @@ func TestAToolNobodyTickedIsntRun(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
 	for _, used := range fake.toolUse {
@@ -496,7 +496,7 @@ func TestOneServerDoesntTakeOverARunItIsDriving(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	openings := 0
 	for _, b := range fake.bodies {
 		if len(messagesOf(b)) == 2 {
@@ -522,7 +522,7 @@ func TestOnlyOneRunStartsOnATask(t *testing.T) {
 	started := 0
 	for range 8 {
 		wg.Go(func() {
-			if _, err := r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace"); err == nil {
+			if _, err := r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"); err == nil {
 				mu.Lock()
 				started++
 				mu.Unlock()
@@ -547,7 +547,7 @@ func TestARunCarriedOnKeepsItsOwnClaim(t *testing.T) {
 	fake.chat = func(int, map[string]any) (int, string) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	bk := must(r.s.AgentKey(r.o.ID, must(r.s.AgentByID(r.o.ID, r.agent))))
+	bk := must(r.s.AgentKey(t.Context(), r.o.ID, must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))))
 	now := time.Now()
 	// The claim its run took before the server stopped, under a session that is gone.
 	r.s.DB.Create(&store.RequestClaim{RequestID: r.brief, OrgID: r.o.ID, TaskID: r.task.ID, Holder: fmt.Sprintf("key:%d session:gone", bk.ID),
@@ -577,9 +577,9 @@ func TestTheSourceGuardHoldsForEveryWayToCiteAPage(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	for _, name := range []string{"Corvane", "Halvard"} {
-		if _, err := r.s.CompanyRef(r.o.ID, name); err == nil {
+		if _, err := r.s.CompanyRef(t.Context(), r.o.ID, name); err == nil {
 			t.Errorf("%s was added with a source the agent was never shown", name)
 		}
 	}
@@ -589,13 +589,13 @@ func TestARunStartingLeavesOtherKeysClaimsAlone(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
-	bk := must(r.s.AgentKey(r.o.ID, must(r.s.AgentByID(r.o.ID, r.agent))))
+	bk := must(r.s.AgentKey(t.Context(), r.o.ID, must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))))
 	other := fmt.Sprintf("key:%d0 session:abc", bk.ID)
 	now := time.Now()
 	r.s.DB.Create(&store.RequestClaim{RequestID: r.brief, OrgID: r.o.ID, TaskID: r.task.ID, Holder: other, Actor: "agent:claude",
 		ClaimedAt: now.UnixMilli(), ExpiresAt: now.Add(10 * time.Minute).UnixMilli()})
 	fake.chat = func(int, map[string]any) (int, string) { return 200, chatText("unused") }
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.StopReason != "other agents hold every open request" {
 		t.Fatalf("another agent's claim, on a key whose id starts like the built-in one's, was dropped: %+v", got)
 	}
@@ -615,8 +615,8 @@ func TestTheAgentCantCiteAPageItWasntShownAnyOtherWay(t *testing.T) {
 		}
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
-	if _, err := r.s.CompanyRef(r.o.ID, "Ghost Yachts"); err == nil {
+	r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	if _, err := r.s.CompanyRef(t.Context(), r.o.ID, "Ghost Yachts"); err == nil {
 		t.Fatal("a company was added with a platform and builder sourced from nowhere")
 	}
 }
@@ -632,7 +632,7 @@ func TestNextToNoRetryAfterBacksOffAsAnOutageDoes(t *testing.T) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
 	fake.retryAfter = "0"
-	r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if len(r.sleeps) != 2 || r.sleeps[0].Round(time.Second) != 10*time.Second || r.sleeps[1].Round(time.Second) != 20*time.Second {
 		t.Fatalf("a Retry-After of nothing should back off as an outage does: %v", r.sleeps)
 	}
@@ -644,12 +644,12 @@ func TestRevokingTheAgentsKeyStopsItsRun(t *testing.T) {
 	r := newRunSetup(t, fake)
 	fake.chat = func(n int, _ map[string]any) (int, string) {
 		if n == 1 {
-			bk := must(r.s.AgentKey(r.o.ID, must(r.s.AgentByID(r.o.ID, r.agent))))
+			bk := must(r.s.AgentKey(t.Context(), r.o.ID, must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))))
 			r.s.DB.Model(&store.APIKey{}).Where("id = ?", bk.ID).Update("revoked_at", time.Now())
 		}
 		return 200, chatTools(searchTool, `{"query":"yachts"}`)
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunStopped || !strings.Contains(got.StopReason, "revoked") {
 		t.Fatalf("a run whose key was revoked: %+v", got)
 	}

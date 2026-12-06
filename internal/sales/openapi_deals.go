@@ -35,16 +35,16 @@ type boardDeal struct {
 }
 
 // board is every deal on the Conversations board, by stage in the board's order.
-func (s SalesAPI) board(org int64) ([]boardDeal, error) {
-	convs, err := s.People.Conversations(org)
+func (s SalesAPI) board(ctx context.Context, org int64) ([]boardDeal, error) {
+	convs, err := s.People.Conversations(ctx, org)
 	if err != nil {
 		return nil, err
 	}
-	own, err := s.Pipeline.Deals(org)
+	own, err := s.Pipeline.Deals(ctx, org)
 	if err != nil {
 		return nil, err
 	}
-	others, err := s.Pipeline.OtherDeals(org)
+	others, err := s.Pipeline.OtherDeals(ctx, org)
 	if err != nil {
 		return nil, err
 	}
@@ -60,8 +60,8 @@ func (s SalesAPI) board(org int64) ([]boardDeal, error) {
 	return out, nil
 }
 
-func (s SalesAPI) deals(org int64) ([]api.Deal, error) {
-	rows, err := s.board(org)
+func (s SalesAPI) deals(ctx context.Context, org int64) ([]api.Deal, error) {
+	rows, err := s.board(ctx, org)
 	if err != nil {
 		return nil, err
 	}
@@ -73,8 +73,8 @@ func (s SalesAPI) deals(org int64) ([]api.Deal, error) {
 }
 
 // deal finds one in the list: a conversation's own by its contact, any other by its id.
-func (s SalesAPI) deal(org int64, own bool, id int64) (api.Deal, error) {
-	all, err := s.deals(org)
+func (s SalesAPI) deal(ctx context.Context, org int64, own bool, id int64) (api.Deal, error) {
+	all, err := s.deals(ctx, org)
 	if err != nil {
 		return api.Deal{}, err
 	}
@@ -92,7 +92,7 @@ func dealChanges(b *api.DealChange) store.Changes {
 }
 
 func (s SalesAPI) ListDeals(ctx context.Context, in api.ListDealsRequestObject) (api.ListDealsResponseObject, error) {
-	all, err := s.deals(request.ReqFrom(ctx).Org.ID)
+	all, err := s.deals(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,11 +114,11 @@ func (s SalesAPI) StartDeal(ctx context.Context, in api.StartDealRequestObject) 
 	if kind == "" {
 		kind = DealNew
 	}
-	d, err := s.Pipeline.StartDeal(q.Org.ID, in.Body.Contact, kind, q.Actor())
+	d, err := s.Pipeline.StartDeal(ctx, q.Org.ID, in.Body.Contact, kind, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.deal(q.Org.ID, false, d.ID)
+	out, err := s.deal(ctx, q.Org.ID, false, d.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -130,10 +130,10 @@ func (s SalesAPI) ChangeDeal(ctx context.Context, in api.ChangeDealRequestObject
 		return nil, say.New("send what to change")
 	}
 	q := request.ReqFrom(ctx)
-	if err := s.Pipeline.ChangeDealFields(q.Org.ID, in.Id, dealChanges(in.Body), q.Actor()); err != nil {
+	if err := s.Pipeline.ChangeDealFields(ctx, q.Org.ID, in.Id, dealChanges(in.Body), q.Actor()); err != nil {
 		return nil, err
 	}
-	out, err := s.deal(q.Org.ID, false, in.Id)
+	out, err := s.deal(ctx, q.Org.ID, false, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +142,7 @@ func (s SalesAPI) ChangeDeal(ctx context.Context, in api.ChangeDealRequestObject
 
 func (s SalesAPI) RemoveDeal(ctx context.Context, in api.RemoveDealRequestObject) (api.RemoveDealResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Pipeline.RemoveDeal(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Pipeline.RemoveDeal(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveDeal204Response{}, nil
@@ -156,16 +156,16 @@ func (s SalesAPI) ChangeOwnDeal(ctx context.Context, in api.ChangeOwnDealRequest
 		return nil, say.New("a conversation's own deal stands where its contact does: its stage, next step and why it was lost are the contact's")
 	}
 	q := request.ReqFrom(ctx)
-	if err := s.Pipeline.SetDealFields(q.Org.ID, in.Id, dealChanges(in.Body), q.Actor()); err != nil {
+	if err := s.Pipeline.SetDealFields(ctx, q.Org.ID, in.Id, dealChanges(in.Body), q.Actor()); err != nil {
 		return nil, err
 	}
 	// Read back by itself, not off the board: someone who replied and then declined has
 	// a deal that the board no longer shows.
-	c, err := s.People.ContactByID(q.Org.ID, in.Id)
+	c, err := s.People.ContactByID(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
-	d, err := s.Pipeline.OwnDeal(q.Org.ID, in.Id)
+	d, err := s.Pipeline.OwnDeal(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -183,6 +183,6 @@ type SalesAPI struct {
 
 // salesPeople is what sales reads of the people its deals are with.
 type salesPeople interface {
-	ContactByID(org, id int64) (*store.Contact, error)
-	Conversations(org int64) (map[string][]store.Contact, error)
+	ContactByID(ctx context.Context, org, id int64) (*store.Contact, error)
+	Conversations(ctx context.Context, org int64) (map[string][]store.Contact, error)
 }

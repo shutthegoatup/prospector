@@ -8,6 +8,7 @@ linters:
     - copyloopvar
     - errorlint
     - exhaustive
+    - forbidigo
     - gocritic
     - intrange
     - modernize
@@ -19,6 +20,13 @@ linters:
     - usestdlibvars
     - wastedassign
   settings:
+    forbidigo:
+      forbid:
+        # A trace, a deadline and a stop come down from the request or the worker: work
+        # mid-stack takes the ctx it was handed, or context.WithoutCancel of it.
+        - pattern: ^context\.(Background|TODO)$
+          msg: pass on the ctx you were handed; only main, tests and start-up make one
+      analyze-types: true
     exhaustive:
       # A switch with a default has said what the rest do.
       default-signifies-exhaustive: true
@@ -52,6 +60,12 @@ linters:
       # A test's dropped error shows up as the test failing.
       - path: _test\.go
         linters: [errcheck]
+      # Outside internal/ is main, which makes the one context everything else is handed;
+      # internal/dbtest and storetest set up the tests' databases.
+      - path-except: ^internal/
+        linters: [forbidigo]
+      - path: (_test\.go|^internal/(dbtest|storetest)/)
+        linters: [forbidigo]
 
 formatters:
   enable:

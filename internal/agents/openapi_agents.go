@@ -35,7 +35,7 @@ func agentOut(c store.Agent, all []store.Agent, lang string) api.Agent {
 
 // oneAgentOut is agentOut for an agent read on its own.
 func (s AgentsAPI) oneAgentOut(ctx context.Context, org int64, c store.Agent) (api.Agent, error) {
-	all, err := s.Runner.Store.Agents(org)
+	all, err := s.Runner.Store.Agents(ctx, org)
 	return agentOut(c, all, request.LanguageFrom(ctx)), err
 }
 
@@ -59,7 +59,7 @@ func savedMessage(c *store.Agent) string {
 }
 
 func (s AgentsAPI) ListAgents(ctx context.Context, in api.ListAgentsRequestObject) (api.ListAgentsResponseObject, error) {
-	all, err := s.Runner.Store.Agents(request.ReqFrom(ctx).Org.ID)
+	all, err := s.Runner.Store.Agents(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func (s AgentsAPI) ListAgents(ctx context.Context, in api.ListAgentsRequestObjec
 
 func (s AgentsAPI) GetAgent(ctx context.Context, in api.GetAgentRequestObject) (api.GetAgentResponseObject, error) {
 	org := request.ReqFrom(ctx).Org.ID
-	c, err := s.Runner.Store.AgentByID(org, in.Id)
+	c, err := s.Runner.Store.AgentByID(ctx, org, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func (s AgentsAPI) UpdateAgent(ctx context.Context, in api.UpdateAgentRequestObj
 
 func (s AgentsAPI) DeleteAgent(ctx context.Context, in api.DeleteAgentRequestObject) (api.DeleteAgentResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Runner.DeleteAgent(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Runner.DeleteAgent(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.DeleteAgent204Response{}, nil
@@ -126,7 +126,7 @@ func (s AgentsAPI) StartRun(ctx context.Context, in api.StartRunRequestObject) (
 		return nil, say.New("say which agent: {\"agent\": id}")
 	}
 	q := request.ReqFrom(ctx)
-	run, err := s.Runner.StartRun(q.Org.ID, in.Task, in.Body.Agent, q.Actor())
+	run, err := s.Runner.StartRun(ctx, q.Org.ID, in.Task, in.Body.Agent, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func (s AgentsAPI) StartRun(ctx context.Context, in api.StartRunRequestObject) (
 }
 
 func (s AgentsAPI) StopRun(ctx context.Context, in api.StopRunRequestObject) (api.StopRunResponseObject, error) {
-	if err := s.Runner.StopRun(request.ReqFrom(ctx).Org.ID, in.Id); err != nil {
+	if err := s.Runner.StopRun(ctx, request.ReqFrom(ctx).Org.ID, in.Id); err != nil {
 		return nil, err
 	}
 	return api.StopRun204Response{}, nil

@@ -26,7 +26,7 @@ import (
 func TestAgentToolsDontPassDatabaseErrorsOn(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	key, _, _ := s.CreateKey(o.ID, "claude", []string{"read", "research:write"}, "test")
+	key, _, _ := s.CreateKey(t.Context(), o.ID, "claude", []string{"read", "research:write"}, "test")
 	session := mcpSession(t, srv.URL, key)
 	said := func(name string, args map[string]any) string {
 		t.Helper()
@@ -70,7 +70,7 @@ func TestALostRaceForAnAddressReadsAsTaken(t *testing.T) {
 			tx.AddError(clash)
 		}
 	})
-	_, err := s.CreateOrg("beta", "Beta")
+	_, err := s.CreateOrg(t.Context(), "beta", "Beta")
 	if err == nil || !strings.Contains(err.Error(), "already has the address /o/beta") || statusOf(err) != http.StatusConflict {
 		t.Errorf("the second of two taking /o/beta at once: %v", err)
 	}
@@ -137,8 +137,8 @@ func TestNoRawDatabaseErrorsGoOut(t *testing.T) {
 func TestAnAPIErrorSaysWhoseFaultItIs(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	reader, _, _ := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
-	writer, _, _ := s.CreateKey(o.ID, "bot", []string{"read", "research:write"}, "test")
+	reader, _, _ := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
+	writer, _, _ := s.CreateKey(t.Context(), o.ID, "bot", []string{"read", "research:write"}, "test")
 	ask := func(key, method, path, body string) (*http.Response, request.Problem) {
 		t.Helper()
 		req, _ := http.NewRequest(method, srv.URL+"/o/alpha/api/v1/"+path, strings.NewReader(body))

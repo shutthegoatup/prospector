@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"errors"
 	"net/mail"
 	"strings"
@@ -25,22 +26,22 @@ type EnquiryStore struct {
 	CRM *prospecting.CRMStore
 }
 
-func (s *EnquiryStore) EnquiryByID(org, id int64) (*store.Enquiry, error) {
+func (s *EnquiryStore) EnquiryByID(ctx context.Context, org, id int64) (*store.Enquiry, error) {
 	var e store.Enquiry
-	if err := s.InOrg(org).Where("id = ?", id).First(&e).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", id).First(&e).Error; err != nil {
 		return nil, store.Missing(err, "no enquiry %d", id)
 	}
 	return &e, nil
 }
 
 // SetEnquiry changes where answering an enquiry stands, who has it, or our note on it.
-func (s *EnquiryStore) SetEnquiry(org, id int64, field, value, actor string) error {
-	return s.SetEnquiryFields(org, id, []store.Change{{Field: field, Value: value}}, actor)
+func (s *EnquiryStore) SetEnquiry(ctx context.Context, org, id int64, field, value, actor string) error {
+	return s.SetEnquiryFields(ctx, org, id, []store.Change{{Field: field, Value: value}}, actor)
 }
 
 // SetEnquiryFields makes several of those changes or none.
-func (s *EnquiryStore) SetEnquiryFields(org, id int64, changes []store.Change, actor string) error {
-	return s.Apply(changes, func(tx *gorm.DB, ch store.Change) error {
+func (s *EnquiryStore) SetEnquiryFields(ctx context.Context, org, id int64, changes []store.Change, actor string) error {
+	return s.Apply(ctx, changes, func(tx *gorm.DB, ch store.Change) error {
 		return s.setEnquiry(tx, org, id, ch.Field, strings.TrimSpace(ch.Value), actor)
 	})
 }
@@ -91,7 +92,7 @@ func (s *EnquiryStore) setEnquiry(tx *gorm.DB, org, id int64, field, value, acto
 
 // AddEnquiry stores one enquiry. The same thing sent again within a few minutes is
 // the same enquiry, so a form can retry until it hears back without making copies.
-func (s *EnquiryStore) AddEnquiry(org int64, via string, in EnquiryIn) (*store.Enquiry, error) {
+func (s *EnquiryStore) AddEnquiry(ctx context.Context, org int64, via string, in EnquiryIn) (*store.Enquiry, error) {
 	e := store.Enquiry{OrgID: org, Kind: enquiryKind(in.Kind), Name: store.Clip(in.Name, 200), Email: strings.ToLower(store.Clip(in.Email, 320)),
 		Company: store.Clip(in.Company, 200), Phone: store.Clip(in.Phone, 50), Message: store.Clip(in.Message, 10000),
 		Site: store.Clip(in.Site, 200), Page: store.Clip(in.Page, 500), Via: via, Spam: strings.TrimSpace(in.Trap) != ""}
@@ -103,7 +104,7 @@ func (s *EnquiryStore) AddEnquiry(org int64, via string, in EnquiryIn) (*store.E
 	if at, err := mail.ParseAddress(e.Email); err != nil || at.Address != e.Email || !store.EmailRe.MatchString(e.Email) || strings.ContainsAny(e.Email, " \t\r\n") {
 		return nil, ErrEnquiryEmail
 	}
-	return &e, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &e, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -139,8 +140,8 @@ func (s *EnquiryStore) AddEnquiry(org int64, via string, in EnquiryIn) (*store.E
 
 // DeleteEnquiry removes one for good: spam, or a person asking for what they sent to go.
 // What it said goes with it; the history keeps only that one was removed.
-func (s *EnquiryStore) DeleteEnquiry(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *EnquiryStore) DeleteEnquiry(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var e store.Enquiry
 		res := tx.Clauses(clause.Returning{}).Where("org_id = ? and id = ?", org, id).Delete(&e)
 		if res.Error == nil && res.RowsAffected == 0 {
@@ -157,19 +158,19 @@ func (s *EnquiryStore) DeleteEnquiry(org, id int64, actor string) error {
 }
 
 // Enquiries lists one page of the enquiries a filter matches, newest first.
-func (s *EnquiryStore) Enquiries(org int64, f EnquiryFilter, page int) ([]store.Enquiry, prospecting.Page, error) {
+func (s *EnquiryStore) Enquiries(ctx context.Context, org int64, f EnquiryFilter, page int) ([]store.Enquiry, prospecting.Page, error) {
 	var total int64
-	if err := s.enquiriesMatching(org, f).Count(&total).Error; err != nil {
+	if err := s.enquiriesMatching(ctx, org, f).Count(&total).Error; err != nil {
 		return nil, prospecting.Page{}, err
 	}
 	pg := prospecting.PageOf(page, EnquiryPageSize, int(total))
 	var rows []store.Enquiry
-	err := s.enquiriesMatching(org, f).Order("created_at desc, id desc").Limit(pg.Size).Offset(pg.Offset()).Find(&rows).Error
+	err := s.enquiriesMatching(ctx, org, f).Order("created_at desc, id desc").Limit(pg.Size).Offset(pg.Offset()).Find(&rows).Error
 	return rows, pg, err
 }
 
-func (s *EnquiryStore) enquiriesMatching(org int64, f EnquiryFilter) *gorm.DB {
-	q := s.InOrg(org).Model(&store.Enquiry{}).Where("spam = ?", f.Spam)
+func (s *EnquiryStore) enquiriesMatching(ctx context.Context, org int64, f EnquiryFilter) *gorm.DB {
+	q := s.InOrg(ctx, org).Model(&store.Enquiry{}).Where("spam = ?", f.Spam)
 	if f.Kind != "" {
 		q = q.Where("kind = ?", f.Kind)
 	}
@@ -182,19 +183,19 @@ func (s *EnquiryStore) enquiriesMatching(org int64, f EnquiryFilter) *gorm.DB {
 // EnquiriesBefore is a page of the enquiries a filter matches, newest first, after
 // the one a cursor names. The cursor is that enquiry's id, so one answered or marked
 // as spam while the list is walked, or one arriving, moves no other between pages.
-func (s *EnquiryStore) EnquiriesBefore(org int64, f EnquiryFilter, page paging.Page) ([]store.Enquiry, string, error) {
-	return paging.ByID(s.enquiriesMatching(org, f), page, true, func(e store.Enquiry) int64 { return e.ID })
+func (s *EnquiryStore) EnquiriesBefore(ctx context.Context, org int64, f EnquiryFilter, page paging.Page) ([]store.Enquiry, string, error) {
+	return paging.ByID(s.enquiriesMatching(ctx, org, f), page, true, func(e store.Enquiry) int64 { return e.ID })
 }
 
 // EnquiryCounts is how many enquiries there are of each kind, with spam under "spam"
 // and each state of answering under "state:" and its name.
-func (s *EnquiryStore) EnquiryCounts(org int64) map[string]int {
+func (s *EnquiryStore) EnquiryCounts(ctx context.Context, org int64) map[string]int {
 	var rows []struct {
 		Kind, State string
 		Spam        bool
 		N           int
 	}
-	_ = store.Logged(s.InOrg(org).Model(&store.Enquiry{}).Select("kind, state, spam, count(*) as n").Group("kind, state, spam").Scan(&rows))
+	_ = store.Logged(s.InOrg(ctx, org).Model(&store.Enquiry{}).Select("kind, state, spam, count(*) as n").Group("kind, state, spam").Scan(&rows))
 	out := map[string]int{}
 	for _, r := range rows {
 		if r.Spam {
@@ -210,7 +211,7 @@ func (s *EnquiryStore) EnquiryCounts(org int64) map[string]int {
 	return out
 }
 
-func (s *EnquiryStore) AroundEnquiries(org int64, rows []store.Enquiry) (EnquiriesAround, error) {
+func (s *EnquiryStore) AroundEnquiries(ctx context.Context, org int64, rows []store.Enquiry) (EnquiriesAround, error) {
 	out := EnquiriesAround{Companies: map[int64]string{}, Talking: map[int64]bool{}}
 	var ids, senders []int64
 	for _, e := range rows {
@@ -223,14 +224,14 @@ func (s *EnquiryStore) AroundEnquiries(org int64, rows []store.Enquiry) (Enquiri
 	}
 	if len(ids) > 0 {
 		var companies []store.Company
-		_ = store.Logged(s.InOrg(org).Where("id in ?", ids).Find(&companies))
+		_ = store.Logged(s.InOrg(ctx, org).Where("id in ?", ids).Find(&companies))
 		for _, c := range companies {
 			out.Companies[c.ID] = c.Name
 		}
 	}
 	if len(senders) > 0 {
 		var on []int64
-		if err := s.InOrg(org).Model(&store.Contact{}).Where("id in ?", senders).Where(store.InConversation).Pluck("id", &on).Error; err != nil {
+		if err := s.InOrg(ctx, org).Model(&store.Contact{}).Where("id in ?", senders).Where(store.InConversation).Pluck("id", &on).Error; err != nil {
 			return out, err
 		}
 		for _, id := range on {
@@ -238,7 +239,7 @@ func (s *EnquiryStore) AroundEnquiries(org int64, rows []store.Enquiry) (Enquiri
 		}
 	}
 	var err error
-	out.Threads, err = s.EnquiryThreads(org, EnquiryIDs(rows))
+	out.Threads, err = s.EnquiryThreads(ctx, org, EnquiryIDs(rows))
 	return out, err
 }
 
@@ -246,9 +247,9 @@ func (s *EnquiryStore) AroundEnquiries(org int64, rows []store.Enquiry) (Enquiri
 // a reply to nothing we sent, but it is them talking to us, which is what the board is
 // for. Someone not held yet is added first, under the never-contact and erasure rules
 // that adding anyone by hand goes through.
-func (s *EnquiryStore) ConverseEnquiry(o *store.Org, id int64, actor string) (*store.Contact, error) {
+func (s *EnquiryStore) ConverseEnquiry(ctx context.Context, o *store.Org, id int64, actor string) (*store.Contact, error) {
 	var e store.Enquiry
-	if err := s.InOrg(o.ID).Where("id = ?", id).First(&e).Error; err != nil {
+	if err := s.InOrg(ctx, o.ID).Where("id = ?", id).First(&e).Error; err != nil {
 		return nil, store.Missing(err, "no enquiry %d", id)
 	}
 	if e.Spam {
@@ -256,29 +257,29 @@ func (s *EnquiryStore) ConverseEnquiry(o *store.Org, id int64, actor string) (*s
 	}
 	var c store.Contact
 	if e.ContactID != nil {
-		if err := s.InOrg(o.ID).Where("id = ?", *e.ContactID).First(&c).Error; err != nil {
+		if err := s.InOrg(ctx, o.ID).Where("id = ?", *e.ContactID).First(&c).Error; err != nil {
 			return nil, store.Missing(err, "no contact %d", *e.ContactID)
 		}
 	} else {
 		// Whoever holds that address now: they may have been added since this arrived,
 		// by hand or from another of their enquiries.
-		found := s.InOrg(o.ID).Where("lower(email) = ? and key not like 'org:%'", e.Email).Order("id").Limit(1).Find(&c)
+		found := s.InOrg(ctx, o.ID).Where("lower(email) = ? and key not like 'org:%'", e.Email).Order("id").Limit(1).Find(&c)
 		if found.Error != nil {
 			return nil, found.Error
 		}
 		if found.RowsAffected == 0 {
-			company, err := s.enquiryCompany(o.ID, e)
+			company, err := s.enquiryCompany(ctx, o.ID, e)
 			if err != nil {
 				return nil, err
 			}
-			added, err := s.CRM.QuickAddPerson(o, crm.QuickAdd{Name: senderName(e), Company: company, Email: e.Email}, actor)
+			added, err := s.CRM.QuickAddPerson(ctx, o, crm.QuickAdd{Name: senderName(e), Company: company, Email: e.Email}, actor)
 			if err != nil {
 				return nil, err
 			}
 			c = *added
 		}
 		// Matched now, so their export and erasure take this enquiry with them.
-		if err := s.InOrg(o.ID).Model(&store.Enquiry{}).Where("id = ?", e.ID).
+		if err := s.InOrg(ctx, o.ID).Model(&store.Enquiry{}).Where("id = ?", e.ID).
 			Updates(map[string]any{"contact_id": c.ID, "company_id": c.CompanyID}).Error; err != nil {
 			return nil, err
 		}
@@ -291,13 +292,13 @@ func (s *EnquiryStore) ConverseEnquiry(o *store.Org, id int64, actor string) (*s
 		return nil, say.New("they are marked as not interested, which keeps them off the board")
 	}
 	if c.Replied == nil {
-		if err := s.CRM.Mark(o.ID, c.ID, "replied", store.Today(), actor); err != nil {
+		if err := s.CRM.Mark(ctx, o.ID, c.ID, "replied", store.Today(), actor); err != nil {
 			return nil, err
 		}
 	}
 	if store.Deref(c.CallNotes) == "" && e.Message != "" {
 		// What they asked, on the card. It is their own text, shown as text like the rest.
-		if err := s.CRM.Update(o.ID, c.ID, "call_notes", "Wrote in: "+store.Clip(e.Message, 500), actor); err != nil {
+		if err := s.CRM.Update(ctx, o.ID, c.ID, "call_notes", "Wrote in: "+store.Clip(e.Message, 500), actor); err != nil {
 			return nil, err
 		}
 	}
@@ -308,10 +309,10 @@ func (s *EnquiryStore) ConverseEnquiry(o *store.Org, id int64, actor string) (*s
 // address matched is used. The name they typed is used only when no company here has
 // it: a form can claim to be from anyone, and that claim mustn't attach a stranger to
 // a company already held. Otherwise they are added with none.
-func (s *EnquiryStore) enquiryCompany(org int64, e store.Enquiry) (string, error) {
+func (s *EnquiryStore) enquiryCompany(ctx context.Context, org int64, e store.Enquiry) (string, error) {
 	if e.CompanyID != nil {
 		var co store.Company
-		if err := s.InOrg(org).Where("id = ?", *e.CompanyID).First(&co).Error; err != nil {
+		if err := s.InOrg(ctx, org).Where("id = ?", *e.CompanyID).First(&co).Error; err != nil {
 			return "", store.Missing(err, "no company %d", *e.CompanyID)
 		}
 		return co.Name, nil
@@ -321,7 +322,7 @@ func (s *EnquiryStore) enquiryCompany(org int64, e store.Enquiry) (string, error
 		return "", nil
 	}
 	var held int64
-	if err := s.InOrg(org).Model(&store.Company{}).Where("lower(name) = ?", strings.ToLower(typed)).Count(&held).Error; err != nil {
+	if err := s.InOrg(ctx, org).Model(&store.Company{}).Where("lower(name) = ?", strings.ToLower(typed)).Count(&held).Error; err != nil {
 		return "", err
 	}
 	if held > 0 {

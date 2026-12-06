@@ -134,7 +134,7 @@ func TestProspeoFindsAMobileAnEmailAndAProfile(t *testing.T) {
 	if mobiles != 1 {
 		t.Errorf("a mobile was paid for %d times, want 1", mobiles)
 	}
-	if used := s.EnricherUsed(o.ID, "prospeo", time.Now()); used != 3 {
+	if used := s.EnricherUsed(t.Context(), o.ID, "prospeo", time.Now()); used != 3 {
 		t.Errorf("%d lookups counted, want 3", used)
 	}
 }
@@ -200,7 +200,7 @@ func TestAVendorThatFindsNothingGivesWayToTheNext(t *testing.T) {
 	if sg.Vendor != "prospeo" || sg.EmailStatus != "guess" {
 		t.Errorf("the suggestion: %+v", sg)
 	}
-	if s.EnricherUsed(o.ID, "hunter", time.Now()) != 1 || s.EnricherUsed(o.ID, "prospeo", time.Now()) != 1 {
+	if s.EnricherUsed(t.Context(), o.ID, "hunter", time.Now()) != 1 || s.EnricherUsed(t.Context(), o.ID, "prospeo", time.Now()) != 1 {
 		t.Error("each vendor asked should count one lookup")
 	}
 }

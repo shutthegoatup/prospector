@@ -24,7 +24,7 @@ func TestTheSameEventPostedTwiceAtOnceIsTakenOnce(t *testing.T) {
 	for i := range 2 {
 		wg.Go(func() {
 			var err error
-			seen[i], err = s.Receive(o.ID, "postmark", "Bounce:7", func() error {
+			seen[i], err = s.Receive(t.Context(), o.ID, "postmark", "Bounce:7", func() error {
 				handled.Add(1)
 				time.Sleep(100 * time.Millisecond)
 				return nil
@@ -39,15 +39,15 @@ func TestTheSameEventPostedTwiceAtOnceIsTakenOnce(t *testing.T) {
 		t.Fatalf("handled %d times; seen %v", handled.Load(), seen)
 	}
 	// One whose handling failed leaves no receipt, so it is taken when it comes again.
-	if _, err := s.Receive(o.ID, "postmark", "Bounce:8", func() error { return errors.New("the database is away") }); err == nil {
+	if _, err := s.Receive(t.Context(), o.ID, "postmark", "Bounce:8", func() error { return errors.New("the database is away") }); err == nil {
 		t.Fatal("a failure wasn't said")
 	}
-	if seen, err := s.Receive(o.ID, "postmark", "Bounce:8", func() error { return nil }); seen || err != nil {
+	if seen, err := s.Receive(t.Context(), o.ID, "postmark", "Bounce:8", func() error { return nil }); seen || err != nil {
 		t.Fatalf("after a failure: seen %v, %v", seen, err)
 	}
 	// Another organisation's same id is its own.
 	beta := mustOrg(t, s, "beta")
-	if seen, _ := s.Receive(beta.ID, "postmark", "Bounce:7", func() error { return nil }); seen {
+	if seen, _ := s.Receive(t.Context(), beta.ID, "postmark", "Bounce:7", func() error { return nil }); seen {
 		t.Fatal("another organisation's event was taken as this one's")
 	}
 }
@@ -58,7 +58,7 @@ func TestPostmarkPostingABounceAgainIsTakenOnce(t *testing.T) {
 	t.Parallel()
 	_, s, o, list, _, _ := campaignSite(t)
 	site := strings.TrimSuffix(list, "/o/alpha/api/v1/campaigns")
-	secret := must(s.NewBounceHook(o.ID, "Ada Lovelace"))
+	secret := must(s.NewBounceHook(t.Context(), o.ID, "Ada Lovelace"))
 	history := func() int64 {
 		var n int64
 		s.DB.Model(&store.Event{}).Where("org_id = ?", o.ID).Count(&n)

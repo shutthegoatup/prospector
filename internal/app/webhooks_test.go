@@ -16,7 +16,7 @@ func TestAnOwnerSendsEventsToAnEndpoint(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	base := srv.URL + "/o/alpha/api/v1/"
-	_, key, err := s.CreateKey(o.ID, "crm-sync", []string{"read"}, "Ada Lovelace")
+	_, key, err := s.CreateKey(t.Context(), o.ID, "crm-sync", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,11 +73,11 @@ func TestOnlyAnOwnerSetsUpAnEndpointAndOnlyASafeOne(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	base := srv.URL + "/o/alpha/api/v1/"
-	_, reader, _ := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
-	_, writer, _ := s.CreateKey(o.ID, "writer", []string{"research:write"}, "test")
-	secret, owner, _ := s.CreateKey(o.ID, "owner-ish", []string{"read", "agents:configure"}, "test")
-	_, gone, _ := s.CreateKey(o.ID, "gone", []string{"read"}, "test")
-	if err := s.RevokeKey(o.ID, gone.ID, "test"); err != nil {
+	_, reader, _ := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
+	_, writer, _ := s.CreateKey(t.Context(), o.ID, "writer", []string{"research:write"}, "test")
+	secret, owner, _ := s.CreateKey(t.Context(), o.ID, "owner-ish", []string{"read", "agents:configure"}, "test")
+	_, gone, _ := s.CreateKey(t.Context(), o.ID, "gone", []string{"read"}, "test")
+	if err := s.RevokeKey(t.Context(), o.ID, gone.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
 	try := func(c *http.Client, url string, key int64, events ...string) int {
@@ -114,7 +114,7 @@ func TestOnlyAnOwnerSetsUpAnEndpointAndOnlyASafeOne(t *testing.T) {
 			t.Errorf("%s: %d, want %d", bad.why, code, bad.want)
 		}
 	}
-	if n := len(must(s.Webhooks(o.ID))); n != 0 {
+	if n := len(must(s.Webhooks(t.Context(), o.ID))); n != 0 {
 		t.Fatalf("%d endpoints made from refusals", n)
 	}
 }
@@ -124,8 +124,8 @@ func TestOnlyAnOwnerSetsUpAnEndpointAndOnlyASafeOne(t *testing.T) {
 func TestAWebhookStaysInItsOrganisation(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	_, key, _ := s.CreateKey(o.ID, "crm-sync", []string{"read"}, "test")
-	e, _ := must2(s.AddWebhook(o.ID, key.ID, hookURL, []string{"company.added"}, "Ada Lovelace"))
+	_, key, _ := s.CreateKey(t.Context(), o.ID, "crm-sync", []string{"read"}, "test")
+	e, _ := must2(s.AddWebhook(t.Context(), o.ID, key.ID, hookURL, []string{"company.added"}, "Ada Lovelace"))
 	beta := mustOrg(t, s, "beta")
 	mustUser(t, s, beta, "bob@beta.example", "Bob Beta", "owner")
 	bob := signInAs(t, srv, "bob@beta.example", "correct horse battery")
@@ -144,7 +144,7 @@ func TestAWebhookStaysInItsOrganisation(t *testing.T) {
 	}
 	var keys int64
 	s.DB.Model(&store.EndpointKey{}).Where("endpoint_id = ?", e.ID).Count(&keys)
-	if now := must(s.Webhook(o.ID, e.ID)); now.DisabledAt != nil || keys != 1 {
+	if now := must(s.Webhook(t.Context(), o.ID, e.ID)); now.DisabledAt != nil || keys != 1 {
 		t.Fatalf("changed from another organisation: %+v, %d keys", now, keys)
 	}
 }
