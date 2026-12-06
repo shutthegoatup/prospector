@@ -132,7 +132,7 @@ func (p CustomerPages) Again(w http.ResponseWriter, r *http.Request) {
 				defer cancel()
 				if err := p.LinkMail(ctx, &org, to, fresh); err != nil {
 					// Nothing was sent, so the wait before another try doesn't apply.
-					p.Store.DropCustomerLink(ctx, fresh)
+					p.Store.DropCustomerLink(detached, fresh)
 					log.Printf("a customer's link wasn't sent: %v", err)
 				}
 			})

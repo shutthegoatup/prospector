@@ -182,17 +182,19 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	if ctx.Err() != nil {
 		return nil //nolint:nilerr // Stopping is no failure of the delivery: its lease sends it again.
 	}
+	// Asked, the answer is recorded even on a server that is stopping, or it would be sent again.
+	sent := context.WithoutCancel(ctx)
 	switch {
 	case why == "":
-		return d.Store.DeliveryTaken(ctx, due.OrgID, due.ID, code, d.now())
+		return d.Store.DeliveryTaken(sent, due.OrgID, due.ID, code, d.now())
 	case code == http.StatusGone:
-		return d.Store.GiveUpDelivery(ctx, due.OrgID, due.ID, due.EndpointID, code, why, stoppedGone, d.now())
+		return d.Store.GiveUpDelivery(sent, due.OrgID, due.ID, due.EndpointID, code, why, stoppedGone, d.now())
 	}
 	at := d.now()
 	if next := d.next(due.Attempts, at, asked); next.Before(due.RetryUntil) {
-		return d.Store.RetryDelivery(ctx, due.OrgID, due.ID, code, why, next)
+		return d.Store.RetryDelivery(sent, due.OrgID, due.ID, code, why, next)
 	}
-	return d.Store.GiveUpDelivery(ctx, due.OrgID, due.ID, due.EndpointID, code, why, unanswered+strconv.Itoa(code), at)
+	return d.Store.GiveUpDelivery(sent, due.OrgID, due.ID, due.EndpointID, code, why, unanswered+strconv.Itoa(code), at)
 }
 
 // pruneEvery is how often a Round forgets old deliveries.

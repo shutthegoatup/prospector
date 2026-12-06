@@ -225,7 +225,7 @@ func (w *Worker) send(ctx context.Context, m store.AgreementMail) {
 	if m.Tries >= mailTries || errors.Is(err, errNoMailToSend) {
 		status = store.MailFailed
 	}
-	w.Store.AgreementMailFailed(ctx, m, status, next, err)
+	w.Store.AgreementMailFailed(context.WithoutCancel(ctx), m, status, next, err)
 	if !errors.Is(err, errNoMailToSend) {
 		log.Printf("agreement %d's mail %d: %v", m.AgreementID, m.ID, err)
 	}
@@ -261,7 +261,8 @@ func (w *Worker) writeAndSend(ctx context.Context, m store.AgreementMail) error 
 	if err := w.Send(ctx, *w.Mail, msg); err != nil {
 		return err
 	}
-	return w.Store.AgreementMailSent(ctx, o, ag, r, m, kind, event)
+	// Gone, it is recorded even on a server that is stopping, or it would go again.
+	return w.Store.AgreementMailSent(context.WithoutCancel(ctx), o, ag, r, m, kind, event)
 }
 
 // mailLanguage is what a recipient reads: a member's own language, or else, as for

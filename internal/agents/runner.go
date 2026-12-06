@@ -188,6 +188,7 @@ func (r *Runner) Launch(run store.AgentRun) {
 		return
 	}
 	ctx, cancel := context.WithCancel(base)
+	ctx, span := tracing.Round(ctx, "agent run")
 	if r.runs.cancel == nil {
 		r.runs.cancel = map[int64]context.CancelFunc{}
 	}
@@ -214,6 +215,7 @@ func (r *Runner) Launch(run store.AgentRun) {
 	}()
 	go func() {
 		defer r.runs.wg.Done()
+		defer span.End()
 		defer func() {
 			cancel()
 			r.runs.mu.Lock()
@@ -303,13 +305,14 @@ func (r *Runner) hold(ctx context.Context, run *store.AgentRun, status string, w
 // Drive works the run until its request is done, a person stops it, or it can't go
 // on. An empty status means the run is no longer this server's to end.
 // Its ctx ends when the run is stopped, so what the run records of itself is written
-// under context.WithoutCancel: the trace goes on, the stop doesn't cut the write short.
+// under keep, which a stop doesn't cut short.
 func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string) {
-	o, err := r.Orgs.OrgByID(context.WithoutCancel(ctx), run.OrgID)
+	keep := context.WithoutCancel(ctx)
+	o, err := r.Orgs.OrgByID(keep, run.OrgID)
 	if err != nil {
 		return RunFailed, "the organisation can't be read"
 	}
-	cfg, err := r.Store.AgentByID(context.WithoutCancel(ctx), run.OrgID, run.AgentID)
+	cfg, err := r.Store.AgentByID(keep, run.OrgID, run.AgentID)
 	if err != nil || !cfg.Ready() {
 		return RunFailed, "the agent is no longer set up: see the Agents page"
 	}
@@ -317,13 +320,13 @@ func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string
 	if err != nil {
 		return RunFailed, "the endpoint's key can't be read: an owner enters it again on the Agents page"
 	}
-	bk, err := r.Store.AgentKey(context.WithoutCancel(ctx), run.OrgID, cfg)
+	bk, err := r.Store.AgentKey(keep, run.OrgID, cfg)
 	if err != nil {
 		return RunFailed, "the agent's key couldn't be made"
 	}
 	// An agent works a task once at a time, so a claim of its key's on the task is this
 	// run's from before a restart, under a session that is gone.
-	if err := r.Store.DropKeyClaims(context.WithoutCancel(ctx), run.OrgID, run.TaskID, bk.ID); err != nil {
+	if err := r.Store.DropKeyClaims(keep, run.OrgID, run.TaskID, bk.ID); err != nil {
 		return RunFailed, "the task's claims couldn't be read"
 	}
 	own, err := r.ownSession(ctx, o, bk)
@@ -376,7 +379,7 @@ func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string
 			if goOn, err := r.hold(ctx, run, store.RunWorking, nil); err != nil || !goOn {
 				return r.ended(ctx, run, err)
 			}
-			if revoked, err := r.Store.KeyRevoked(context.WithoutCancel(ctx), run.OrgID, bk.ID); noted(err) && revoked {
+			if revoked, err := r.Store.KeyRevoked(keep, run.OrgID, bk.ID); noted(err) && revoked {
 				return RunStopped, "its key was revoked on the Agents page"
 			}
 			reply, err := chat.next(ctx)
