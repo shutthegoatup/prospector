@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/prospector/internal/cleantext"
+	"github.com/shutthegoatup/prospector/internal/ratelimit"
 
 	"github.com/shutthegoatup/prospector/api"
 )
@@ -28,7 +29,7 @@ func TestACallerPastItsBurstWaitsAndOthersDont(t *testing.T) {
 	}
 	clock := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	a := &App{s: s}
-	a.rates.on, a.rates.now = true, func() time.Time { return clock }
+	a.rates.On, a.rates.Now = true, func() time.Time { return clock }
 	srv := httptest.NewServer(a.Routes())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
@@ -46,7 +47,7 @@ func TestACallerPastItsBurstWaitsAndOthersDont(t *testing.T) {
 	}
 	agents := srv.URL + "/o/alpha/api/v1/agents"
 
-	for i := range keyRate.burst {
+	for i := range keyRate.Burst {
 		if code, body := asKey(t, "GET", agents, busy, nil); code != http.StatusOK {
 			t.Fatalf("request %d of the burst: %d %s", i+1, code, body)
 		}
@@ -80,7 +81,7 @@ func TestACallerPastItsBurstWaitsAndOthersDont(t *testing.T) {
 		t.Fatalf("a member of the same organisation: %d %s", code, body)
 	}
 
-	clock = clock.Add(time.Second / time.Duration(keyRate.perSecond))
+	clock = clock.Add(time.Second / time.Duration(keyRate.PerSecond))
 	if code, body := asKey(t, "GET", agents, busy, nil); code != http.StatusOK {
 		t.Fatalf("a token later: %d %s", code, body)
 	}
@@ -93,7 +94,7 @@ func TestAMembersPagesAreNotCountedOnlyTheirCalls(t *testing.T) {
 	s, _, _, _ := signedIn(t)
 	clock := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	a := &App{s: s}
-	a.rates.on, a.rates.now = true, func() time.Time { return clock }
+	a.rates.On, a.rates.Now = true, func() time.Time { return clock }
 	srv := httptest.NewServer(a.Routes())
 	t.Cleanup(srv.Close)
 	jar, _ := cookiejar.New(nil)
@@ -101,12 +102,12 @@ func TestAMembersPagesAreNotCountedOnlyTheirCalls(t *testing.T) {
 	if res, err := signInWith(ada, srv.URL, "ada@example.com", "correct horse battery"); err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("sign-in: %v %v", res, err)
 	}
-	for i := range memberRate.burst + 5 {
+	for i := range memberRate.Burst + 5 {
 		if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/today", "", nil); code != http.StatusOK {
 			t.Fatalf("page %d: %d", i+1, code)
 		}
 	}
-	for i := range memberRate.burst {
+	for i := range memberRate.Burst {
 		if code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/nav", "", nil); code != http.StatusOK {
 			t.Fatalf("call %d of the burst: %d %s", i+1, code, body)
 		}
@@ -132,16 +133,16 @@ func TestEveryLimitedOperationDeclaresThrottled(t *testing.T) {
 			}
 		}
 	}
-	want := fmt.Sprintf("a key may make %d at once and then %v a second, a person %d at once and then %v a second", keyRate.burst, keyRate.perSecond, memberRate.burst, memberRate.perSecond)
+	want := fmt.Sprintf("a key may make %d at once and then %v a second, a person %d at once and then %v a second", keyRate.Burst, keyRate.PerSecond, memberRate.Burst, memberRate.PerSecond)
 	if !strings.Contains(cleantext.OneLine(spec.Info.Description), want) {
 		t.Errorf("the spec's description should state the limits as the server has them:\n%s", want)
 	}
 }
 
 func TestRatesAreOffUntilServeTurnsThemOn(t *testing.T) {
-	var g rateGuard
-	for range keyRate.burst + 1 {
-		if wait := g.take("anyone", keyRate); wait != 0 {
+	var g ratelimit.Guard
+	for range keyRate.Burst + 1 {
+		if wait := g.Take("anyone", keyRate); wait != 0 {
 			t.Fatalf("an App the tests make shouldn't limit: wait %v", wait)
 		}
 	}
@@ -149,23 +150,7 @@ func TestRatesAreOffUntilServeTurnsThemOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(main), "serve(&App{s: s, rates: rateGuard{on: true},") {
+	if !strings.Contains(string(main), "serve(&App{s: s, rates: ratelimit.Guard{On: true},") {
 		t.Error("serve should start the App it serves with rates on")
-	}
-}
-
-func TestFullBucketsAreForgottenToMakeRoom(t *testing.T) {
-	clock := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
-	g := &rateGuard{on: true, now: func() time.Time { return clock }}
-	for i := range maxTracked {
-		g.take(fmt.Sprint(i), keyRate)
-	}
-	if len(g.buckets) != maxTracked {
-		t.Fatalf("%d buckets, want %d", len(g.buckets), maxTracked)
-	}
-	clock = clock.Add(time.Minute)
-	g.take("newcomer", keyRate)
-	if len(g.buckets) != 1 || g.buckets["newcomer"] == nil {
-		t.Fatalf("buckets that filled up again should make room: %d left", len(g.buckets))
 	}
 }

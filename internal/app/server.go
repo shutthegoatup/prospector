@@ -25,6 +25,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/onboarding"
+	"github.com/shutthegoatup/prospector/internal/ratelimit"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
@@ -39,7 +40,7 @@ type App struct {
 	mcp       map[int64]builtMCP
 	logins    identity.LoginGuard
 	enquiries tickets.EnquiryGuard
-	rates     rateGuard
+	rates     ratelimit.Guard
 	// base is the address people reach the app at, when the operator has said: then
 	// links and the cookie's Secure mark don't depend on what a proxy forwards.
 	base string

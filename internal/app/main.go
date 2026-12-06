@@ -22,6 +22,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/privacy"
+	"github.com/shutthegoatup/prospector/internal/ratelimit"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -253,7 +254,7 @@ func serveCommand(s *Store, _ map[string]string, rest []string) error {
 	if os.Getenv("PROSPECTOR_FRONT_ORG") != "" {
 		fmt.Fprintf(os.Stderr, "PROSPECTOR_FRONT_ORG is no longer read: the front page's form sends to the %q organisation\n", identity.FrontOrgSlug)
 	}
-	return serve(&App{s: s, rates: rateGuard{on: true}, base: base, frontOrg: identity.FrontOrgSlug, securityContact: contact, social: social, mail: via}, arg(rest, 0, addr))
+	return serve(&App{s: s, rates: ratelimit.Guard{On: true}, base: base, frontOrg: identity.FrontOrgSlug, securityContact: contact, social: social, mail: via}, arg(rest, 0, addr))
 }
 
 func mailCommand(_ *Store, _ map[string]string, rest []string) error {
