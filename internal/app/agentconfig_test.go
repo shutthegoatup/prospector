@@ -124,12 +124,12 @@ func TestAnOwnerSetsUpTheAgent(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, srv, ada := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	// Each save after the first is to the agent it made, as its form posts its id.
 	save := func(body map[string]any) (int, string) {
 		t.Helper()
 		body["name"] = "Prospector"
-		if c, err := s.AgentNamed(o.ID, "Prospector"); err == nil {
+		if c, err := s.AgentNamed(t.Context(), o.ID, "Prospector"); err == nil {
 			body["id"] = c.ID
 		}
 		return saveAgentAt(t, ada, srv.URL, body)
@@ -139,7 +139,7 @@ func TestAnOwnerSetsUpTheAgent(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, "Pick a model") {
 		t.Fatalf("saving without a model: %d %s", code, body)
 	}
-	c := must(s.AgentNamed(o.ID, "Prospector"))
+	c := must(s.AgentNamed(t.Context(), o.ID, "Prospector"))
 	if c.BaseURL != fake.srv.URL+"/v1" || strings.Contains(c.APIKey, agentTestKey) || !store.Sealed(c.APIKey) {
 		t.Fatalf("the endpoint or its key wasn't kept as it should be: %+v", c)
 	}
@@ -159,7 +159,7 @@ func TestAnOwnerSetsUpTheAgent(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, `"message":"Prospector saved."`) {
 		t.Fatalf("saving the model and a tool: %d %s", code, body)
 	}
-	c = must(s.AgentNamed(o.ID, "Prospector"))
+	c = must(s.AgentNamed(t.Context(), o.ID, "Prospector"))
 	if !c.Ready() || c.Model != "router/auto" || strings.Join(c.AllowedTools(), " ") != "fetch_fetch" {
 		t.Fatalf("only a tool on offer can be allowed: %+v %v", c, c.AllowedTools())
 	}
@@ -188,7 +188,7 @@ func TestAnOwnerSetsUpTheAgent(t *testing.T) {
 		t.Fatal("an endpoint carrying a password in its address was taken")
 	}
 
-	export, _ := json.Marshal(must(s.ExportOrg(o.ID, "Ada Lovelace")))
+	export, _ := json.Marshal(must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")))
 	if !strings.Contains(string(export), `"name":"Prospector","kind":"openai"`) || !strings.Contains(string(export), `"model":"router/auto"`) ||
 		strings.Contains(string(export), agentTestKey) || strings.Contains(string(export), c.APIKey) {
 		t.Fatalf("the export should carry the set-up but not the key: %s", export)
@@ -202,7 +202,7 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, srv, ada := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	add := func(body map[string]any) (int, string) {
 		t.Helper()
 		body["base_url"], body["api_key"] = fake.srv.URL+"/v1", agentTestKey
@@ -222,7 +222,7 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 	if code, _ := add(map[string]any{"name": "", "model": "router/auto"}); code != http.StatusBadRequest {
 		t.Fatal("an agent with no name was taken")
 	}
-	saved := must(s.Agents(o.ID))
+	saved := must(s.Agents(t.Context(), o.ID))
 	if len(saved) != 4 || saved[0].Name != "ChatGPT" {
 		t.Fatalf("the agents, by name: %+v", saved)
 	}
@@ -237,8 +237,8 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 	}
 
 	// Renaming carries the new name into its key, which is what its work is recorded under.
-	claude := must(s.AgentNamed(o.ID, "Claude"))
-	key := must(s.AgentKey(o.ID, claude))
+	claude := must(s.AgentNamed(t.Context(), o.ID, "Claude"))
+	key := must(s.AgentKey(t.Context(), o.ID, claude))
 	if code, body := add(map[string]any{"id": claude.ID, "name": "Claude Opus", "model": "router/auto"}); code != http.StatusOK {
 		t.Fatalf("renaming: %d %s", code, body)
 	}
@@ -258,7 +258,7 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 	if code, _ := call(t, ada, "DELETE", fmt.Sprintf("%s/o/alpha/api/v1/agents/%d", srv.URL, theirs.ID), "", nil); code != http.StatusNotFound {
 		t.Fatal("an owner deleted another organisation's agent")
 	}
-	if must(s.AgentNamed(beta.ID, "Theirs")).Name != "Theirs" {
+	if must(s.AgentNamed(t.Context(), beta.ID, "Theirs")).Name != "Theirs" {
 		t.Fatal("the other organisation's agent changed")
 	}
 
@@ -266,14 +266,14 @@ func TestAnOrganisationHasSeveralAgents(t *testing.T) {
 	if code, body := call(t, ada, "DELETE", fmt.Sprintf("%s/o/alpha/api/v1/agents/%d", srv.URL, claude.ID), "", nil); code != http.StatusNoContent {
 		t.Fatalf("deleting: %d %s", code, body)
 	}
-	if _, err := s.AgentByID(o.ID, claude.ID); err == nil {
+	if _, err := s.AgentByID(t.Context(), o.ID, claude.ID); err == nil {
 		t.Fatal("a deleted agent is still there")
 	}
 	s.DB.First(&renamed, key.ID)
 	if renamed.RevokedAt == nil {
 		t.Fatal("a deleted agent's key wasn't revoked")
 	}
-	export, _ := json.Marshal(must(s.ExportOrg(o.ID, "Ada Lovelace")))
+	export, _ := json.Marshal(must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")))
 	if strings.Count(string(export), `"kind":"openai"`) != 3 || strings.Contains(string(export), "Theirs") {
 		t.Fatalf("the export should carry this organisation's three agents: %s", export)
 	}
@@ -293,7 +293,7 @@ func TestAToolServerElsewhereIsntSentTheKey(t *testing.T) {
 	if _, toolAuth := other.auths(); len(toolAuth) == 0 || slicesContainsPrefix(toolAuth, "Bearer") {
 		t.Fatalf("a tool server on another address was sent the endpoint's key: %v", toolAuth)
 	}
-	if len(must(s.AgentNamed(must(s.OrgBySlug("alpha")).ID, "Prospector")).ToolList()) != 2 {
+	if len(must(s.AgentNamed(t.Context(), must(s.OrgBySlug(t.Context(), "alpha")).ID, "Prospector")).ToolList()) != 2 {
 		t.Fatal("its tools should still be listed")
 	}
 }
@@ -317,7 +317,7 @@ func TestAnEndpointAtItsLimitStillSaves(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, "answered 429") || !strings.Contains(body, "until") {
 		t.Fatalf("a check refused for its limit should be reported, and the settings kept: %d %s", code, body)
 	}
-	if c := must(s.AgentNamed(must(s.OrgBySlug("alpha")).ID, "Prospector")); !c.Ready() {
+	if c := must(s.AgentNamed(t.Context(), must(s.OrgBySlug(t.Context(), "alpha")).ID, "Prospector")); !c.Ready() {
 		t.Fatalf("the settings weren't kept: %+v", c)
 	}
 	if listed := listedAgents(t, ada, srv.URL); len(listed) != 1 || !strings.Contains(listed[0].State.Todo, "Last check: Models: the endpoint answered 429") {
@@ -332,9 +332,9 @@ func TestOnlyOwnersSetUpTheAgentAndOnlyWithASecretKey(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, srv, _ := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
-	grace := must(s.CreateUser("grace@example.com", "Grace Hopper", "grace's own password"))
-	if err := s.AddMember(o.ID, grace.ID, "member", grace.Name, "Owner One"); err != nil {
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
+	grace := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "grace's own password"))
+	if err := s.AddMember(t.Context(), o.ID, grace.ID, "member", grace.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	member := newMailClient()
@@ -362,16 +362,16 @@ func TestAnAgentKeyMovesToANewSecretKey(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, _, _ := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	a := agentApp(s, fake.srv.Client())
 	if _, err := a.runs.SaveAgent(context.Background(), o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "ada"); err != nil {
 		t.Fatal(err)
 	}
 	s.Keyring = mustKeys(t, "2:"+strings.Repeat("cd", 32)+",1:"+mailTestKey)
-	if moved, err := s.Reseal(); err != nil || moved != 1 {
+	if moved, err := s.Reseal(t.Context()); err != nil || moved != 1 {
 		t.Fatalf("resealing: %d %v", moved, err)
 	}
-	c := must(s.AgentNamed(o.ID, "Prospector"))
+	c := must(s.AgentNamed(t.Context(), o.ID, "Prospector"))
 	if key, err := s.Keyring.Open(c.APIKey); err != nil || key != agentTestKey || store.SealedVersion(c.APIKey) != 2 {
 		t.Fatalf("the agent's key didn't move to the new secret key: %v", err)
 	}
@@ -381,27 +381,27 @@ func TestAnAgentDeletedWhileSavingStaysDeleted(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
-	c := must(r.s.AgentByID(r.o.ID, r.agent))
-	key := must(r.s.AgentKey(r.o.ID, c))
-	if err := r.a.runs.DeleteAgent(r.o.ID, c.ID, "Ada Lovelace"); err != nil {
+	c := must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))
+	key := must(r.s.AgentKey(t.Context(), r.o.ID, c))
+	if err := r.a.runs.DeleteAgent(t.Context(), r.o.ID, c.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	c.Model = "something else"
-	if err := r.s.SaveAgentRow(r.o.ID, c); err == nil || !strings.Contains(err.Error(), "deleted meanwhile") {
+	if err := r.s.SaveAgentRow(t.Context(), r.o.ID, c); err == nil || !strings.Contains(err.Error(), "deleted meanwhile") {
 		t.Fatalf("saving a deleted agent: %v", err)
 	}
-	if _, err := r.s.AgentByID(r.o.ID, c.ID); err == nil {
+	if _, err := r.s.AgentByID(t.Context(), r.o.ID, c.ID); err == nil {
 		t.Fatal("saving brought a deleted agent back")
 	}
 	// A key made by a first run while its settings were being checked isn't written over.
 	fresh := must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{Name: "Gateway", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey, Model: "router/auto"}, "Ada Lovelace"))
 	stale := *fresh
-	made := must(r.s.AgentKey(r.o.ID, fresh))
+	made := must(r.s.AgentKey(t.Context(), r.o.ID, fresh))
 	stale.Model = "qwen/qwen-small"
-	if err := r.s.SaveAgentRow(r.o.ID, &stale); err != nil {
+	if err := r.s.SaveAgentRow(t.Context(), r.o.ID, &stale); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(r.s.AgentByID(r.o.ID, fresh.ID)); got.KeyID != made.ID || got.Model != "qwen/qwen-small" || key.ID == made.ID {
+	if got := must(r.s.AgentByID(t.Context(), r.o.ID, fresh.ID)); got.KeyID != made.ID || got.Model != "qwen/qwen-small" || key.ID == made.ID {
 		t.Fatalf("an owner's save wrote over the key its run made: %+v", got)
 	}
 }
@@ -416,7 +416,7 @@ func TestEveryGoingRunIsOnTheTaskPage(t *testing.T) {
 	for i := range 12 {
 		r.s.DB.Create(&store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, Status: agents.RunFinished, StartedAt: now.Add(time.Duration(i) * time.Minute)})
 	}
-	runs := must(r.s.AgentRuns(r.o.ID, r.task.ID, 10))
+	runs := must(r.s.AgentRuns(t.Context(), r.o.ID, r.task.ID, 10))
 	if len(runs) != 11 || runs[0].ID != old.ID {
 		t.Fatalf("a run going since before ten newer ones should still be listed, so it can be stopped: %d runs, first %d", len(runs), runs[0].ID)
 	}

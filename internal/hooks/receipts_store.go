@@ -1,6 +1,7 @@
 package hooks
 
 import (
+	"context"
 	"time"
 
 	"gorm.io/gorm"
@@ -15,9 +16,9 @@ type ReceiptStore struct{ *store.Core }
 // seen when the event was taken before. The receipt is written in a transaction held
 // open while handle runs, so the same event posted twice at once waits for the first,
 // and a handle that fails leaves no receipt, so the provider's next try is taken.
-func (s *ReceiptStore) Receive(org int64, provider, event string, handle func() error) (seen bool, err error) {
+func (s *ReceiptStore) Receive(ctx context.Context, org int64, provider, event string, handle func() error) (seen bool, err error) {
 	now := time.Now()
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Exec(`insert into hook_receipts (org_id, provider, event_id, received_at) values (?, ?, ?, ?)
 			on conflict (org_id, provider, event_id) do nothing`, org, provider, event, now)
 		if res.Error != nil {

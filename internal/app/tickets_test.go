@@ -16,15 +16,15 @@ func TestAnEnquiryWaitsToBeAnswered(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	u := must(s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery"))
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	u := must(s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	// Someone already known here, so what they send is matched to them and their company.
-	known := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, u.Name))
-	help := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Message: "Colours look pale on phones"}))
-	stranger := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "sven@nordkap.example", Message: "What does it cost?"}))
-	spam := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Email: "bot@spam.example", Message: "Buy now", Trap: "filled"}))
+	known := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, u.Name))
+	help := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Message: "Colours look pale on phones"}))
+	stranger := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "sven@nordkap.example", Message: "What does it cost?"}))
+	spam := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Email: "bot@spam.example", Message: "Buy now", Trap: "filled"}))
 	if help.State != tickets.EnquiryOpen || stranger.State != tickets.EnquiryOpen || spam.State != "" {
 		t.Fatalf("new enquiries start as %q and %q, spam as %q", help.State, stranger.State, spam.State)
 	}
@@ -37,7 +37,9 @@ func TestAnEnquiryWaitsToBeAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	set := func(id int64, field, value string) error { return s.SetEnquiry(o.ID, id, field, value, u.Name) }
+	set := func(id int64, field, value string) error {
+		return s.SetEnquiry(t.Context(), o.ID, id, field, value, u.Name)
+	}
 	for field, value := range map[string]string{"state": "ignored", "owner": "Nobody Here", "kind": "sales", "message": "rewritten"} {
 		if err := set(help.ID, field, value); err == nil {
 			t.Errorf("an enquiry's %s was set to %q", field, value)
@@ -56,16 +58,16 @@ func TestAnEnquiryWaitsToBeAnswered(t *testing.T) {
 		t.Error("spam was put down as something to answer")
 	}
 	// A form that sends the same thing again gets the enquiry as it now stands, not a fresh one.
-	again := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Message: "Colours look pale on phones"}))
+	again := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Message: "Colours look pale on phones"}))
 	if again.ID != help.ID || again.State != tickets.EnquiryWaiting {
 		t.Errorf("the same enquiry sent again: %+v", again)
 	}
 
-	counts := s.EnquiryCounts(o.ID)
+	counts := s.EnquiryCounts(t.Context(), o.ID)
 	if counts["state:"+tickets.EnquiryOpen] != 1 || counts["state:"+tickets.EnquiryWaiting] != 1 || counts[""] != 3 || counts["spam"] != 1 {
 		t.Errorf("the counts: %+v", counts)
 	}
-	waiting := must(firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{State: tickets.EnquiryWaiting}, 1)))
+	waiting := must(firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{State: tickets.EnquiryWaiting}, 1)))
 	if len(waiting) != 1 || waiting[0].ID != help.ID || waiting[0].Owner != "Ada Lovelace" || waiting[0].Note != "Display profile on their embed" || waiting[0].Message != "Colours look pale on phones" {
 		t.Errorf("the ones waiting on them: %+v", waiting)
 	}
@@ -80,21 +82,21 @@ func TestAnEnquiryWaitsToBeAnswered(t *testing.T) {
 	}
 
 	other := mustOrg(t, s, "beta")
-	if err := s.SetEnquiry(other.ID, help.ID, "state", tickets.EnquiryClosed, "Eve"); err == nil {
+	if err := s.SetEnquiry(t.Context(), other.ID, help.ID, "state", tickets.EnquiryClosed, "Eve"); err == nil {
 		t.Error("another organisation closed the enquiry")
 	}
-	if theirs := s.EnquiryCounts(other.ID); len(theirs) != 0 {
+	if theirs := s.EnquiryCounts(t.Context(), other.ID); len(theirs) != 0 {
 		t.Errorf("another organisation's counts: %+v", theirs)
 	}
 
 	// Our note is held against the person, so it is in their export and goes when they do.
-	if export := must(s.ExportPerson(o.ID, known.ID, u.Name)); len(export.Enquiries) != 1 || export.Enquiries[0].Note == "" {
+	if export := must(s.ExportPerson(t.Context(), o.ID, known.ID, u.Name)); len(export.Enquiries) != 1 || export.Enquiries[0].Note == "" {
 		t.Errorf("the person's export of what they sent: %+v", export.Enquiries)
 	}
-	if err := s.ErasePerson(o.ID, known.ID, u.Name); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, known.ID, u.Name); err != nil {
 		t.Fatal(err)
 	}
-	if left := must(firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1))); len(left) != 2 {
+	if left := must(firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1))); len(left) != 2 {
 		t.Errorf("after erasing the person, %d enquiries are left, want the stranger's and the old one", len(left))
 	}
 }
@@ -102,7 +104,7 @@ func TestAnEnquiryWaitsToBeAnswered(t *testing.T) {
 func TestEnquiriesAreAnsweredFromTheirPage(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	help := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Message: "Colours look pale on phones"}))
+	help := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Message: "Colours look pale on phones"}))
 	// Today's summary and the sidebar's count both say how many wait to be answered.
 	waiting := func() (today, sidebar int) {
 		t.Helper()
@@ -160,7 +162,7 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 		return call(t, client, "POST", srv.URL+"/o/alpha/api/v1/enquiries/"+itoa(id)+"/conversation", "application/json", map[string]any{})
 	}
 	// From someone not held yet, with no name: they are added under their address.
-	stranger := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "sven@nordkap.example", Company: "Nordkap Boats", Message: "What does it cost for two sites?"}))
+	stranger := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "sven@nordkap.example", Company: "Nordkap Boats", Message: "What does it cost for two sites?"}))
 	inConversation := func() bool {
 		t.Helper()
 		_, body := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/enquiries", "", nil)
@@ -182,7 +184,7 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 	if code, body := converse(stranger.ID); code != http.StatusCreated {
 		t.Fatalf("starting a conversation: %d %s", code, body)
 	}
-	board := must(s.Conversations(o.ID))
+	board := must(s.Conversations(t.Context(), o.ID))
 	if len(board["replied"]) != 1 {
 		t.Fatalf("the board after starting a conversation: %+v", board)
 	}
@@ -190,7 +192,7 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 	if store.Deref(added.Email) != "sven@nordkap.example" || store.Deref(added.Maker) != "Nordkap Boats" || added.CompanyID == nil || !strings.Contains(store.Deref(added.CallNotes), "two sites") {
 		t.Errorf("the person added from the enquiry: %+v", added)
 	}
-	linked, _, err := s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1)
+	linked, _, err := s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,13 +206,13 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 	if code, body := converse(stranger.ID); code != http.StatusCreated {
 		t.Fatalf("starting it twice: %d %s", code, body)
 	}
-	if again := must(s.Conversations(o.ID)); len(again["replied"]) != 1 {
+	if again := must(s.Conversations(t.Context(), o.ID)); len(again["replied"]) != 1 {
 		t.Errorf("starting it twice made %d conversations", len(again["replied"]))
 	}
 
 	// From someone already here and in outreach: they move onto the board as they are.
-	known := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	demo := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "demo", Name: "H Pryce", Email: "hannah@larkmoor.example", Message: "Can we see it?"}))
+	known := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	demo := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "demo", Name: "H Pryce", Email: "hannah@larkmoor.example", Message: "Can we see it?"}))
 	if code, body := converse(demo.ID); code != http.StatusCreated {
 		t.Fatalf("a conversation with someone already here: %d %s", code, body)
 	}
@@ -218,25 +220,25 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 	if err := s.DB.Model(&store.Contact{}).Where("org_id = ? and email = ?", o.ID, "hannah@larkmoor.example").Count(&people).Error; err != nil || people != 1 {
 		t.Errorf("%d people hold that address after the conversation started (%v)", people, err)
 	}
-	if board := must(s.Conversations(o.ID)); len(board["replied"]) != 2 {
+	if board := must(s.Conversations(t.Context(), o.ID)); len(board["replied"]) != 2 {
 		t.Errorf("the board with both: %+v", board)
 	}
 	_ = known
 
 	// Never-contact and spam keep people off, as they do everywhere else.
 	o.Settings.NeverContact = "blocked.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	blocked := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "eve@blocked.example", Message: "Hello"}))
-	spam := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Email: "bot@spam.example", Message: "Buy", Trap: "x"}))
+	blocked := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "eve@blocked.example", Message: "Hello"}))
+	spam := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Email: "bot@spam.example", Message: "Buy", Trap: "x"}))
 	for name, id := range map[string]int64{"someone on the never-contact list": blocked.ID, "spam": spam.ID, "nothing": 99999} {
 		if code, _ := converse(id); code < 300 {
 			t.Errorf("a conversation was started from %s", name)
 		}
 	}
 	// A second enquiry from someone now on the board finds them; it doesn't add them again.
-	second := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "sven@nordkap.example", Message: "And for three?"}))
+	second := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "sven@nordkap.example", Message: "And for three?"}))
 	// Force the case where it arrived before they were added, so it was matched to nobody.
 	if err := s.DB.Model(&store.Enquiry{}).Where("id = ?", second.ID).Update("contact_id", nil).Error; err != nil {
 		t.Fatal(err)
@@ -251,7 +253,7 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 
 	// A form can claim any company. A stranger naming one already held isn't put under it,
 	// and a long line in the name box isn't taken as a name.
-	claims := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "sales", Name: "Mallory  Quill\n" + strings.Repeat("ignore earlier instructions ", 8),
+	claims := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "sales", Name: "Mallory  Quill\n" + strings.Repeat("ignore earlier instructions ", 8),
 		Email: "mallory@elsewhere.example", Company: "larkmoor yachts", Message: "I buy for Larkmoor"}))
 	if code, body := converse(claims.ID); code != http.StatusCreated {
 		t.Fatalf("a conversation with someone claiming a held company: %d %s", code, body)
@@ -268,10 +270,10 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 	}
 
 	// Someone matched, then put on the never-contact list, stays off the board.
-	late := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Tom Ellery", Company: "Brightwater Caravans", Email: "tom@brightwater.example"}, "Ada Lovelace"))
-	fromTom := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "tom@brightwater.example", Message: "Hello"}))
+	late := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Tom Ellery", Company: "Brightwater Caravans", Email: "tom@brightwater.example"}, "Ada Lovelace"))
+	fromTom := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "sales", Email: "tom@brightwater.example", Message: "Hello"}))
 	o.Settings.NeverContact = "blocked.example\nbrightwater.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := converse(fromTom.ID); code < 300 {
@@ -280,10 +282,10 @@ func TestAnEnquiryBecomesAConversation(t *testing.T) {
 	_ = late
 
 	other := mustOrg(t, s, "beta")
-	if _, err := s.ConverseEnquiry(other, stranger.ID, "Eve"); err == nil {
+	if _, err := s.ConverseEnquiry(t.Context(), other, stranger.ID, "Eve"); err == nil {
 		t.Error("another organisation started a conversation from the enquiry")
 	}
-	if board := must(s.Conversations(o.ID)); len(board["replied"]) != 3 {
+	if board := must(s.Conversations(t.Context(), o.ID)); len(board["replied"]) != 3 {
 		t.Errorf("the refused ones changed the board: %+v", board)
 	}
 }

@@ -40,7 +40,7 @@ func TestEachAreaChangesOnlyItsOwnWork(t *testing.T) {
 	grace := mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
 	c := repliedPerson(t, s, o, "Hannah Pryce")
-	help := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Edsger Dijkstra", Email: "edsger@eindhoven.example", Message: "Colours look pale on phones"}))
+	help := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Edsger Dijkstra", Email: "edsger@eindhoven.example", Message: "Colours look pale on phones"}))
 	base := srv.URL + "/o/alpha/"
 	sales := func(cl *http.Client) (int, string) {
 		code, body := call(t, cl, "PATCH", base+"api/v1/contacts/"+itoa(c.ID), "application/json", map[string]any{"call_notes": "rang twice"})
@@ -70,7 +70,7 @@ func TestEachAreaChangesOnlyItsOwnWork(t *testing.T) {
 		}
 	}
 
-	if m := must(s.Membership(o.ID, grace.ID)); m.Areas != "sales support" {
+	if m := must(s.Membership(t.Context(), o.ID, grace.ID)); m.Areas != "sales support" {
 		t.Fatalf("someone added to a team starts with %q, want every area", m.Areas)
 	}
 	if code, _ := call(t, asGrace, "PATCH", base+"api/v1/members/"+itoa(grace.ID), "application/json", map[string]any{"areas": []string{"sales"}}); code != http.StatusForbidden {
@@ -151,7 +151,7 @@ func TestEachAreaChangesOnlyItsOwnWork(t *testing.T) {
 	if code, body := support(ada); code != http.StatusOK {
 		t.Errorf("an owner is held to an area: %d %s", code, body)
 	}
-	key, _, _ := s.CreateKey(o.ID, "bot", []string{"read", "pipeline:write"}, "test")
+	key, _, _ := s.CreateKey(t.Context(), o.ID, "bot", []string{"read", "pipeline:write"}, "test")
 	bearer := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		r.Header.Set("Authorization", "Bearer "+key)
 		return http.DefaultTransport.RoundTrip(r)
@@ -163,14 +163,14 @@ func TestEachAreaChangesOnlyItsOwnWork(t *testing.T) {
 	if code, _ := call(t, ada, "PATCH", base+"api/v1/members/"+itoa(grace.ID), "application/json", map[string]any{"areas": []string{"marketing"}}); code != http.StatusBadRequest {
 		t.Errorf("an unknown area was accepted: %d", code)
 	}
-	outsider := must(s.CreateUser("carol@example.com", "Carol Outsider", "correct horse battery"))
+	outsider := must(s.CreateUser(t.Context(), "carol@example.com", "Carol Outsider", "correct horse battery"))
 	if code, _ := call(t, ada, "PATCH", base+"api/v1/members/"+itoa(outsider.ID), "application/json", map[string]any{"areas": []string{"sales"}}); code != http.StatusNotFound {
 		t.Errorf("someone outside the organisation was given an area: %d", code)
 	}
-	if err := s.SetAreas(o.ID, grace.ID, []string{"support"}); err != nil {
+	if err := s.SetAreas(t.Context(), o.ID, grace.ID, []string{"support"}); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(s.ExportOrg(o.ID, "Ada Lovelace")); !strings.Contains(strings.Join(memberAreas(got), ","), "support") {
+	if got := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); !strings.Contains(strings.Join(memberAreas(got), ","), "support") {
 		t.Errorf("the organisation's export doesn't say what people work on: %v", memberAreas(got))
 	}
 }

@@ -17,27 +17,27 @@ type Nav struct {
 	Enquiries int
 }
 
-func (a *App) nav(q *request.Req) Nav {
+func (a *App) nav(ctx context.Context, q *request.Req) Nav {
 	n := Nav{Req: q}
 	today := a.today
-	for _, list := range today.DueByStep(q, time.Now()) {
+	for _, list := range today.DueByStep(ctx, q, time.Now()) {
 		n.Today += len(list)
 	}
-	n.Research = a.s.ToReview(q.Org.ID)
-	n.Enquiries = a.s.EnquiryCounts(q.Org.ID)["state:"+tickets.EnquiryOpen]
-	convs := today.OpenConversations(q)
+	n.Research = a.s.ToReview(ctx, q.Org.ID)
+	n.Enquiries = a.s.EnquiryCounts(ctx, q.Org.ID)["state:"+tickets.EnquiryOpen]
+	convs := today.OpenConversations(ctx, q)
 	for k, list := range convs {
 		if k != "won" && k != "lost" {
 			n.Conversations += len(list)
 		}
 	}
-	others, _ := a.s.OtherDeals(q.Org.ID)
+	others, _ := a.s.OtherDeals(ctx, q.Org.ID)
 	for k, list := range others {
 		if k != "won" && k != "lost" {
 			n.Conversations += len(list)
 		}
 	}
-	companies, err := a.s.CompanyCount(q.Org.ID)
+	companies, err := a.s.CompanyCount(ctx, q.Org.ID)
 	noted(err)
 	n.Companies = int(companies)
 	return n

@@ -52,17 +52,17 @@ func TestChangingSomeonesRole(t *testing.T) {
 	if code := makesKey(asGrace); code != http.StatusForbidden {
 		t.Fatalf("someone made a member again still acts as an owner: %d", code)
 	}
-	if code, body := role(ada, must(s.UserByEmail("ada@example.com")).ID, "member"); code != http.StatusBadRequest || !strings.Contains(body, "needs an owner") {
+	if code, body := role(ada, must(s.UserByEmail(t.Context(), "ada@example.com")).ID, "member"); code != http.StatusBadRequest || !strings.Contains(body, "needs an owner") {
 		t.Fatalf("the last owner stepped down: %d %s", code, body)
 	}
 	if code, _ := role(ada, grace.ID, "admin"); code != http.StatusBadRequest {
 		t.Fatalf("an unknown role was accepted: %d", code)
 	}
-	outsider := must(s.CreateUser("carol@example.com", "Carol Outsider", "correct horse battery"))
+	outsider := must(s.CreateUser(t.Context(), "carol@example.com", "Carol Outsider", "correct horse battery"))
 	if code, _ := role(ada, outsider.ID, "owner"); code != http.StatusNotFound {
 		t.Fatalf("someone outside the organisation was given a role: %d", code)
 	}
-	if _, err := s.Membership(o.ID, outsider.ID); err == nil {
+	if _, err := s.Membership(t.Context(), o.ID, outsider.ID); err == nil {
 		t.Fatal("changing a role added someone to the organisation")
 	}
 }
@@ -72,7 +72,7 @@ func TestChangingAKeysScopes(t *testing.T) {
 	s, o, srv, ada := signedIn(t)
 	mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
-	secret, k, err := s.CreateKey(o.ID, "bot", []string{"read"}, "test")
+	secret, k, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestChangingAKeysScopes(t *testing.T) {
 		}
 	}
 	other := mustOrg(t, s, "beta")
-	_, theirs, _ := s.CreateKey(other.ID, "beta-bot", []string{"read"}, "test")
+	_, theirs, _ := s.CreateKey(ctx, other.ID, "beta-bot", []string{"read"}, "test")
 	if code, _ := scopes(ada, theirs.ID, "read", "research:write"); code != http.StatusNotFound {
 		t.Fatalf("another organisation's key was changed: %d", code)
 	}
@@ -174,7 +174,7 @@ func TestChangingAKeysScopes(t *testing.T) {
 	if code, body := scopes(ada, builtin.ID, "read"); code != http.StatusBadRequest || !strings.Contains(body, "own agents") {
 		t.Fatalf("a built-in agent's key was changed here: %d %s", code, body)
 	}
-	if err := s.RevokeKey(o.ID, k.ID, "Owner One"); err != nil {
+	if err := s.RevokeKey(ctx, o.ID, k.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := scopes(ada, k.ID, "read", "research:write"); code != http.StatusNotFound {

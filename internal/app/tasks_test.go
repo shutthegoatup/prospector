@@ -24,38 +24,38 @@ func TestATaskIsCarriedOnByAnotherAgent(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	scout, second := store.Actor{Name: "agent:scout", KeyID: 1}, store.Actor{Name: "agent:second", KeyID: 2}
 	// Known before anyone wrote the task.
-	old := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Ostrel Aviation", Domain: "ostrel.example"}))
+	old := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Ostrel Aviation", Domain: "ostrel.example"}))
 
-	task, err := s.CreateTask(o.ID, "", "Yacht builders with an online configurator.\nAbout twenty.", "Ada Lovelace")
+	task, err := s.CreateTask(t.Context(), o.ID, "", "Yacht builders with an online configurator.\nAbout twenty.", "Ada Lovelace")
 	if err != nil || task.Title != "Yacht builders with an online configurator." {
 		t.Fatalf("create task: %+v %v", task, err)
 	}
-	if list := must(firstOf(s.AgentTasks(o.ID, scout, paging.Page{}))); len(list) != 1 || list[0].Status != research.TaskWaiting || len(list[0].Open) != 1 || list[0].LastBy != "" {
+	if list := must(firstOf(s.AgentTasks(t.Context(), o.ID, scout, paging.Page{}))); len(list) != 1 || list[0].Status != research.TaskWaiting || len(list[0].Open) != 1 || list[0].LastBy != "" {
 		t.Fatalf("a new task should be waiting with its brief open: %+v", list)
 	}
-	first := must(s.AgentTask(o.ID, scout, task.ID, paging.Page{}))
+	first := must(s.AgentTask(t.Context(), o.ID, scout, task.ID, paging.Page{}))
 	if !strings.HasPrefix(first.Brief, "Yacht builders") || len(first.Companies) != 0 || len(first.Requests) != 1 {
 		t.Fatalf("the brief as an agent first reads it: %+v", first)
 	}
-	if list := must(firstOf(s.AgentTasks(o.ID, second, paging.Page{}))); list[0].Status != research.TaskWorking || list[0].LastBy != "agent:scout" || list[0].LastYou {
+	if list := must(firstOf(s.AgentTasks(t.Context(), o.ID, second, paging.Page{}))); list[0].Status != research.TaskWorking || list[0].LastBy != "agent:scout" || list[0].LastYou {
 		t.Fatalf("picking a task up should show before anything is added: %+v", list[0])
 	}
 
 	fact := research.FactIn{Field: "configurator", Value: "Day Cruiser 45 builder", SourceURL: "https://larkmoor.example/build"}
-	larkmoor := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Facts: []research.FactIn{fact}, Task: task.ID}))
+	larkmoor := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Facts: []research.FactIn{fact}, Task: task.ID}))
 	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team", Task: task.ID}))
-	corvane := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Corvane"}))
-	if _, err := s.AgentNote(o.ID, scout, research.NoteIn{Task: task.ID, Company: "Corvane", Kind: "skipped", Text: "Sells through dealers only, no configurator."}); err != nil {
+	corvane := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Corvane"}))
+	if _, err := s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Task: task.ID, Company: "Corvane", Kind: "skipped", Text: "Sells through dealers only, no configurator."}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetCompanyStage(o.ID, larkmoor.ID, prospecting.CompanyRejected, "", "Ada Lovelace"); err != nil {
+	if err := s.SetCompanyStage(t.Context(), o.ID, larkmoor.ID, prospecting.CompanyRejected, "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AskTask(o.ID, task.ID, "Find some in Switzerland too.", "Grace Hopper"); err != nil {
+	if _, err := s.AskTask(t.Context(), o.ID, task.ID, "Find some in Switzerland too.", "Grace Hopper"); err != nil {
 		t.Fatal(err)
 	}
 
-	got := must(s.AgentTask(o.ID, second, task.ID, paging.Page{}))
+	got := must(s.AgentTask(t.Context(), o.ID, second, task.ID, paging.Page{}))
 	if len(got.Companies) != 1 || got.Companies[0].Name != "Larkmoor Yachts" || got.Companies[0].Stage != prospecting.CompanyRejected {
 		t.Fatalf("the next agent should see what was found, and that a person rejected it: %+v", got.Companies)
 	}
@@ -71,24 +71,24 @@ func TestATaskIsCarriedOnByAnotherAgent(t *testing.T) {
 	}
 
 	// The second agent covers the same ground, and one company that was already here.
-	again := must(s.AgentAddCompany(o.ID, second, research.AddCompanyIn{Name: "larkmoor yachts", Facts: []research.FactIn{fact}, Task: task.ID}))
+	again := must(s.AgentAddCompany(t.Context(), o.ID, second, research.AddCompanyIn{Name: "larkmoor yachts", Facts: []research.FactIn{fact}, Task: task.ID}))
 	same := must(s.AgentAddContact(t.Context(), o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "hannah pryce", SourceURL: "https://larkmoor.example/about", Task: task.ID}))
-	known := must(s.AgentAddCompany(o.ID, second, research.AddCompanyIn{Name: "Ostrel", Domain: "www.ostrel.example", Task: task.ID}))
-	must(s.AgentAddCompany(o.ID, second, research.AddCompanyIn{Name: "Ostrel Aviation", Task: task.ID}))
+	known := must(s.AgentAddCompany(t.Context(), o.ID, second, research.AddCompanyIn{Name: "Ostrel", Domain: "www.ostrel.example", Task: task.ID}))
+	must(s.AgentAddCompany(t.Context(), o.ID, second, research.AddCompanyIn{Name: "Ostrel Aviation", Task: task.ID}))
 	if !again.Existed || !same.Existed || same.ID != hannah.ID || !known.Existed || known.ID != old.ID {
 		t.Fatalf("continuing a task made duplicates: %+v %+v %+v", again, same, known)
 	}
 	var companies, people, matches int64
-	s.InOrg(o.ID).Model(&store.Company{}).Count(&companies)
-	s.InOrg(o.ID).Model(&store.Contact{}).Count(&people)
-	s.InOrg(o.ID).Model(&store.Event{}).Where("action = ?", "task:match").Count(&matches)
+	s.InOrg(t.Context(), o.ID).Model(&store.Company{}).Count(&companies)
+	s.InOrg(t.Context(), o.ID).Model(&store.Contact{}).Count(&people)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("action = ?", "task:match").Count(&matches)
 	if companies != 3 || people != 1 || matches != 1 {
 		t.Fatalf("want 3 companies, 1 person and the one new match recorded once, got %d, %d, %d", companies, people, matches)
 	}
-	if err := s.AgentFinish(o.ID, second, research.FinishIn{Request: got.Open[1].ID}); err != nil {
+	if err := s.AgentFinish(t.Context(), o.ID, second, research.FinishIn{Request: got.Open[1].ID}); err != nil {
 		t.Fatal(err)
 	}
-	after := must(s.AgentTask(o.ID, scout, task.ID, paging.Page{}))
+	after := must(s.AgentTask(t.Context(), o.ID, scout, task.ID, paging.Page{}))
 	if len(after.Companies) != 2 || after.Companies[0].ID != old.ID || after.Found != (research.TaskCounts{Companies: 2, People: 1}) {
 		t.Fatalf("a company known before the task should count once an agent matches it: %+v", after.Companies)
 	}
@@ -102,30 +102,30 @@ func TestATaskIsCarriedOnByAnotherAgent(t *testing.T) {
 		t.Fatal("a company an agent only left a note about was counted as found")
 	}
 
-	view := must(s.Task(o.ID, task.ID, time.Now()))
+	view := must(s.Task(t.Context(), o.ID, task.ID, time.Now()))
 	if len(view.Runs) != 2 || view.Runs[0].Actor != "agent:second" || view.Runs[1].Actor != "agent:scout" || view.Runs[1].People != 1 || view.Runs[1].Companies != 2 {
 		t.Fatalf("each agent's stretch of work: %+v", view.Runs)
 	}
-	later := must(s.Task(o.ID, task.ID, time.Now().Add(time.Hour)))
+	later := must(s.Task(t.Context(), o.ID, task.ID, time.Now().Add(time.Hour)))
 	if later.Status != research.TaskWaiting {
 		t.Fatalf("an hour after the last change, with a request open, the task should be waiting: %s", later.Status)
 	}
-	if err := s.SetRequestDone(o.ID, after.Open[0].ID, true, "Ada Lovelace"); err != nil {
+	if err := s.SetRequestDone(t.Context(), o.ID, after.Open[0].ID, true, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if done := must(s.Task(o.ID, task.ID, time.Now())); done.Status != research.TaskDone {
+	if done := must(s.Task(t.Context(), o.ID, task.ID, time.Now())); done.Status != research.TaskDone {
 		t.Fatalf("with nothing open the task is done: %s", done.Status)
 	}
-	if err := s.SetTaskClosed(o.ID, task.ID, true, "Ada Lovelace"); err != nil {
+	if err := s.SetTaskClosed(t.Context(), o.ID, task.ID, true, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if list := must(firstOf(s.AgentTasks(o.ID, scout, paging.Page{}))); len(list) != 0 {
+	if list := must(firstOf(s.AgentTasks(t.Context(), o.ID, scout, paging.Page{}))); len(list) != 0 {
 		t.Fatalf("a closed task is still offered to agents: %+v", list)
 	}
-	if _, err := s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Brandtech", Task: task.ID}); err == nil {
+	if _, err := s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Brandtech", Task: task.ID}); err == nil {
 		t.Fatal("work was accepted for a closed task")
 	}
-	if _, err := s.AskTask(o.ID, task.ID, "One more", "Ada Lovelace"); err == nil {
+	if _, err := s.AskTask(t.Context(), o.ID, task.ID, "One more", "Ada Lovelace"); err == nil {
 		t.Fatal("a request was added to a closed task")
 	}
 }
@@ -135,31 +135,31 @@ func TestTasksStayInTheirOrganisation(t *testing.T) {
 	s := tempStore(t)
 	a, b := mustOrg(t, s, "alpha"), mustOrg(t, s, "beta")
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	task := must(s.CreateTask(a.ID, "Yachts", "Yacht builders.", "Ada Lovelace"))
-	if list := must(firstOf(s.AgentTasks(b.ID, scout, paging.Page{}))); len(list) != 0 {
+	task := must(s.CreateTask(t.Context(), a.ID, "Yachts", "Yacht builders.", "Ada Lovelace"))
+	if list := must(firstOf(s.AgentTasks(t.Context(), b.ID, scout, paging.Page{}))); len(list) != 0 {
 		t.Fatalf("another organisation's tasks are listed: %+v", list)
 	}
-	if _, err := s.AgentTask(b.ID, scout, task.ID, paging.Page{}); err == nil {
+	if _, err := s.AgentTask(t.Context(), b.ID, scout, task.ID, paging.Page{}); err == nil {
 		t.Fatal("another organisation's task can be read")
 	}
-	if _, err := s.AgentAddCompany(b.ID, scout, research.AddCompanyIn{Name: "Corvane", Task: task.ID}); err == nil {
+	if _, err := s.AgentAddCompany(t.Context(), b.ID, scout, research.AddCompanyIn{Name: "Corvane", Task: task.ID}); err == nil {
 		t.Fatal("work was filed against another organisation's task")
 	}
-	if _, err := s.AgentNote(b.ID, scout, research.NoteIn{Task: task.ID, Kind: "next", Text: "Try the trade register."}); err == nil {
+	if _, err := s.AgentNote(t.Context(), b.ID, scout, research.NoteIn{Task: task.ID, Kind: "next", Text: "Try the trade register."}); err == nil {
 		t.Fatal("a note was left on another organisation's task")
 	}
-	if _, err := s.AskTask(b.ID, task.ID, "More", "Grace Hopper"); err == nil {
+	if _, err := s.AskTask(t.Context(), b.ID, task.ID, "More", "Grace Hopper"); err == nil {
 		t.Fatal("a request was added to another organisation's task")
 	}
-	request := must(s.AgentTask(a.ID, scout, task.ID, paging.Page{})).Open[0].ID
-	if err := s.AgentFinish(b.ID, scout, research.FinishIn{Request: request}); err == nil {
+	request := must(s.AgentTask(t.Context(), a.ID, scout, task.ID, paging.Page{})).Open[0].ID
+	if err := s.AgentFinish(t.Context(), b.ID, scout, research.FinishIn{Request: request}); err == nil {
 		t.Fatal("another organisation's request was finished")
 	}
-	if err := s.SetTaskClosed(b.ID, task.ID, true, "Grace Hopper"); err == nil {
+	if err := s.SetTaskClosed(t.Context(), b.ID, task.ID, true, "Grace Hopper"); err == nil {
 		t.Fatal("another organisation's task was closed")
 	}
-	note := must(s.AgentNote(a.ID, scout, research.NoteIn{Task: task.ID, Kind: "next", Text: "Try the trade register."}))
-	if err := s.DeleteNote(b.ID, note.ID, "Owner One"); err == nil {
+	note := must(s.AgentNote(t.Context(), a.ID, scout, research.NoteIn{Task: task.ID, Kind: "next", Text: "Try the trade register."}))
+	if err := s.DeleteNote(t.Context(), b.ID, note.ID, "Owner One"); err == nil {
 		t.Fatal("another organisation's note was deleted")
 	}
 }
@@ -169,7 +169,7 @@ func TestNotesAreShortAndAboutSomething(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	scout, second := store.Actor{Name: "agent:scout", KeyID: 1}, store.Actor{Name: "agent:second", KeyID: 2}
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}))
 	for why, in := range map[string]research.NoteIn{
 		"about nothing":   {Kind: "next", Text: "Try the trade register."},
 		"of no kind":      {Company: "Larkmoor Yachts", Kind: "fact", Text: "Founded in 1990."},
@@ -177,21 +177,21 @@ func TestNotesAreShortAndAboutSomething(t *testing.T) {
 		"too long":        {Company: "Larkmoor Yachts", Kind: "next", Text: strings.Repeat("é", research.MaxNote+1)},
 		"unknown company": {Company: "Nobody Ltd", Kind: "next", Text: "Try the trade register."},
 	} {
-		if _, err := s.AgentNote(o.ID, scout, in); err == nil {
+		if _, err := s.AgentNote(t.Context(), o.ID, scout, in); err == nil {
 			t.Fatalf("a note %s was accepted", why)
 		}
 	}
 	for i := range 4 {
-		must(s.AgentNote(o.ID, scout, research.NoteIn{Company: "Larkmoor Yachts", Kind: "dead_end", Text: "Nothing on page " + strconv.Itoa(i+1) + " of the press archive."}))
+		must(s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Company: "Larkmoor Yachts", Kind: "dead_end", Text: "Nothing on page " + strconv.Itoa(i+1) + " of the press archive."}))
 	}
-	got := must(s.AgentCompany(o.ID, second, "Larkmoor Yachts", paging.Page{}))
+	got := must(s.AgentCompany(t.Context(), o.ID, second, "Larkmoor Yachts", paging.Page{}))
 	if len(got.Notes) != 3 || !strings.Contains(got.Notes[0].Text, "page 4") || got.Notes[0].ByYou || len(got.Facts) != 0 {
 		t.Fatalf("get_company should carry the latest three notes, apart from facts: %+v", got.Notes)
 	}
 	if h := got.History[0]; h.Action != "note:dead_end" || h.Value != "" {
 		t.Fatalf("a note is in the history without its text: %+v", h)
 	}
-	if _, err := s.CreateTask(o.ID, "", strings.Repeat("x", research.MaxBrief+1), "Ada Lovelace"); err == nil {
+	if _, err := s.CreateTask(t.Context(), o.ID, "", strings.Repeat("x", research.MaxBrief+1), "Ada Lovelace"); err == nil {
 		t.Fatal("an overlong brief was accepted")
 	}
 }
@@ -201,32 +201,32 @@ func TestErasingAPersonTakesTheNotesAroundThem(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders.", "Ada Lovelace"))
-	other := must(s.CreateTask(o.ID, "Aviation", "Aircraft makers.", "Ada Lovelace"))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Task: task.ID}))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Ostrel Aviation", Task: other.ID}))
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders.", "Ada Lovelace"))
+	other := must(s.CreateTask(t.Context(), o.ID, "Aviation", "Aircraft makers.", "Ada Lovelace"))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Task: task.ID}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Ostrel Aviation", Task: other.ID}))
 	hannah := must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team", Task: task.ID}))
 	for _, in := range []research.NoteIn{
 		{Company: "Larkmoor Yachts", Kind: "next", Text: "Hannah Pryce may have moved to Corvane, check."},
 		{Task: task.ID, Kind: "dead_end", Text: "Could not confirm H. Pryce's role anywhere current."},
 		{Task: other.ID, Company: "Ostrel Aviation", Kind: "skipped", Text: "No configurator."},
 	} {
-		must(s.AgentNote(o.ID, scout, in))
+		must(s.AgentNote(t.Context(), o.ID, scout, in))
 	}
-	if err := s.ErasePerson(o.ID, hannah.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var left []store.TaskNote
-	s.InOrg(o.ID).Find(&left)
+	s.InOrg(t.Context(), o.ID).Find(&left)
 	if len(left) != 1 || left[0].Text != "No configurator." {
 		t.Fatalf("notes about the erased person's company and its task should be gone, others kept: %+v", left)
 	}
-	for _, shown := range []any{must(s.AgentTask(o.ID, scout, task.ID, paging.Page{})), must(s.AgentCompany(o.ID, scout, "Larkmoor Yachts", paging.Page{})), must(s.ExportOrg(o.ID, "Ada Lovelace"))} {
+	for _, shown := range []any{must(s.AgentTask(t.Context(), o.ID, scout, task.ID, paging.Page{})), must(s.AgentCompany(t.Context(), o.ID, scout, "Larkmoor Yachts", paging.Page{})), must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace"))} {
 		if b, _ := json.Marshal(shown); strings.Contains(string(b), "Pryce") {
 			t.Fatalf("an erased person is still named: %s", b)
 		}
 	}
-	if out := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(out.Tasks) != 2 || len(out.TaskRequests) != 2 || len(out.TaskNotes) != 1 {
+	if out := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(out.Tasks) != 2 || len(out.TaskRequests) != 2 || len(out.TaskNotes) != 1 {
 		t.Fatalf("the organisation's export should hold its tasks: %d %d %d", len(out.Tasks), len(out.TaskRequests), len(out.TaskNotes))
 	}
 }
@@ -269,8 +269,8 @@ func TestRunsSplitOnAQuietHalfHour(t *testing.T) {
 func TestTasksOverMCPAndThePages(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	key, _, _ := s.CreateKey(o.ID, "claude", []string{"read", "research:write"}, "test")
-	reader, _, _ := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
+	key, _, _ := s.CreateKey(t.Context(), o.ID, "claude", []string{"read", "research:write"}, "test")
+	reader, _, _ := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
 	connect := func(secret string) *mcp.ClientSession {
 		t.Helper()
 		transport := &mcp.StreamableClientTransport{Endpoint: srv.URL + "/o/alpha/mcp", HTTPClient: &http.Client{
@@ -325,7 +325,7 @@ func TestTasksOverMCPAndThePages(t *testing.T) {
 		t.Fatalf("a read-only key reading a task: %v %+v", err, res)
 	}
 	var byReader int64
-	if s.InOrg(o.ID).Model(&store.Event{}).Where(`"user" = ?`, "agent:reader").Count(&byReader); byReader != 0 {
+	if s.InOrg(ctx, o.ID).Model(&store.Event{}).Where(`"user" = ?`, "agent:reader").Count(&byReader); byReader != 0 {
 		t.Fatalf("a read-only key reading a task was recorded as picking it up: %d", byReader)
 	}
 	var names []string

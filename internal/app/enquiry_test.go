@@ -20,7 +20,7 @@ const formSite = "https://www.shop.example"
 func takeEnquiriesFrom(t *testing.T, s *Store, o *store.Org, sites string) {
 	t.Helper()
 	o.Settings.EnquirySites = sites
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -92,7 +92,7 @@ func TestFormEnquiryIsKept(t *testing.T) {
 			t.Fatalf("an enquiry from a listed site: %d", res.StatusCode)
 		}
 	}
-	rows, err := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1))
+	rows, err := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1))
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("stored %d enquiries, %v", len(rows), err)
 	}
@@ -127,11 +127,11 @@ func TestEnquiryOddities(t *testing.T) {
 	if res, _ := fromSite(t, "POST", intake, formSite, tickets.EnquiryIn{Kind: "sales", Email: "bot@spam.example", Message: "buy", Trap: "https://spam.example"}); res.StatusCode != http.StatusOK {
 		t.Fatalf("a filled trap field: %d", res.StatusCode)
 	}
-	rows, _ := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1))
+	rows, _ := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1))
 	if len(rows) != 1 || rows[0].Kind != "other" || len([]rune(rows[0].Message)) != 10000 {
 		t.Fatalf("kept %d, first %q with %d characters", len(rows), rows[0].Kind, len([]rune(rows[0].Message)))
 	}
-	spam, _ := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{Spam: true}, 1))
+	spam, _ := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{Spam: true}, 1))
 	if len(spam) != 1 || spam[0].Email != "bot@spam.example" {
 		t.Fatalf("spam kept apart: %+v", spam)
 	}
@@ -165,11 +165,11 @@ func TestEnquiryFindsWhoSentIt(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
 	takeEnquiriesFrom(t, s, o, formSite)
-	known, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Quay Marine", Email: "hannah@quay.example"}, "Ada Lovelace")
+	known, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Quay Marine", Email: "hannah@quay.example"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	added, err := s.AgentAddCompany(o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Reef Boats", Domain: "reef.example"})
+	added, err := s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:bot"}, research.AddCompanyIn{Name: "Reef Boats", Domain: "reef.example"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestEnquiryFindsWhoSentIt(t *testing.T) {
 		}
 	}
 	by := map[string]store.Enquiry{}
-	rows, _ := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1))
+	rows, _ := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1))
 	for _, e := range rows {
 		by[e.Email] = e
 	}
@@ -201,21 +201,21 @@ func TestEnquiryFindsWhoSentIt(t *testing.T) {
 	if !strings.Contains(page, "sent an enquiry · Hannah Pryce: Sales") {
 		t.Errorf("the company's history doesn't mention the enquiry: %s", page)
 	}
-	if kinds, _ := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{Kind: "support"}, 1)); len(kinds) != 1 {
+	if kinds, _ := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{Kind: "support"}, 1)); len(kinds) != 1 {
 		t.Errorf("filtering by kind found %d", len(kinds))
 	}
 
 	// Erasing someone takes what they wrote, matched to them or not.
-	if _, err := s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Email: "hannah@quay.example", Message: "An older note"}); err != nil {
+	if _, err := s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Email: "hannah@quay.example", Message: "An older note"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DB.Model(&store.Enquiry{}).Where("message = ?", "An older note").Update("contact_id", nil).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ErasePerson(o.ID, known.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, known.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	left, _ := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1))
+	left, _ := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1))
 	for _, e := range left {
 		if e.Email == "hannah@quay.example" {
 			t.Errorf("an erased person's enquiry is still here: %q", e.Message)
@@ -238,11 +238,11 @@ func TestEnquiryFromAProduct(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer "+key)
 		return doRequest(t, req)
 	}
-	reader, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
+	reader, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	writer, _, err := s.CreateKey(o.ID, "back office", []string{"enquiries:write"}, "test")
+	writer, _, err := s.CreateKey(t.Context(), o.ID, "back office", []string{"enquiries:write"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,14 +254,14 @@ func TestEnquiryFromAProduct(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, `"kind":"signup"`) {
 		t.Fatalf("a key with the scope: %d %s", code, body)
 	}
-	rows, _ := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1))
+	rows, _ := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1))
 	if len(rows) != 1 || rows[0].Via != "agent:back office" || rows[0].Site != "app" || rows[0].Spam {
 		t.Fatalf("stored as %+v", rows)
 	}
-	if theirs, _ := firstOf(s.Enquiries(other.ID, tickets.EnquiryFilter{}, 1)); len(theirs) != 0 {
+	if theirs, _ := firstOf(s.Enquiries(t.Context(), other.ID, tickets.EnquiryFilter{}, 1)); len(theirs) != 0 {
 		t.Error("another organisation sees it")
 	}
-	if err := s.DeleteEnquiry(other.ID, rows[0].ID, "Owner One"); err == nil {
+	if err := s.DeleteEnquiry(t.Context(), other.ID, rows[0].ID, "Owner One"); err == nil {
 		t.Error("another organisation could delete it")
 	}
 	if _, page := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/enquiries", "", nil); !strings.Contains(page, `"via":"agent:back office"`) {
@@ -270,7 +270,7 @@ func TestEnquiryFromAProduct(t *testing.T) {
 	if code, body := call(t, client, "DELETE", srv.URL+"/o/alpha/api/v1/enquiries/"+itoa(rows[0].ID), "", nil); code != http.StatusNoContent {
 		t.Fatalf("an owner deleting an enquiry: %d %s", code, body)
 	}
-	if left, _ := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1)); len(left) != 0 {
+	if left, _ := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1)); len(left) != 0 {
 		t.Error("a deleted enquiry is still here")
 	}
 }

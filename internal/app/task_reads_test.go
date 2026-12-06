@@ -20,7 +20,7 @@ func TestTheSpecsTaskReadsSayEverythingTheStoreDoes(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	key := func(name string) (string, store.Actor) {
-		secret, k, err := s.CreateKey(o.ID, name, []string{"read", "research:write"}, "Ada Lovelace")
+		secret, k, err := s.CreateKey(t.Context(), o.ID, name, []string{"read", "research:write"}, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -29,15 +29,15 @@ func TestTheSpecsTaskReadsSayEverythingTheStoreDoes(t *testing.T) {
 	scoutKey, scout := key("scout")
 	otherKey, _ := key("other")
 
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Task: task.ID,
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Task: task.ID,
 		Facts: []research.FactIn{{Field: "configurator", Value: "Day cruiser builder", SourceURL: "https://larkmoor.example/build"}}}))
 	must(s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", Title: "Head of Marketing",
 		SourceURL: "https://larkmoor.example/team", Task: task.ID}))
-	must(s.AgentNote(o.ID, scout, research.NoteIn{Task: task.ID, Company: "Larkmoor Yachts", Kind: "next", Text: "Look at their dealer list."}))
-	must(s.AskTask(o.ID, task.ID, "Now some in Dorset.", "Ada Lovelace"))
-	finished := must(s.AskTask(o.ID, task.ID, "And one in Kent.", "Ada Lovelace"))
-	if err := s.SetRequestDone(o.ID, finished.ID, true, "Ada Lovelace"); err != nil {
+	must(s.AgentNote(t.Context(), o.ID, scout, research.NoteIn{Task: task.ID, Company: "Larkmoor Yachts", Kind: "next", Text: "Look at their dealer list."}))
+	must(s.AskTask(t.Context(), o.ID, task.ID, "Now some in Dorset.", "Ada Lovelace"))
+	finished := must(s.AskTask(t.Context(), o.ID, task.ID, "And one in Kent.", "Ada Lovelace"))
+	if err := s.SetRequestDone(t.Context(), o.ID, finished.ID, true, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -50,7 +50,7 @@ func TestTheSpecsTaskReadsSayEverythingTheStoreDoes(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("the scout reading the task: %d %s", code, body)
 	}
-	direct := must(s.AgentTask(o.ID, scout, task.ID, paging.Page{}))
+	direct := must(s.AgentTask(t.Context(), o.ID, scout, task.ID, paging.Page{}))
 	sameJSON(t, "the task", body, direct)
 	for _, want := range []string{`"held_by"`, `"held_until"`, `"yours":true`, `"done_by"`, `"added_since"`, `"by_you":true`, `"title":"Head of Marketing"`, `"last_agent":"agent:other"`} {
 		if !strings.Contains(body, want) {
@@ -64,7 +64,7 @@ func TestTheSpecsTaskReadsSayEverythingTheStoreDoes(t *testing.T) {
 	}
 	var list struct{ Items json.RawMessage }
 	json.Unmarshal([]byte(body), &list)
-	briefs, _, err := s.AgentTasks(o.ID, scout, paging.Page{})
+	briefs, _, err := s.AgentTasks(t.Context(), o.ID, scout, paging.Page{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,9 +88,9 @@ func TestPeopleInSalesLeaveNotesAndFinishRequests(t *testing.T) {
 	s, o, srv, ada := signedIn(t)
 	grace := mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
-	task := must(s.CreateTask(o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
-	first := must(s.AskTask(o.ID, task.ID, "Now some in Dorset.", "Ada Lovelace"))
-	second := must(s.AskTask(o.ID, task.ID, "And one in Kent.", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	first := must(s.AskTask(t.Context(), o.ID, task.ID, "Now some in Dorset.", "Ada Lovelace"))
+	second := must(s.AskTask(t.Context(), o.ID, task.ID, "And one in Kent.", "Ada Lovelace"))
 	base := srv.URL + "/o/alpha/api/v1/"
 	note := map[string]any{"task": task.ID, "kind": "next", "text": "Look at their dealer list."}
 	finish := func(id int64) map[string]any { return map[string]any{"request": id} }
@@ -116,11 +116,11 @@ func TestPeopleInSalesLeaveNotesAndFinishRequests(t *testing.T) {
 	if code, out := call(t, asGrace, "POST", base+"requests/finish", "application/json", finish(first.ID)); code != http.StatusOK || !strings.Contains(out, `"ok":true`) {
 		t.Fatalf("a person in sales finishing a request: %d %s", code, out)
 	}
-	if r := must(s.RequestByID(o.ID, first.ID)); r.DoneAt == nil || r.DoneBy != "Grace Hopper" {
+	if r := must(s.RequestByID(t.Context(), o.ID, first.ID)); r.DoneAt == nil || r.DoneBy != "Grace Hopper" {
 		t.Fatalf("the request should be done, by Grace: %+v", r)
 	}
 
-	reader, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "Ada Lovelace")
+	reader, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}

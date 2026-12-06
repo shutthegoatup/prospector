@@ -16,7 +16,7 @@ import (
 func (s ResearchAPI) AddPerson(ctx context.Context, in api.AddPersonRequestObject) (api.AddPersonResponseObject, error) {
 	q := request.ReqFrom(ctx)
 	b := in.Body
-	c, err := s.Records.QuickAddPerson(q.Org, crm.QuickAdd{Name: b.Name, Linkedin: b.Linkedin, Title: b.Title, Company: b.Company, Email: b.Email, Note: b.Note, Added: b.Added}, q.Actor())
+	c, err := s.Records.QuickAddPerson(ctx, q.Org, crm.QuickAdd{Name: b.Name, Linkedin: b.Linkedin, Title: b.Title, Company: b.Company, Email: b.Email, Note: b.Note, Added: b.Added}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func (s ResearchAPI) ChangeContact(ctx context.Context, in api.ChangeContactRequ
 	for i, f := range fields {
 		ordered[i] = store.Change{Field: f, Value: *changes[f]}
 	}
-	if err := s.Records.ChangeContactFields(q.Org.ID, in.Id, ordered, q.Actor()); err != nil {
+	if err := s.Records.ChangeContactFields(ctx, q.Org.ID, in.Id, ordered, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.ChangeContact204Response{}, nil
@@ -65,7 +65,7 @@ func (s ResearchAPI) ChangeContact(ctx context.Context, in api.ChangeContactRequ
 
 func (s ResearchAPI) PickContact(ctx context.Context, in api.PickContactRequestObject) (api.PickContactResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Records.PickContactFor(q.Org.ID, q.Org, in.Id, in.Params.Offering, q.Actor()); err != nil {
+	if err := s.Records.PickContactFor(ctx, q.Org.ID, q.Org, in.Id, in.Params.Offering, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.PickContact204Response{}, nil
@@ -74,7 +74,7 @@ func (s ResearchAPI) PickContact(ctx context.Context, in api.PickContactRequestO
 func (s ResearchAPI) ReviewCompany(ctx context.Context, in api.ReviewCompanyRequestObject) (api.ReviewCompanyResponseObject, error) {
 	q := request.ReqFrom(ctx)
 	b := in.Body
-	if err := s.Research.JudgeCompany(q.Org.ID, b.Offering, in.Id, string(b.Stage), b.Fit, b.Reason, q.Actor()); err != nil {
+	if err := s.Research.JudgeCompany(ctx, q.Org.ID, b.Offering, in.Id, string(b.Stage), b.Fit, b.Reason, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.ReviewCompany204Response{}, nil
@@ -82,7 +82,7 @@ func (s ResearchAPI) ReviewCompany(ctx context.Context, in api.ReviewCompanyRequ
 
 func (s ResearchAPI) DecideSuggestion(ctx context.Context, in api.DecideSuggestionRequestObject) (api.DecideSuggestionResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Finding.DecideSuggestion(q.Org.ID, in.Id, string(in.Body.Decision), q.Actor()); err != nil {
+	if err := s.Finding.DecideSuggestion(ctx, q.Org.ID, in.Id, string(in.Body.Decision), q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.DecideSuggestion204Response{}, nil

@@ -16,11 +16,11 @@ func TestWhatAnAgentSaysOtherwiseIsKeptAsFacts(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	first := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example", Country: "GB"}))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "LARKMOOR.example", Country: "gb"}))
+	first := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example", Country: "GB"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "LARKMOOR.example", Country: "gb"}))
 	again := research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "https://www.larkmoor-yachts.example/", Country: "US", Segment: "boatbuilding"}
-	out := must(s.AgentAddCompany(o.ID, scout, again))
-	must(s.AgentAddCompany(o.ID, scout, again))
+	out := must(s.AgentAddCompany(t.Context(), o.ID, scout, again))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, again))
 	if !out.Existed || out.ID != first.ID {
 		t.Fatalf("saying it again made another company: %+v", out)
 	}

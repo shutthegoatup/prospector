@@ -42,7 +42,7 @@ func complaint(email string) map[string]any {
 
 func reasons(t *testing.T, s *Store, org int64) map[string]string {
 	t.Helper()
-	rows, _, err := s.Suppressions(org, paging.Page{})
+	rows, _, err := s.Suppressions(t.Context(), org, paging.Page{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestPostmarkBouncesAndComplaintsStopEveryCampaign(t *testing.T) {
 	site := strings.TrimSuffix(list, "/o/alpha/api/v1/campaigns")
 	settings := site + "/o/alpha/api/v1/mail-server"
 	other := mustOrg(t, s, "beta")
-	must(s.Suppress(other.ID, "keep@larkmoor.example", "Ada Lovelace"))
+	must(s.Suppress(t.Context(), other.ID, "keep@larkmoor.example", "Ada Lovelace"))
 
 	// Nothing is taken until an owner makes the webhook, and then only with its secret.
 	if code := postmark(t, site, "alpha", "", bounce("HardBounce", "hannah@larkmoor.example")); code != http.StatusUnauthorized {
@@ -86,7 +86,7 @@ func TestPostmarkBouncesAndComplaintsStopEveryCampaign(t *testing.T) {
 	}
 
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
 	a.sender.Round(context.Background(), time.Now())
 	if len(box.to()) != 3 {
 		t.Fatalf("the campaign went to %v", box.to())
@@ -123,25 +123,25 @@ func TestPostmarkBouncesAndComplaintsStopEveryCampaign(t *testing.T) {
 	if err := s.DB.Where("org_id = ? and email = ?", o.ID, "hannah@larkmoor.example").First(&hannah).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Start: "2026-01-12", TermMonths: 12}, "Ada Lovelace"); err != nil {
+	if _, err := s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Start: "2026-01-12", TermMonths: 12}, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	notice := must(s.AddCampaign(o.ID, marketing.CampaignIn{Name: "Price change", Kind: store.KindService, Audience: store.AudienceCustomers, Subject: "Your price", Body: "It changes in March."}, "Ada Lovelace"))
-	got := leftOut(must(s.Audience(o, *notice)))
+	notice := must(s.AddCampaign(t.Context(), o.ID, marketing.CampaignIn{Name: "Price change", Kind: store.KindService, Audience: store.AudienceCustomers, Subject: "Your price", Body: "It changes in March."}, "Ada Lovelace"))
+	got := leftOut(must(s.Audience(t.Context(), o, *notice)))
 	if got["Hannah Pryce"] != "mail to them bounced" || got["Sven Dahl"] != "marked a mail as spam" || got["Tom Ellery"] != "" {
 		t.Errorf("a service notice's audience: %q", got)
 	}
 
 	// A bounce can be taken off, as when the address was mended; a complaint can't.
 	ids := map[string]int64{}
-	rows, _, _ := s.Suppressions(o.ID, paging.Page{})
+	rows, _, _ := s.Suppressions(t.Context(), o.ID, paging.Page{})
 	for _, r := range rows {
 		ids[r.Address] = r.ID
 	}
-	if err := s.Unsuppress(o.ID, ids["sven@nordkap.example"], "Ada Lovelace"); err == nil {
+	if err := s.Unsuppress(t.Context(), o.ID, ids["sven@nordkap.example"], "Ada Lovelace"); err == nil {
 		t.Error("a complaint was taken off the list")
 	}
-	if err := s.Unsuppress(o.ID, ids["hannah@larkmoor.example"], "Ada Lovelace"); err != nil {
+	if err := s.Unsuppress(t.Context(), o.ID, ids["hannah@larkmoor.example"], "Ada Lovelace"); err != nil {
 		t.Errorf("taking a bounce off: %v", err)
 	}
 
@@ -167,7 +167,7 @@ func TestABounceIsKeptBesideWhyTheyAreOnTheList(t *testing.T) {
 	}
 	bounces := func(addr string) {
 		t.Helper()
-		if err := s.MailFailed(o.ID, addr, marketing.SuppressBounced, "it bounced (HardBounce)"); err != nil {
+		if err := s.MailFailed(t.Context(), o.ID, addr, marketing.SuppressBounced, "it bounced (HardBounce)"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -175,10 +175,10 @@ func TestABounceIsKeptBesideWhyTheyAreOnTheList(t *testing.T) {
 	bounces("first@larkmoor.example")
 	bounces("then@larkmoor.example")
 	unsubscribe("then@larkmoor.example")
-	must(s.Suppress(o.ID, "added@larkmoor.example", "Ada Lovelace"))
+	must(s.Suppress(t.Context(), o.ID, "added@larkmoor.example", "Ada Lovelace"))
 	bounces("added@larkmoor.example")
 	bounces("spam@larkmoor.example")
-	if err := s.MailFailed(o.ID, "spam@larkmoor.example", marketing.SuppressComplained, ""); err != nil {
+	if err := s.MailFailed(t.Context(), o.ID, "spam@larkmoor.example", marketing.SuppressComplained, ""); err != nil {
 		t.Fatal(err)
 	}
 	unsubscribe("spam@larkmoor.example")

@@ -13,7 +13,7 @@ func TestAKeysLastUseIsWrittenOnceAMinute(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	secret, key, err := s.CreateKey(o.ID, "bot", []string{"read"}, "Ada Lovelace")
+	secret, key, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,19 +32,19 @@ func TestAKeysLastUseIsWrittenOnceAMinute(t *testing.T) {
 		}
 	}
 
-	must(s.KeyFor(secret))
+	must(s.KeyFor(t.Context(), secret))
 	first := lastUse()
 
 	recent := time.Now().Add(-30 * time.Second).Truncate(time.Microsecond)
 	setLastUse(recent)
-	must(s.KeyFor(secret))
+	must(s.KeyFor(t.Context(), secret))
 	if got := lastUse(); !got.Equal(recent) {
 		t.Errorf("used again within the minute, its last use was written: %v, was %v", got, recent)
 	}
 
 	stale := time.Now().Add(-2 * time.Minute).Truncate(time.Microsecond)
 	setLastUse(stale)
-	must(s.KeyFor(secret))
+	must(s.KeyFor(t.Context(), secret))
 	if got := lastUse(); !got.After(stale.Add(time.Minute)) {
 		t.Errorf("used after a minute, its last use stayed %v (first %v)", got, first)
 	}

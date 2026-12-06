@@ -20,7 +20,7 @@ func messageOut(m store.EnquiryMessage) api.EnquiryMessage {
 }
 
 func (s TicketsAPI) ListEnquiryMessages(ctx context.Context, in api.ListEnquiryMessagesRequestObject) (api.ListEnquiryMessagesResponseObject, error) {
-	thread, err := s.Enquiries.EnquiryThread(request.ReqFrom(ctx).Org.ID, in.Id)
+	thread, err := s.Enquiries.EnquiryThread(ctx, request.ReqFrom(ctx).Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func (s TicketsAPI) RecordEnquiryAnswer(ctx context.Context, in api.RecordEnquir
 		return nil, say.New("send what they said: {\"text\": …}")
 	}
 	q := request.ReqFrom(ctx)
-	m, err := s.Enquiries.HearEnquiry(q.Org.ID, in.Id, in.Body.Text, q.Actor())
+	m, err := s.Enquiries.HearEnquiry(ctx, q.Org.ID, in.Id, in.Body.Text, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (s TicketsAPI) RecordEnquiryAnswer(ctx context.Context, in api.RecordEnquir
 
 func (s TicketsAPI) CountEnquiries(ctx context.Context, _ api.CountEnquiriesRequestObject) (api.CountEnquiriesResponseObject, error) {
 	out := api.CountEnquiries200JSONResponse{Kinds: map[string]int{}, States: map[string]int{}}
-	for key, n := range s.Enquiries.EnquiryCounts(request.ReqFrom(ctx).Org.ID) {
+	for key, n := range s.Enquiries.EnquiryCounts(ctx, request.ReqFrom(ctx).Org.ID) {
 		state, isState := strings.CutPrefix(key, "state:")
 		switch {
 		case key == "":
@@ -98,15 +98,15 @@ func (s TicketsAPI) ListEnquiries(ctx context.Context, in api.ListEnquiriesReque
 		return nil, err
 	}
 	org := request.ReqFrom(ctx).Org.ID
-	rows, next, err := s.Enquiries.EnquiriesBefore(org, EnquiryFilter{Kind: p.Kind, Spam: p.Spam, State: p.State}, page)
+	rows, next, err := s.Enquiries.EnquiriesBefore(ctx, org, EnquiryFilter{Kind: p.Kind, Spam: p.Spam, State: p.State}, page)
 	if err != nil {
 		return nil, err
 	}
-	around, err := s.Enquiries.AroundEnquiries(org, rows)
+	around, err := s.Enquiries.AroundEnquiries(ctx, org, rows)
 	if err != nil {
 		return nil, err
 	}
-	via, _ := s.Mail.MailFor(org)
+	via, _ := s.Mail.MailFor(ctx, org)
 	out := api.ListEnquiries200JSONResponse{Headers: api.ListEnquiries200ResponseHeaders{Link: request.NextLink(ctx, next)}}
 	out.Body.Items, out.Body.NextCursor, out.Body.CanReply = []api.Enquiry{}, next, via != nil
 	for _, e := range rows {
@@ -124,14 +124,14 @@ func (s TicketsAPI) ChangeEnquiry(ctx context.Context, in api.ChangeEnquiryReque
 		return nil, say.New("send what to change: state, owner or note")
 	}
 	q := request.ReqFrom(ctx)
-	if err := s.Enquiries.SetEnquiryFields(q.Org.ID, in.Id, changes, q.Actor()); err != nil {
+	if err := s.Enquiries.SetEnquiryFields(ctx, q.Org.ID, in.Id, changes, q.Actor()); err != nil {
 		return nil, err
 	}
-	e, err := s.Enquiries.EnquiryByID(q.Org.ID, in.Id)
+	e, err := s.Enquiries.EnquiryByID(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
-	around, err := s.Enquiries.AroundEnquiries(q.Org.ID, []store.Enquiry{*e})
+	around, err := s.Enquiries.AroundEnquiries(ctx, q.Org.ID, []store.Enquiry{*e})
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func (s TicketsAPI) ChangeEnquiry(ctx context.Context, in api.ChangeEnquiryReque
 
 func (s TicketsAPI) DeleteEnquiry(ctx context.Context, in api.DeleteEnquiryRequestObject) (api.DeleteEnquiryResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Enquiries.DeleteEnquiry(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Enquiries.DeleteEnquiry(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.DeleteEnquiry204Response{}, nil
@@ -148,7 +148,7 @@ func (s TicketsAPI) DeleteEnquiry(ctx context.Context, in api.DeleteEnquiryReque
 
 func (s TicketsAPI) ConverseEnquiry(ctx context.Context, in api.ConverseEnquiryRequestObject) (api.ConverseEnquiryResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	c, err := s.Enquiries.ConverseEnquiry(q.Org, in.Id, q.Actor())
+	c, err := s.Enquiries.ConverseEnquiry(ctx, q.Org, in.Id, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +165,7 @@ type TicketsAPI struct {
 // ticketMail is what tickets asks of the app: the server an organisation mails from,
 // and sending through it.
 type ticketMail interface {
-	MailFor(org int64) (*mailer.Server, error)
+	MailFor(ctx context.Context, org int64) (*mailer.Server, error)
 	Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error
 }
 
@@ -178,7 +178,7 @@ func (s TicketsAPI) AgentAddEnquiry(ctx context.Context, in api.AgentAddEnquiryR
 		return nil, err
 	}
 	body.Trap = ""
-	e, err := s.Enquiries.AddEnquiry(q.Org.ID, q.Actor(), body)
+	e, err := s.Enquiries.AddEnquiry(ctx, q.Org.ID, q.Actor(), body)
 	if err != nil {
 		return nil, err
 	}

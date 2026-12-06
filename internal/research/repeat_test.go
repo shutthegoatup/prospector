@@ -17,11 +17,11 @@ func TestRepeatedAgentWorkAddsNothing(t *testing.T) {
 	scout, second := store.Actor{Name: "agent:scout", KeyID: 1}, store.Actor{Name: "agent:second", KeyID: 2}
 	builder := research.FactIn{Field: "configurator", Value: "Day Cruiser 45 builder", SourceURL: "https://larkmoor.example/build"}
 
-	first, err := s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example", Facts: []research.FactIn{builder}})
+	first, err := s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example", Facts: []research.FactIn{builder}})
 	if err != nil || first.Existed {
 		t.Fatalf("add company: %+v %v", first, err)
 	}
-	again, err := s.AgentAddCompany(o.ID, second, research.AddCompanyIn{Name: "Larkmoor Yachts Ltd", Domain: "https://www.Larkmoor.example/about", Facts: []research.FactIn{
+	again, err := s.AgentAddCompany(t.Context(), o.ID, second, research.AddCompanyIn{Name: "Larkmoor Yachts Ltd", Domain: "https://www.Larkmoor.example/about", Facts: []research.FactIn{
 		{Field: "Configurator", Value: " day cruiser 45 builder ", SourceURL: builder.SourceURL},
 		{Field: "press", Value: "Boat of the year", SourceURL: "https://larkmoor.example/news"}}})
 	if err != nil || !again.Existed || again.ID != first.ID || again.Name != "Larkmoor Yachts" {
@@ -30,16 +30,16 @@ func TestRepeatedAgentWorkAddsNothing(t *testing.T) {
 	if hits := mustSearch(t, s, o.ID, "larkmoor"); len(hits) != 1 {
 		t.Fatalf("one company became %d: %+v", len(hits), hits)
 	}
-	if facts, _ := s.Facts(o.ID, first.ID); len(facts) != 2 {
+	if facts, _ := s.Facts(t.Context(), o.ID, first.ID); len(facts) != 2 {
 		t.Fatalf("a repeated fact was stored again, or a new one dropped: %+v", facts)
 	}
-	repeat, err := s.AgentAddFact(o.ID, second, research.AddFactIn{Company: "Larkmoor Yachts", FactIn: builder})
+	repeat, err := s.AgentAddFact(t.Context(), o.ID, second, research.AddFactIn{Company: "Larkmoor Yachts", FactIn: builder})
 	if err != nil || !repeat.Existed || repeat.ID == 0 || repeat.Actor != "agent:scout" {
 		t.Fatalf("a repeated fact should come back as the one already there: %+v %v", repeat, err)
 	}
 	elsewhere := builder
 	elsewhere.SourceURL = "https://boats.example/review"
-	if f, err := s.AgentAddFact(o.ID, second, research.AddFactIn{Company: "Larkmoor Yachts", FactIn: elsewhere}); err != nil || f.Existed {
+	if f, err := s.AgentAddFact(t.Context(), o.ID, second, research.AddFactIn{Company: "Larkmoor Yachts", FactIn: elsewhere}); err != nil || f.Existed {
 		t.Fatalf("the same claim from another page is new evidence: %+v %v", f, err)
 	}
 
@@ -69,12 +69,12 @@ func TestRepeatedAgentWorkAddsNothing(t *testing.T) {
 	if got, err := s.AgentAddContact(t.Context(), o, second, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Grace Hopper", SourceURL: "https://larkmoor.example/team"}); err != nil || got.Existed {
 		t.Fatalf("someone new was taken for someone known: %+v %v", got, err)
 	}
-	if people, _ := s.People(o.ID, first.ID); len(people) != 3 {
+	if people, _ := s.People(t.Context(), o.ID, first.ID); len(people) != 3 {
 		t.Fatalf("want Hannah, Jonas and Grace, got %d people", len(people))
 	}
 
 	var events []store.Event
-	s.InOrg(o.ID).Order("id").Find(&events)
+	s.InOrg(t.Context(), o.ID).Order("id").Find(&events)
 	var did []string
 	for _, e := range events {
 		did = append(did, e.Action)
@@ -97,7 +97,7 @@ func TestASharedSiteNamesNoCompany(t *testing.T) {
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	add := func(name string, facts ...research.FactIn) *research.AddCompanyOut {
 		t.Helper()
-		out, err := s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: name, Domain: "brandtech.example", Facts: facts})
+		out, err := s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: name, Domain: "brandtech.example", Facts: facts})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -105,11 +105,11 @@ func TestASharedSiteNamesNoCompany(t *testing.T) {
 	}
 	first := add("Larkmoor Yachts")
 	// A group's second brand on the same site, as an import files it.
-	second, err := s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Corvane"})
+	second, err := s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Corvane"})
 	if err != nil || second.Existed {
 		t.Fatalf("add company: %+v %v", second, err)
 	}
-	if err := s.InOrg(o.ID).Model(&store.Company{}).Where("id = ?", second.ID).Update("domain", "brandtech.example").Error; err != nil {
+	if err := s.InOrg(t.Context(), o.ID).Model(&store.Company{}).Where("id = ?", second.ID).Update("domain", "brandtech.example").Error; err != nil {
 		t.Fatal(err)
 	}
 	if again := add("larkmoor yachts"); again.ID != first.ID {
@@ -124,7 +124,7 @@ func TestASharedSiteNamesNoCompany(t *testing.T) {
 	}
 	shouted := fact
 	shouted.Value = "ÖSTERREICHS BOOT DES JAHRES"
-	if got, err := s.AgentAddFact(o.ID, scout, research.AddFactIn{Company: "Corvane", FactIn: shouted}); err != nil || !got.Existed {
+	if got, err := s.AgentAddFact(t.Context(), o.ID, scout, research.AddFactIn{Company: "Corvane", FactIn: shouted}); err != nil || !got.Existed {
 		t.Fatalf("the same fact in capitals was stored again: %+v %v", got, err)
 	}
 }
@@ -133,19 +133,19 @@ func TestANoteTypedWhenAddingSomeoneIsTheirs(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	c, err := s.QuickAddPerson(o, crm.QuickAdd{Linkedin: "https://www.linkedin.com/in/hannah-pryce", Name: "Hannah Pryce",
+	c, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Linkedin: "https://www.linkedin.com/in/hannah-pryce", Name: "Hannah Pryce",
 		Company: "Larkmoor Yachts", Note: "Hannah, we met at the boat show."}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AgentDraft(o.ID, store.Actor{Name: "agent:scout", KeyID: 1}, research.DraftIn{ContactID: c.ID, Kind: "note", Text: "Hi Hannah."}); err == nil {
+	if err := s.AgentDraft(t.Context(), o.ID, store.Actor{Name: "agent:scout", KeyID: 1}, research.DraftIn{ContactID: c.ID, Kind: "note", Text: "Hi Hannah."}); err == nil {
 		t.Fatal("an agent replaced the note a person typed when adding them")
 	}
-	templated, err := s.QuickAddPerson(o, crm.QuickAdd{Linkedin: "https://www.linkedin.com/in/jonas-weber", Name: "Jonas Weber", Company: "Larkmoor Yachts"}, "Ada Lovelace")
+	templated, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Linkedin: "https://www.linkedin.com/in/jonas-weber", Name: "Jonas Weber", Company: "Larkmoor Yachts"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AgentDraft(o.ID, store.Actor{Name: "agent:scout", KeyID: 1}, research.DraftIn{ContactID: templated.ID, Kind: "note", Text: "Hi Jonas."}); err != nil {
+	if err := s.AgentDraft(t.Context(), o.ID, store.Actor{Name: "agent:scout", KeyID: 1}, research.DraftIn{ContactID: templated.ID, Kind: "note", Text: "Hi Jonas."}); err != nil {
 		t.Fatalf("the template note is there to be improved on: %v", err)
 	}
 }
@@ -155,23 +155,23 @@ func TestAgentsLeaveAPersonsWordsAlone(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	scout, second := store.Actor{Name: "agent:scout", KeyID: 1}, store.Actor{Name: "agent:second", KeyID: 2}
-	if _, err := s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}); err != nil {
+	if _, err := s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts"}); err != nil {
 		t.Fatal(err)
 	}
 	c, err := s.AgentAddContact(t.Context(), o, scout, prospecting.AddContactIn{Company: "Larkmoor Yachts", Name: "Hannah Pryce", SourceURL: "https://larkmoor.example/team"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PickContact(o.ID, o, c.ID, "Ada Lovelace"); err != nil {
+	if err := s.PickContact(t.Context(), o.ID, o, c.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	note := func() string {
 		var row store.Contact
-		s.InOrg(o.ID).First(&row, c.ID)
+		s.InOrg(t.Context(), o.ID).First(&row, c.ID)
 		return store.Deref(row.Note)
 	}
 	draft := func(who store.Actor, kind, text string) error {
-		return s.AgentDraft(o.ID, who, research.DraftIn{ContactID: c.ID, Kind: kind, Text: text})
+		return s.AgentDraft(t.Context(), o.ID, who, research.DraftIn{ContactID: c.ID, Kind: kind, Text: text})
 	}
 	if err := draft(scout, "note", "Hi Hannah, saw the Day Cruiser builder."); err != nil {
 		t.Fatalf("the template note is there to be improved on: %v", err)
@@ -179,7 +179,7 @@ func TestAgentsLeaveAPersonsWordsAlone(t *testing.T) {
 	if err := draft(second, "note", "Hannah, your Day Cruiser builder caught my eye."); err != nil {
 		t.Fatalf("one agent may redraft another's text: %v", err)
 	}
-	if err := s.Update(o.ID, c.ID, "note", "Hannah, we met at the boat show.", "Ada Lovelace"); err != nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "note", "Hannah, we met at the boat show.", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	err = draft(scout, "note", "Hi Hannah, a better note.")
@@ -189,13 +189,13 @@ func TestAgentsLeaveAPersonsWordsAlone(t *testing.T) {
 	if err := draft(scout, "email", "Hannah, following up on the builder."); err != nil {
 		t.Fatalf("her edit to the note shouldn't close the email: %v", err)
 	}
-	if err := s.Update(o.ID, c.ID, "note", "", "Ada Lovelace"); err != nil {
+	if err := s.Update(t.Context(), o.ID, c.ID, "note", "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if err := draft(scout, "note", "Hi Hannah, a fresh note."); err != nil {
 		t.Fatalf("a note a person cleared is open again: %v", err)
 	}
-	if err := s.Mark(o.ID, c.ID, "linkedin", store.Today(), "Ada Lovelace"); err != nil {
+	if err := s.Mark(t.Context(), o.ID, c.ID, "linkedin", store.Today(), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if err := draft(scout, "note", "Hi Hannah, too late."); err == nil || note() != "Hi Hannah, a fresh note." {

@@ -1,6 +1,8 @@
 package crm
 
 import (
+	"context"
+
 	"gorm.io/gorm"
 
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -22,6 +24,6 @@ func ErasedIn(tx *gorm.DB, org int64, person, maker, email, link string) error {
 }
 
 // Erased says so if an address or a profile belongs to someone erased on request.
-func (s *CRMStore) Erased(org int64, email, link string) error {
-	return ErasedIn(s.DB, org, "", "", email, link)
+func (s *CRMStore) Erased(ctx context.Context, org int64, email, link string) error {
+	return ErasedIn(s.DB.WithContext(ctx), org, "", "", email, link)
 }

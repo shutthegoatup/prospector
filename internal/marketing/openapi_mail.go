@@ -21,7 +21,7 @@ func (s MarketingAPI) ListSuppressions(ctx context.Context, in api.ListSuppressi
 	if in.Params.Limit < 0 {
 		return nil, say.New("limit is a whole number, 1 or more")
 	}
-	rows, next, err := s.Suppression.Suppressions(request.ReqFrom(ctx).Org.ID, paging.Page{Limit: in.Params.Limit, Cursor: in.Params.Cursor})
+	rows, next, err := s.Suppression.Suppressions(ctx, request.ReqFrom(ctx).Org.ID, paging.Page{Limit: in.Params.Limit, Cursor: in.Params.Cursor})
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func (s MarketingAPI) AddSuppression(ctx context.Context, in api.AddSuppressionR
 		return nil, say.New("send the address: {\"address\": …}")
 	}
 	q := request.ReqFrom(ctx)
-	row, err := s.Suppression.Suppress(q.Org.ID, in.Body.Address, q.Actor())
+	row, err := s.Suppression.Suppress(ctx, q.Org.ID, in.Body.Address, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,7 @@ func (s MarketingAPI) AddSuppression(ctx context.Context, in api.AddSuppressionR
 
 func (s MarketingAPI) RemoveSuppression(ctx context.Context, in api.RemoveSuppressionRequestObject) (api.RemoveSuppressionResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Suppression.Unsuppress(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Suppression.Unsuppress(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveSuppression204Response{}, nil

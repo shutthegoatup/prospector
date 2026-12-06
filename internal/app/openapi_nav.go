@@ -17,7 +17,7 @@ func orgSummary(o store.Org) api.OrgSummary {
 
 func (s apiServer) GetNav(ctx context.Context, _ api.GetNavRequestObject) (api.GetNavResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	n := s.a.nav(q)
+	n := s.a.nav(ctx, q)
 	out := api.Nav{Org: orgSummary(*q.Org), Orgs: []api.NavOrg{}, Areas: []api.NavAreas{}, Work: "API key · " + keyName(q)}
 	out.Counts.Today, out.Counts.Research, out.Counts.Conversations = n.Today, n.Research, n.Conversations
 	out.Counts.Enquiries, out.Counts.Companies = n.Enquiries, n.Companies
@@ -56,7 +56,7 @@ func (s apiServer) CreateOrg(ctx context.Context, in api.CreateOrgRequestObject)
 	if in.Body == nil {
 		return nil, say.New(`send the organisation's name: {"name": "Acme"}`)
 	}
-	o, err := newOrgFor(s.a.s, q, in.Body.Name)
+	o, err := newOrgFor(ctx, s.a.s, q, in.Body.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -65,9 +65,9 @@ func (s apiServer) CreateOrg(ctx context.Context, in api.CreateOrgRequestObject)
 
 // newOrgFor starts an organisation owned by whoever is signed in, unless their sign-in
 // came through another organisation's single sign-on, which opens that one alone.
-func newOrgFor(st *Store, q *request.Req, name string) (*store.Org, error) {
+func newOrgFor(ctx context.Context, st *Store, q *request.Req, name string) (*store.Org, error) {
 	if q.Session != nil && q.Session.Limited {
 		return nil, request.Refused{Text: say.New("you're signed in through one organisation's single sign-on, which opens only that organisation: sign in with a password to start another")}
 	}
-	return st.CreateOrgWithOwner("", name, q.User)
+	return st.CreateOrgWithOwner(ctx, "", name, q.User)
 }

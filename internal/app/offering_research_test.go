@@ -39,16 +39,16 @@ func researched(p offeringQueue) map[string]api.ResearchCompany {
 func TestEachOfferingHasAResearchQueueOfItsOwn(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	secret, _, err := s.CreateKey(o.ID, "robot", []string{"read", "research:review"}, "Ada Lovelace")
+	secret, _, err := s.CreateKey(t.Context(), o.ID, "robot", []string{"read", "research:review"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	roles := must(s.AddOffering(o.ID, store.Offering{Name: "Contract roles", LookFor: "ir35: outside IR35 only"}, "Ada"))
-	task := must(s.CreateTaskFor(o.ID, roles.ID, "", "Find contract roles", "Ada"))
+	roles := must(s.AddOffering(t.Context(), o.ID, store.Offering{Name: "Contract roles", LookFor: "ir35: outside IR35 only"}, "Ada"))
+	task := must(s.CreateTaskFor(t.Context(), o.ID, roles.ID, "", "Find contract roles", "Ada"))
 	scout := store.Actor{Name: "agent:scout", KeyID: 3}
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Northwind Payments", Domain: "northwind.example", Task: task.ID,
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Northwind Payments", Domain: "northwind.example", Task: task.ID,
 		Facts: []research.FactIn{{Field: "ir35", Answer: "yes", Value: "Outside IR35", SourceURL: "https://northwind.example/jobs/1"}}}))
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor", Domain: "larkmoor.example"}))
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor", Domain: "larkmoor.example"}))
 
 	base := srv.URL + "/o/alpha/api/v1/research"
 	code, own := queueAt(t, base, secret)
@@ -98,11 +98,11 @@ func TestEachOfferingHasAResearchQueueOfItsOwn(t *testing.T) {
 		t.Fatalf("asking for a task's search under another offering: %d", code)
 	}
 	beta := mustOrg(t, s, "beta")
-	other := must(s.AddOffering(beta.ID, store.Offering{Name: "Theirs"}, "Grace"))
+	other := must(s.AddOffering(t.Context(), beta.ID, store.Offering{Name: "Theirs"}, "Grace"))
 	if code, _ := queueAt(t, base+"?offering="+itoa(other.ID), secret); code != http.StatusNotFound {
 		t.Fatalf("another organisation's offering: %d", code)
 	}
-	if n := s.ToReview(o.ID); n != 2 {
+	if n := s.ToReview(t.Context(), o.ID); n != 2 {
 		t.Fatalf("the count waiting for review should take in every offering's: %d", n)
 	}
 
@@ -130,7 +130,7 @@ func TestEachOfferingHasAResearchQueueOfItsOwn(t *testing.T) {
 		t.Fatalf("picking for the offering: %d %s", code, body)
 	}
 	var got store.Contact
-	if err := s.InOrg(o.ID).Where("id = ?", priya.ID).First(&got).Error; err != nil || got.OfferingID != roles.ID {
+	if err := s.InOrg(t.Context(), o.ID).Where("id = ?", priya.ID).First(&got).Error; err != nil || got.OfferingID != roles.ID {
 		t.Fatalf("someone picked for an offering should be reached for it: %d %v", got.OfferingID, err)
 	}
 	if _, page := queueAt(t, base+"?offering="+itoa(roles.ID)+"&filter=contact", secret); len(page.Items) != 0 {
@@ -143,7 +143,7 @@ func TestEachOfferingHasAResearchQueueOfItsOwn(t *testing.T) {
 		t.Fatalf("picking someone already being reached for one offering for another: %d %s", code, body)
 	}
 
-	if err := s.JudgeCompany(o.ID, roles.ID, north.Id, prospecting.CompanyRejected, "", "Inside IR35 after all", "Ada"); err != nil {
+	if err := s.JudgeCompany(t.Context(), o.ID, roles.ID, north.Id, prospecting.CompanyRejected, "", "Inside IR35 after all", "Ada"); err != nil {
 		t.Fatal(err)
 	}
 	if _, page := queueAt(t, base+"?offering="+itoa(roles.ID)+"&filter=rejected", secret); len(page.Items) != 1 || page.Items[0].Stage != api.ResearchCompanyStageRejected {
@@ -154,30 +154,30 @@ func TestEachOfferingHasAResearchQueueOfItsOwn(t *testing.T) {
 func TestRemovingAnOfferingBringsWhatItFoundIntoTheOrganisationsOwnReview(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	cto := must(s.AddOffering(o.ID, store.Offering{Name: "Interim CTO"}, "Ada"))
-	task := must(s.CreateTaskFor(o.ID, cto.ID, "", "Find scale-ups", "Ada"))
-	must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Harbour Analytics", Task: task.ID}))
-	looked := must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Fernhill Search", Task: task.ID}))
-	if n := s.ResearchCount(o.ID, "review"); n != 0 {
+	cto := must(s.AddOffering(t.Context(), o.ID, store.Offering{Name: "Interim CTO"}, "Ada"))
+	task := must(s.CreateTaskFor(t.Context(), o.ID, cto.ID, "", "Find scale-ups", "Ada"))
+	must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Harbour Analytics", Task: task.ID}))
+	looked := must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Fernhill Search", Task: task.ID}))
+	if n := s.ResearchCount(t.Context(), o.ID, "review"); n != 0 {
 		t.Fatalf("found for an offering, in the organisation's own review: %d", n)
 	}
 	// Someone asking to review it for the organisation's own, from the company's page.
-	if err := s.JudgeCompany(o.ID, 0, looked.ID, prospecting.CompanyReview, "", "", "Ada"); err != nil {
+	if err := s.JudgeCompany(t.Context(), o.ID, 0, looked.ID, prospecting.CompanyReview, "", "", "Ada"); err != nil {
 		t.Fatal(err)
 	}
-	if n := s.ResearchCount(o.ID, "review"); n != 1 {
+	if n := s.ResearchCount(t.Context(), o.ID, "review"); n != 1 {
 		t.Fatalf("put up for the organisation's own review, it should be in it: %d", n)
 	}
-	if err := s.SetTaskClosed(o.ID, task.ID, true, "Ada"); err != nil {
+	if err := s.SetTaskClosed(t.Context(), o.ID, task.ID, true, "Ada"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveOffering(o.ID, cto.ID, "Ada"); err != nil {
+	if err := s.RemoveOffering(t.Context(), o.ID, cto.ID, "Ada"); err != nil {
 		t.Fatal(err)
 	}
-	if n := s.ResearchCount(o.ID, "review"); n != 2 {
+	if n := s.ResearchCount(t.Context(), o.ID, "review"); n != 2 {
 		t.Fatalf("a company found for a removed offering should come up in the organisation's own review: %d", n)
 	}
-	secret, _, err := s.CreateKey(o.ID, "robot", []string{"read"}, "Ada Lovelace")
+	secret, _, err := s.CreateKey(t.Context(), o.ID, "robot", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}

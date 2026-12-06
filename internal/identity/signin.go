@@ -48,7 +48,7 @@ type AuthApp interface {
 	Sentence(err error) say.Sayer
 	MailOn() bool
 	SiteMail() *mailer.Server
-	MailFor(org int64) (*mailer.Server, error)
+	MailFor(ctx context.Context, org int64) (*mailer.Server, error)
 	Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error
 	Background(f func())
 }
@@ -139,10 +139,10 @@ func (a *Auth) SSOStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	email := store.EmailKey(query.Get("email"))
-	org, err := a.Store.OrgBySlug(query.Get("org"))
+	org, err := a.Store.OrgBySlug(r.Context(), query.Get("org"))
 	var sso *store.SSO
 	if err == nil {
-		sso, err = a.SSO.SSO(org.ID)
+		sso, err = a.SSO.SSO(r.Context(), org.ID)
 	}
 	if a.Base == "" || err != nil || !sso.On() || !sso.Proves(email) {
 		a.App.SignInProblem(w, r, query.Get("next"), http.StatusBadRequest, say.New("That organisation has no single sign-on for that address."))
@@ -204,12 +204,12 @@ func (a *Auth) LoginCallback(w http.ResponseWriter, r *http.Request) {
 			refuse(err)
 			return
 		}
-		u, err := a.SSO.SocialUser(who)
+		u, err := a.SSO.SocialUser(r.Context(), who)
 		if err != nil {
 			refuse(err)
 			return
 		}
-		token, err := a.Store.NewSession(u.ID, 0)
+		token, err := a.Store.NewSession(r.Context(), u.ID, 0)
 		if err != nil {
 			refuse(err)
 			return
@@ -227,12 +227,12 @@ var (
 )
 
 func (a *Auth) finishSSO(w http.ResponseWriter, r *http.Request, att attempt, refuse func(error)) {
-	org, err := a.Store.OrgByID(att.Org)
+	org, err := a.Store.OrgByID(r.Context(), att.Org)
 	if err != nil {
 		refuse(err)
 		return
 	}
-	sso, err := a.SSO.SSO(org.ID)
+	sso, err := a.SSO.SSO(r.Context(), org.ID)
 	if err != nil || !sso.On() {
 		refuse(errors.Join(err, say.New("the organisation's single sign-on is off")))
 		return
@@ -272,17 +272,17 @@ func (a *Auth) finishSSO(w http.ResponseWriter, r *http.Request, att attempt, re
 		refuse(err)
 		return
 	}
-	u, err := a.SSO.SSOUser(org, sso, who, email)
+	u, err := a.SSO.SSOUser(r.Context(), org, sso, who, email)
 	if err != nil {
 		refuse(err)
 		return
 	}
 	// A browser already signed in as this person keeps its session and gains the proof.
 	if sess, current := a.App.Session(r); current != nil && current.ID == u.ID {
-		err = a.Store.AddProof(sess, org.ID)
+		err = a.Store.AddProof(r.Context(), sess, org.ID)
 	} else {
 		var token string
-		if token, err = a.Store.NewSession(u.ID, org.ID); err == nil {
+		if token, err = a.Store.NewSession(r.Context(), u.ID, org.ID); err == nil {
 			http.SetCookie(w, a.App.SessionCookie(r, token))
 		}
 	}
@@ -292,7 +292,7 @@ func (a *Auth) finishSSO(w http.ResponseWriter, r *http.Request, att attempt, re
 	}
 	next := SafeNext(att.Next)
 	if !strings.HasPrefix(next, "/o/"+org.Slug+"/") {
-		m, _ := a.Store.Membership(org.ID, u.ID)
+		m, _ := a.Store.Membership(r.Context(), org.ID, u.ID)
 		next = "/o/" + org.Slug + "/" + Landing(m)
 	}
 	http.Redirect(w, r, next, http.StatusSeeOther)
@@ -300,14 +300,14 @@ func (a *Auth) finishSSO(w http.ResponseWriter, r *http.Request, att attempt, re
 
 // SSORequired is whether this member must come through the organisation's own sign-in
 // and hasn't. Owners keep their password, so a broken provider can be put right.
-func (a *Auth) SSORequired(org *store.Org, u *store.User, m *store.Membership, sess *store.Session) bool {
+func (a *Auth) SSORequired(ctx context.Context, org *store.Org, u *store.User, m *store.Membership, sess *store.Session) bool {
 	if m.Role == "owner" || sess.Proves(org.ID) {
 		return false
 	}
-	if required, err := a.SSO.RequiresSSO(org.ID); err != nil || !required {
+	if required, err := a.SSO.RequiresSSO(ctx, org.ID); err != nil || !required {
 		return false
 	}
-	sso, err := a.SSO.SSO(org.ID)
+	sso, err := a.SSO.SSO(ctx, org.ID)
 	return err == nil && sso.On() && sso.Proves(u.Email)
 }
 
@@ -335,14 +335,14 @@ type ssoIn struct {
 }
 
 func (a *Auth) saveSSO(ctx context.Context, q *request.Req, in ssoIn) error {
-	sso, err := a.SSO.SSO(q.Org.ID)
+	sso, err := a.SSO.SSO(ctx, q.Org.ID)
 	if err != nil {
 		return err
 	}
 	c := store.SSOConnection{OrgID: q.Org.ID, Issuer: strings.TrimSpace(in.Issuer), ClientID: strings.TrimSpace(in.ClientID),
 		Required: in.Required, AutoJoin: in.AutoJoin}
 	if c.Issuer == "" {
-		return a.SSO.SaveSSO(&store.SSOConnection{OrgID: q.Org.ID}, q.Actor())
+		return a.SSO.SaveSSO(ctx, &store.SSOConnection{OrgID: q.Org.ID}, q.Actor())
 	}
 	secret := strings.TrimSpace(in.Secret)
 	switch {
@@ -390,19 +390,19 @@ func (a *Auth) saveSSO(ctx context.Context, q *request.Req, in ssoIn) error {
 	if err != nil {
 		return err
 	}
-	return a.SSO.SaveSSO(&c, q.Actor())
+	return a.SSO.SaveSSO(ctx, &c, q.Actor())
 }
 
-func (a *Auth) addSSODomain(org int64, raw, actor string) (*store.SSODomain, error) {
+func (a *Auth) addSSODomain(ctx context.Context, org int64, raw, actor string) (*store.SSODomain, error) {
 	domain := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(raw)), "@")
 	if !domainRe.MatchString(domain) {
 		return nil, say.Errorf("a domain looks like example.com, not %q", raw)
 	}
-	return a.SSO.AddSSODomain(org, domain, actor)
+	return a.SSO.AddSSODomain(ctx, org, domain, actor)
 }
 
-func (a *Auth) removeSSODomain(org int64, domain, actor string) error {
-	sso, err := a.SSO.SSO(org)
+func (a *Auth) removeSSODomain(ctx context.Context, org int64, domain, actor string) error {
+	sso, err := a.SSO.SSO(ctx, org)
 	if err != nil {
 		return err
 	}
@@ -415,7 +415,7 @@ func (a *Auth) removeSSODomain(org int64, domain, actor string) error {
 	if others == 0 && (sso.Required || sso.AutoJoin) {
 		return say.New("that is the last verified domain: stop requiring single sign-on and letting people join first")
 	}
-	return a.SSO.RemoveSSODomain(org, domain, actor)
+	return a.SSO.RemoveSSODomain(ctx, org, domain, actor)
 }
 
 func (a *Auth) lookupTXT(ctx context.Context, name string) ([]string, error) {
@@ -428,7 +428,7 @@ func (a *Auth) lookupTXT(ctx context.Context, name string) ([]string, error) {
 }
 
 func (a *Auth) verifySSODomain(ctx context.Context, org int64, domain, actor string) (*store.SSODomain, error) {
-	d, err := a.SSO.SSODomain(org, domain)
+	d, err := a.SSO.SSODomain(ctx, org, domain)
 	if err != nil {
 		return nil, err
 	}
@@ -436,7 +436,7 @@ func (a *Auth) verifySSODomain(ctx context.Context, org int64, domain, actor str
 	for _, record := range records {
 		if strings.TrimSpace(record) == d.Token {
 			now := time.Now()
-			if err := a.SSO.VerifySSODomain(org, d.ID, now, actor); err != nil {
+			if err := a.SSO.VerifySSODomain(ctx, org, d.ID, now, actor); err != nil {
 				return nil, err
 			}
 			d.VerifiedAt = &now

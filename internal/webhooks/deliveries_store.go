@@ -1,6 +1,7 @@
 package webhooks
 
 import (
+	"context"
 	"time"
 
 	"gorm.io/gorm"
@@ -26,9 +27,9 @@ type Due struct {
 // ClaimDue claims up to n deliveries whose time has come, across every organisation,
 // for lease: another server leaves them alone meanwhile, and one that stops before it
 // settles them has them sent again after it.
-func (s *WebhookStore) ClaimDue(now time.Time, lease time.Duration, n int) ([]Due, error) {
+func (s *WebhookStore) ClaimDue(ctx context.Context, now time.Time, lease time.Duration, n int) ([]Due, error) {
 	var claimed []store.WebhookDelivery
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
 			Where("status = ? and next_at <= ?", store.DeliveryPending, now).Order("next_at").Limit(n).Find(&claimed).Error; err != nil {
 			return err
@@ -46,13 +47,13 @@ func (s *WebhookStore) ClaimDue(now time.Time, lease time.Duration, n int) ([]Du
 	if err != nil || len(claimed) == 0 {
 		return nil, err
 	}
-	return s.sendable(claimed)
+	return s.sendable(ctx, claimed)
 }
 
 // sendable is what sending each claimed delivery needs, read a kind at a time rather
 // than a row at a time: its endpoint and keys, its event, its organisation's slug, and
 // whether its key may still read.
-func (s *WebhookStore) sendable(claimed []store.WebhookDelivery) ([]Due, error) {
+func (s *WebhookStore) sendable(ctx context.Context, claimed []store.WebhookDelivery) ([]Due, error) {
 	var endpointIDs, eventIDs, orgIDs []int64
 	for _, d := range claimed {
 		endpointIDs, eventIDs, orgIDs = append(endpointIDs, d.EndpointID), append(eventIDs, d.EventID), append(orgIDs, d.OrgID)
@@ -65,10 +66,10 @@ func (s *WebhookStore) sendable(claimed []store.WebhookDelivery) ([]Due, error) 
 		into any
 		db   *gorm.DB
 	}{
-		{&endpoints, s.DB.Where("id in ?", endpointIDs)},
-		{&keys, s.DB.Where("endpoint_id in ?", endpointIDs).Order("id desc")},
-		{&events, s.DB.Where("id in ?", eventIDs)},
-		{&orgs, s.DB.Where("id in ?", orgIDs)},
+		{&endpoints, s.DB.WithContext(ctx).Where("id in ?", endpointIDs)},
+		{&keys, s.DB.WithContext(ctx).Where("endpoint_id in ?", endpointIDs).Order("id desc")},
+		{&events, s.DB.WithContext(ctx).Where("id in ?", eventIDs)},
+		{&orgs, s.DB.WithContext(ctx).Where("id in ?", orgIDs)},
 	} {
 		if err := q.db.Find(q.into).Error; err != nil {
 			return nil, err
@@ -79,7 +80,7 @@ func (s *WebhookStore) sendable(claimed []store.WebhookDelivery) ([]Due, error) 
 		keyIDs = append(keyIDs, e.KeyID)
 	}
 	var apiKeys []store.APIKey
-	if err := s.DB.Where("id in ? and revoked_at is null", keyIDs).Find(&apiKeys).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("id in ? and revoked_at is null", keyIDs).Find(&apiKeys).Error; err != nil {
 		return nil, err
 	}
 	// Each is matched by its organisation as well as its id.
@@ -111,29 +112,29 @@ func (s *WebhookStore) sendable(claimed []store.WebhookDelivery) ([]Due, error) 
 	return out, nil
 }
 
-func (s *WebhookStore) settleDelivery(org, id int64, updates map[string]any) error {
-	return s.DB.Model(&store.WebhookDelivery{}).Where("org_id = ? and id = ?", org, id).Updates(updates).Error
+func (s *WebhookStore) settleDelivery(ctx context.Context, org, id int64, updates map[string]any) error {
+	return s.DB.WithContext(ctx).Model(&store.WebhookDelivery{}).Where("org_id = ? and id = ?", org, id).Updates(updates).Error
 }
 
 // Delivered records a delivery the endpoint took.
-func (s *WebhookStore) DeliveryTaken(org, id int64, code int, at time.Time) error {
-	return s.settleDelivery(org, id, map[string]any{"status": store.DeliveryDelivered, "last_code": code, "last_error": "", "delivered_at": at})
+func (s *WebhookStore) DeliveryTaken(ctx context.Context, org, id int64, code int, at time.Time) error {
+	return s.settleDelivery(ctx, org, id, map[string]any{"status": store.DeliveryDelivered, "last_code": code, "last_error": "", "delivered_at": at})
 }
 
 // Retry records an attempt that failed and when the next is.
-func (s *WebhookStore) RetryDelivery(org, id int64, code int, why string, next time.Time) error {
-	return s.settleDelivery(org, id, map[string]any{"last_code": code, "last_error": why, "next_at": next})
+func (s *WebhookStore) RetryDelivery(ctx context.Context, org, id int64, code int, why string, next time.Time) error {
+	return s.settleDelivery(ctx, org, id, map[string]any{"last_code": code, "last_error": why, "next_at": next})
 }
 
 // Cancel drops a delivery that may no longer go.
-func (s *WebhookStore) CancelDelivery(org, id int64, why string) error {
-	return s.settleDelivery(org, id, map[string]any{"status": store.DeliveryCancelled, "last_error": why})
+func (s *WebhookStore) CancelDelivery(ctx context.Context, org, id int64, why string) error {
+	return s.settleDelivery(ctx, org, id, map[string]any{"status": store.DeliveryCancelled, "last_error": why})
 }
 
 // GiveUpDelivery fails a delivery for good, with what last went wrong, and stops its
 // endpoint for reason, one of stoppedIn's, which the owner sees in their language.
-func (s *WebhookStore) GiveUpDelivery(org, id, endpoint int64, code int, lastError, reason string, at time.Time) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *WebhookStore) GiveUpDelivery(ctx context.Context, org, id, endpoint int64, code int, lastError, reason string, at time.Time) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&store.WebhookDelivery{}).Where("org_id = ? and id = ?", org, id).
 			Updates(map[string]any{"status": store.DeliveryFailed, "last_code": code, "last_error": lastError}).Error; err != nil {
 			return err
@@ -152,11 +153,11 @@ func (s *WebhookStore) GiveUpDelivery(org, id, endpoint int64, code int, lastErr
 }
 
 // Deliveries are an endpoint's deliveries, newest first.
-func (s *WebhookStore) Deliveries(org, endpoint int64, page paging.Page) ([]store.WebhookDelivery, string, error) {
-	if _, err := s.Webhook(org, endpoint); err != nil {
+func (s *WebhookStore) Deliveries(ctx context.Context, org, endpoint int64, page paging.Page) ([]store.WebhookDelivery, string, error) {
+	if _, err := s.Webhook(ctx, org, endpoint); err != nil {
 		return nil, "", err
 	}
-	return paging.ByID(s.InOrg(org).Where("endpoint_id = ?", endpoint), page, true, func(d store.WebhookDelivery) int64 { return d.ID })
+	return paging.ByID(s.InOrg(ctx, org).Where("endpoint_id = ?", endpoint), page, true, func(d store.WebhookDelivery) int64 { return d.ID })
 }
 
 // DeliveriesKept is how long a settled delivery is kept to be listed.
@@ -164,24 +165,24 @@ const DeliveriesKept = 30 * 24 * time.Hour
 
 // PruneDeliveries forgets settled deliveries older than DeliveriesKept, in every
 // organisation; what is still being tried stays.
-func (s *WebhookStore) PruneDeliveries(now time.Time) error {
-	return s.DB.Where("status <> ? and created_at < ?", store.DeliveryPending, now.Add(-DeliveriesKept)).Delete(&store.WebhookDelivery{}).Error
+func (s *WebhookStore) PruneDeliveries(ctx context.Context, now time.Time) error {
+	return s.DB.WithContext(ctx).Where("status <> ? and created_at < ?", store.DeliveryPending, now.Add(-DeliveriesKept)).Delete(&store.WebhookDelivery{}).Error
 }
 
 // testDue is what sending a test to an endpoint needs: the endpoint, its keys and its
 // organisation's slug, under a message id of its own.
-func (s *WebhookStore) testDue(org, id int64) (Due, error) {
-	e, err := s.Webhook(org, id)
+func (s *WebhookStore) testDue(ctx context.Context, org, id int64) (Due, error) {
+	e, err := s.Webhook(ctx, org, id)
 	if err != nil {
 		return Due{}, err
 	}
 	due := Due{Endpoint: *e,
 		MessageID: "msg_test_" + store.RandomToken(12)}
-	if err := s.DB.Where("org_id = ? and endpoint_id = ?", org, id).Order("id desc").Find(&due.Keys).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and endpoint_id = ?", org, id).Order("id desc").Find(&due.Keys).Error; err != nil {
 		return Due{}, err
 	}
 	var o store.Org
-	if err := s.DB.Where("id = ?", org).First(&o).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("id = ?", org).First(&o).Error; err != nil {
 		return Due{}, err
 	}
 	due.Slug = o.Slug

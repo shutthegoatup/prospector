@@ -20,7 +20,7 @@ func TestAKeyThatCantBeLookedUpIsntTakenAsRevoked(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	rcv := newHookReceiver(t)
 	_, _, d := hooked(t, s, o, rcv, "contact.added")
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	if err := s.DB.Exec("alter table api_keys rename to api_keys_away").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestStoppingIsntAFailedAttempt(t *testing.T) {
 	t.Cleanup(slow.srv.Close)
 	t.Cleanup(func() { close(done) })
 	_, _, d := hooked(t, s, o, slow, "contact.added")
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	ctx, stop := context.WithCancel(context.Background())
 	go func() {
 		<-arrived
@@ -71,7 +71,7 @@ func TestNewSecretsAtOnceLeaveOneCurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 5 {
 		wg.Go(func() {
-			if _, err := s.RotateWebhookSecret(o.ID, e.ID, "Ada Lovelace"); err != nil {
+			if _, err := s.RotateWebhookSecret(t.Context(), o.ID, e.ID, "Ada Lovelace"); err != nil {
 				t.Error(err)
 			}
 		})

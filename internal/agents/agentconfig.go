@@ -237,7 +237,7 @@ func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, b
 	}
 	c := &store.Agent{OrgID: org, Kind: store.KindOpenAI, Models: "[]", Tools: "[]", Allowed: "[]"}
 	if in.ID != 0 {
-		if c, err = r.Store.AgentByID(org, in.ID); err != nil {
+		if c, err = r.Store.AgentByID(ctx, org, in.ID); err != nil {
 			return nil, err
 		}
 	}
@@ -265,7 +265,7 @@ func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, b
 	if err != nil {
 		return nil, fmt.Errorf("search: %w", err)
 	}
-	if taken, err := r.Store.AgentNameTaken(org, name, c.ID); err != nil {
+	if taken, err := r.Store.AgentNameTaken(ctx, org, name, c.ID); err != nil {
 		return nil, err
 	} else if taken {
 		return nil, store.Conflict{Text: say.Errorf("there is already an agent called %q", name)}
@@ -300,7 +300,7 @@ func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, b
 	}
 	fallback := in.Fallback
 	if fallback != 0 {
-		next, err := r.Store.AgentByID(org, fallback)
+		next, err := r.Store.AgentByID(ctx, org, fallback)
 		if err != nil {
 			return nil, say.New("the fallback agent isn't one of this organisation's")
 		}
@@ -312,7 +312,7 @@ func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, b
 			if id == c.ID {
 				return nil, say.Errorf("%s's fallbacks lead back to %s, which would hand a task round without waiting", next.Name, c.Name)
 			}
-			later, err := r.Store.AgentByID(org, id)
+			later, err := r.Store.AgentByID(ctx, org, id)
 			if err != nil {
 				break
 			}
@@ -381,12 +381,12 @@ func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, b
 	c.Allowed = encodeList(allowed)
 	now := time.Now()
 	c.Problem, c.CheckedAt = strings.Join(problems, " "), &now
-	if err := r.Store.SaveAgentRow(org, c); err != nil {
+	if err := r.Store.SaveAgentRow(ctx, org, c); err != nil {
 		return nil, err
 	}
 	if renamed && c.KeyID != 0 {
 		// Its key carries its name into the record; MCP servers built for it hold the old one.
-		if err := r.Store.RenameKey(org, c.KeyID, store.BuiltinKeyName(c.Name)); err != nil {
+		if err := r.Store.RenameKey(ctx, org, c.KeyID, store.BuiltinKeyName(c.Name)); err != nil {
 			return nil, err
 		}
 		r.App.DropMCPServers()
@@ -396,21 +396,21 @@ func (r *Runner) SaveAgent(ctx context.Context, org int64, in AgentSettingsIn, b
 
 // DeleteAgent stops what the agent is doing, revokes its key so nothing more is done
 // in its name, and forgets its settings. What it found stays, as any agent's does.
-func (r *Runner) DeleteAgent(org, id int64, actor string) error {
-	c, err := r.Store.AgentByID(org, id)
+func (r *Runner) DeleteAgent(ctx context.Context, org, id int64, actor string) error {
+	c, err := r.Store.AgentByID(ctx, org, id)
 	if err != nil {
 		return err
 	}
-	going, err := r.Store.AgentRunsGoing(org, c.ID)
+	going, err := r.Store.AgentRunsGoing(ctx, org, c.ID)
 	if err != nil {
 		return err
 	}
 	for _, run := range going {
-		if err := r.StopRun(org, run.ID); err != nil {
+		if err := r.StopRun(ctx, org, run.ID); err != nil {
 			log.Printf("agent %d: run %d not asked to stop: %v", c.ID, run.ID, err)
 		}
 	}
-	return r.Store.DeleteAgent(org, c.ID, actor)
+	return r.Store.DeleteAgent(ctx, org, c.ID, actor)
 }
 
 // AgentView is what the Agents page shows of an agent: never the key.

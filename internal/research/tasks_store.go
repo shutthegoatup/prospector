@@ -36,17 +36,17 @@ type ResearchStore struct {
 	Outreach    *marketing.OutreachStore
 }
 
-func (s *ResearchStore) CreateTask(org int64, title, brief, by string) (*store.Task, error) {
-	return s.CreateTaskFor(org, 0, title, brief, by)
+func (s *ResearchStore) CreateTask(ctx context.Context, org int64, title, brief, by string) (*store.Task, error) {
+	return s.CreateTaskFor(ctx, org, 0, title, brief, by)
 }
 
 // CreateTaskFor starts a task finding companies for an offering; 0 is the organisation's own.
-func (s *ResearchStore) CreateTaskFor(org, offering int64, title, brief, by string) (*store.Task, error) {
-	return s.CreateTaskWanting(org, offering, 0, title, brief, by)
+func (s *ResearchStore) CreateTaskFor(ctx context.Context, org, offering int64, title, brief, by string) (*store.Task, error) {
+	return s.CreateTaskWanting(ctx, org, offering, 0, title, brief, by)
 }
 
 // CreateTaskWanting is CreateTaskFor asking for about want companies.
-func (s *ResearchStore) CreateTaskWanting(org, offering int64, want int, title, brief, by string) (*store.Task, error) {
+func (s *ResearchStore) CreateTaskWanting(ctx context.Context, org, offering int64, want int, title, brief, by string) (*store.Task, error) {
 	if want < 0 || want > maxWant {
 		return nil, say.Errorf("ask for between 1 and %d companies, or leave the number out", maxWant)
 	}
@@ -62,7 +62,7 @@ func (s *ResearchStore) CreateTaskWanting(org, offering int64, want int, title, 
 		title = strings.TrimSpace(string(r[:59])) + "…"
 	}
 	t := store.Task{OrgID: org, Title: title, CreatedBy: by, OfferingID: offering, Want: want}
-	return &t, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &t, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if offering != 0 {
 			if _, err := crm.HeldOffering(tx, org, offering); err != nil {
 				return err
@@ -79,23 +79,23 @@ func (s *ResearchStore) CreateTaskWanting(org, offering int64, want int, title, 
 }
 
 // OnTask ties what an agent is about to do to a task, if it named one.
-func (s *ResearchStore) OnTask(org int64, who store.Actor, task int64) (store.Actor, error) {
+func (s *ResearchStore) OnTask(ctx context.Context, org int64, who store.Actor, task int64) (store.Actor, error) {
 	if task == 0 {
 		return who, nil
 	}
-	t, err := store.OpenTask(s.DB, org, task)
+	t, err := store.OpenTask(s.DB.WithContext(ctx), org, task)
 	if err != nil {
 		return who, err
 	}
 	// Only a release from before offerings could have removed one an open task is for.
-	if _, err := s.offeringOf(org, t.OfferingID); err != nil {
+	if _, err := s.offeringOf(ctx, org, t.OfferingID); err != nil {
 		if _, ok := errors.AsType[store.NotFound](err); ok {
 			return who, store.Conflict{Text: say.Errorf("the offering task %d was finding companies for has been removed: stop, and leave a note saying so", task)}
 		}
 		return who, err
 	}
 	who.Task, who.Offering = task, t.OfferingID
-	return who, s.renewClaims(s.DB, org, task, who, time.Now())
+	return who, s.renewClaims(s.DB.WithContext(ctx), org, task, who, time.Now())
 }
 
 // matched records that something already here answers a task. Without it a company
@@ -117,13 +117,13 @@ func (s *ResearchStore) matched(tx *gorm.DB, org int64, who store.Actor, contact
 	return s.LogAs(tx, org, contact, company, who, store.ActTaskMatch, nil)
 }
 
-func (s *ResearchStore) AskTask(org, task int64, text, by string) (*store.TaskRequest, error) {
+func (s *ResearchStore) AskTask(ctx context.Context, org, task int64, text, by string) (*store.TaskRequest, error) {
 	text, err := words(text, maxRequest, "the request")
 	if err != nil {
 		return nil, err
 	}
 	r := &store.TaskRequest{OrgID: org, TaskID: task, Text: text, AskedBy: by, AskedAt: time.Now()}
-	return r, s.DB.Transaction(func(tx *gorm.DB) error {
+	return r, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, err := store.OpenTask(tx, org, task); err != nil {
 			return err
 		}
@@ -135,24 +135,24 @@ func (s *ResearchStore) AskTask(org, task int64, text, by string) (*store.TaskRe
 }
 
 // TaskByID and RequestByID are one task, or one request, of the organisation's.
-func (s *ResearchStore) TaskByID(org, id int64) (*store.Task, error) {
+func (s *ResearchStore) TaskByID(ctx context.Context, org, id int64) (*store.Task, error) {
 	var t store.Task
-	if err := s.DB.Where("org_id = ? and id = ?", org, id).First(&t).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and id = ?", org, id).First(&t).Error; err != nil {
 		return nil, store.Missing(err, "no task %d in this organisation", id)
 	}
 	return &t, nil
 }
 
-func (s *ResearchStore) RequestByID(org, id int64) (*store.TaskRequest, error) {
+func (s *ResearchStore) RequestByID(ctx context.Context, org, id int64) (*store.TaskRequest, error) {
 	var r store.TaskRequest
-	if err := s.DB.Where("org_id = ? and id = ?", org, id).First(&r).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and id = ?", org, id).First(&r).Error; err != nil {
 		return nil, store.Missing(err, "no request %d in this organisation", id)
 	}
 	return &r, nil
 }
 
-func (s *ResearchStore) setRequestDone(org, request int64, done bool, who store.Actor) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *ResearchStore) setRequestDone(ctx context.Context, org, request int64, done bool, who store.Actor) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var r store.TaskRequest
 		if err := tx.Where("org_id = ? and id = ?", org, request).First(&r).Error; err != nil {
 			return store.Missing(err, "no request %d in this organisation", request)
@@ -185,12 +185,12 @@ func (s *ResearchStore) setRequestDone(org, request int64, done bool, who store.
 	})
 }
 
-func (s *ResearchStore) SetRequestDone(org, request int64, done bool, by string) error {
-	return s.setRequestDone(org, request, done, store.Actor{Name: by})
+func (s *ResearchStore) SetRequestDone(ctx context.Context, org, request int64, done bool, by string) error {
+	return s.setRequestDone(ctx, org, request, done, store.Actor{Name: by})
 }
 
-func (s *ResearchStore) SetTaskClosed(org, task int64, closed bool, by string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *ResearchStore) SetTaskClosed(ctx context.Context, org, task int64, closed bool, by string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var t store.Task
 		if err := tx.Where("org_id = ? and id = ?", org, task).First(&t).Error; err != nil {
 			return store.Missing(err, "no task %d in this organisation", task)
@@ -219,8 +219,8 @@ func (s *ResearchStore) SetTaskClosed(org, task int64, closed bool, by string) e
 	})
 }
 
-func (s *ResearchStore) DeleteNote(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *ResearchStore) DeleteNote(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var n store.TaskNote
 		res := tx.Clauses(clause.Returning{}).Where("org_id = ? and id = ?", org, id).Delete(&n)
 		if res.Error == nil && res.RowsAffected == 0 {
@@ -239,8 +239,8 @@ func (s *ResearchStore) DeleteNote(org, id int64, actor string) error {
 
 // TaskNotesPage is one page of the notes agents left on a task, newest first, each
 // with the name of the company it is about.
-func (s *ResearchStore) TaskNotesPage(org, task int64, page int) ([]NoteView, prospecting.Page, error) {
-	theirs := func() *gorm.DB { return s.InOrg(org).Model(&store.TaskNote{}).Where("task_id = ?", task) }
+func (s *ResearchStore) TaskNotesPage(ctx context.Context, org, task int64, page int) ([]NoteView, prospecting.Page, error) {
+	theirs := func() *gorm.DB { return s.InOrg(ctx, org).Model(&store.TaskNote{}).Where("task_id = ?", task) }
 	var total int64
 	if err := theirs().Count(&total).Error; err != nil {
 		return nil, prospecting.Page{}, err
@@ -250,17 +250,17 @@ func (s *ResearchStore) TaskNotesPage(org, task int64, page int) ([]NoteView, pr
 	if err := theirs().Order("id desc").Limit(pg.Size).Offset(pg.Offset()).Find(&notes).Error; err != nil {
 		return nil, prospecting.Page{}, err
 	}
-	out, err := s.noteViews(org, notes)
+	out, err := s.noteViews(ctx, org, notes)
 	return out, pg, err
 }
 
 // TaskNotes is TaskNotesPage a cursor at a time, for the API.
-func (s *ResearchStore) TaskNotes(org, task int64, page paging.Page) ([]NoteView, string, error) {
+func (s *ResearchStore) TaskNotes(ctx context.Context, org, task int64, page paging.Page) ([]NoteView, string, error) {
 	at, err := page.At(1)
 	if err != nil {
 		return nil, "", err
 	}
-	q := s.InOrg(org).Where("task_id = ?", task).Order("id desc").Limit(page.Size() + 1)
+	q := s.InOrg(ctx, org).Where("task_id = ?", task).Order("id desc").Limit(page.Size() + 1)
 	if at[0] > 0 {
 		q = q.Where("id < ?", at[0])
 	}
@@ -273,12 +273,12 @@ func (s *ResearchStore) TaskNotes(org, task int64, page paging.Page) ([]NoteView
 		notes = notes[:page.Size()]
 		next = paging.Cursor(notes[len(notes)-1].ID)
 	}
-	out, err := s.noteViews(org, notes)
+	out, err := s.noteViews(ctx, org, notes)
 	return out, next, err
 }
 
 // noteViews names the company each note is about.
-func (s *ResearchStore) noteViews(org int64, notes []store.TaskNote) ([]NoteView, error) {
+func (s *ResearchStore) noteViews(ctx context.Context, org int64, notes []store.TaskNote) ([]NoteView, error) {
 	names := map[int64]string{}
 	for _, n := range notes {
 		if n.CompanyID != 0 {
@@ -287,7 +287,7 @@ func (s *ResearchStore) noteViews(org int64, notes []store.TaskNote) ([]NoteView
 	}
 	if len(names) > 0 {
 		var companies []store.Company
-		if err := s.InOrg(org).Where("id in ?", slices.Collect(maps.Keys(names))).Find(&companies).Error; err != nil {
+		if err := s.InOrg(ctx, org).Where("id in ?", slices.Collect(maps.Keys(names))).Find(&companies).Error; err != nil {
 			return nil, err
 		}
 		for _, c := range companies {
@@ -302,8 +302,8 @@ func (s *ResearchStore) noteViews(org int64, notes []store.TaskNote) ([]NoteView
 }
 
 // CompanyNotesPage is one page of the notes agents left about a company, newest first.
-func (s *ResearchStore) CompanyNotesPage(org, company int64, page int) ([]store.TaskNote, prospecting.Page, error) {
-	theirs := func() *gorm.DB { return s.InOrg(org).Model(&store.TaskNote{}).Where("company_id = ?", company) }
+func (s *ResearchStore) CompanyNotesPage(ctx context.Context, org, company int64, page int) ([]store.TaskNote, prospecting.Page, error) {
+	theirs := func() *gorm.DB { return s.InOrg(ctx, org).Model(&store.TaskNote{}).Where("company_id = ?", company) }
 	var total int64
 	if err := theirs().Count(&total).Error; err != nil {
 		return nil, prospecting.Page{}, err
@@ -317,9 +317,9 @@ func (s *ResearchStore) CompanyNotesPage(org, company int64, page int) ([]store.
 // ended before before, or the latest when before is zero. Runs aren't stored; they are
 // read from events, so the page after is the one before the last run on this one, and
 // next is zero when there are no more.
-func (s *ResearchStore) Runs(org int64, before time.Time, limit int) (runs []Run, titles map[int64]string, next time.Time) {
+func (s *ResearchStore) Runs(ctx context.Context, org int64, before time.Time, limit int) (runs []Run, titles map[int64]string, next time.Time) {
 	agents := func() *gorm.DB {
-		q := s.InOrg(org).Model(&store.Event{}).Where(`"user" like ?`, store.AgentsLike)
+		q := s.InOrg(ctx, org).Model(&store.Event{}).Where(`"user" like ?`, store.AgentsLike)
 		if !before.IsZero() {
 			q = q.Where("at < ?", before)
 		}
@@ -343,7 +343,7 @@ func (s *ResearchStore) Runs(org int64, before time.Time, limit int) (runs []Run
 				continue
 			}
 			var first store.Event
-			_ = store.Logged(s.InOrg(org).Where(`key_id = ? and "user" = ? and at >= ?`, r.KeyID, r.Actor, before).Order("at, id").Limit(1).Find(&first))
+			_ = store.Logged(s.InOrg(ctx, org).Where(`key_id = ? and "user" = ? and at >= ?`, r.KeyID, r.Actor, before).Order("at, id").Limit(1).Find(&first))
 			cut[key] = first.At
 		}
 		runs = slices.DeleteFunc(runs, func(r Run) bool {
@@ -396,7 +396,7 @@ func (s *ResearchStore) Runs(org int64, before time.Time, limit int) (runs []Run
 	titles = map[int64]string{}
 	if len(ids) > 0 {
 		var tasks []store.Task
-		_ = store.Logged(s.InOrg(org).Where("id in ?", ids).Find(&tasks))
+		_ = store.Logged(s.InOrg(ctx, org).Where("id in ?", ids).Find(&tasks))
 		for _, t := range tasks {
 			titles[t.ID] = t.Title
 		}
@@ -406,7 +406,7 @@ func (s *ResearchStore) Runs(org int64, before time.Time, limit int) (runs []Run
 
 // taskViews reads what has come of several tasks of one organisation together: the
 // same half-dozen queries for two hundred tasks as for one.
-func (s *ResearchStore) taskViews(tx *gorm.DB, org int64, tasks []store.Task, now time.Time) ([]TaskView, error) {
+func (s *ResearchStore) taskViews(ctx context.Context, tx *gorm.DB, org int64, tasks []store.Task, now time.Time) ([]TaskView, error) {
 	if len(tasks) == 0 {
 		return nil, nil
 	}
@@ -470,7 +470,7 @@ func (s *ResearchStore) taskViews(tx *gorm.DB, org int64, tasks []store.Task, no
 	}
 
 	out := make([]TaskView, len(tasks))
-	o, err := s.Identity.OrgByID(org)
+	o, err := s.Identity.OrgByID(ctx, org)
 	if err != nil {
 		return nil, err
 	}
@@ -560,19 +560,19 @@ func (s *ResearchStore) taskViews(tx *gorm.DB, org int64, tasks []store.Task, no
 }
 
 // TaskCounts is how many of an organisation's tasks are open, and how many it has.
-func (s *ResearchStore) TaskCounts(org int64) (open, all int64, err error) {
-	if err := s.InOrg(org).Model(&store.Task{}).Where("closed_at is null").Count(&open).Error; err != nil {
+func (s *ResearchStore) TaskCounts(ctx context.Context, org int64) (open, all int64, err error) {
+	if err := s.InOrg(ctx, org).Model(&store.Task{}).Where("closed_at is null").Count(&open).Error; err != nil {
 		return 0, 0, err
 	}
-	return open, all, s.InOrg(org).Model(&store.Task{}).Count(&all).Error
+	return open, all, s.InOrg(ctx, org).Model(&store.Task{}).Count(&all).Error
 }
 
-func (s *ResearchStore) Task(org, id int64, now time.Time) (*TaskView, error) {
+func (s *ResearchStore) Task(ctx context.Context, org, id int64, now time.Time) (*TaskView, error) {
 	var t store.Task
-	if err := s.InOrg(org).First(&t, id).Error; err != nil {
+	if err := s.InOrg(ctx, org).First(&t, id).Error; err != nil {
 		return nil, store.Missing(err, "no task %d in this organisation", id)
 	}
-	views, err := s.taskViews(s.DB, org, []store.Task{t}, now)
+	views, err := s.taskViews(ctx, s.DB.WithContext(ctx), org, []store.Task{t}, now)
 	if err != nil {
 		return nil, err
 	}
@@ -580,9 +580,9 @@ func (s *ResearchStore) Task(org, id int64, now time.Time) (*TaskView, error) {
 }
 
 // Tasks lists one page of an organisation's tasks, open ones first, newest first.
-func (s *ResearchStore) Tasks(org int64, closed bool, page int, now time.Time) ([]TaskView, prospecting.Page, error) {
+func (s *ResearchStore) Tasks(ctx context.Context, org int64, closed bool, page int, now time.Time) ([]TaskView, prospecting.Page, error) {
 	matching := func() *gorm.DB {
-		q := s.InOrg(org).Model(&store.Task{})
+		q := s.InOrg(ctx, org).Model(&store.Task{})
 		if !closed {
 			q = q.Where("closed_at is null")
 		}
@@ -597,7 +597,7 @@ func (s *ResearchStore) Tasks(org int64, closed bool, page int, now time.Time) (
 	if err := matching().Order("closed_at is not null, id desc").Limit(pg.Size).Offset(pg.Offset()).Find(&tasks).Error; err != nil {
 		return nil, prospecting.Page{}, err
 	}
-	out, err := s.taskViews(s.DB, org, tasks, now)
+	out, err := s.taskViews(ctx, s.DB.WithContext(ctx), org, tasks, now)
 	if err != nil {
 		return nil, prospecting.Page{}, err
 	}
@@ -609,18 +609,18 @@ func (s *ResearchStore) Tasks(org int64, closed bool, page int, now time.Time) (
 
 // AgentTasks lists a page of the open tasks, newest first. The cursor is the last
 // task listed, so one opened meanwhile doesn't shift the pages after it.
-func (s *ResearchStore) AgentTasks(org int64, who store.Actor, page paging.Page) (briefs []TaskBrief, next string, err error) {
-	return s.TaskBriefs(org, who, false, page)
+func (s *ResearchStore) AgentTasks(ctx context.Context, org int64, who store.Actor, page paging.Page) (briefs []TaskBrief, next string, err error) {
+	return s.TaskBriefs(ctx, org, who, false, page)
 }
 
 // TaskBriefs is AgentTasks with the closed tasks too when asked, after the open ones as
 // the tasks page lists them, and only those for one offering when one is given. Its
 // cursor then also says whether it ended among the closed.
-func (s *ResearchStore) TaskBriefs(org int64, who store.Actor, closed bool, page paging.Page) ([]TaskBrief, string, error) {
-	return s.TaskBriefsFor(org, who, closed, nil, page)
+func (s *ResearchStore) TaskBriefs(ctx context.Context, org int64, who store.Actor, closed bool, page paging.Page) ([]TaskBrief, string, error) {
+	return s.TaskBriefsFor(ctx, org, who, closed, nil, page)
 }
 
-func (s *ResearchStore) TaskBriefsFor(org int64, who store.Actor, closed bool, offering *int64, page paging.Page) (briefs []TaskBrief, next string, err error) {
+func (s *ResearchStore) TaskBriefsFor(ctx context.Context, org int64, who store.Actor, closed bool, offering *int64, page paging.Page) (briefs []TaskBrief, next string, err error) {
 	n := 1
 	if closed {
 		n = 2
@@ -629,7 +629,7 @@ func (s *ResearchStore) TaskBriefsFor(org int64, who store.Actor, closed bool, o
 	if err != nil {
 		return nil, "", err
 	}
-	q := s.InOrg(org).Limit(page.Size() + 1)
+	q := s.InOrg(ctx, org).Limit(page.Size() + 1)
 	if offering != nil {
 		q = q.Where("offering_id = ?", *offering)
 	}
@@ -663,7 +663,7 @@ func (s *ResearchStore) TaskBriefsFor(org int64, who store.Actor, closed bool, o
 			next = paging.Cursor(0, last.ID)
 		}
 	}
-	views, err := s.taskViews(s.DB, org, tasks, time.Now())
+	views, err := s.taskViews(ctx, s.DB.WithContext(ctx), org, tasks, time.Now())
 	if err != nil {
 		return nil, "", err
 	}
@@ -677,34 +677,34 @@ func (s *ResearchStore) TaskBriefsFor(org int64, who store.Actor, closed bool, o
 // AgentTask is everything an agent needs to carry a task on. Fetching it is
 // recorded, so people see the task was picked up before anything is added, and keeps
 // an open request for the agent, so the next one to pick it up takes another.
-func (s *ResearchStore) AgentTask(org int64, who store.Actor, id int64, page paging.Page) (*TaskOut, error) {
-	return s.agentTaskPage(org, who, id, page, time.Now())
+func (s *ResearchStore) AgentTask(ctx context.Context, org int64, who store.Actor, id int64, page paging.Page) (*TaskOut, error) {
+	return s.agentTaskPage(ctx, org, who, id, page, time.Now())
 }
 
 // AgentTaskAt is the task's first page.
-func (s *ResearchStore) AgentTaskAt(org int64, who store.Actor, id int64, now time.Time) (*TaskOut, error) {
-	return s.agentTaskPage(org, who, id, paging.Page{}, now)
+func (s *ResearchStore) AgentTaskAt(ctx context.Context, org int64, who store.Actor, id int64, now time.Time) (*TaskOut, error) {
+	return s.agentTaskPage(ctx, org, who, id, paging.Page{}, now)
 }
 
 // agentTaskPage answers with a page of each list a task has grown: the companies and
 // people found for it, oldest first, and the notes left on it, newest first. The
 // cursor holds where each of the three was left. What was asked comes whole.
-func (s *ResearchStore) agentTaskPage(org int64, who store.Actor, id int64, page paging.Page, now time.Time) (*TaskOut, error) {
+func (s *ResearchStore) agentTaskPage(ctx context.Context, org int64, who store.Actor, id int64, page paging.Page, now time.Time) (*TaskOut, error) {
 	at, err := page.At(3)
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.Task(org, id, now)
+	v, err := s.Task(ctx, org, id, now)
 	if err != nil {
 		return nil, err
 	}
 	var claimed int64
 	if v.ClosedAt == nil && !who.ReadOnly {
-		if claimed, err = s.ClaimNext(org, v, who, now); err != nil {
+		if claimed, err = s.ClaimNext(ctx, org, v, who, now); err != nil {
 			return nil, err
 		}
 		// Read again, so what it returns says who holds what after this claim.
-		if v, err = s.Task(org, id, now); err != nil {
+		if v, err = s.Task(ctx, org, id, now); err != nil {
 			return nil, err
 		}
 	}
@@ -712,7 +712,7 @@ func (s *ResearchStore) agentTaskPage(org int64, who store.Actor, id int64, page
 		Claimed: claimed}
 	// A closed task can outlive its offering; an open one can't, as removing it is refused.
 	var gone store.NotFound
-	if o, err := s.offeringOf(org, v.OfferingID); err != nil && !errors.As(err, &gone) {
+	if o, err := s.offeringOf(ctx, org, v.OfferingID); err != nil && !errors.As(err, &gone) {
 		return nil, err
 	} else if o != nil {
 		out.Offering = &TaskOffering{ID: o.ID, Name: o.Name, HasRoles: o.HasRoles, Guidance: offeringGuidance(o)}
@@ -722,7 +722,7 @@ func (s *ResearchStore) agentTaskPage(org int64, who store.Actor, id int64, page
 	}
 	// The task's view holds only its latest notes, so a page of them is read here: all
 	// of them can then be reached.
-	notesFrom := s.InOrg(org).Where("task_id = ?", id).Order("id desc").Limit(page.Size() + 1)
+	notesFrom := s.InOrg(ctx, org).Where("task_id = ?", id).Order("id desc").Limit(page.Size() + 1)
 	if at[2] > 0 {
 		notesFrom = notesFrom.Where("id < ?", at[2])
 	}
@@ -739,7 +739,7 @@ func (s *ResearchStore) agentTaskPage(org int64, who store.Actor, id int64, page
 	}
 	if len(about) > 0 {
 		var companies []store.Company
-		if err := s.InOrg(org).Where("id in ?", slices.Collect(maps.Keys(about))).Find(&companies).Error; err != nil {
+		if err := s.InOrg(ctx, org).Where("id in ?", slices.Collect(maps.Keys(about))).Find(&companies).Error; err != nil {
 			return nil, err
 		}
 		for _, c := range companies {
@@ -768,7 +768,7 @@ func (s *ResearchStore) agentTaskPage(org int64, who store.Actor, id int64, page
 	// One pickup a run: an agent re-reading the task as it works isn't news. Written
 	// apart from the reads above, so two agents on one task don't trip each other.
 	var mine store.Event
-	err = s.InOrg(org).Where(`task_id = ? and "user" = ? and key_id = ?`, id, who.Name, who.KeyID).Order("at desc, id desc").First(&mine).Error
+	err = s.InOrg(ctx, org).Where(`task_id = ? and "user" = ? and key_id = ?`, id, who.Name, who.KeyID).Order("at desc, id desc").First(&mine).Error
 	if err == nil && now.Sub(mine.At) < RunGap {
 		return &out, nil
 	}
@@ -776,10 +776,10 @@ func (s *ResearchStore) agentTaskPage(org int64, who store.Actor, id int64, page
 		return nil, err
 	}
 	who.Task = id
-	return &out, s.LogAs(s.DB, org, 0, nil, who, store.ActTaskPickup, nil)
+	return &out, s.LogAs(s.DB.WithContext(ctx), org, 0, nil, who, store.ActTaskPickup, nil)
 }
 
-func (s *ResearchStore) AgentNote(org int64, who store.Actor, in NoteIn) (*store.TaskNote, error) {
+func (s *ResearchStore) AgentNote(ctx context.Context, org int64, who store.Actor, in NoteIn) (*store.TaskNote, error) {
 	text, err := words(in.Text, MaxNote, "the note")
 	if err != nil {
 		return nil, err
@@ -790,19 +790,19 @@ func (s *ResearchStore) AgentNote(org int64, who store.Actor, in NoteIn) (*store
 	if in.Task == 0 && strings.TrimSpace(in.Company) == "" {
 		return nil, say.New("a note is about a task, a company or both")
 	}
-	if who, err = s.OnTask(org, who, in.Task); err != nil {
+	if who, err = s.OnTask(ctx, org, who, in.Task); err != nil {
 		return nil, err
 	}
 	n := store.TaskNote{OrgID: org, TaskID: in.Task, Actor: who.Name, KeyID: who.KeyID, Kind: in.Kind, Text: text}
 	var company *int64
 	if strings.TrimSpace(in.Company) != "" {
-		c, err := s.CRM.CompanyRef(org, in.Company)
+		c, err := s.CRM.CompanyRef(ctx, org, in.Company)
 		if err != nil {
 			return nil, err
 		}
 		n.CompanyID, company = c.ID, &c.ID
 	}
-	return &n, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &n, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&n).Error; err != nil {
 			return err
 		}
@@ -810,15 +810,15 @@ func (s *ResearchStore) AgentNote(org int64, who store.Actor, in NoteIn) (*store
 	})
 }
 
-func (s *ResearchStore) AgentFinish(org int64, who store.Actor, in FinishIn) error {
-	return s.setRequestDone(org, in.Request, true, who)
+func (s *ResearchStore) AgentFinish(ctx context.Context, org int64, who store.Actor, in FinishIn) error {
+	return s.setRequestDone(ctx, org, in.Request, true, who)
 }
 
 // Claim takes a request for who unless another holds it and it hasn't lapsed; who's
 // own claim is renewed. One statement, so of two agents claiming at once only one wins,
 // and a request finished since it was read isn't taken.
-func (s *ResearchStore) Claim(org, task, request int64, who store.Actor, now time.Time) (bool, error) {
-	res := s.DB.Exec(`insert into request_claims (request_id, org_id, task_id, holder, actor, claimed_at, expires_at)
+func (s *ResearchStore) Claim(ctx context.Context, org, task, request int64, who store.Actor, now time.Time) (bool, error) {
+	res := s.DB.WithContext(ctx).Exec(`insert into request_claims (request_id, org_id, task_id, holder, actor, claimed_at, expires_at)
 		select ?, ?, ?, ?, ?, ?, ?
 		where exists (select 1 from task_requests where id = ? and org_id = ? and task_id = ? and done_at is null)
 		on conflict (request_id) do update set holder = excluded.holder, actor = excluded.actor, expires_at = excluded.expires_at,
@@ -838,14 +838,14 @@ func (s *ResearchStore) renewClaims(tx *gorm.DB, org, task int64, who store.Acto
 
 // ClaimNext keeps an open request for who: one it already holds, or else the oldest
 // nobody else does. It returns 0 when other agents hold every open request.
-func (s *ResearchStore) ClaimNext(org int64, v *TaskView, who store.Actor, now time.Time) (int64, error) {
+func (s *ResearchStore) ClaimNext(ctx context.Context, org int64, v *TaskView, who store.Actor, now time.Time) (int64, error) {
 	open := v.Open()
 	for _, r := range open {
 		if r.Holder != holderOf(who) {
 			continue
 		}
 		// Its claim may have lapsed and gone to another since the task was read.
-		if won, err := s.Claim(org, v.ID, r.ID, who, now); err != nil || won {
+		if won, err := s.Claim(ctx, org, v.ID, r.ID, who, now); err != nil || won {
 			return r.ID, err
 		}
 	}
@@ -854,7 +854,7 @@ func (s *ResearchStore) ClaimNext(org int64, v *TaskView, who store.Actor, now t
 			continue
 		}
 		// Someone else may have taken it since the task was read; then try the next.
-		won, err := s.Claim(org, v.ID, r.ID, who, now)
+		won, err := s.Claim(ctx, org, v.ID, r.ID, who, now)
 		if err != nil || won {
 			return r.ID, err
 		}
@@ -862,33 +862,33 @@ func (s *ResearchStore) ClaimNext(org int64, v *TaskView, who store.Actor, now t
 	return 0, nil
 }
 
-func (s *ResearchStore) Offerings(org int64) ([]store.Offering, error) {
+func (s *ResearchStore) Offerings(ctx context.Context, org int64) ([]store.Offering, error) {
 	var out []store.Offering
-	return out, s.InOrg(org).Order("lower(name), id").Find(&out).Error
+	return out, s.InOrg(ctx, org).Order("lower(name), id").Find(&out).Error
 }
 
-func (s *ResearchStore) Offering(org, id int64) (*store.Offering, error) {
+func (s *ResearchStore) Offering(ctx context.Context, org, id int64) (*store.Offering, error) {
 	var o store.Offering
-	if err := s.InOrg(org).Where("id = ?", id).First(&o).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", id).First(&o).Error; err != nil {
 		return nil, store.Missing(err, "no offering %d", id)
 	}
 	return &o, nil
 }
 
 // offeringOf is the offering with this id, or nil for the organisation's own.
-func (s *ResearchStore) offeringOf(org, id int64) (*store.Offering, error) {
+func (s *ResearchStore) offeringOf(ctx context.Context, org, id int64) (*store.Offering, error) {
 	if id == 0 {
 		return nil, nil
 	}
-	return s.Offering(org, id)
+	return s.Offering(ctx, org, id)
 }
 
-func (s *ResearchStore) AddOffering(org int64, o store.Offering, actor string) (*store.Offering, error) {
+func (s *ResearchStore) AddOffering(ctx context.Context, org int64, o store.Offering, actor string) (*store.Offering, error) {
 	if err := o.Check(); err != nil {
 		return nil, err
 	}
 	o.ID, o.OrgID, o.UpdatedBy = 0, org, actor
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -904,9 +904,9 @@ func (s *ResearchStore) AddOffering(org int64, o store.Offering, actor string) (
 }
 
 // ChangeOffering applies change to the offering as it is now, and saves it.
-func (s *ResearchStore) ChangeOffering(org, id int64, change func(*store.Offering), actor string) (*store.Offering, error) {
+func (s *ResearchStore) ChangeOffering(ctx context.Context, org, id int64, change func(*store.Offering), actor string) (*store.Offering, error) {
 	var o *store.Offering
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -943,8 +943,8 @@ func (s *ResearchStore) ChangeOffering(org, id int64, change func(*store.Offerin
 // RemoveOffering deletes an offering with every verdict and role kept for it; the history keeps
 // what was decided. People being reached for it are then reached for the organisation's
 // own, and companies found only for it come up in the organisation's own review.
-func (s *ResearchStore) RemoveOffering(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *ResearchStore) RemoveOffering(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Companies are held before the offering, as everywhere; holding the organisation
 		// keeps any more from being found for it meanwhile.
 		if err := store.HoldOrg(tx, org); err != nil {
@@ -982,17 +982,17 @@ func (s *ResearchStore) RemoveOffering(org, id int64, actor string) error {
 
 // JudgeCompany says where a company stands for an offering; offering 0 is the
 // organisation's own, whose verdict is the company's stage.
-func (s *ResearchStore) JudgeCompany(org, offering, company int64, stage, fit, reason, actor string) error {
+func (s *ResearchStore) JudgeCompany(ctx context.Context, org, offering, company int64, stage, fit, reason, actor string) error {
 	if offering == 0 {
 		if strings.TrimSpace(reason) != "" {
 			return say.New("a reason is kept with a verdict for an offering; for the organisation's own, say why in fit")
 		}
-		return s.Prospecting.SetCompanyStage(org, company, stage, fit, actor)
+		return s.Prospecting.SetCompanyStage(ctx, org, company, stage, fit, actor)
 	}
 	if stage != prospecting.CompanyQualified && stage != prospecting.CompanyRejected && stage != prospecting.CompanyReview {
 		return say.Errorf("unknown stage %q", stage)
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		o, err := crm.HeldOffering(tx, org, offering)
 		if err != nil {
 			return err
@@ -1031,21 +1031,21 @@ func (s *ResearchStore) JudgeCompany(org, offering, company int64, stage, fit, r
 }
 
 // ToReview is how many companies wait for review, counting each offering's queue.
-func (s *ResearchStore) ToReview(org int64) int {
+func (s *ResearchStore) ToReview(ctx context.Context, org int64) int {
 	var n int64
-	_ = store.Logged(s.InOrg(org).Model(&store.Verdict{}).Where("stage = ?", prospecting.CompanyReview).Count(&n))
-	return s.Prospecting.ResearchCount(org, "review") + int(n)
+	_ = store.Logged(s.InOrg(ctx, org).Model(&store.Verdict{}).Where("stage = ?", prospecting.CompanyReview).Count(&n))
+	return s.Prospecting.ResearchCount(ctx, org, "review") + int(n)
 }
 
 // WithVerdicts shows Research rows as they stand for an offering: its stage, and its
 // grade where a person gave one.
-func (s *ResearchStore) WithVerdicts(org, offering int64, rows []prospecting.ResearchRow) error {
+func (s *ResearchStore) WithVerdicts(ctx context.Context, org, offering int64, rows []prospecting.ResearchRow) error {
 	ids := make([]int64, len(rows))
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
 	var verdicts []store.Verdict
-	if err := s.InOrg(org).Where("offering_id = ? and company_id in ?", offering, ids).Find(&verdicts).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("offering_id = ? and company_id in ?", offering, ids).Find(&verdicts).Error; err != nil {
 		return err
 	}
 	by := map[int64]store.Verdict{}
@@ -1065,40 +1065,40 @@ func (s *ResearchStore) WithVerdicts(org, offering int64, rows []prospecting.Res
 	return nil
 }
 
-func (s *ResearchStore) standing(org, company int64) ([]OfferingStanding, error) {
+func (s *ResearchStore) standing(ctx context.Context, org, company int64) ([]OfferingStanding, error) {
 	var out []OfferingStanding
-	return out, s.DB.Model(&store.Verdict{}).Select("offerings.name as offering, verdicts.stage, verdicts.reason").
+	return out, s.DB.WithContext(ctx).Model(&store.Verdict{}).Select("offerings.name as offering, verdicts.stage, verdicts.reason").
 		Joins("join offerings on offerings.id = verdicts.offering_id and offerings.org_id = verdicts.org_id").
 		Where("verdicts.org_id = ? and verdicts.company_id = ?", org, company).Order("lower(offerings.name)").Scan(&out).Error
 }
 
-func (s *ResearchStore) verdictRows(org int64) *gorm.DB {
-	return s.DB.Model(&store.Verdict{}).Select("verdicts.*, companies.name as company").
+func (s *ResearchStore) verdictRows(ctx context.Context, org int64) *gorm.DB {
+	return s.DB.WithContext(ctx).Model(&store.Verdict{}).Select("verdicts.*, companies.name as company").
 		Joins("join companies on companies.id = verdicts.company_id and companies.org_id = verdicts.org_id").
 		Joins("join offerings on offerings.id = verdicts.offering_id and offerings.org_id = verdicts.org_id").
 		Where("verdicts.org_id = ?", org)
 }
 
 // Verdicts are where a company stands for each offering it has been judged for.
-func (s *ResearchStore) Verdicts(org, company int64) ([]VerdictRow, error) {
+func (s *ResearchStore) Verdicts(ctx context.Context, org, company int64) ([]VerdictRow, error) {
 	var n int64
-	if err := s.InOrg(org).Model(&store.Company{}).Where("id = ?", company).Count(&n).Error; err != nil {
+	if err := s.InOrg(ctx, org).Model(&store.Company{}).Where("id = ?", company).Count(&n).Error; err != nil {
 		return nil, err
 	}
 	if n == 0 {
 		return nil, store.NoSuch("no company %d", company)
 	}
 	var out []VerdictRow
-	return out, s.verdictRows(org).Where("verdicts.company_id = ?", company).Order("verdicts.offering_id").Scan(&out).Error
+	return out, s.verdictRows(ctx, org).Where("verdicts.company_id = ?", company).Order("verdicts.offering_id").Scan(&out).Error
 }
 
 // Judged lists an offering's verdicts at one stage, or at every stage when stage is
 // empty, latest first; a company ruled out by mistake is found here and put back.
-func (s *ResearchStore) Judged(org, offering int64, stage string) ([]VerdictRow, error) {
-	if _, err := s.Offering(org, offering); err != nil {
+func (s *ResearchStore) Judged(ctx context.Context, org, offering int64, stage string) ([]VerdictRow, error) {
+	if _, err := s.Offering(ctx, org, offering); err != nil {
 		return nil, err
 	}
-	q := s.verdictRows(org).Where("verdicts.offering_id = ?", offering)
+	q := s.verdictRows(ctx, org).Where("verdicts.offering_id = ?", offering)
 	if stage != "" {
 		q = q.Where("verdicts.stage = ?", stage)
 	}
@@ -1182,12 +1182,12 @@ func (s *ResearchStore) followRoles(tx *gorm.DB, org int64, o *store.Offering, c
 }
 
 // AddRole is a person adding a role they found to a company, for an offering with roles.
-func (s *ResearchStore) AddRole(org, offering, company int64, in RoleIn, actor string) (*store.Role, error) {
+func (s *ResearchStore) AddRole(ctx context.Context, org, offering, company int64, in RoleIn, actor string) (*store.Role, error) {
 	if err := in.check(false); err != nil {
 		return nil, err
 	}
 	var r *store.Role
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.Hold(tx, &store.Company{}, org, company); err != nil {
 			return err
 		}
@@ -1221,13 +1221,13 @@ func (s *ResearchStore) companyIn(tx *gorm.DB, org, id int64) error {
 
 // JudgeRole pursues or junks a role, or puts it back up for review, and brings the
 // company's verdict for its offering into line.
-func (s *ResearchStore) JudgeRole(org, id int64, stage, reason, actor string) (*store.Role, error) {
+func (s *ResearchStore) JudgeRole(ctx context.Context, org, id int64, stage, reason, actor string) (*store.Role, error) {
 	if stage != RoleReview && stage != RolePursued && stage != RoleJunked {
 		return nil, say.Errorf("unknown stage %q: review, pursued or junked", stage)
 	}
 	reason = strings.TrimSpace(reason)
 	var r store.Role
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&r).Error; err != nil {
 			return store.Missing(err, "no role %d", id)
 		}
@@ -1264,11 +1264,11 @@ func (s *ResearchStore) JudgeRole(org, id int64, stage, reason, actor string) (*
 }
 
 // Roles are a company's roles for every offering, or for one when offering is set.
-func (s *ResearchStore) Roles(org, company int64, offering *int64) ([]store.Role, error) {
-	if err := s.companyIn(s.DB, org, company); err != nil {
+func (s *ResearchStore) Roles(ctx context.Context, org, company int64, offering *int64) ([]store.Role, error) {
+	if err := s.companyIn(s.DB.WithContext(ctx), org, company); err != nil {
 		return nil, err
 	}
-	q := s.InOrg(org).Where("company_id = ?", company)
+	q := s.InOrg(ctx, org).Where("company_id = ?", company)
 	if offering != nil {
 		q = q.Where("offering_id = ?", *offering)
 	}
@@ -1277,13 +1277,13 @@ func (s *ResearchStore) Roles(org, company int64, offering *int64) ([]store.Role
 }
 
 // RolesAt are the roles for an offering at each of these companies.
-func (s *ResearchStore) RolesAt(org, offering int64, companies []int64) (map[int64][]store.Role, error) {
+func (s *ResearchStore) RolesAt(ctx context.Context, org, offering int64, companies []int64) (map[int64][]store.Role, error) {
 	out := map[int64][]store.Role{}
 	if offering == 0 || len(companies) == 0 {
 		return out, nil
 	}
 	var rows []store.Role
-	if err := s.InOrg(org).Where("offering_id = ? and company_id in ?", offering, companies).Order("id").Find(&rows).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("offering_id = ? and company_id in ?", offering, companies).Order("id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
@@ -1294,8 +1294,8 @@ func (s *ResearchStore) RolesAt(org, offering int64, companies []int64) (map[int
 
 // AgentAddRole adds a role an agent found for its task's offering. One junked before is
 // refused with why, so it isn't brought back.
-func (s *ResearchStore) AgentAddRole(org int64, who store.Actor, in AddRoleIn) (*AddRoleOut, error) {
-	who, err := s.OnTask(org, who, in.Task)
+func (s *ResearchStore) AgentAddRole(ctx context.Context, org int64, who store.Actor, in AddRoleIn) (*AddRoleOut, error) {
+	who, err := s.OnTask(ctx, org, who, in.Task)
 	if err != nil {
 		return nil, err
 	}
@@ -1305,12 +1305,12 @@ func (s *ResearchStore) AgentAddRole(org int64, who store.Actor, in AddRoleIn) (
 	if err := in.check(true); err != nil {
 		return nil, err
 	}
-	c, err := s.CRM.CompanyRef(org, in.Company)
+	c, err := s.CRM.CompanyRef(ctx, org, in.Company)
 	if err != nil {
 		return nil, err
 	}
 	var out AddRoleOut
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.Hold(tx, &store.Company{}, org, c.ID); err != nil {
 			return err
 		}
@@ -1339,15 +1339,15 @@ func (s *ResearchStore) AgentAddRole(org int64, who store.Actor, in AddRoleIn) (
 	return &out, err
 }
 
-func (s *ResearchStore) roleBriefs(org, company int64) ([]RoleBrief, error) {
+func (s *ResearchStore) roleBriefs(ctx context.Context, org, company int64) ([]RoleBrief, error) {
 	var out []RoleBrief
-	return out, s.DB.Model(&store.Role{}).Select("roles.id, offerings.name as offering, roles.title, roles.url, roles.details, roles.stage, roles.reason").
+	return out, s.DB.WithContext(ctx).Model(&store.Role{}).Select("roles.id, offerings.name as offering, roles.title, roles.url, roles.details, roles.stage, roles.reason").
 		Joins("join offerings on offerings.id = roles.offering_id and offerings.org_id = roles.org_id").
 		Where("roles.org_id = ? and roles.company_id = ?", org, company).Order("lower(offerings.name), roles.id").Scan(&out).Error
 }
 
-func (s *ResearchStore) AgentAddCompany(org int64, who store.Actor, in AddCompanyIn) (*AddCompanyOut, error) {
-	who, err := s.OnTask(org, who, in.Task)
+func (s *ResearchStore) AgentAddCompany(ctx context.Context, org int64, who store.Actor, in AddCompanyIn) (*AddCompanyOut, error) {
+	who, err := s.OnTask(ctx, org, who, in.Task)
 	if err != nil {
 		return nil, err
 	}
@@ -1360,7 +1360,7 @@ func (s *ResearchStore) AgentAddCompany(org int64, who store.Actor, in AddCompan
 		}
 	}
 	var out AddCompanyOut
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -1437,20 +1437,20 @@ func (s *ResearchStore) AgentAddCompany(org int64, who store.Actor, in AddCompan
 	return &out, err
 }
 
-func (s *ResearchStore) AgentAddFact(org int64, who store.Actor, in AddFactIn) (*AddFactOut, error) {
-	who, err := s.OnTask(org, who, in.Task)
+func (s *ResearchStore) AgentAddFact(ctx context.Context, org int64, who store.Actor, in AddFactIn) (*AddFactOut, error) {
+	who, err := s.OnTask(ctx, org, who, in.Task)
 	if err != nil {
 		return nil, err
 	}
 	if err := checkFact(in.FactIn); err != nil {
 		return nil, err
 	}
-	c, err := s.CRM.CompanyRef(org, in.Company)
+	c, err := s.CRM.CompanyRef(ctx, org, in.Company)
 	if err != nil {
 		return nil, err
 	}
 	var out AddFactOut
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.Hold(tx, &store.Company{}, org, c.ID); err != nil {
 			return err
 		}
@@ -1474,7 +1474,7 @@ func (s *ResearchStore) AgentAddFact(org int64, who store.Actor, in AddFactIn) (
 }
 
 func (s *ResearchStore) AgentAddContact(ctx context.Context, o *store.Org, who store.Actor, in prospecting.AddContactIn) (*AddContactOut, error) {
-	who, err := s.OnTask(o.ID, who, in.Task)
+	who, err := s.OnTask(ctx, o.ID, who, in.Task)
 	if err != nil {
 		return nil, err
 	}
@@ -1491,19 +1491,19 @@ func (s *ResearchStore) AgentAddContact(ctx context.Context, o *store.Org, who s
 		return nil, say.New("linkedin must be an https link")
 	}
 	if err := s.CRM.Allowed(o, in.Email, in.Linkedin); err != nil {
-		s.Prospecting.Withheld(o.ID, who, WithheldNeverContact)
+		s.Prospecting.Withheld(ctx, o.ID, who, WithheldNeverContact)
 		return nil, err
 	}
 	if err := s.Outreach.CheckMailDomains(ctx, in.Email); err != nil {
 		return nil, err
 	}
-	c, err := s.CRM.CompanyRef(o.ID, in.Company)
+	c, err := s.CRM.CompanyRef(ctx, o.ID, in.Company)
 	if err != nil {
 		return nil, err
 	}
-	if err := crm.ErasedIn(s.DB, o.ID, in.Name, c.Name, in.Email, in.Linkedin); err != nil {
+	if err := crm.ErasedIn(s.DB.WithContext(ctx), o.ID, in.Name, c.Name, in.Email, in.Linkedin); err != nil {
 		if errors.Is(err, store.ErrErased) {
-			s.Prospecting.Withheld(o.ID, who, WithheldErased)
+			s.Prospecting.Withheld(ctx, o.ID, who, WithheldErased)
 		}
 		return nil, err
 	}
@@ -1513,7 +1513,7 @@ func (s *ResearchStore) AgentAddContact(ctx context.Context, o *store.Org, who s
 	}
 	first := store.FirstField(in.Name)
 	var out AddContactOut
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// The organisation too: a contact's key is one of a kind across it.
 		if err := store.HoldOrg(tx, o.ID); err != nil {
 			return err
@@ -1553,8 +1553,8 @@ func (s *ResearchStore) AgentAddContact(ctx context.Context, o *store.Org, who s
 	return &out, err
 }
 
-func (s *ResearchStore) AgentDraft(org int64, who store.Actor, in DraftIn) error {
-	who, err := s.OnTask(org, who, in.Task)
+func (s *ResearchStore) AgentDraft(ctx context.Context, org int64, who store.Actor, in DraftIn) error {
+	who, err := s.OnTask(ctx, org, who, in.Task)
 	if err != nil {
 		return err
 	}
@@ -1568,7 +1568,7 @@ func (s *ResearchStore) AgentDraft(org int64, who store.Actor, in DraftIn) error
 	if in.Kind == "note" && len([]rune(in.Text)) > 300 {
 		return say.New("LinkedIn notes are 300 characters at most")
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// A person's edit made meanwhile is then either seen below or lands on top of this.
 		if err := store.Hold(tx, &store.Contact{}, org, in.ContactID); err != nil {
 			return err
@@ -1601,15 +1601,15 @@ func (s *ResearchStore) AgentDraft(org int64, who store.Actor, in DraftIn) error
 	})
 }
 
-func (s *ResearchStore) lastAgents(org int64, who store.Actor, companies []int64) (map[int64]*LastAgent, error) {
+func (s *ResearchStore) lastAgents(ctx context.Context, org int64, who store.Actor, companies []int64) (map[int64]*LastAgent, error) {
 	out := map[int64]*LastAgent{}
 	if len(companies) == 0 {
 		return out, nil
 	}
-	latest := s.DB.Model(&store.Event{}).Select("max(id)").
+	latest := s.DB.WithContext(ctx).Model(&store.Event{}).Select("max(id)").
 		Where(`org_id = ? and company_id in ? and "user" like ?`, org, companies, store.AgentsLike).Group("company_id")
 	var events []store.Event
-	if err := s.InOrg(org).Where("id in (?)", latest).Find(&events).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id in (?)", latest).Find(&events).Error; err != nil {
 		return nil, err
 	}
 	for _, e := range events {
@@ -1620,7 +1620,7 @@ func (s *ResearchStore) lastAgents(org int64, who store.Actor, companies []int64
 
 // AgentSearch lists a page of matching companies and a page of matching people, each
 // in the order they were added. The cursor holds the last of each kind listed.
-func (s *ResearchStore) AgentSearch(org int64, who store.Actor, q string, page paging.Page) (hits []SearchHit, next string, err error) {
+func (s *ResearchStore) AgentSearch(ctx context.Context, org int64, who store.Actor, q string, page paging.Page) (hits []SearchHit, next string, err error) {
 	q = strings.ToLower(strings.TrimSpace(q))
 	if len(q) < 2 {
 		return nil, "", say.New("search for at least two characters")
@@ -1632,7 +1632,7 @@ func (s *ResearchStore) AgentSearch(org int64, who store.Actor, q string, page p
 	size, more := page.Size(), false
 	var companies []store.Company
 	cond, args := s.CRM.CompanyMatch(q)
-	if err := s.InOrg(org).Where("id > ?", at[0]).Where(cond, args...).Order("id").Limit(size + 1).Find(&companies).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id > ?", at[0]).Where(cond, args...).Order("id").Limit(size + 1).Find(&companies).Error; err != nil {
 		return nil, "", err
 	}
 	if at[0] = paging.RanOut; len(companies) > size {
@@ -1643,7 +1643,7 @@ func (s *ResearchStore) AgentSearch(org int64, who store.Actor, q string, page p
 	for i, c := range companies {
 		ids[i] = c.ID
 	}
-	last, err := s.lastAgents(org, who, ids)
+	last, err := s.lastAgents(ctx, org, who, ids)
 	if err != nil {
 		return nil, "", err
 	}
@@ -1653,7 +1653,7 @@ func (s *ResearchStore) AgentSearch(org int64, who store.Actor, q string, page p
 	}
 	var people []store.Contact
 	cond, args = s.CRM.ContactMatch(q, true)
-	if err := s.InOrg(org).Where("id > ? and key not like 'org:%'", at[1]).Where(cond, args...).Order("id").Limit(size + 1).Find(&people).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id > ? and key not like 'org:%'", at[1]).Where(cond, args...).Order("id").Limit(size + 1).Find(&people).Error; err != nil {
 		return nil, "", err
 	}
 	if at[1] = paging.RanOut; len(people) > size {
@@ -1673,20 +1673,20 @@ func (s *ResearchStore) AgentSearch(org int64, who store.Actor, q string, page p
 // oldest first, and its history and notes, newest first. The cursor holds where each
 // of the four was left. With no limit asked for, the history and the notes come in
 // their own shorter pages: the latest is what an agent starting on a company needs.
-func (s *ResearchStore) AgentCompany(org int64, who store.Actor, ref string, page paging.Page) (*CompanyDetail, error) {
+func (s *ResearchStore) AgentCompany(ctx context.Context, org int64, who store.Actor, ref string, page paging.Page) (*CompanyDetail, error) {
 	at, err := page.At(4)
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.CRM.CompanyRef(org, ref)
+	c, err := s.CRM.CompanyRef(ctx, org, ref)
 	if err != nil {
 		return nil, err
 	}
-	facts, err := s.CRM.Facts(org, c.ID)
+	facts, err := s.CRM.Facts(ctx, org, c.ID)
 	if err != nil {
 		return nil, err
 	}
-	people, err := s.CRM.People(org, c.ID)
+	people, err := s.CRM.People(ctx, org, c.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -1702,10 +1702,10 @@ func (s *ResearchStore) AgentCompany(org int64, who store.Actor, ref string, pag
 		historySize, notesSize = agentHistory, AgentNotes
 	}
 	out := &CompanyDetail{Company: *c, People: []PersonBrief{}, History: []Happened{}, Notes: []NoteOut{}}
-	if out.Standing, err = s.standing(org, c.ID); err != nil {
+	if out.Standing, err = s.standing(ctx, org, c.ID); err != nil {
 		return nil, err
 	}
-	if out.Roles, err = s.roleBriefs(org, c.ID); err != nil {
+	if out.Roles, err = s.roleBriefs(ctx, org, c.ID); err != nil {
 		return nil, err
 	}
 	out.Facts, at[0] = paging.AfterID(facts, func(f store.Fact) int64 { return f.ID }, at[0], size)
@@ -1718,7 +1718,7 @@ func (s *ResearchStore) AgentCompany(org int64, who store.Actor, ref string, pag
 			EmailStatus: p.EmailStatus, Linkedin: store.Deref(p.Linkedin), Stage: ContactStage(p),
 			NextStep: p.NextStep, NextDate: store.Deref(p.NextDate), LostReason: p.LostReason})
 	}
-	last, err := s.lastAgents(org, who, []int64{c.ID})
+	last, err := s.lastAgents(ctx, org, who, []int64{c.ID})
 	if err != nil {
 		return nil, err
 	}
@@ -1726,7 +1726,7 @@ func (s *ResearchStore) AgentCompany(org int64, who store.Actor, ref string, pag
 
 	// Newest first, and only as many as a page and one more are read.
 	before := func(id int64) *gorm.DB {
-		q := s.InOrg(org).Where("company_id = ?", c.ID).Order("id desc")
+		q := s.InOrg(ctx, org).Where("company_id = ?", c.ID).Order("id desc")
 		if id > 0 {
 			q = q.Where("id < ?", id)
 		}
@@ -1760,14 +1760,14 @@ func (s *ResearchStore) AgentCompany(org int64, who store.Actor, ref string, pag
 // AgentDue lists a page of what is due, step by step in the order Today works them.
 // The queues are worked out whole each time, so the cursor is how far down them the
 // last page ended: someone marked in between moves the rest up by one.
-func (s *ResearchStore) AgentDue(o *store.Org, page paging.Page) (*DueOut, error) {
+func (s *ResearchStore) AgentDue(ctx context.Context, o *store.Org, page paging.Page) (*DueOut, error) {
 	at, err := page.At(1)
 	if err != nil {
 		return nil, err
 	}
 	items := []DueItem{}
 	for _, step := range []string{"linkedin", "accepted", "email", "followup", "call"} {
-		rows, err := s.CRM.Due(o.ID, step, time.Now(), o.Settings)
+		rows, err := s.CRM.Due(ctx, o.ID, step, time.Now(), o.Settings)
 		if err != nil {
 			return nil, err
 		}
@@ -1787,7 +1787,7 @@ func (s *ResearchStore) AgentDue(o *store.Org, page paging.Page) (*DueOut, error
 
 // AgentScores is each agent's record: how many of its companies people qualified
 // or rejected, and how many of its contacts were picked and later replied.
-func (s *ResearchStore) AgentScores(org int64) []AgentScore {
+func (s *ResearchStore) AgentScores(ctx context.Context, org int64) []AgentScore {
 	by := map[string]*AgentScore{}
 	get := func(actor string) *AgentScore {
 		name := store.AgentName(actor)
@@ -1800,7 +1800,7 @@ func (s *ResearchStore) AgentScores(org int64) []AgentScore {
 		FoundBy, Stage string
 		N              int
 	}
-	_ = store.Logged(s.DB.Raw(`select found_by, stage, count(*) as n from companies
+	_ = store.Logged(s.DB.WithContext(ctx).Raw(`select found_by, stage, count(*) as n from companies
 		where org_id = ? and found_by like ? group by found_by, stage`, org, store.AgentsLike).Scan(&companies))
 	for _, r := range companies {
 		a := get(r.FoundBy)
@@ -1816,7 +1816,7 @@ func (s *ResearchStore) AgentScores(org int64) []AgentScore {
 		Actor                     string
 		Contacts, Picked, Replied int
 	}
-	_ = store.Logged(s.DB.Raw(`select e."user" as actor, count(*) as contacts,
+	_ = store.Logged(s.DB.WithContext(ctx).Raw(`select e."user" as actor, count(*) as contacts,
 		sum(case when exists (select 1 from events p where p.org_id = e.org_id and p.contact_id = e.contact_id and p.action = ?) then 1 else 0 end) as picked,
 		sum(case when c.replied is not null then 1 else 0 end) as replied
 		from events e join contacts c on c.id = e.contact_id
@@ -1835,23 +1835,23 @@ func (s *ResearchStore) AgentScores(org int64) []AgentScore {
 
 // AgentMark records an outcome for a contact already in outreach. Suggested
 // contacts haven't been picked by a person yet, so nothing has happened to them.
-func (s *ResearchStore) AgentMark(org int64, who store.Actor, in MarkIn) error {
+func (s *ResearchStore) AgentMark(ctx context.Context, org int64, who store.Actor, in MarkIn) error {
 	date := strings.TrimSpace(in.Date)
 	if date == "" {
 		date = store.Today()
 	}
-	return s.CRM.MarkAs(org, in.ContactID, in.Step, date, who, strings.TrimSpace(in.Note), in.FromCard)
+	return s.CRM.MarkAs(ctx, org, in.ContactID, in.Step, date, who, strings.TrimSpace(in.Note), in.FromCard)
 }
 
 // AgentMarks is, per contact and step, the agent behind the latest mark, so a
 // person re-marking a step takes it back.
-func (s *ResearchStore) AgentMarks(org int64, ids []int64) map[int64]map[string]string {
+func (s *ResearchStore) AgentMarks(ctx context.Context, org int64, ids []int64) map[int64]map[string]string {
 	out := map[int64]map[string]string{}
 	if len(ids) == 0 {
 		return out
 	}
 	var events []store.Event
-	_ = store.Logged(s.InOrg(org).Where("contact_id in ? and action like ?", ids, store.Marked.Like()).Order("at, id").Find(&events))
+	_ = store.Logged(s.InOrg(ctx, org).Where("contact_id in ? and action like ?", ids, store.Marked.Like()).Order("at, id").Find(&events))
 	for _, e := range events {
 		step, _ := store.Marked.In(e.Action)
 		if out[e.ContactID] == nil {

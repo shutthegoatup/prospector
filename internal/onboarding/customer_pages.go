@@ -36,7 +36,7 @@ type CustomerPages struct {
 
 // CustomerApp is what a customer's pages ask of the app.
 type CustomerApp interface {
-	MailFor(org int64) (*mailer.Server, error)
+	MailFor(ctx context.Context, org int64) (*mailer.Server, error)
 	Deliver(ctx context.Context, via mailer.Server, m mailer.Message) error
 	Secure(r *http.Request) bool
 	Background(f func())
@@ -45,13 +45,13 @@ type CustomerApp interface {
 // MailOn is whether a link can be mailed for this organisation: it needs a mail
 // server, its own or the app's, and PROSPECTOR_URL, because a link is never built from
 // what a request claims its host is.
-func (p CustomerPages) MailOn(org int64) bool {
-	via, err := p.App.MailFor(org)
+func (p CustomerPages) MailOn(ctx context.Context, org int64) bool {
+	via, err := p.App.MailFor(ctx, org)
 	return err == nil && via != nil && p.Base != ""
 }
 
 func (p CustomerPages) LinkMail(ctx context.Context, org *store.Org, to, token string) error {
-	via, err := p.App.MailFor(org.ID)
+	via, err := p.App.MailFor(ctx, org.ID)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ type CustomerView struct {
 // and previews follow links, so opening it takes a press of the button.
 func (p CustomerPages) LinkPage(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
-	acc, err := p.Store.CustomerByToken("link", token)
+	acc, err := p.Store.CustomerByToken(r.Context(), "link", token)
 	if err != nil {
 		p.Render(w, r, http.StatusNotFound, CustomerView{State: "none"})
 		return
@@ -101,12 +101,12 @@ func (p CustomerPages) LinkPage(w http.ResponseWriter, r *http.Request) {
 
 func (p CustomerPages) Open(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
-	acc, err := p.Store.CustomerByToken("link", token)
+	acc, err := p.Store.CustomerByToken(r.Context(), "link", token)
 	if err != nil {
 		p.Render(w, r, http.StatusNotFound, CustomerView{State: "none"})
 		return
 	}
-	session, err := p.Store.RedeemCustomerLink(acc.Grant.OrgID, acc, token)
+	session, err := p.Store.RedeemCustomerLink(r.Context(), acc.Grant.OrgID, acc, token)
 	if err != nil {
 		p.Render(w, r, http.StatusOK, CustomerView{State: "again", Token: token, Org: acc.Org.Name, Lang: acc.Org.Settings.CustomerLanguage})
 		return
@@ -122,15 +122,17 @@ func (p CustomerPages) Open(w http.ResponseWriter, r *http.Request) {
 // was ever real, nor to reach any address but the invited one.
 func (p CustomerPages) Again(w http.ResponseWriter, r *http.Request) {
 	token := r.PathValue("token")
-	if acc, err := p.Store.CustomerByToken("link", token); err == nil && p.MailOn(acc.Org.ID) {
-		if fresh, err := p.Store.FreshCustomerLink(acc.Org.ID, acc.Grant.ID); err == nil {
+	if acc, err := p.Store.CustomerByToken(r.Context(), "link", token); err == nil && p.MailOn(r.Context(), acc.Org.ID) {
+		if fresh, err := p.Store.FreshCustomerLink(r.Context(), acc.Org.ID, acc.Grant.ID); err == nil {
 			org, to := acc.Org, store.Deref(acc.Contact.Email)
+			// Sent after the answer, so the request ending mustn't stop it.
+			detached := context.WithoutCancel(r.Context())
 			p.App.Background(func() {
-				ctx, cancel := context.WithTimeout(context.Background(), mailer.SendLimit)
+				ctx, cancel := context.WithTimeout(detached, mailer.SendLimit)
 				defer cancel()
 				if err := p.LinkMail(ctx, &org, to, fresh); err != nil {
 					// Nothing was sent, so the wait before another try doesn't apply.
-					p.Store.DropCustomerLink(fresh)
+					p.Store.DropCustomerLink(ctx, fresh)
 					log.Printf("a customer's link wasn't sent: %v", err)
 				}
 			})
@@ -145,7 +147,7 @@ func (p CustomerPages) session(r *http.Request) (*CustomerAccess, string) {
 	if err != nil {
 		return nil, ""
 	}
-	acc, err := p.Store.CustomerByToken("session", c.Value)
+	acc, err := p.Store.CustomerByToken(r.Context(), "session", c.Value)
 	if err != nil {
 		return nil, ""
 	}
@@ -158,7 +160,7 @@ func (p CustomerPages) Page(w http.ResponseWriter, r *http.Request) {
 		p.Render(w, r, http.StatusOK, CustomerView{State: "none"})
 		return
 	}
-	steps, err := p.Store.CustomerSteps(acc.Grant.OrgID, acc)
+	steps, err := p.Store.CustomerSteps(r.Context(), acc.Grant.OrgID, acc)
 	if err != nil {
 		http.Error(w, "the page couldn't be read", http.StatusInternalServerError)
 		return
@@ -169,7 +171,7 @@ func (p CustomerPages) Page(w http.ResponseWriter, r *http.Request) {
 
 func (p CustomerPages) Leave(w http.ResponseWriter, r *http.Request) {
 	if _, token := p.session(r); token != "" {
-		if err := p.Store.EndCustomerSession(token); err != nil {
+		if err := p.Store.EndCustomerSession(r.Context(), token); err != nil {
 			log.Print(err)
 		}
 	}
@@ -180,11 +182,11 @@ func (p CustomerPages) Leave(w http.ResponseWriter, r *http.Request) {
 
 // Controls fills in, for the members' pages, who has been let see each
 // onboarding and who at its company could be: anyone picked, with an email address.
-func (p CustomerPages) Controls(org int64, rows []OnboardingRow) error {
+func (p CustomerPages) Controls(ctx context.Context, org int64, rows []OnboardingRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
-	invites, err := p.Store.CustomerInvites(org)
+	invites, err := p.Store.CustomerInvites(ctx, org)
 	if err != nil {
 		return err
 	}
@@ -192,11 +194,11 @@ func (p CustomerPages) Controls(org int64, rows []OnboardingRow) error {
 	for _, r := range rows {
 		companies = append(companies, r.CompanyID)
 	}
-	people, err := p.Store.Mailable(org, companies)
+	people, err := p.Store.Mailable(ctx, org, companies)
 	if err != nil {
 		return err
 	}
-	MailOn := p.MailOn(org)
+	MailOn := p.MailOn(ctx, org)
 	for i := range rows {
 		rows[i].Invites, rows[i].MailOn = invites[rows[i].ID], MailOn
 		for _, p := range people {
@@ -214,7 +216,7 @@ func (p CustomerPages) Step(done bool) http.HandlerFunc {
 		acc, _ := p.session(r)
 		if acc != nil {
 			id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
-			if err := p.Store.CustomerSetStep(acc.Grant.OrgID, acc, id, done); err != nil && !errors.Is(err, ErrNoCustomer) {
+			if err := p.Store.CustomerSetStep(r.Context(), acc.Grant.OrgID, acc, id, done); err != nil && !errors.Is(err, ErrNoCustomer) {
 				log.Print(err)
 				http.Error(w, "that couldn't be saved", http.StatusInternalServerError)
 				return

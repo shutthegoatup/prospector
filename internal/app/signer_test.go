@@ -41,19 +41,19 @@ func newSigningSite(t *testing.T) *signingSite {
 	srv := strings.TrimSuffix(campaigns, "/o/alpha/api/v1/campaigns")
 	hannah := contactAt(t, s, o, "hannah@larkmoor.example")
 	tom := contactAt(t, s, o, "tom@larkmoor.example")
-	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "terms.pdf", testPDF(2, ""), "Ada Lovelace"))
+	a := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
+	must(s.PutAgreementFile(t.Context(), o.ID, a.ID, "terms.pdf", testPDF(2, ""), "Ada Lovelace"))
 	var fields []store.AgreementField
 	for i, c := range []*store.Contact{hannah, tom} {
-		r := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &c.ID, nil, "Ada Lovelace"))
+		r := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &c.ID, nil, "Ada Lovelace"))
 		if err := s.DB.Model(&store.AgreementRecipient{}).Where("id = ?", r.ID).Update("position", 1).Error; err != nil {
 			t.Fatal(err)
 		}
 		fields = append(fields, store.AgreementField{RecipientID: r.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1 + 0.2*float64(i), W: 0.3, H: 0.05})
 	}
-	must(s.PutAgreementFields(o.ID, a.ID, fields))
-	ada := must(s.UserByEmail("ada@example.com"))
-	a = must(s.SendAgreement(o, a.ID, signing.SendIn{}, ada, "Ada Lovelace"))
+	must(s.PutAgreementFields(t.Context(), o.ID, a.ID, fields))
+	ada := must(s.UserByEmail(t.Context(), "ada@example.com"))
+	a = must(s.SendAgreement(t.Context(), o, a.ID, signing.SendIn{}, ada, "Ada Lovelace"))
 	x := &signingSite{app: app, s: s, o: o, srv: srv, member: member, box: box, a: a, worker: app.signer}
 	x.worker.Round(context.Background())
 	return x
@@ -82,7 +82,7 @@ func everyScope() []string {
 
 func mustKeyPair(t *testing.T, s *Store, o *store.Org) *x509.Certificate {
 	t.Helper()
-	_, cert, err := s.SealKey(o)
+	_, cert, err := s.SealKey(t.Context(), o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,12 +179,12 @@ func TestASentAgreementIsSignedSealedAndSentThroughItsLinks(t *testing.T) {
 			t.Fatalf("signing twice: %s", res.Status)
 		}
 	}
-	if got := must(x.s.Agreement(x.o.ID, x.a.ID)).Status; got != store.AgreementSealing {
+	if got := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID)).Status; got != store.AgreementSealing {
 		t.Fatalf("with both signed: %s", got)
 	}
 	// The worker seals it and mails everyone the copy in one round.
 	x.worker.Round(context.Background())
-	done := must(x.s.Agreement(x.o.ID, x.a.ID))
+	done := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID))
 	if done.Status != store.AgreementCompleted || done.SealedHash == "" {
 		t.Fatalf("after the worker's round: %+v", done)
 	}
@@ -228,7 +228,7 @@ func TestAForwardedLinkOpensNothingWithoutItsCode(t *testing.T) {
 func TestTheSigningAPITakesNoKeyOrMemberSession(t *testing.T) {
 	t.Parallel()
 	x := newSigningSite(t)
-	secret, _, err := x.s.CreateKey(x.o.ID, "every scope", everyScope(), "Ada Lovelace")
+	secret, _, err := x.s.CreateKey(t.Context(), x.o.ID, "every scope", everyScope(), "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func TestAWithdrawnOrExpiredAgreementCantBeSigned(t *testing.T) {
 	y := newSigningSite(t)
 	c, _ := y.open(t, y.linkFor(t, "hannah@larkmoor.example"))
 	y.prove(t, c, "hannah@larkmoor.example")
-	must(y.s.VoidAgreement(y.o.ID, y.a.ID, "", "Ada Lovelace"))
+	must(y.s.VoidAgreement(t.Context(), y.o.ID, y.a.ID, "", "Ada Lovelace"))
 	if got := jsonOf(t, asBrowser(t, c, "GET", y.srv+"/s/api/v1/signing", nil))["state"]; got != "voided" {
 		t.Fatalf("once withdrawn: %v", got)
 	}
@@ -376,11 +376,11 @@ func TestTheWorkerTriesMailAgainLater(t *testing.T) {
 	t.Parallel()
 	app, s, o, _, _, box := campaignSite(t)
 	hannah := contactAt(t, s, o, "hannah@larkmoor.example")
-	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "terms.pdf", testPDF(1, ""), "Ada Lovelace"))
-	r := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}}))
-	must(s.SendAgreement(o, a.ID, signing.SendIn{}, must(s.UserByEmail("ada@example.com")), "Ada Lovelace"))
+	a := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
+	must(s.PutAgreementFile(t.Context(), o.ID, a.ID, "terms.pdf", testPDF(1, ""), "Ada Lovelace"))
+	r := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	must(s.PutAgreementFields(t.Context(), o.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}}))
+	must(s.SendAgreement(t.Context(), o, a.ID, signing.SendIn{}, must(s.UserByEmail(t.Context(), "ada@example.com")), "Ada Lovelace"))
 	now := time.Now()
 	w := app.signer
 	w.Now = func() time.Time { return now }
@@ -422,7 +422,7 @@ func TestSealingIsTriedAgainUntilItWorks(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.worker.Round(context.Background())
-	held := must(x.s.Agreement(x.o.ID, x.a.ID))
+	held := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID))
 	if held.Status != store.AgreementSealing || held.SealProblem == "" {
 		t.Fatalf("a seal that failed: %+v", held)
 	}
@@ -431,12 +431,12 @@ func TestSealingIsTriedAgainUntilItWorks(t *testing.T) {
 	}
 	// It isn't tried again at once: a minute on, it is.
 	x.worker.Round(context.Background())
-	if again := must(x.s.Agreement(x.o.ID, x.a.ID)); again.Status != store.AgreementSealing {
+	if again := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID)); again.Status != store.AgreementSealing {
 		t.Fatalf("tried again straight away: %+v", again)
 	}
 	x.worker.Now = func() time.Time { return time.Now().Add(2 * time.Minute) }
 	x.worker.Round(context.Background())
-	if done := must(x.s.Agreement(x.o.ID, x.a.ID)); done.Status != store.AgreementCompleted || done.SealProblem != "" {
+	if done := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID)); done.Status != store.AgreementCompleted || done.SealProblem != "" {
 		t.Fatalf("tried again: %+v", done)
 	}
 }
@@ -461,7 +461,7 @@ func TestALinkCutOffWhileSendingIsntSentTwice(t *testing.T) {
 		Updates(map[string]any{"status": store.MailSending, "next_at": lapsed}).Error; err != nil {
 		t.Fatal(err)
 	}
-	x.s.TidySigning(time.Now())
+	x.s.TidySigning(t.Context(), time.Now())
 	if err := x.s.DB.First(&link, link.ID).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +471,7 @@ func TestALinkCutOffWhileSendingIsntSentTwice(t *testing.T) {
 	if link.Status != store.MailFailed || link.Error != signing.MaybeSent.Error() || notice.Status != store.MailQueued {
 		t.Fatalf("after a stop mid-send: link %s %q, notice %s", link.Status, link.Error, notice.Status)
 	}
-	problems := must(x.s.MailProblems(x.o.ID, x.a.ID))
+	problems := must(x.s.MailProblems(t.Context(), x.o.ID, x.a.ID))
 	if problems[link.RecipientID] == nil {
 		t.Fatal("the agreement doesn't show the link may not have gone")
 	}
@@ -481,7 +481,7 @@ func TestASignersPageIsInTheirOrganisationsLanguage(t *testing.T) {
 	t.Parallel()
 	x := newSigningSite(t)
 	x.o.Settings.CustomerLanguage = "de"
-	if err := x.s.SaveOrg(x.o); err != nil {
+	if err := x.s.SaveOrg(t.Context(), x.o); err != nil {
 		t.Fatal(err)
 	}
 	link := x.linkFor(t, "hannah@larkmoor.example")

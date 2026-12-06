@@ -14,18 +14,18 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-func enricherOut(s *prospecting.ProspectingStore, e store.Enricher, now time.Time) api.Enricher {
+func enricherOut(ctx context.Context, s *prospecting.ProspectingStore, e store.Enricher, now time.Time) api.Enricher {
 	var fields []string
 	if v := prospecting.Vendors[e.Kind]; v != nil {
 		fields = v.Fields()
 	}
 	return api.Enricher{Id: e.ID, Kind: api.EnricherKind(e.Kind), Position: e.Position, MonthlyLimit: e.MonthlyLimit,
-		UsedThisMonth: s.EnricherUsed(e.OrgID, e.Kind, now), Fields: slicesx.NonNil(fields), HasKey: e.APIKey != "",
+		UsedThisMonth: s.EnricherUsed(ctx, e.OrgID, e.Kind, now), Fields: slicesx.NonNil(fields), HasKey: e.APIKey != "",
 		UpdatedBy: e.UpdatedBy, UpdatedAt: e.UpdatedAt}
 }
 
 func (s ResearchAPI) ListEnrichers(ctx context.Context, in api.ListEnrichersRequestObject) (api.ListEnrichersResponseObject, error) {
-	list, err := s.Finding.Enrichers(request.ReqFrom(ctx).Org.ID)
+	list, err := s.Finding.Enrichers(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (s ResearchAPI) ListEnrichers(ctx context.Context, in api.ListEnrichersRequ
 	out.Body.Items, out.Body.NextCursor = []api.Enricher{}, next
 	now := time.Now()
 	for _, e := range list {
-		out.Body.Items = append(out.Body.Items, enricherOut(s.Finding, e, now))
+		out.Body.Items = append(out.Body.Items, enricherOut(ctx, s.Finding, e, now))
 	}
 	return out, nil
 }
@@ -47,17 +47,17 @@ func (s ResearchAPI) SaveEnricher(ctx context.Context, in api.SaveEnricherReques
 		return nil, say.New(`send the vendor, such as {"kind": "hunter", "api_key": "…", "monthly_limit": 100}`)
 	}
 	q := request.ReqFrom(ctx)
-	e, err := s.Finding.SaveEnricher(q.Org.ID, prospecting.EnricherIn{Kind: string(in.Body.Kind), APIKey: in.Body.ApiKey,
+	e, err := s.Finding.SaveEnricher(ctx, q.Org.ID, prospecting.EnricherIn{Kind: string(in.Body.Kind), APIKey: in.Body.ApiKey,
 		Position: in.Body.Position, MonthlyLimit: in.Body.MonthlyLimit}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	return api.SaveEnricher200JSONResponse(enricherOut(s.Finding, *e, time.Now())), nil
+	return api.SaveEnricher200JSONResponse(enricherOut(ctx, s.Finding, *e, time.Now())), nil
 }
 
 func (s ResearchAPI) DeleteEnricher(ctx context.Context, in api.DeleteEnricherRequestObject) (api.DeleteEnricherResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Finding.DeleteEnricher(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Finding.DeleteEnricher(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.DeleteEnricher204Response{}, nil
@@ -69,7 +69,7 @@ func (s ResearchAPI) EnrichContact(ctx context.Context, in api.EnrichContactRequ
 	}
 	q := request.ReqFrom(ctx)
 	// Read afresh, so a never-contact entry added a moment ago holds.
-	o, err := s.Research.Identity.OrgBySlug(q.Org.Slug)
+	o, err := s.Research.Identity.OrgBySlug(ctx, q.Org.Slug)
 	if err != nil {
 		return nil, err
 	}

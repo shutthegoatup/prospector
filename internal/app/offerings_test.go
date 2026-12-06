@@ -16,7 +16,7 @@ import (
 
 func dueNames(t *testing.T, s *Store, o *store.Org) map[string]bool {
 	t.Helper()
-	rows := must(s.Due(o.ID, "linkedin", time.Now(), o.Settings))
+	rows := must(s.Due(t.Context(), o.ID, "linkedin", time.Now(), o.Settings))
 	out := map[string]bool{}
 	for _, r := range rows {
 		out[store.Deref(r.First)] = true
@@ -28,7 +28,7 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
 	key := func(scopes ...string) string {
-		secret, _, err := s.CreateKey(o.ID, "robot", scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), o.ID, "robot", scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +37,7 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 	owner, reviewer, reader := key("settings:write"), key("research:review"), key("read")
 	base := srv.URL + "/o/alpha/api/v1"
 
-	priya := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Priya Shah", Company: "Northwind Payments"}, "Ada"))
+	priya := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Priya Shah", Company: "Northwind Payments"}, "Ada"))
 	company := *priya.CompanyID
 
 	code, body := asKey(t, "POST", base+"/offerings", owner, map[string]any{"name": "Interim CTO", "look_for": "trigger: a CTO leaving"})
@@ -69,10 +69,10 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 	// Agents read a company's history to learn what a person rejected, so a verdict for
 	// one offering mustn't look like the company's own.
 	var own int64
-	if err := s.InOrg(o.ID).Model(&store.Event{}).Where("company_id = ? and action like 'company:%'", company).Count(&own).Error; err != nil || own != 0 {
+	if err := s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("company_id = ? and action like 'company:%'", company).Count(&own).Error; err != nil || own != 0 {
 		t.Fatalf("a verdict for an offering was logged as the company's own: %d %v", own, err)
 	}
-	detail := must(s.AgentCompany(o.ID, store.Actor{Name: "agent:robot"}, "Northwind Payments", paging.Page{}))
+	detail := must(s.AgentCompany(t.Context(), o.ID, store.Actor{Name: "agent:robot"}, "Northwind Payments", paging.Page{}))
 	raw, _ := json.Marshal(detail)
 	if said := string(raw); strings.Contains(said, `"company:rejected"`) || !strings.Contains(said, `"verdict:rejected"`) {
 		t.Fatalf("what an agent is told about the company: %s", said)
@@ -96,7 +96,7 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 	if _, body := asKey(t, "GET", base+"/offerings/"+itoa(cto.Id)+"/verdicts?stage=rejected", reader, nil); strings.Contains(body, "Northwind") {
 		t.Fatalf("a company put back is still listed as rejected: %s", body)
 	}
-	if v := must(s.Verdicts(o.ID, company)); len(v) != 1 || v[0].Stage != prospecting.CompanyReview || v[0].Reason != "" {
+	if v := must(s.Verdicts(t.Context(), o.ID, company)); len(v) != 1 || v[0].Stage != prospecting.CompanyReview || v[0].Reason != "" {
 		t.Fatalf("putting it back should clear the reason: %+v", v)
 	}
 
@@ -108,7 +108,7 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 	}
 
 	beta := mustOrg(t, s, "beta")
-	theirs := must(s.AddOffering(beta.ID, store.Offering{Name: "Theirs"}, "Grace"))
+	theirs := must(s.AddOffering(t.Context(), beta.ID, store.Offering{Name: "Theirs"}, "Grace"))
 	if code, body := asKey(t, "PATCH", review, reviewer, map[string]any{"stage": "rejected", "offering": theirs.ID}); code != http.StatusNotFound {
 		t.Fatalf("a verdict for another organisation's offering: %d %s", code, body)
 	}
@@ -121,7 +121,7 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 		t.Fatalf("changing only the pitch: %d %s", code, body)
 	}
 
-	ex := must(s.ExportOrg(o.ID, "Ada"))
+	ex := must(s.ExportOrg(t.Context(), o.ID, "Ada"))
 	if len(ex.Offerings) != 1 || len(ex.Verdicts) != 1 {
 		t.Fatalf("the export should carry offerings and verdicts: %d %d", len(ex.Offerings), len(ex.Verdicts))
 	}
@@ -129,7 +129,7 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 	if code, _ := asKey(t, "DELETE", base+"/offerings/"+itoa(cto.Id), owner, nil); code != http.StatusNoContent {
 		t.Fatal("removing an offering")
 	}
-	if v := must(s.Verdicts(o.ID, company)); len(v) != 0 {
+	if v := must(s.Verdicts(t.Context(), o.ID, company)); len(v) != 0 {
 		t.Fatalf("removing an offering left its verdicts: %+v", v)
 	}
 	if code, body := asKey(t, "GET", base+"/offerings", reader, nil); code != http.StatusOK || strings.Contains(body, "Interim CTO") {
@@ -140,7 +140,7 @@ func TestACompanyIsJudgedForEachOfferingOnItsOwn(t *testing.T) {
 func companyRow(t *testing.T, s *Store, org, id int64) store.Company {
 	t.Helper()
 	var c store.Company
-	if err := s.InOrg(org).Where("id = ?", id).First(&c).Error; err != nil {
+	if err := s.InOrg(t.Context(), org).Where("id = ?", id).First(&c).Error; err != nil {
 		t.Fatal(err)
 	}
 	return c

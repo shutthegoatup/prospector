@@ -46,13 +46,13 @@ func TestEveryListAnAgentReadsComesInPages(t *testing.T) {
 	s, o, srv, _ := signedIn(t)
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
 	for i := range 5 {
-		co := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: fmt.Sprintf("Larkmoor Rooms %d", i)}))
-		must(s.QuickAddPerson(o, crm.QuickAdd{Name: fmt.Sprintf("Quillon V%cle", rune(0x61+i)), Company: co.Name}, "Nia"))
-		must(s.CreateTask(o.ID, "", fmt.Sprint("Find makers of garden rooms, part ", i), "Nia"))
+		co := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: fmt.Sprintf("Larkmoor Rooms %d", i)}))
+		must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: fmt.Sprintf("Quillon V%cle", rune(0x61+i)), Company: co.Name}, "Nia"))
+		must(s.CreateTask(t.Context(), o.ID, "", fmt.Sprint("Find makers of garden rooms, part ", i), "Nia"))
 	}
 
 	hits, pages := walk(t, 2, func(in paging.Page) ([]research.SearchHit, string, error) {
-		return s.AgentSearch(o.ID, scout, "larkmoor", in)
+		return s.AgentSearch(t.Context(), o.ID, scout, "larkmoor", in)
 	})
 	seen := map[string]int{}
 	for _, h := range hits {
@@ -61,14 +61,16 @@ func TestEveryListAnAgentReadsComesInPages(t *testing.T) {
 	if len(hits) != 10 || len(seen) != 10 || pages != 3 {
 		t.Fatalf("5 companies and their 5 people, two of each a page: %d hits, %d different, %d pages", len(hits), len(seen), pages)
 	}
-	if all, next, err := s.AgentSearch(o.ID, scout, "larkmoor", paging.Page{}); err != nil || len(all) != 10 || next != "" {
+	if all, next, err := s.AgentSearch(t.Context(), o.ID, scout, "larkmoor", paging.Page{}); err != nil || len(all) != 10 || next != "" {
 		t.Fatalf("a search that fits one page: %d hits, next %q, %v", len(all), next, err)
 	}
-	if _, _, err := s.AgentSearch(o.ID, scout, "larkmoor", paging.Page{Cursor: "nonsense"}); !errors.Is(err, paging.ErrCursor) {
+	if _, _, err := s.AgentSearch(t.Context(), o.ID, scout, "larkmoor", paging.Page{Cursor: "nonsense"}); !errors.Is(err, paging.ErrCursor) {
 		t.Fatalf("a made-up cursor: %v", err)
 	}
 
-	tasks, pages := walk(t, 2, func(in paging.Page) ([]research.TaskBrief, string, error) { return s.AgentTasks(o.ID, scout, in) })
+	tasks, pages := walk(t, 2, func(in paging.Page) ([]research.TaskBrief, string, error) {
+		return s.AgentTasks(t.Context(), o.ID, scout, in)
+	})
 	if len(tasks) != 5 || pages != 3 {
 		t.Fatalf("5 tasks two a page: %d in %d pages", len(tasks), pages)
 	}
@@ -78,18 +80,18 @@ func TestEveryListAnAgentReadsComesInPages(t *testing.T) {
 		}
 	}
 	// One opened between two pages doesn't push an earlier one onto the next page.
-	firstPage, next, err := s.AgentTasks(o.ID, scout, paging.Page{Limit: 2})
+	firstPage, next, err := s.AgentTasks(t.Context(), o.ID, scout, paging.Page{Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	must(s.CreateTask(o.ID, "", "Opened meanwhile", "Nia"))
-	second, _, err := s.AgentTasks(o.ID, scout, paging.Page{Limit: 2, Cursor: next})
+	must(s.CreateTask(t.Context(), o.ID, "", "Opened meanwhile", "Nia"))
+	second, _, err := s.AgentTasks(t.Context(), o.ID, scout, paging.Page{Limit: 2, Cursor: next})
 	if err != nil || len(second) != 2 || second[0].ID >= firstPage[1].ID {
 		t.Fatalf("the page after a task was opened: %+v %v", second, err)
 	}
 
 	due, pages := walk(t, 2, func(in paging.Page) ([]research.DueItem, string, error) {
-		out, err := s.AgentDue(o, in)
+		out, err := s.AgentDue(t.Context(), o, in)
 		if err != nil {
 			return nil, "", err
 		}
@@ -100,7 +102,7 @@ func TestEveryListAnAgentReadsComesInPages(t *testing.T) {
 	}
 
 	// Over HTTP the next page is also named in a Link header, and following it ends.
-	key, _, err := s.CreateKey(o.ID, "bot", []string{"read"}, "test")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "bot", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}

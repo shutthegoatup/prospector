@@ -16,7 +16,7 @@ func (s apiServer) AgentImport(ctx context.Context, in api.AgentImportRequestObj
 		return nil, err
 	}
 	q := request.ReqFrom(ctx)
-	total, err := s.a.s.Import(q.Org.ID, &p, q.Actor())
+	total, err := s.a.s.Import(ctx, q.Org.ID, &p, q.Actor())
 	if err != nil {
 		return nil, err
 	}

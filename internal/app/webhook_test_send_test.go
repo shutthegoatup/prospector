@@ -16,8 +16,8 @@ func TestAnOwnerSendsAnEndpointATest(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	u := must(s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery"))
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	u := must(s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	rcv := newHookReceiver(t)
@@ -50,7 +50,7 @@ func TestAnOwnerSendsAnEndpointATest(t *testing.T) {
 		t.Fatalf("a test was kept with the deliveries: %+v", d)
 	}
 	// No key sends one, whatever its scopes.
-	secret, _ := must2(s.CreateKey(o.ID, "owner-ish", []string{"read", "agents:configure"}, "test"))
+	secret, _ := must2(s.CreateKey(t.Context(), o.ID, "owner-ish", []string{"read", "agents:configure"}, "test"))
 	if code, _ := asKey(t, "POST", test, secret, nil); code != http.StatusForbidden {
 		t.Fatalf("a key sent a test: %d", code)
 	}

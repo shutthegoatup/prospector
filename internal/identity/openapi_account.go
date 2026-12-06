@@ -23,10 +23,10 @@ func signedInFrom(ctx context.Context) (*request.Req, error) {
 
 // sessionOut is a session as the API shows it: the organisations it opens, each saying
 // whether its own sign-on still stands in the way.
-func (a *Auth) sessionOut(sess *store.Session, u *store.User) (api.Session, error) {
+func (a *Auth) sessionOut(ctx context.Context, sess *store.Session, u *store.User) (api.Session, error) {
 	out := api.Session{User: api.SessionUser{Id: u.ID, Name: u.Name, Email: u.Email, HasPassword: u.HasPassword()},
 		MustChangePassword: u.MustChangePassword, Limited: sess.Limited, Orgs: []api.SessionOrg{}}
-	orgs, err := a.Store.OrgsFor(u.ID)
+	orgs, err := a.Store.OrgsFor(ctx, u.ID)
 	if err != nil {
 		return out, err
 	}
@@ -35,7 +35,7 @@ func (a *Auth) sessionOut(sess *store.Session, u *store.User) (api.Session, erro
 			continue
 		}
 		out.Orgs = append(out.Orgs, api.SessionOrg{Slug: o.Slug, Name: o.Name, Role: api.SessionOrgRole(o.Role),
-			SsoRequired: a.SSORequired(&o.Org, u, &store.Membership{Role: o.Role}, sess)})
+			SsoRequired: a.SSORequired(ctx, &o.Org, u, &store.Membership{Role: o.Role}, sess)})
 	}
 	return out, nil
 }
@@ -45,7 +45,7 @@ func (s IdentityAPI) GetSession(ctx context.Context, _ api.GetSessionRequestObje
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Auth.sessionOut(q.Session, q.User)
+	out, err := s.Auth.sessionOut(ctx, q.Session, q.User)
 	return api.GetSession200JSONResponse(out), err
 }
 
@@ -81,11 +81,11 @@ func (s IdentityAPI) SignIn(ctx context.Context, in api.SignInRequestObject) (ap
 	case err != nil:
 		return nil, err
 	}
-	sess, _, err := s.Store.SessionFor(token)
+	sess, _, err := s.Store.SessionFor(ctx, token)
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.Auth.sessionOut(sess, u)
+	out, err := s.Auth.sessionOut(ctx, sess, u)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func (s IdentityAPI) FindSingleSignOn(ctx context.Context, in api.FindSingleSign
 		return nil, say.New(`send {"email": "…"}`)
 	}
 	email := store.EmailKey(in.Body.Email)
-	orgs, err := s.SSO.SSOOrgsFor(store.AddressDomain(email))
+	orgs, err := s.SSO.SSOOrgsFor(ctx, store.AddressDomain(email))
 	if err != nil {
 		return nil, err
 	}
@@ -177,14 +177,16 @@ func (s IdentityAPI) RequestPasswordReset(ctx context.Context, in api.RequestPas
 		return nil, say.New(`send {"email": "…"}`)
 	}
 	email, lang := in.Body.Email, request.LanguageOf(request.RequestFrom(ctx))
-	s.Auth.App.Background(func() { s.Auth.sendReset(email, lang) })
+	// The mail goes after the answer, so the request ending mustn't stop it.
+	detached := context.WithoutCancel(ctx)
+	s.Auth.App.Background(func() { s.Auth.sendReset(detached, email, lang) })
 	return api.RequestPasswordReset202Response{}, nil
 }
 
 var errLinkUsed = request.Typed{Status: http.StatusGone, Kind: api.ProblemTypeLinkUsed, Text: ErrBadLink}
 
-func (s IdentityAPI) GetPasswordReset(_ context.Context, in api.GetPasswordResetRequestObject) (api.GetPasswordResetResponseObject, error) {
-	u, err := s.Store.PasswordTokenUser(in.Token)
+func (s IdentityAPI) GetPasswordReset(ctx context.Context, in api.GetPasswordResetRequestObject) (api.GetPasswordResetResponseObject, error) {
+	u, err := s.Store.PasswordTokenUser(ctx, in.Token)
 	if err != nil {
 		return nil, errLinkUsed
 	}
@@ -201,7 +203,7 @@ func (s IdentityAPI) ResetPassword(ctx context.Context, in api.ResetPasswordRequ
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
-	err := s.Store.RedeemPasswordToken(in.Token, in.Body.Password)
+	err := s.Store.RedeemPasswordToken(ctx, in.Token, in.Body.Password)
 	if errors.Is(err, ErrBadLink) {
 		return nil, errLinkUsed
 	}

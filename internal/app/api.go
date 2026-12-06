@@ -76,7 +76,7 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 		return who
 	}
 	// Settings saved while a session is open (waits, the never-contact list) apply to its next call.
-	current := func() (*store.Org, error) { return a.s.OrgByID(org.ID) }
+	current := func(ctx context.Context) (*store.Org, error) { return a.s.OrgByID(ctx, org.ID) }
 	s := mcp.NewServer(&mcp.Implementation{Name: "prospector", Title: "Prospector: " + org.Name, Version: "1"},
 		&mcp.ServerOptions{Instructions: agents.Instructions(org, k)})
 	if k.Has("read") {
@@ -85,42 +85,42 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 				return nil, &GuidanceOut{Guidance: agents.Instructions(org, k)}, nil
 			})
 		addTool(s, &mcp.Tool{Name: "search", Description: "Find companies and contacts by name, domain, email or notes, a page at a time. Each company says which agent last changed it."},
-			func(_ context.Context, req *mcp.CallToolRequest, in SearchIn) (*mcp.CallToolResult, SearchOut, error) {
-				hits, next, err := a.s.AgentSearch(org.ID, sessionOf(req), in.Query, in.Page)
+			func(ctx context.Context, req *mcp.CallToolRequest, in SearchIn) (*mcp.CallToolResult, SearchOut, error) {
+				hits, next, err := a.s.AgentSearch(ctx, org.ID, sessionOf(req), in.Query, in.Page)
 				return nil, SearchOut{hits, next}, err
 			})
 		addTool(s, &mcp.Tool{Name: "get_company", Description: "A company's details, facts with sources, people, and its history: what people and agents did here, newest first. Read the history before researching, so you don't redo work or suggest what a person rejected."},
-			func(_ context.Context, req *mcp.CallToolRequest, in struct {
+			func(ctx context.Context, req *mcp.CallToolRequest, in struct {
 				Company string `json:"company" jsonschema:"company id or exact name"`
 				paging.Page
 			}) (*mcp.CallToolResult, *research.CompanyDetail, error) {
-				c, err := a.s.AgentCompany(org.ID, sessionOf(req), in.Company, in.Page)
+				c, err := a.s.AgentCompany(ctx, org.ID, sessionOf(req), in.Company, in.Page)
 				return nil, c, err
 			})
 		addTool(s, &mcp.Tool{Name: "list_due", Description: "What is due on Today, and whether its text is written yet, a page at a time."},
-			func(_ context.Context, req *mcp.CallToolRequest, in paging.Page) (*mcp.CallToolResult, *research.DueOut, error) {
-				o, err := current()
+			func(ctx context.Context, req *mcp.CallToolRequest, in paging.Page) (*mcp.CallToolResult, *research.DueOut, error) {
+				o, err := current(ctx)
 				if err != nil {
 					return nil, nil, err
 				}
-				due, err := a.s.AgentDue(o, in)
+				due, err := a.s.AgentDue(ctx, o, in)
 				return nil, due, err
 			})
 		addTool(s, &mcp.Tool{Name: "list_tasks", Description: "The open tasks people have written for agents, newest first and a page at a time: what each asks for, what is still unfinished, and whether another agent is on it now."},
-			func(_ context.Context, req *mcp.CallToolRequest, in paging.Page) (*mcp.CallToolResult, tasksOut, error) {
-				tasks, next, err := a.s.AgentTasks(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in paging.Page) (*mcp.CallToolResult, tasksOut, error) {
+				tasks, next, err := a.s.AgentTasks(ctx, org.ID, sessionOf(req), in)
 				return nil, tasksOut{tasks, next}, err
 			})
 		addTool(s, &mcp.Tool{Name: "get_task", Description: "Everything needed to carry a task on: the brief in the person's words, what has been asked since, the companies and people already found, and the notes other agents left. Read it before working a task; people see that you picked it up. With a key that can add research, it also keeps an open request for you (claimed_request): work that one. If other agents hold every open request, leave the task to them."},
-			func(_ context.Context, req *mcp.CallToolRequest, in taskRef) (*mcp.CallToolResult, *research.TaskOut, error) {
-				out, err := a.s.AgentTask(org.ID, sessionOf(req), in.ID, in.Page)
+			func(ctx context.Context, req *mcp.CallToolRequest, in taskRef) (*mcp.CallToolResult, *research.TaskOut, error) {
+				out, err := a.s.AgentTask(ctx, org.ID, sessionOf(req), in.ID, in.Page)
 				return nil, out, err
 			})
 		s.AddPrompt(&mcp.Prompt{Name: "work_task", Description: "Start on a task a person wrote in Prospector.",
 			Arguments: []*mcp.PromptArgument{{Name: "id", Description: "the task's number, from its page or list_tasks", Required: true}}},
-			func(_ context.Context, r *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
+			func(ctx context.Context, r *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 				id, _ := strconv.ParseInt(strings.TrimSpace(r.Params.Arguments["id"]), 10, 64)
-				t, err := a.s.Task(org.ID, id, time.Now())
+				t, err := a.s.Task(ctx, org.ID, id, time.Now())
 				if err != nil {
 					_, text := telling("prompt work_task", err, statusOf(err))
 					return nil, errors.New(text.Error())
@@ -131,33 +131,33 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	}
 	if k.Has("research:write") {
 		addTool(s, &mcp.Tool{Name: "task_note", Description: "Leave a short working note on a task or a company for whoever comes next: what you skipped and why, where you found nothing, or what you would do next. Not a fact, and not for naming people."},
-			func(_ context.Context, req *mcp.CallToolRequest, in research.NoteIn) (*mcp.CallToolResult, ok, error) {
-				_, err := a.s.AgentNote(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.NoteIn) (*mcp.CallToolResult, ok, error) {
+				_, err := a.s.AgentNote(ctx, org.ID, sessionOf(req), in)
 				return nil, ok{err == nil}, err
 			})
 		addTool(s, &mcp.Tool{Name: "finish_request", Description: "Say that an open request on a task is done. A person can reopen it."},
-			func(_ context.Context, req *mcp.CallToolRequest, in research.FinishIn) (*mcp.CallToolResult, ok, error) {
-				err := a.s.AgentFinish(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.FinishIn) (*mcp.CallToolResult, ok, error) {
+				err := a.s.AgentFinish(ctx, org.ID, sessionOf(req), in)
 				return nil, ok{err == nil}, err
 			})
 		addTool(s, &mcp.Tool{Name: "add_company", Description: "Add a company to Research for a person to review, with facts and their sources. If its name or domain is already known, the facts it lacks are added to that company."},
-			func(_ context.Context, req *mcp.CallToolRequest, in research.AddCompanyIn) (*mcp.CallToolResult, *research.AddCompanyOut, error) {
-				out, err := a.s.AgentAddCompany(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.AddCompanyIn) (*mcp.CallToolResult, *research.AddCompanyOut, error) {
+				out, err := a.s.AgentAddCompany(ctx, org.ID, sessionOf(req), in)
 				return nil, out, err
 			})
 		addTool(s, &mcp.Tool{Name: "add_fact", Description: "Add one fact about a company, with the page that shows it. A fact the company already has from that page isn't added twice."},
-			func(_ context.Context, req *mcp.CallToolRequest, in research.AddFactIn) (*mcp.CallToolResult, factAdded, error) {
-				out, err := a.s.AgentAddFact(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.AddFactIn) (*mcp.CallToolResult, factAdded, error) {
+				out, err := a.s.AgentAddFact(ctx, org.ID, sessionOf(req), in)
 				return nil, factAdded{OK: err == nil, Existed: err == nil && out.Existed}, err
 			})
 		addTool(s, &mcp.Tool{Name: "add_role", Description: "Add a role open at a company, such as a contract, for a task whose offering has roles. Add the company first. A person pursues or junks each role; one junked before is refused with why, so don't add it again."},
-			func(_ context.Context, req *mcp.CallToolRequest, in research.AddRoleIn) (*mcp.CallToolResult, *research.AddRoleOut, error) {
-				out, err := a.s.AgentAddRole(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.AddRoleIn) (*mcp.CallToolResult, *research.AddRoleOut, error) {
+				out, err := a.s.AgentAddRole(ctx, org.ID, sessionOf(req), in)
 				return nil, out, err
 			})
 		addTool(s, &mcp.Tool{Name: "add_contact", Description: "Suggest a person at a company. They wait in Research until a person picks them. Someone already at the company comes back as existed: an email, phone or profile you send that they lack isn't filled in, it waits for a person to accept and is listed in suggested. Never scrape LinkedIn; use links found by search."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in prospecting.AddContactIn) (*mcp.CallToolResult, *research.AddContactOut, error) {
-				o, err := current()
+				o, err := current(ctx)
 				if err != nil {
 					return nil, nil, err
 				}
@@ -168,7 +168,7 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	if k.Has("enrich:spend") {
 		addTool(s, &mcp.Tool{Name: "enrich_contact", Description: "Ask the organisation's paid data vendors for an email, phone or profile someone already here lacks. It costs the organisation money, so call it only after your own research found nothing. What is found waits for a person to accept, like a detail you suggest."},
 			func(ctx context.Context, req *mcp.CallToolRequest, in research.EnrichIn) (*mcp.CallToolResult, *research.EnrichOut, error) {
-				o, err := current()
+				o, err := current(ctx)
 				if err != nil {
 					return nil, nil, err
 				}
@@ -178,15 +178,15 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	}
 	if k.Has("drafts:write") {
 		addTool(s, &mcp.Tool{Name: "draft_message", Description: "Write the LinkedIn note (300 characters at most), LinkedIn message, email or follow-up for a contact. It shows as written by an agent; a person edits and sends it. Text a person has edited, or that has already gone out, is refused."},
-			func(_ context.Context, req *mcp.CallToolRequest, in research.DraftIn) (*mcp.CallToolResult, ok, error) {
-				err := a.s.AgentDraft(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.DraftIn) (*mcp.CallToolResult, ok, error) {
+				err := a.s.AgentDraft(ctx, org.ID, sessionOf(req), in)
 				return nil, ok{err == nil}, err
 			})
 	}
 	if k.Has("outcomes:write") {
 		addTool(s, &mcp.Tool{Name: "mark", Description: "Record an outcome for a contact in outreach: LinkedIn request sent, accepted, email or follow-up sent, called, replied, declined or on hold. It shows as yours, with your note."},
-			func(_ context.Context, req *mcp.CallToolRequest, in research.MarkIn) (*mcp.CallToolResult, ok, error) {
-				err := a.s.AgentMark(org.ID, sessionOf(req), in)
+			func(ctx context.Context, req *mcp.CallToolRequest, in research.MarkIn) (*mcp.CallToolResult, ok, error) {
+				err := a.s.AgentMark(ctx, org.ID, sessionOf(req), in)
 				return nil, ok{err == nil}, err
 			})
 	}

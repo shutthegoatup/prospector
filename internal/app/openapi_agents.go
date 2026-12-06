@@ -50,7 +50,7 @@ func (s apiServer) GetConnect(ctx context.Context, _ api.GetConnectRequestObject
 }
 
 func (s apiServer) ListAgentScores(ctx context.Context, in api.ListAgentScoresRequestObject) (api.ListAgentScoresResponseObject, error) {
-	scores, next, err := paging.ListPage(s.a.s.AgentScores(request.ReqFrom(ctx).Org.ID), in.Params.Limit, in.Params.Cursor)
+	scores, next, err := paging.ListPage(s.a.s.AgentScores(ctx, request.ReqFrom(ctx).Org.ID), in.Params.Limit, in.Params.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -78,7 +78,7 @@ func (s apiServer) ListAgentWork(ctx context.Context, in api.ListAgentWorkReques
 	if at[0] > 0 {
 		before = time.Unix(0, at[0])
 	}
-	runs, titles, older := s.a.s.Runs(request.ReqFrom(ctx).Org.ID, before, page.Size())
+	runs, titles, older := s.a.s.Runs(ctx, request.ReqFrom(ctx).Org.ID, before, page.Size())
 	var next string
 	if !older.IsZero() {
 		next = paging.Cursor(older.UnixNano())
@@ -106,7 +106,7 @@ func (s apiServer) ListAgentActivity(ctx context.Context, in api.ListAgentActivi
 	if err != nil {
 		return nil, err
 	}
-	events, nextAt, nextID, total := s.a.s.AgentEventsBefore(request.ReqFrom(ctx).Org.ID, at[0], at[1], page.Size())
+	events, nextAt, nextID, total := s.a.s.AgentEventsBefore(ctx, request.ReqFrom(ctx).Org.ID, at[0], at[1], page.Size())
 	var next string
 	if nextAt > 0 {
 		next = paging.Cursor(nextAt, nextID)

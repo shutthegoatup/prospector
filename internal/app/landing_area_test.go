@@ -32,7 +32,7 @@ func TestSomeoneInSupportOnlyStartsOnEnquiries(t *testing.T) {
 		{"carol@example.com", nil, "/o/alpha/today"},
 	} {
 		u := mustUser(t, s, o, who.email, who.email, "member")
-		if err := s.SetAreas(o.ID, u.ID, who.areas); err != nil {
+		if err := s.SetAreas(t.Context(), o.ID, u.ID, who.areas); err != nil {
 			t.Fatal(err)
 		}
 		c := signInAs(t, srv, who.email, "correct horse battery")

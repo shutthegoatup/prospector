@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -78,7 +79,7 @@ func TestMain(m *testing.M) {
 			}
 		}}
 	}
-	code := withDatabases(m.Run)
+	code := withDatabases(context.Background(), m.Run)
 	if len(answers.wrong) > 0 {
 		wrong := make([]string, 0, len(answers.wrong))
 		for w := range answers.wrong {

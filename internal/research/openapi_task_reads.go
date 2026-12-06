@@ -20,11 +20,11 @@ func (s ResearchAPI) ListTasks(ctx context.Context, in api.ListTasksRequestObjec
 	if err != nil {
 		return nil, err
 	}
-	tasks, next, err := s.Research.TaskBriefsFor(q.Org.ID, request.Worker(q), in.Params.Closed, in.Params.Offering, page)
+	tasks, next, err := s.Research.TaskBriefsFor(ctx, q.Org.ID, request.Worker(q), in.Params.Closed, in.Params.Offering, page)
 	if err != nil {
 		return nil, err
 	}
-	open, all, err := s.Research.TaskCounts(q.Org.ID)
+	open, all, err := s.Research.TaskCounts(ctx, q.Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -44,7 +44,7 @@ func (s ResearchAPI) GetTask(ctx context.Context, in api.GetTaskRequestObject) (
 	if err != nil {
 		return nil, err
 	}
-	t, err := s.Research.AgentTask(q.Org.ID, request.Worker(q), in.Id, page)
+	t, err := s.Research.AgentTask(ctx, q.Org.ID, request.Worker(q), in.Id, page)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +59,7 @@ func (s ResearchAPI) AddNote(ctx context.Context, in api.AddNoteRequestObject) (
 	q := request.ReqFrom(ctx)
 	who := request.Worker(q)
 	who.ReadOnly = false
-	note, err := s.Research.AgentNote(q.Org.ID, who, NoteIn{Task: in.Body.Task, Company: in.Body.Company, Kind: in.Body.Kind, Text: in.Body.Text})
+	note, err := s.Research.AgentNote(ctx, q.Org.ID, who, NoteIn{Task: in.Body.Task, Company: in.Body.Company, Kind: in.Body.Kind, Text: in.Body.Text})
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (s ResearchAPI) FinishRequest(ctx context.Context, in api.FinishRequestRequ
 	q := request.ReqFrom(ctx)
 	who := request.Worker(q)
 	who.ReadOnly = false
-	if err := s.Research.AgentFinish(q.Org.ID, who, FinishIn{Request: in.Body.Request}); err != nil {
+	if err := s.Research.AgentFinish(ctx, q.Org.ID, who, FinishIn{Request: in.Body.Request}); err != nil {
 		return nil, err
 	}
 	return api.FinishRequest200JSONResponse{Ok: true}, nil
@@ -82,7 +82,7 @@ func (s ResearchAPI) FinishRequest(ctx context.Context, in api.FinishRequestRequ
 
 func (s ResearchAPI) GetTaskPrompt(ctx context.Context, in api.GetTaskPromptRequestObject) (api.GetTaskPromptResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	t, err := s.Research.TaskByID(q.Org.ID, in.Id)
+	t, err := s.Research.TaskByID(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -91,14 +91,14 @@ func (s ResearchAPI) GetTaskPrompt(ctx context.Context, in api.GetTaskPromptRequ
 
 func (s ResearchAPI) ListTaskNotes(ctx context.Context, in api.ListTaskNotesRequestObject) (api.ListTaskNotesResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if _, err := s.Research.TaskByID(q.Org.ID, in.Id); err != nil {
+	if _, err := s.Research.TaskByID(ctx, q.Org.ID, in.Id); err != nil {
 		return nil, err
 	}
 	page, err := paging.PageIn(in.Params.Limit, in.Params.Cursor)
 	if err != nil {
 		return nil, err
 	}
-	notes, next, err := s.Research.TaskNotes(q.Org.ID, in.Id, page)
+	notes, next, err := s.Research.TaskNotes(ctx, q.Org.ID, in.Id, page)
 	if err != nil {
 		return nil, err
 	}
@@ -115,7 +115,7 @@ func (s ResearchAPI) ListTaskNotes(ctx context.Context, in api.ListTaskNotesRequ
 func (s ResearchAPI) ListTaskWork(ctx context.Context, in api.ListTaskWorkRequestObject) (api.ListTaskWorkResponseObject, error) {
 	q := request.ReqFrom(ctx)
 	now := time.Now()
-	t, err := s.Research.Task(q.Org.ID, in.Id, now)
+	t, err := s.Research.Task(ctx, q.Org.ID, in.Id, now)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func (s ResearchAPI) ListTaskWork(ctx context.Context, in api.ListTaskWorkReques
 
 func (s ResearchAPI) DeleteNote(ctx context.Context, in api.DeleteNoteRequestObject) (api.DeleteNoteResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Research.DeleteNote(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Research.DeleteNote(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.DeleteNote204Response{}, nil
@@ -142,7 +142,7 @@ func (s ResearchAPI) DeleteNote(ctx context.Context, in api.DeleteNoteRequestObj
 
 func (s ResearchAPI) ListLeftOut(ctx context.Context, in api.ListLeftOutRequestObject) (api.ListLeftOutResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	v, err := s.Research.Task(q.Org.ID, in.Id, time.Now())
+	v, err := s.Research.Task(ctx, q.Org.ID, in.Id, time.Now())
 	if err != nil {
 		return nil, err
 	}

@@ -115,25 +115,25 @@ func runCap(setting string) int {
 }
 
 // StartRun sets the organisation's agent going on a task.
-func (r *Runner) StartRun(org, task, agent int64, by string) (*store.AgentRun, error) {
-	return r.startRun(org, task, agent, by, 0)
+func (r *Runner) StartRun(ctx context.Context, org, task, agent int64, by string) (*store.AgentRun, error) {
+	return r.startRun(ctx, org, task, agent, by, 0)
 }
 
 // startRun starts an agent on a task. A run handing over passes its own id, as the
 // place it is about to give up counts for the run it starts.
-func (r *Runner) startRun(org, task, agent int64, by string, replacing int64) (*store.AgentRun, error) {
-	cfg, err := r.Store.AgentByID(org, agent)
+func (r *Runner) startRun(ctx context.Context, org, task, agent int64, by string, replacing int64) (*store.AgentRun, error) {
+	cfg, err := r.Store.AgentByID(ctx, org, agent)
 	if err != nil {
 		return nil, err
 	}
 	if !cfg.Ready() {
 		return nil, say.Errorf("%s isn't set up: an owner gives it an endpoint and a model on the Agents page", cfg.Name)
 	}
-	if err := r.Store.TaskOpen(org, task); err != nil {
+	if err := r.Store.TaskOpen(ctx, org, task); err != nil {
 		return nil, err
 	}
 	already := store.Conflict{Text: say.Errorf("%s is already working this task", cfg.Name)}
-	if going, err := r.Store.RunsOn(org, task, cfg.ID); err != nil {
+	if going, err := r.Store.RunsOn(ctx, org, task, cfg.ID); err != nil {
 		return nil, err
 	} else if going > 0 {
 		return nil, already
@@ -148,11 +148,11 @@ func (r *Runner) startRun(org, task, agent int64, by string, replacing int64) (*
 		return nil, say.Errorf("this server is already running %d agents: try again when one finishes", busy)
 	}
 	now := time.Now()
-	run, err := r.Store.AddRun(org, store.AgentRun{TaskID: task, AgentID: cfg.ID, AgentName: cfg.Name, StartedBy: by, Model: cfg.Model, Status: store.RunWorking,
+	run, err := r.Store.AddRun(ctx, org, store.AgentRun{TaskID: task, AgentID: cfg.ID, AgentName: cfg.Name, StartedBy: by, Model: cfg.Model, Status: store.RunWorking,
 		Owner: r.Owner(), LeaseUntil: now.Add(runLease).UnixMilli(), StartedAt: now})
 	if err != nil {
 		// Another start of this agent won the race to this task.
-		if going, err := r.Store.RunsOn(org, task, cfg.ID); noted(err) && going > 0 {
+		if going, err := r.Store.RunsOn(ctx, org, task, cfg.ID); noted(err) && going > 0 {
 			return nil, already
 		}
 		return nil, err
@@ -161,8 +161,8 @@ func (r *Runner) startRun(org, task, agent int64, by string, replacing int64) (*
 	return run, nil
 }
 
-func (r *Runner) StopRun(org, id int64) error {
-	if going, err := r.Store.AskRunStop(org, id); err != nil || !going {
+func (r *Runner) StopRun(ctx context.Context, org, id int64) error {
+	if going, err := r.Store.AskRunStop(ctx, org, id); err != nil || !going {
 		return err
 	}
 	r.runs.mu.Lock()
@@ -180,7 +180,7 @@ func (r *Runner) Launch(run store.AgentRun) {
 	r.runs.mu.Lock()
 	base := r.runs.ctx
 	if base == nil {
-		base = context.Background()
+		base = context.Background() //nolint:forbidigo // no server began, so the run is all there is, as in a test
 	}
 	if base.Err() != nil {
 		r.runs.mu.Unlock()
@@ -204,7 +204,7 @@ func (r *Runner) Launch(run store.AgentRun) {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				if held, err := r.Store.RenewRun(run.OrgID, run.ID, run.Owner, time.Now().Add(runLease)); err == nil && !held {
+				if held, err := r.Store.RenewRun(context.WithoutCancel(ctx), run.OrgID, run.ID, run.Owner, time.Now().Add(runLease)); err == nil && !held {
 					cancel()
 					return
 				}
@@ -223,7 +223,7 @@ func (r *Runner) Launch(run store.AgentRun) {
 		if status == "" {
 			return
 		}
-		noted(r.Store.EndRun(run.OrgID, run, status, reason, time.Now()))
+		noted(r.Store.EndRun(context.WithoutCancel(ctx), run.OrgID, run, status, reason, time.Now()))
 	}()
 }
 
@@ -257,7 +257,7 @@ func (r *Runner) KeepRunsGoing(ctx context.Context, every time.Duration) {
 }
 
 func (r *Runner) ResumeLapsed(ctx context.Context, now time.Time) {
-	lapsed, err := r.Store.LapsedRuns(now)
+	lapsed, err := r.Store.LapsedRuns(ctx, now)
 	noted(err)
 	for _, run := range lapsed {
 		if ctx.Err() != nil {
@@ -272,14 +272,14 @@ func (r *Runner) ResumeLapsed(ctx context.Context, now time.Time) {
 			continue
 		}
 		if run.StopAsked {
-			noted(r.Store.StopLapsedRun(run.OrgID, run.ID, run.LeaseUntil, now))
+			noted(r.Store.StopLapsedRun(ctx, run.OrgID, run.ID, run.LeaseUntil, now))
 			continue
 		}
 		if busy >= MaxRunning {
 			continue
 		}
 		owner := r.Owner()
-		if took, err := r.Store.TakeOverRun(run.OrgID, run.ID, run.LeaseUntil, owner, now.Add(runLease), run.Resumes+1); err != nil || !took {
+		if took, err := r.Store.TakeOverRun(ctx, run.OrgID, run.ID, run.LeaseUntil, owner, now.Add(runLease), run.Resumes+1); err != nil || !took {
 			continue
 		}
 		run.Owner, run.LeaseUntil, run.Resumes, run.Status = owner, now.Add(runLease).UnixMilli(), run.Resumes+1, store.RunWorking
@@ -294,17 +294,19 @@ func (r *Runner) hold(ctx context.Context, run *store.AgentRun, status string, w
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return r.Store.HoldRun(run.OrgID, *run, status, waitUntil, time.Now().Add(runLease))
+	return r.Store.HoldRun(context.WithoutCancel(ctx), run.OrgID, *run, status, waitUntil, time.Now().Add(runLease))
 }
 
 // Drive works the run until its request is done, a person stops it, or it can't go
 // on. An empty status means the run is no longer this server's to end.
+// Its ctx ends when the run is stopped, so what the run records of itself is written
+// under context.WithoutCancel: the trace goes on, the stop doesn't cut the write short.
 func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string) {
-	o, err := r.Orgs.OrgByID(run.OrgID)
+	o, err := r.Orgs.OrgByID(context.WithoutCancel(ctx), run.OrgID)
 	if err != nil {
 		return RunFailed, "the organisation can't be read"
 	}
-	cfg, err := r.Store.AgentByID(run.OrgID, run.AgentID)
+	cfg, err := r.Store.AgentByID(context.WithoutCancel(ctx), run.OrgID, run.AgentID)
 	if err != nil || !cfg.Ready() {
 		return RunFailed, "the agent is no longer set up: see the Agents page"
 	}
@@ -312,13 +314,13 @@ func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string
 	if err != nil {
 		return RunFailed, "the endpoint's key can't be read: an owner enters it again on the Agents page"
 	}
-	bk, err := r.Store.AgentKey(run.OrgID, cfg)
+	bk, err := r.Store.AgentKey(context.WithoutCancel(ctx), run.OrgID, cfg)
 	if err != nil {
 		return RunFailed, "the agent's key couldn't be made"
 	}
 	// An agent works a task once at a time, so a claim of its key's on the task is this
 	// run's from before a restart, under a session that is gone.
-	if err := r.Store.DropKeyClaims(run.OrgID, run.TaskID, bk.ID); err != nil {
+	if err := r.Store.DropKeyClaims(context.WithoutCancel(ctx), run.OrgID, run.TaskID, bk.ID); err != nil {
 		return RunFailed, "the task's claims couldn't be read"
 	}
 	own, err := r.ownSession(ctx, o, bk)
@@ -371,7 +373,7 @@ func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string
 			if goOn, err := r.hold(ctx, run, store.RunWorking, nil); err != nil || !goOn {
 				return r.ended(ctx, run, err)
 			}
-			if revoked, err := r.Store.KeyRevoked(run.OrgID, bk.ID); noted(err) && revoked {
+			if revoked, err := r.Store.KeyRevoked(context.WithoutCancel(ctx), run.OrgID, bk.ID); noted(err) && revoked {
 				return RunStopped, "its key was revoked on the Agents page"
 			}
 			reply, err := chat.next(ctx)
@@ -388,7 +390,7 @@ func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string
 				if waitingSince.IsZero() {
 					waitingSince = time.Now()
 				}
-				if reason, handed := r.handOver(run, cfg, bk, time.Since(waitingSince)+time.Until(until)); handed {
+				if reason, handed := r.handOver(ctx, run, cfg, bk, time.Since(waitingSince)+time.Until(until)); handed {
 					return RunStopped, reason
 				}
 				if err := r.wait(ctx, run, until); err != nil {
@@ -405,7 +407,7 @@ func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string
 			run.TokensIn += reply.tokensIn
 			run.TokensOut += reply.tokensOut
 			if len(reply.calls) == 0 {
-				if t.requestDone() {
+				if t.requestDone(ctx) {
 					return RunFinished, "the request is done"
 				}
 				if idle++; idle >= 2 {
@@ -428,7 +430,7 @@ func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string
 				results = append(results, toolResult{id: c.id, text: result, failed: err != nil})
 			}
 			chat.answer(results)
-			if t.requestDone() {
+			if t.requestDone(ctx) {
 				return RunFinished, "the request is done"
 			}
 			if reply.tokensIn > episodeTokens {
@@ -486,7 +488,7 @@ func toolsPassing(err error) bool {
 // server is going away, nobody's if another server took it over, else failed.
 func (r *Runner) ended(ctx context.Context, run *store.AgentRun, err error) (string, string) {
 	var now store.AgentRun
-	if got, err := r.Store.RunByID(run.OrgID, run.ID); noted(err) {
+	if got, err := r.Store.RunByID(context.WithoutCancel(ctx), run.OrgID, run.ID); noted(err) {
 		now = *got
 	}
 	switch {
@@ -519,24 +521,24 @@ func (r *Runner) wait(ctx context.Context, run *store.AgentRun, until time.Time)
 // handOver starts the agent's fallback on the task once its own endpoint would have
 // kept it waiting longer than it is set to wait. A fallback that can't start, as when
 // it isn't set up, leaves the run waiting as before.
-func (r *Runner) handOver(run *store.AgentRun, c *store.Agent, bk *store.APIKey, waited time.Duration) (string, bool) {
+func (r *Runner) handOver(ctx context.Context, run *store.AgentRun, c *store.Agent, bk *store.APIKey, waited time.Duration) (string, bool) {
 	if c.FallbackID == 0 || c.FallbackID == c.ID || waited < time.Duration(c.FallbackMinutes)*time.Minute {
 		return "", false
 	}
-	next, err := r.Store.AgentByID(run.OrgID, c.FallbackID)
+	next, err := r.Store.AgentByID(context.WithoutCancel(ctx), run.OrgID, c.FallbackID)
 	if err != nil || !next.Ready() {
 		return "", false
 	}
 	why := fmt.Sprintf("its endpoint stayed limited or away for over %d minutes", c.FallbackMinutes)
-	if going, err := r.Store.RunsOn(run.OrgID, run.TaskID, next.ID); noted(err) && going > 0 {
+	if going, err := r.Store.RunsOn(context.WithoutCancel(ctx), run.OrgID, run.TaskID, next.ID); noted(err) && going > 0 {
 		return fmt.Sprintf("left the task to %s, already working it: %s", next.Name, why), true
 	}
 	// The request this run holds goes with the task, or the fallback would find
 	// nothing it may work until the claim lapsed.
-	if err := r.Store.DropKeyClaims(run.OrgID, run.TaskID, bk.ID); err != nil {
+	if err := r.Store.DropKeyClaims(context.WithoutCancel(ctx), run.OrgID, run.TaskID, bk.ID); err != nil {
 		return "", false
 	}
-	if _, err := r.startRun(run.OrgID, run.TaskID, next.ID, c.Name+" (fallback)", run.ID); err != nil {
+	if _, err := r.startRun(ctx, run.OrgID, run.TaskID, next.ID, c.Name+" (fallback)", run.ID); err != nil {
 		log.Printf("agent run %d: its fallback, agent %d, didn't start: %v", run.ID, next.ID, err)
 		return "", false
 	}
@@ -663,8 +665,8 @@ func sources(name string, args map[string]any) []string {
 	return out
 }
 
-func (t *turnState) requestDone() bool {
-	done, err := t.runner.Store.RequestDone(t.run.OrgID, t.run.RequestID)
+func (t *turnState) requestDone(ctx context.Context) bool {
+	done, err := t.runner.Store.RequestDone(context.WithoutCancel(ctx), t.run.OrgID, t.run.RequestID)
 	noted(err)
 	return done
 }

@@ -37,16 +37,16 @@ type AgreementStore struct {
 	Identity *identity.IdentityStore
 }
 
-func (s *AgreementStore) AddAgreement(org, company int64, name, actor string) (*store.Agreement, error) {
+func (s *AgreementStore) AddAgreement(ctx context.Context, org, company int64, name, actor string) (*store.Agreement, error) {
 	name, err := agreementName(name)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.InOrg(org).Where("id = ?", company).First(&store.Company{}).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", company).First(&store.Company{}).Error; err != nil {
 		return nil, store.Missing(err, "no company %d", company)
 	}
 	a := store.Agreement{OrgID: org, CompanyID: company, Name: name, Status: identity.AgreementDraft, Round: 1, InOrder: true, CreatedBy: actor, UpdatedBy: actor}
-	return &a, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &a, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&a).Error; err != nil {
 			return err
 		}
@@ -54,17 +54,17 @@ func (s *AgreementStore) AddAgreement(org, company int64, name, actor string) (*
 	})
 }
 
-func (s *AgreementStore) Agreement(org, id int64) (*store.Agreement, error) {
+func (s *AgreementStore) Agreement(ctx context.Context, org, id int64) (*store.Agreement, error) {
 	var a store.Agreement
-	if err := s.InOrg(org).Where("id = ?", id).First(&a).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", id).First(&a).Error; err != nil {
 		return nil, store.Missing(err, "no agreement %d", id)
 	}
 	return &a, nil
 }
 
 // Agreements are an organisation's, or one company's when company isn't 0, newest first.
-func (s *AgreementStore) Agreements(org, company int64) ([]store.Agreement, error) {
-	q := s.InOrg(org)
+func (s *AgreementStore) Agreements(ctx context.Context, org, company int64) ([]store.Agreement, error) {
+	q := s.InOrg(ctx, org)
 	if company != 0 {
 		q = q.Where("company_id = ?", company)
 	}
@@ -73,7 +73,7 @@ func (s *AgreementStore) Agreements(org, company int64) ([]store.Agreement, erro
 }
 
 // ChangeAgreement renames a draft, or says whether its signers sign in order.
-func (s *AgreementStore) ChangeAgreement(org, id int64, name *string, inOrder *bool, actor string) (*store.Agreement, error) {
+func (s *AgreementStore) ChangeAgreement(ctx context.Context, org, id int64, name *string, inOrder *bool, actor string) (*store.Agreement, error) {
 	change := map[string]any{"updated_by": actor}
 	if name != nil {
 		n, err := agreementName(*name)
@@ -85,11 +85,11 @@ func (s *AgreementStore) ChangeAgreement(org, id int64, name *string, inOrder *b
 	if inOrder != nil {
 		change["in_order"] = *inOrder
 	}
-	res := s.InOrg(org).Model(&store.Agreement{}).Where("id = ? and status = ?", id, identity.AgreementDraft).Updates(change)
+	res := s.InOrg(ctx, org).Model(&store.Agreement{}).Where("id = ? and status = ?", id, identity.AgreementDraft).Updates(change)
 	if res.Error != nil {
 		return nil, res.Error
 	}
-	a, err := s.Agreement(org, id)
+	a, err := s.Agreement(ctx, org, id)
 	if err != nil {
 		return nil, err
 	}
@@ -99,8 +99,8 @@ func (s *AgreementStore) ChangeAgreement(org, id int64, name *string, inOrder *b
 	return a, nil
 }
 
-func (s *AgreementStore) RemoveAgreement(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *AgreementStore) RemoveAgreement(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var a store.Agreement
 		res := tx.Clauses(clause.Returning{}).Where("org_id = ? and id = ? and status = ?", org, id, identity.AgreementDraft).Delete(&a)
 		if res.Error != nil {
@@ -127,20 +127,20 @@ func (s *AgreementStore) RemoveAgreement(org, id int64, actor string) error {
 // PutAgreementFile keeps a draft's document, replacing any before it. It has to be a
 // PDF Prospector can later fill in and seal, so what is signed is what was seen, and it
 // is hashed as it arrives. Fields on pages the new one doesn't have go.
-func (s *AgreementStore) PutAgreementFile(org, id int64, name string, data []byte, actor string) (*store.Agreement, error) {
+func (s *AgreementStore) PutAgreementFile(ctx context.Context, org, id int64, name string, data []byte, actor string) (*store.Agreement, error) {
 	if len(data) > AgreementFileLimit {
 		return nil, say.Errorf("a document is %d MB at most", AgreementFileLimit>>20)
 	}
 	if !bytes.HasPrefix(data, []byte("%PDF-")) {
 		return nil, say.New("that isn't a PDF: save the agreement as a PDF first")
 	}
-	pages, err := pdfPages(data)
+	pages, err := pdfPages(ctx, data)
 	if err != nil {
 		return nil, err
 	}
 	sum := sha256.Sum256(data)
 	var a store.Agreement
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&store.Agreement{}).Where("org_id = ? and id = ? and status = ?", org, id, identity.AgreementDraft).
 			Updates(map[string]any{"file_name": FileName(name), "file_size": int64(len(data)), "file_hash": hex.EncodeToString(sum[:]), "page_count": pages, "updated_by": actor})
 		if res.Error != nil {
@@ -167,8 +167,8 @@ func (s *AgreementStore) PutAgreementFile(org, id int64, name string, data []byt
 }
 
 // AgreementFile is a document's bytes, checked against the hash it was kept with.
-func (s *AgreementStore) AgreementDocument(org, id int64) (*store.Agreement, []byte, error) {
-	if _, err := s.Agreement(org, id); err != nil {
+func (s *AgreementStore) AgreementDocument(ctx context.Context, org, id int64) (*store.Agreement, []byte, error) {
+	if _, err := s.Agreement(ctx, org, id); err != nil {
 		return nil, nil, err
 	}
 	// The record and its file in one statement, so a replacement committing between two
@@ -177,7 +177,7 @@ func (s *AgreementStore) AgreementDocument(org, id int64) (*store.Agreement, []b
 		store.Agreement
 		Data []byte
 	}
-	read := s.DB.Model(&store.Agreement{}).Select("agreements.*, agreement_files.data as data").
+	read := s.DB.WithContext(ctx).Model(&store.Agreement{}).Select("agreements.*, agreement_files.data as data").
 		Joins("join agreement_files on agreement_files.agreement_id = agreements.id and agreement_files.org_id = agreements.org_id").
 		Where("agreements.org_id = ? and agreements.id = ?", org, id).Limit(1).Scan(&both)
 	if read.Error != nil {
@@ -195,20 +195,20 @@ func (s *AgreementStore) AgreementDocument(org, id int64) (*store.Agreement, []b
 
 // agreementPages is a draft's page count, worked out from its document for one uploaded
 // before pages were counted.
-func (s *AgreementStore) agreementPages(org int64, a *store.Agreement) (int, error) {
+func (s *AgreementStore) agreementPages(ctx context.Context, org int64, a *store.Agreement) (int, error) {
 	if a.PageCount > 0 || a.FileHash == "" {
 		return a.PageCount, nil
 	}
-	_, data, err := s.AgreementDocument(org, a.ID)
+	_, data, err := s.AgreementDocument(ctx, org, a.ID)
 	if err != nil {
 		return 0, err
 	}
-	n, err := pdfPages(data)
+	n, err := pdfPages(ctx, data)
 	if err != nil {
 		return 0, err
 	}
 	a.PageCount = n
-	return n, s.InOrg(org).Model(&store.Agreement{}).Where("id = ? and file_hash = ?", a.ID, a.FileHash).Update("page_count", n).Error
+	return n, s.InOrg(ctx, org).Model(&store.Agreement{}).Where("id = ? and file_hash = ?", a.ID, a.FileHash).Update("page_count", n).Error
 }
 
 // draft is a draft agreement, its row locked for the rest of tx: an edit and a send take
@@ -225,17 +225,17 @@ func (s *AgreementStore) draft(tx *gorm.DB, org, id int64) (*store.Agreement, er
 }
 
 // AgreementRecipients are an agreement's signers in their order, then those who get a copy.
-func (s *AgreementStore) AgreementRecipients(org, id int64) ([]Party, error) {
-	if _, err := s.Agreement(org, id); err != nil {
+func (s *AgreementStore) AgreementRecipients(ctx context.Context, org, id int64) ([]Party, error) {
+	if _, err := s.Agreement(ctx, org, id); err != nil {
 		return nil, err
 	}
-	return recipientsIn(s.DB, org, id)
+	return recipientsIn(s.DB.WithContext(ctx), org, id)
 }
 
 // AddRecipient puts a contact or a member on a draft, last in its order. A contact has
 // to be a person at the agreement's company with one address, and not on the
 // never-contact list; a member has to be in the organisation.
-func (s *AgreementStore) AddRecipient(o *store.Org, id int64, role string, contact, member *int64, actor string) (*store.AgreementRecipient, error) {
+func (s *AgreementStore) AddRecipient(ctx context.Context, o *store.Org, id int64, role string, contact, member *int64, actor string) (*store.AgreementRecipient, error) {
 	if role != RecipientSigner && role != RecipientCopy {
 		return nil, say.New(`a recipient is a "signer" or gets a "copy"`)
 	}
@@ -243,7 +243,7 @@ func (s *AgreementStore) AddRecipient(o *store.Org, id int64, role string, conta
 		return nil, say.New("name one contact or one member")
 	}
 	var r store.AgreementRecipient
-	return &r, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &r, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		a, err := s.draft(tx, o.ID, id)
 		if err != nil {
 			return err
@@ -280,9 +280,9 @@ func (s *AgreementStore) AddRecipient(o *store.Org, id int64, role string, conta
 
 // ChangeRecipient moves a recipient to a place in the order, or changes what they get.
 // Someone made a copy recipient loses the fields they had.
-func (s *AgreementStore) ChangeRecipient(org, id, recipient int64, role *string, position *int) (*store.AgreementRecipient, error) {
+func (s *AgreementStore) ChangeRecipient(ctx context.Context, org, id, recipient int64, role *string, position *int) (*store.AgreementRecipient, error) {
 	var r store.AgreementRecipient
-	return &r, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &r, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, err := s.draft(tx, org, id); err != nil {
 			return err
 		}
@@ -327,8 +327,8 @@ func (s *AgreementStore) ChangeRecipient(org, id, recipient int64, role *string,
 }
 
 // RemoveRecipient takes someone off a draft, with the fields they had.
-func (s *AgreementStore) RemoveRecipient(org, id, recipient int64) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *AgreementStore) RemoveRecipient(ctx context.Context, org, id, recipient int64) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if _, err := s.draft(tx, org, id); err != nil {
 			return err
 		}
@@ -344,22 +344,22 @@ func (s *AgreementStore) RemoveRecipient(org, id, recipient int64) error {
 }
 
 // AgreementFields are the places on a draft's pages, for the round it is on.
-func (s *AgreementStore) AgreementFields(org, id int64) ([]store.AgreementField, error) {
-	a, err := s.Agreement(org, id)
+func (s *AgreementStore) AgreementFields(ctx context.Context, org, id int64) ([]store.AgreementField, error) {
+	a, err := s.Agreement(ctx, org, id)
 	if err != nil {
 		return nil, err
 	}
 	out := []store.AgreementField{}
-	return out, s.InOrg(org).Where("agreement_id = ? and round = ?", id, a.Round).Order("page, y, x, id").Find(&out).Error
+	return out, s.InOrg(ctx, org).Where("agreement_id = ? and round = ?", id, a.Round).Order("page, y, x, id").Find(&out).Error
 }
 
 // PutAgreementFields replaces every field on a draft: the editor sends them all at once.
 // Each belongs to one of its signers and lies wholly on one of its pages.
-func (s *AgreementStore) PutAgreementFields(org, id int64, fields []store.AgreementField) ([]store.AgreementField, error) {
+func (s *AgreementStore) PutAgreementFields(ctx context.Context, org, id int64, fields []store.AgreementField) ([]store.AgreementField, error) {
 	if len(fields) > agreementFieldLimit {
 		return nil, say.Errorf("an agreement has %d fields at most", agreementFieldLimit)
 	}
-	a, err := s.Agreement(org, id)
+	a, err := s.Agreement(ctx, org, id)
 	if err != nil {
 		return nil, err
 	}
@@ -369,12 +369,12 @@ func (s *AgreementStore) PutAgreementFields(org, id int64, fields []store.Agreem
 	if a.FileHash == "" {
 		return nil, say.New("upload the PDF before placing fields on it")
 	}
-	pages, err := s.agreementPages(org, a)
+	pages, err := s.agreementPages(ctx, org, a)
 	if err != nil {
 		return nil, err
 	}
 	out := []store.AgreementField{}
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		a, err := s.draft(tx, org, id)
 		if err != nil {
 			return err
@@ -409,16 +409,16 @@ func (s *AgreementStore) PutAgreementFields(org, id int64, fields []store.Agreem
 }
 
 // Readiness is what a draft still lacks before it could be sent.
-func (s *AgreementStore) Readiness(org int64, a store.Agreement) ([]*say.Text, error) {
+func (s *AgreementStore) Readiness(ctx context.Context, org int64, a store.Agreement) ([]*say.Text, error) {
 	var missingParts []*say.Text
 	if a.FileHash == "" {
 		missingParts = append(missingParts, say.New("Upload the PDF."))
 	}
-	rs, err := s.AgreementRecipients(org, a.ID)
+	rs, err := s.AgreementRecipients(ctx, org, a.ID)
 	if err != nil {
 		return nil, err
 	}
-	fs, err := s.AgreementFields(org, a.ID)
+	fs, err := s.AgreementFields(ctx, org, a.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -452,9 +452,9 @@ func (s *AgreementStore) Readiness(org int64, a store.Agreement) ([]*say.Text, e
 
 // AgreementEvents are an agreement's events in the order they happened, checked against
 // their hashes.
-func (s *AgreementStore) AgreementEvents(org, id int64) ([]store.AgreementEvent, error) {
+func (s *AgreementStore) AgreementEvents(ctx context.Context, org, id int64) ([]store.AgreementEvent, error) {
 	out := []store.AgreementEvent{}
-	if err := s.InOrg(org).Where("agreement_id = ?", id).Order("id").Find(&out).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("agreement_id = ?", id).Order("id").Find(&out).Error; err != nil {
 		return nil, err
 	}
 	return out, CheckChain(out)
@@ -462,25 +462,25 @@ func (s *AgreementStore) AgreementEvents(org, id int64) ([]store.AgreementEvent,
 
 // Preparing is everything a draft's Prepare page shows. People are only those at the
 // company who could be sent it; whoever is on it already is left in, for the page to tell.
-func (s *AgreementStore) Preparing(o *store.Org, id int64) (*PreparePage, error) {
-	ag, err := s.Agreement(o.ID, id)
+func (s *AgreementStore) Preparing(ctx context.Context, o *store.Org, id int64) (*PreparePage, error) {
+	ag, err := s.Agreement(ctx, o.ID, id)
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.CRM.CompanyByID(o.ID, ag.CompanyID)
+	c, err := s.CRM.CompanyByID(ctx, o.ID, ag.CompanyID)
 	if err != nil {
 		return nil, store.Missing(err, "no company %d", ag.CompanyID)
 	}
 	p := PreparePage{Agreement: *ag, Company: *c}
-	if _, err := s.agreementPages(o.ID, &p.Agreement); err != nil {
+	if _, err := s.agreementPages(ctx, o.ID, &p.Agreement); err != nil {
 		p.Problem = err.Error()
 	}
 	var failed [4]error
-	p.Parties, failed[0] = s.AgreementRecipients(o.ID, ag.ID)
+	p.Parties, failed[0] = s.AgreementRecipients(ctx, o.ID, ag.ID)
 	var people []store.Contact
-	people, failed[1] = s.CRM.People(o.ID, c.ID)
-	p.Members, failed[2] = s.Identity.Members(o.ID)
-	p.Missing, failed[3] = s.Readiness(o.ID, p.Agreement)
+	people, failed[1] = s.CRM.People(ctx, o.ID, c.ID)
+	p.Members, failed[2] = s.Identity.Members(ctx, o.ID)
+	p.Missing, failed[3] = s.Readiness(ctx, o.ID, p.Agreement)
 	if err := errors.Join(failed[:]...); err != nil {
 		return nil, fmt.Errorf("agreement %d: %w", ag.ID, err)
 	}
@@ -493,11 +493,11 @@ func (s *AgreementStore) Preparing(o *store.Org, id int64) (*PreparePage, error)
 }
 
 // SealKey is the organisation's sealing key and certificate, made on first use.
-func (s *AgreementStore) SealKey(o *store.Org) (*ecdsa.PrivateKey, *x509.Certificate, error) {
+func (s *AgreementStore) SealKey(ctx context.Context, o *store.Org) (*ecdsa.PrivateKey, *x509.Certificate, error) {
 	var k store.SealKey
-	err := s.DB.Where("org_id = ?", o.ID).First(&k).Error
+	err := s.DB.WithContext(ctx).Where("org_id = ?", o.ID).First(&k).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		if k, err = s.makeSealKey(o); err != nil {
+		if k, err = s.makeSealKey(ctx, o); err != nil {
 			return nil, nil, err
 		}
 	} else if err != nil {
@@ -520,7 +520,7 @@ func (s *AgreementStore) SealKey(o *store.Org) (*ecdsa.PrivateKey, *x509.Certifi
 
 // makeSealKey makes an organisation's key and its self-signed certificate. Two made at
 // once keep whichever was stored first.
-func (s *AgreementStore) makeSealKey(o *store.Org) (store.SealKey, error) {
+func (s *AgreementStore) makeSealKey(ctx context.Context, o *store.Org) (store.SealKey, error) {
 	if s.Keyring == nil {
 		return store.SealKey{}, fmt.Errorf("sealing agreements needs a secret key to keep its own under: %w", store.ErrNoKeys)
 	}
@@ -555,46 +555,46 @@ func (s *AgreementStore) makeSealKey(o *store.Org) (store.SealKey, error) {
 		return store.SealKey{}, err
 	}
 	k := store.SealKey{OrgID: o.ID, Cert: der, Key: sealedKey, CreatedAt: now}
-	if err := s.DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&k).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&k).Error; err != nil {
 		return store.SealKey{}, err
 	}
-	return k, s.DB.Where("org_id = ?", o.ID).First(&k).Error
+	return k, s.DB.WithContext(ctx).Where("org_id = ?", o.ID).First(&k).Error
 }
 
 // SealDocument fills an agreement's document in, adds its certificate and seals the whole with
 // the organisation's key, then checks the seal holds before handing it back.
-func (s *AgreementStore) SealDocument(o *store.Org, doc []byte, stamps []Stamp, c Certificate) (*Sealed, error) {
+func (s *AgreementStore) SealDocument(ctx context.Context, o *store.Org, doc []byte, stamps []Stamp, c Certificate) (*Sealed, error) {
 	// Text the fonts can't draw would seal as empty space, so it stops the seal instead.
 	for _, text := range c.texts(stamps) {
 		if err := drawable(text); err != nil {
 			return nil, err
 		}
 	}
-	key, cert, err := s.SealKey(o)
+	key, cert, err := s.SealKey(ctx, o)
 	if err != nil {
 		return nil, err
 	}
-	rc, err := ReadForSealing(doc)
+	rc, err := ReadForSealing(ctx, doc)
 	if err != nil {
 		return nil, err
 	}
-	if err := FillIn(rc, stamps); err != nil {
+	if err := FillIn(ctx, rc, stamps); err != nil {
 		return nil, err
 	}
 	page, err := drawCertificate(c)
 	if err != nil {
 		return nil, err
 	}
-	certificate, err := api.ReadAndValidate(context.Background(), bytes.NewReader(page), model.NewDefaultConfiguration())
+	certificate, err := api.ReadAndValidate(ctx, bytes.NewReader(page), model.NewDefaultConfiguration())
 	if err != nil {
 		return nil, fmt.Errorf("reading the certificate back: %w", err)
 	}
 	rc.EnsureVersionForWriting()
-	if err := pdfcpu.MergeXRefTables(context.Background(), "certificate", certificate, rc, false, false); err != nil {
+	if err := pdfcpu.MergeXRefTables(ctx, "certificate", certificate, rc, false, false); err != nil {
 		return nil, fmt.Errorf("adding the certificate: %w", err)
 	}
 	var whole bytes.Buffer
-	if err := api.WriteContext(context.Background(), rc, &whole); err != nil {
+	if err := api.WriteContext(ctx, rc, &whole); err != nil {
 		return nil, err
 	}
 	out, err := sealPDF(whole.Bytes(), key, cert, o.Name)
@@ -611,20 +611,20 @@ func (s *AgreementStore) SealDocument(o *store.Org, doc []byte, stamps []Stamp, 
 // TrySeal goes through sealing a draft as it is set out, with stand-in values in every
 // field and a stand-in certificate, and keeps nothing. Sending runs it first, so a
 // document that can't be filled in and sealed is found before anyone signs it.
-func (s *AgreementStore) TrySeal(o *store.Org, id int64) error {
-	a, doc, err := s.AgreementDocument(o.ID, id)
+func (s *AgreementStore) TrySeal(ctx context.Context, o *store.Org, id int64) error {
+	a, doc, err := s.AgreementDocument(ctx, o.ID, id)
 	if err != nil {
 		return err
 	}
-	fields, err := s.AgreementFields(o.ID, id)
+	fields, err := s.AgreementFields(ctx, o.ID, id)
 	if err != nil {
 		return err
 	}
-	parties, err := s.AgreementRecipients(o.ID, id)
+	parties, err := s.AgreementRecipients(ctx, o.ID, id)
 	if err != nil {
 		return err
 	}
-	pages, err := s.agreementPages(o.ID, a)
+	pages, err := s.agreementPages(ctx, o.ID, a)
 	if err != nil {
 		return err
 	}
@@ -644,6 +644,6 @@ func (s *AgreementStore) TrySeal(o *store.Org, id int64) error {
 	for _, f := range fields {
 		stamps = append(stamps, Stamp{Page: f.Page, X: f.X, Y: f.Y, W: f.W, H: f.H, Kind: f.Kind, Value: standIn(f.Kind, names[f.RecipientID])})
 	}
-	_, err = s.SealDocument(o, doc, stamps, c)
+	_, err = s.SealDocument(ctx, o, doc, stamps, c)
 	return err
 }

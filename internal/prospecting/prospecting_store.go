@@ -1,6 +1,7 @@
 package prospecting
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"slices"
@@ -28,25 +29,25 @@ type ProspectingStore struct {
 // researchQuery is the companies under one of Research's filters, for one offering, 0
 // being the organisation's own: its stages are the companies' own, another's are its
 // verdicts. People count towards the offering they are being reached for.
-func (s *ProspectingStore) researchQuery(org, offering int64, filter string, task int64) (*gorm.DB, string, error) {
-	q := s.InOrg(org).Model(&store.Company{})
+func (s *ProspectingStore) researchQuery(ctx context.Context, org, offering int64, filter string, task int64) (*gorm.DB, string, error) {
+	q := s.InOrg(ctx, org).Model(&store.Company{})
 	if task != 0 {
 		// What a task found is what was done for it, or noted for it, at a company.
-		done := s.DB.Model(&store.Event{}).Select("company_id").Where("org_id = ? and task_id = ?", org, task)
-		noted := s.DB.Model(&store.TaskNote{}).Select("company_id").Where("org_id = ? and task_id = ?", org, task)
+		done := s.DB.WithContext(ctx).Model(&store.Event{}).Select("company_id").Where("org_id = ? and task_id = ?", org, task)
+		noted := s.DB.WithContext(ctx).Model(&store.TaskNote{}).Select("company_id").Where("org_id = ? and task_id = ?", org, task)
 		q = q.Where("(id in (?) or id in (?))", done, noted)
 	}
-	people := s.DB.Model(&store.Contact{}).Select("company_id").Where("org_id = ? and company_id is not null and offering_id = ?", org, offering)
+	people := s.DB.WithContext(ctx).Model(&store.Contact{}).Select("company_id").Where("org_id = ? and company_id is not null and offering_id = ?", org, offering)
 	staged := func(stage string) *gorm.DB {
 		if offering == 0 {
 			return q.Where("stage = ?", stage)
 		}
-		return q.Where("id in (?)", s.DB.Model(&store.Verdict{}).Select("company_id").Where("org_id = ? and offering_id = ? and stage = ?", org, offering, stage))
+		return q.Where("id in (?)", s.DB.WithContext(ctx).Model(&store.Verdict{}).Select("company_id").Where("org_id = ? and offering_id = ? and stage = ?", org, offering, stage))
 	}
 	// A company the never-contact list covers is kept, but nobody is asked to review it
 	// or find someone there.
 	if filter == "review" || filter == "contact" {
-		o, err := s.Identity.OrgByID(org)
+		o, err := s.Identity.OrgByID(ctx, org)
 		if err != nil {
 			return nil, "", err
 		}
@@ -65,7 +66,7 @@ func (s *ProspectingStore) researchQuery(org, offering int64, filter string, tas
 		guess := people.Where("(email_status = 'guess' or flags like '%INFERRED%') and email_sent is null and hold is null")
 		return q.Where("id in (?)", guess), "name, id", nil
 	case "details":
-		waiting := people.Where("id in (?)", s.DB.Model(&store.Suggestion{}).Select("contact_id").Where("org_id = ? and decision = ''", org))
+		waiting := people.Where("id in (?)", s.DB.WithContext(ctx).Model(&store.Suggestion{}).Select("contact_id").Where("org_id = ? and decision = ''", org))
 		return q.Where("id in (?)", waiting), "name, id", nil
 	case "rejected":
 		if offering == 0 {
@@ -79,7 +80,7 @@ func (s *ProspectingStore) researchQuery(org, offering int64, filter string, tas
 
 // researchRows fills in what is known about each company, in a query a table rather
 // than a few a company.
-func (s *ProspectingStore) researchRows(org int64, companies []store.Company) ([]ResearchRow, error) {
+func (s *ProspectingStore) researchRows(ctx context.Context, org int64, companies []store.Company) ([]ResearchRow, error) {
 	rows := make([]ResearchRow, len(companies))
 	if len(companies) == 0 {
 		return rows, nil
@@ -91,14 +92,14 @@ func (s *ProspectingStore) researchRows(org int64, companies []store.Company) ([
 		at[c.ID], ids[i] = i, c.ID
 	}
 	var facts []store.Fact
-	if err := s.InOrg(org).Where("company_id in ?", ids).Order("id").Find(&facts).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("company_id in ?", ids).Order("id").Find(&facts).Error; err != nil {
 		return nil, err
 	}
 	var people []store.Contact
-	if err := s.InOrg(org).Where("company_id in ? and key not like 'org:%'", ids).Order("status desc, id").Find(&people).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("company_id in ? and key not like 'org:%'", ids).Order("status desc, id").Find(&people).Error; err != nil {
 		return nil, err
 	}
-	pending, err := s.Pending(org, people)
+	pending, err := s.Pending(ctx, org, people)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +107,7 @@ func (s *ProspectingStore) researchRows(org int64, companies []store.Company) ([
 	for i, p := range people {
 		personIDs[i] = p.ID
 	}
-	looked, err := s.lookupsOf(org, personIDs)
+	looked, err := s.lookupsOf(ctx, org, personIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +130,8 @@ func (s *ProspectingStore) researchRows(org int64, companies []store.Company) ([
 
 // DetailsToCheck can't be paged in SQL: whether a suggestion still needs checking
 // depends on comparing it with what the person holds now, the way a person would.
-func (s *ProspectingStore) DetailsToCheck(org, offering, task int64) ([]ResearchRow, error) {
-	q, order, err := s.researchQuery(org, offering, "details", task)
+func (s *ProspectingStore) DetailsToCheck(ctx context.Context, org, offering, task int64) ([]ResearchRow, error) {
+	q, order, err := s.researchQuery(ctx, org, offering, "details", task)
 	if err != nil {
 		return nil, err
 	}
@@ -138,28 +139,28 @@ func (s *ProspectingStore) DetailsToCheck(org, offering, task int64) ([]Research
 	if err := q.Order(order).Limit(500).Find(&companies).Error; err != nil {
 		return nil, err
 	}
-	rows, err := s.researchRows(org, companies)
+	rows, err := s.researchRows(ctx, org, companies)
 	// A suggestion the person was since given some other way leaves nothing to check.
 	return slices.DeleteFunc(rows, func(r ResearchRow) bool { return len(r.Pending) == 0 }), err
 }
 
-func (s *ProspectingStore) Research(org int64, filter string, page int) ([]ResearchRow, Page, error) {
-	return s.researchFor(org, filter, page, 0)
+func (s *ProspectingStore) Research(ctx context.Context, org int64, filter string, page int) ([]ResearchRow, Page, error) {
+	return s.researchFor(ctx, org, filter, page, 0)
 }
 
 // researchFor is Research for the organisation's own offering, narrowed to what one task
 // found, or all of it for task 0.
-func (s *ProspectingStore) researchFor(org int64, filter string, page int, task int64) ([]ResearchRow, Page, error) {
+func (s *ProspectingStore) researchFor(ctx context.Context, org int64, filter string, page int, task int64) ([]ResearchRow, Page, error) {
 	const offering = 0
 	if filter == "details" {
-		rows, err := s.DetailsToCheck(org, offering, task)
+		rows, err := s.DetailsToCheck(ctx, org, offering, task)
 		if err != nil {
 			return nil, Page{}, err
 		}
 		pg := PageOf(page, ResearchPageSize, len(rows))
 		return rows[pg.Offset():min(len(rows), pg.Offset()+pg.Size)], pg, nil
 	}
-	q, order, err := s.researchQuery(org, offering, filter, task)
+	q, order, err := s.researchQuery(ctx, org, offering, filter, task)
 	if err != nil {
 		return nil, Page{}, err
 	}
@@ -172,15 +173,15 @@ func (s *ProspectingStore) researchFor(org int64, filter string, page int, task 
 	if err := q.Order(order).Limit(pg.Size).Offset(pg.Offset()).Find(&companies).Error; err != nil {
 		return nil, pg, err
 	}
-	rows, err := s.researchRows(org, companies)
+	rows, err := s.researchRows(ctx, org, companies)
 	return rows, pg, err
 }
 
 // rankedRows are all of one search's companies to review, best fit first: fit is worked
 // out from facts, so they are ranked here rather than in SQL. A search with more than
 // searchFitCap gives none, and false.
-func (s *ProspectingStore) rankedRows(org, offering int64, set store.OrgSettings, task int64) ([]ResearchRow, bool, error) {
-	q, order, err := s.researchQuery(org, offering, "review", task)
+func (s *ProspectingStore) rankedRows(ctx context.Context, org, offering int64, set store.OrgSettings, task int64) ([]ResearchRow, bool, error) {
+	q, order, err := s.researchQuery(ctx, org, offering, "review", task)
 	if err != nil {
 		return nil, false, err
 	}
@@ -195,7 +196,7 @@ func (s *ProspectingStore) rankedRows(org, offering int64, set store.OrgSettings
 	if err := q.Order(order).Limit(searchFitCap).Find(&companies).Error; err != nil {
 		return nil, false, err
 	}
-	rows, err := s.researchRows(org, companies)
+	rows, err := s.researchRows(ctx, org, companies)
 	if err != nil {
 		return nil, false, err
 	}
@@ -217,10 +218,10 @@ func (s *ProspectingStore) rankedRows(org, offering int64, set store.OrgSettings
 
 // ResearchList is a page of the Research queue for the API: the rows the page shows, in
 // its order, with a cursor rather than a page number.
-func (s *ProspectingStore) ResearchList(org, offering int64, set store.OrgSettings, filter string, task int64, in paging.Page) ([]ResearchRow, bool, string, error) {
+func (s *ProspectingStore) ResearchList(ctx context.Context, org, offering int64, set store.OrgSettings, filter string, task int64, in paging.Page) ([]ResearchRow, bool, string, error) {
 	switch {
 	case filter == "review" && task != 0:
-		rows, ranked, err := s.rankedRows(org, offering, set, task)
+		rows, ranked, err := s.rankedRows(ctx, org, offering, set, task)
 		if err != nil {
 			return nil, false, "", err
 		}
@@ -229,7 +230,7 @@ func (s *ProspectingStore) ResearchList(org, offering int64, set store.OrgSettin
 			return page, true, next, err
 		}
 	case filter == "details":
-		rows, err := s.DetailsToCheck(org, offering, task)
+		rows, err := s.DetailsToCheck(ctx, org, offering, task)
 		if err != nil {
 			return nil, false, "", err
 		}
@@ -240,7 +241,7 @@ func (s *ProspectingStore) ResearchList(org, offering int64, set store.OrgSettin
 	if err != nil {
 		return nil, false, "", err
 	}
-	q, order, err := s.researchQuery(org, offering, filter, task)
+	q, order, err := s.researchQuery(ctx, org, offering, filter, task)
 	if err != nil {
 		return nil, false, "", err
 	}
@@ -251,19 +252,19 @@ func (s *ProspectingStore) ResearchList(org, offering int64, set store.OrgSettin
 	// One more than a page says whether there is another, without counting them all.
 	next := in.NextOffset(from, int64(from+len(companies)))
 	companies = companies[:min(len(companies), in.Size())]
-	rows, err := s.researchRows(org, companies)
+	rows, err := s.researchRows(ctx, org, companies)
 	return rows, false, next, err
 }
 
-func (s *ProspectingStore) ResearchCount(org int64, filter string) int {
-	return s.researchCount(org, 0, filter, 0)
+func (s *ProspectingStore) ResearchCount(ctx context.Context, org int64, filter string) int {
+	return s.researchCount(ctx, org, 0, filter, 0)
 }
 
 // DetailsCount is how many companies detailsToCheck lists, from the same companies in
 // the same order, reading only their people and what was suggested for them: not the
 // facts and lookups the list shows of each.
-func (s *ProspectingStore) DetailsCount(org, offering, task int64) (int, error) {
-	q, order, err := s.researchQuery(org, offering, "details", task)
+func (s *ProspectingStore) DetailsCount(ctx context.Context, org, offering, task int64) (int, error) {
+	q, order, err := s.researchQuery(ctx, org, offering, "details", task)
 	if err != nil {
 		return 0, err
 	}
@@ -272,10 +273,10 @@ func (s *ProspectingStore) DetailsCount(org, offering, task int64) (int, error) 
 		return 0, err
 	}
 	var people []store.Contact
-	if err := s.InOrg(org).Where("company_id in ? and key not like 'org:%'", ids).Find(&people).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("company_id in ? and key not like 'org:%'", ids).Find(&people).Error; err != nil {
 		return 0, err
 	}
-	pending, err := s.Pending(org, people)
+	pending, err := s.Pending(ctx, org, people)
 	if err != nil {
 		return 0, err
 	}
@@ -288,12 +289,12 @@ func (s *ProspectingStore) DetailsCount(org, offering, task int64) (int, error) 
 	return len(waiting), nil
 }
 
-func (s *ProspectingStore) researchCount(org, offering int64, filter string, task int64) int {
+func (s *ProspectingStore) researchCount(ctx context.Context, org, offering int64, filter string, task int64) int {
 	if filter == "details" {
-		n, _ := s.DetailsCount(org, offering, task)
+		n, _ := s.DetailsCount(ctx, org, offering, task)
 		return n
 	}
-	q, _, err := s.researchQuery(org, offering, filter, task)
+	q, _, err := s.researchQuery(ctx, org, offering, filter, task)
 	if err != nil {
 		return 0
 	}
@@ -302,23 +303,23 @@ func (s *ProspectingStore) researchCount(org, offering int64, filter string, tas
 	return int(n)
 }
 
-func (s *ProspectingStore) ResearchCounts(org int64) map[string]int {
-	return s.ResearchCountsFor(org, 0, 0)
+func (s *ProspectingStore) ResearchCounts(ctx context.Context, org int64) map[string]int {
+	return s.ResearchCountsFor(ctx, org, 0, 0)
 }
 
-func (s *ProspectingStore) ResearchCountsFor(org, offering, task int64) map[string]int {
+func (s *ProspectingStore) ResearchCountsFor(ctx context.Context, org, offering, task int64) map[string]int {
 	out := map[string]int{}
 	for _, f := range ResearchFilters {
-		out[f.Key] = s.researchCount(org, offering, f.Key, task)
+		out[f.Key] = s.researchCount(ctx, org, offering, f.Key, task)
 	}
 	return out
 }
 
-func (s *ProspectingStore) SetCompanyStage(org, id int64, stage, fit, actor string) error {
+func (s *ProspectingStore) SetCompanyStage(ctx context.Context, org, id int64, stage, fit, actor string) error {
 	if stage != CompanyQualified && stage != CompanyRejected && stage != CompanyReview {
 		return say.Errorf("unknown stage %q", stage)
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		updates := map[string]any{"stage": stage, "found_for": 0}
 		if fit != "" {
 			updates["fit"] = fit
@@ -332,17 +333,19 @@ func (s *ProspectingStore) SetCompanyStage(org, id int64, stage, fit, actor stri
 }
 
 // AgentActivity is one page of what agents did, newest first.
-func (s *ProspectingStore) AgentActivity(org int64, page int) ([]AgentEvent, Page) {
-	_, total := s.AgentEvents(org, 0, 0)
+func (s *ProspectingStore) AgentActivity(ctx context.Context, org int64, page int) ([]AgentEvent, Page) {
+	_, total := s.AgentEvents(ctx, org, 0, 0)
 	pg := PageOf(page, ActivityPageSize, total)
-	events, _ := s.AgentEvents(org, pg.Offset(), pg.Size)
+	events, _ := s.AgentEvents(ctx, org, pg.Offset(), pg.Size)
 	return events, pg
 }
 
 // AgentEvents is limit of what agents did from offset, newest first, and how many they
 // did in all; a limit of 0 reads none, only the count.
-func (s *ProspectingStore) AgentEvents(org int64, offset, limit int) ([]AgentEvent, int) {
-	agents := func() *gorm.DB { return s.InOrg(org).Model(&store.Event{}).Where(`"user" like ?`, store.AgentsLike) }
+func (s *ProspectingStore) AgentEvents(ctx context.Context, org int64, offset, limit int) ([]AgentEvent, int) {
+	agents := func() *gorm.DB {
+		return s.InOrg(ctx, org).Model(&store.Event{}).Where(`"user" like ?`, store.AgentsLike)
+	}
 	var total int64
 	_ = store.Logged(agents().Count(&total))
 	if limit == 0 {
@@ -361,8 +364,10 @@ func (s *ProspectingStore) AgentEvents(org int64, offset, limit int) ([]AgentEve
 // left off at (its time in microseconds and id; 0 is the start), with where the next
 // page starts, 0 once there is none, and how many there are in all. It reads from where
 // it left off rather than counting past every row before it.
-func (s *ProspectingStore) AgentEventsBefore(org, atMicro, id int64, limit int) (events []AgentEvent, nextAt, nextID int64, total int) {
-	agents := func() *gorm.DB { return s.InOrg(org).Model(&store.Event{}).Where(`"user" like ?`, store.AgentsLike) }
+func (s *ProspectingStore) AgentEventsBefore(ctx context.Context, org, atMicro, id int64, limit int) (events []AgentEvent, nextAt, nextID int64, total int) {
+	agents := func() *gorm.DB {
+		return s.InOrg(ctx, org).Model(&store.Event{}).Where(`"user" like ?`, store.AgentsLike)
+	}
 	var n int64
 	_ = store.Logged(agents().Count(&n))
 	q := agents().Order("at desc, id desc").Limit(limit + 1)
@@ -455,7 +460,7 @@ func (s *ProspectingStore) suggest(tx *gorm.DB, org int64, who store.Actor, p st
 }
 
 // Pending groups the suggestions still waiting by the person they are for.
-func (s *ProspectingStore) Pending(org int64, people []store.Contact) (map[int64][]PendingDetail, error) {
+func (s *ProspectingStore) Pending(ctx context.Context, org int64, people []store.Contact) (map[int64][]PendingDetail, error) {
 	out := map[int64][]PendingDetail{}
 	if len(people) == 0 {
 		return out, nil
@@ -466,7 +471,7 @@ func (s *ProspectingStore) Pending(org int64, people []store.Contact) (map[int64
 		byID[p.ID], ids[i] = p, p.ID
 	}
 	var rows []store.Suggestion
-	if err := s.DB.Where("org_id = ? and decision = '' and contact_id in ?", org, ids).Order("id").Find(&rows).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("org_id = ? and decision = '' and contact_id in ?", org, ids).Order("id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
@@ -481,11 +486,11 @@ func (s *ProspectingStore) Pending(org int64, people []store.Contact) (map[int64
 
 // DecideSuggestion accepts a suggestion, which sets the detail as if the person had
 // typed it, or dismisses it. Either way it is settled once.
-func (s *ProspectingStore) DecideSuggestion(org, id int64, decision, actor string) error {
+func (s *ProspectingStore) DecideSuggestion(ctx context.Context, org, id int64, decision, actor string) error {
 	if decision != SuggestionAccepted && decision != SuggestionDismissed {
 		return say.Errorf("unknown decision %q", decision)
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var sg store.Suggestion
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&sg).Error; err != nil {
 			return store.Missing(err, "no suggestion %d", id)
@@ -561,11 +566,11 @@ func (s *ProspectingStore) HeldWhenReached(tx *gorm.DB, org int64, who store.Act
 // Withheld counts a person refused for a task. Only the reason is kept: the event
 // outlives an erasure and goes out in exports, so nothing in it may say who it was.
 // The refusal stands whether or not this is written.
-func (s *ProspectingStore) Withheld(org int64, who store.Actor, why string) {
+func (s *ProspectingStore) Withheld(ctx context.Context, org int64, who store.Actor, why string) {
 	if who.Task == 0 {
 		return
 	}
-	if err := s.LogAs(s.DB, org, 0, nil, who, store.ActTaskWithheld, &why); err != nil {
+	if err := s.LogAs(s.DB.WithContext(ctx), org, 0, nil, who, store.ActTaskWithheld, &why); err != nil {
 		log.Printf("counting a refusal for task %d: %v", who.Task, err)
 	}
 }

@@ -18,7 +18,7 @@ func TestTextArrivesWithoutWhatPostgresWontKeep(t *testing.T) {
 		json.RawMessage(`{"name":"Hannah\u0000 Pryce","company":"Larkmoor\u0000 Yachts"}`)); code != http.StatusCreated {
 		t.Fatalf("adding someone whose name holds a NUL: %d %s", code, body)
 	}
-	c, err := s.FindOne(o.ID, "Hannah Pryce")
+	c, err := s.FindOne(t.Context(), o.ID, "Hannah Pryce")
 	if err != nil || c.Person == nil || *c.Person != "Hannah Pryce" || c.Maker == nil || *c.Maker != "Larkmoor Yachts" {
 		t.Fatalf("kept as %+v, %v", c, err)
 	}
@@ -30,7 +30,7 @@ func TestTextArrivesWithoutWhatPostgresWontKeep(t *testing.T) {
 	}
 
 	// A key holder's body is read as JSON whatever it says it is, so it is cleaned too.
-	key, _, _ := s.CreateKey(o.ID, "bot", []string{"read", "research:write"}, "test")
+	key, _, _ := s.CreateKey(t.Context(), o.ID, "bot", []string{"read", "research:write"}, "test")
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/o/alpha/api/v1/companies", strings.NewReader(`{"name":"Quay\u0000 Marine"}`))
 	req.Header.Set("Authorization", "Bearer "+key)
 	req.Header.Set("Content-Type", "application/x-json")
@@ -40,7 +40,7 @@ func TestTextArrivesWithoutWhatPostgresWontKeep(t *testing.T) {
 	}
 	res.Body.Close()
 	var named int64
-	s.InOrg(o.ID).Model(&store.Company{}).Where("name = ?", "Quay Marine").Count(&named)
+	s.InOrg(t.Context(), o.ID).Model(&store.Company{}).Where("name = ?", "Quay Marine").Count(&named)
 	if res.StatusCode >= 300 || named != 1 {
 		t.Errorf("a key holder's company with a NUL, sent as application/x-json: %d, kept as named %d", res.StatusCode, named)
 	}

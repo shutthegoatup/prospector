@@ -39,7 +39,7 @@ func TestAnAgreementsEventsShowAnyChangeAfterTheFact(t *testing.T) {
 	add(store.EventSent, "to 2 signers")
 	add(store.EventOpened, "")
 	add(store.EventSigned, "as Hannah Pryce")
-	events := must(s.AgreementEvents(o.ID, 7))
+	events := must(s.AgreementEvents(t.Context(), o.ID, 7))
 	if len(events) != 3 || events[0].Prev != "" || events[1].Prev != events[0].Hash || events[2].Prev != events[1].Hash {
 		t.Fatalf("the chain: %+v", events)
 	}
@@ -79,7 +79,7 @@ func TestAnAgreementsEventsShowAnyChangeAfterTheFact(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := s.AgreementEvents(o.ID, 7); err != nil {
+	if _, err := s.AgreementEvents(t.Context(), o.ID, 7); err != nil {
 		t.Errorf("the untouched chain after the undone changes: %v", err)
 	}
 }
@@ -88,8 +88,8 @@ func TestAnOrganisationsSealingKeyIsMadeOnceAndKeptSealed(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	key, cert := must2(s.SealKey(o))
-	again, same := must2(s.SealKey(o))
+	key, cert := must2(s.SealKey(t.Context(), o))
+	again, same := must2(s.SealKey(t.Context(), o))
 	if !key.Equal(again) || !cert.Equal(same) {
 		t.Error("a second use made another key")
 	}
@@ -101,12 +101,12 @@ func TestAnOrganisationsSealingKeyIsMadeOnceAndKeptSealed(t *testing.T) {
 		t.Errorf("the private key is stored as %.12q (%v)", stored.Key, err)
 	}
 	other := mustOrg(t, s, "beta")
-	if _, theirs := must2(s.SealKey(other)); theirs.Equal(cert) {
+	if _, theirs := must2(s.SealKey(t.Context(), other)); theirs.Equal(cert) {
 		t.Error("two organisations share a key")
 	}
 
 	s.Keyring = nil
-	if _, _, err := s.SealKey(mustOrg(t, s, "gamma")); !errors.Is(err, store.ErrNoKeys) {
+	if _, _, err := s.SealKey(t.Context(), mustOrg(t, s, "gamma")); !errors.Is(err, store.ErrNoKeys) {
 		t.Errorf("making a key without a server secret to keep it under: %v", err)
 	}
 }
@@ -119,12 +119,12 @@ func TestAPDFTakenAtUploadCanBeSealed(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Form", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "form.pdf", pdfOf("1.3", caret, caret), "Ada Lovelace"))
-	r := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 2, Kind: "signature", X: 0.1, Y: 0.7, W: 0.3, H: 0.06}}))
-	if err := s.TrySeal(o, a.ID); err != nil {
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	a := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Form", "Ada Lovelace"))
+	must(s.PutAgreementFile(t.Context(), o.ID, a.ID, "form.pdf", pdfOf("1.3", caret, caret), "Ada Lovelace"))
+	r := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	must(s.PutAgreementFields(t.Context(), o.ID, a.ID, []store.AgreementField{{RecipientID: r.ID, Page: 2, Kind: "signature", X: 0.1, Y: 0.7, W: 0.3, H: 0.06}}))
+	if err := s.TrySeal(t.Context(), o, a.ID); err != nil {
 		t.Errorf("sealing a PDF the upload took: %v", err)
 	}
 }
@@ -135,13 +135,13 @@ func sealedDraft(t *testing.T) (*Store, *store.Org, *store.Agreement) {
 	t.Helper()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	zoe := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Zoë Łukasiewicz-Øster", Company: "Larkmoor Yachts", Email: "zoe@larkmoor.example"}, "Ada Lovelace"))
-	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Service agreement", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "service.pdf", pdfOf("1.7", "/Rotate 90 ", "/Rotate 90 ", "/Rotate 90 "), "Ada Lovelace"))
-	h := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	z := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &zoe.ID, nil, "Ada Lovelace"))
-	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	zoe := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Zoë Łukasiewicz-Øster", Company: "Larkmoor Yachts", Email: "zoe@larkmoor.example"}, "Ada Lovelace"))
+	a := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Service agreement", "Ada Lovelace"))
+	must(s.PutAgreementFile(t.Context(), o.ID, a.ID, "service.pdf", pdfOf("1.7", "/Rotate 90 ", "/Rotate 90 ", "/Rotate 90 "), "Ada Lovelace"))
+	h := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	z := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &zoe.ID, nil, "Ada Lovelace"))
+	must(s.PutAgreementFields(t.Context(), o.ID, a.ID, []store.AgreementField{
 		{RecipientID: h.ID, Page: 3, Kind: "signature", X: 0.1, Y: 0.7, W: 0.3, H: 0.06},
 		{RecipientID: h.ID, Page: 3, Kind: "date", X: 0.1, Y: 0.78, W: 0.2, H: 0.03},
 		{RecipientID: z.ID, Page: 3, Kind: "signature", X: 0.55, Y: 0.7, W: 0.35, H: 0.06},
@@ -154,7 +154,7 @@ func sealedDraft(t *testing.T) (*Store, *store.Org, *store.Agreement) {
 func TestADraftCanBeFilledInAndSealedBeforeItIsSent(t *testing.T) {
 	t.Parallel()
 	s, o, a := sealedDraft(t)
-	if err := s.TrySeal(o, a.ID); err != nil {
+	if err := s.TrySeal(t.Context(), o, a.ID); err != nil {
 		t.Fatalf("a dry run of sealing: %v", err)
 	}
 	var made []store.AgreementEvent
@@ -163,9 +163,9 @@ func TestADraftCanBeFilledInAndSealedBeforeItIsSent(t *testing.T) {
 	}
 
 	// A name the fonts can't draw is found before anything goes out.
-	han := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "王小明", Company: "Larkmoor Yachts", Email: "wang@larkmoor.example"}, "Ada Lovelace"))
-	must(s.AddRecipient(o, a.ID, signing.RecipientCopy, &han.ID, nil, "Ada Lovelace"))
-	if err := s.TrySeal(o, a.ID); err == nil || !strings.Contains(err.Error(), "can't show") {
+	han := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "王小明", Company: "Larkmoor Yachts", Email: "wang@larkmoor.example"}, "Ada Lovelace"))
+	must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientCopy, &han.ID, nil, "Ada Lovelace"))
+	if err := s.TrySeal(t.Context(), o, a.ID); err == nil || !strings.Contains(err.Error(), "can't show") {
 		t.Errorf("a dry run with a name the fonts can't draw: %v", err)
 	}
 }
@@ -173,20 +173,20 @@ func TestADraftCanBeFilledInAndSealedBeforeItIsSent(t *testing.T) {
 func TestASealedAgreementIsFilledInCertifiedAndShowsAnyChange(t *testing.T) {
 	t.Parallel()
 	s, o, a := sealedDraft(t)
-	_, doc := must2(s.AgreementDocument(o.ID, a.ID))
+	_, doc := must2(s.AgreementDocument(t.Context(), o.ID, a.ID))
 	when := time.Date(2026, 11, 27, 9, 31, 52, 0, time.UTC)
 	c := signing.Certificate{Org: o.Name, Agreement: a.Name, Ref: "AGR-0001", Pages: 3, SentBy: "Ada Lovelace", SentAt: when.Add(-24 * time.Hour), CompletedAt: when,
 		Rounds:  []signing.CertificateRound{{N: 1, Hash: a.FileHash, Outcome: "signed by everyone"}},
 		Signers: []signing.CertificateSigner{{Name: "Hannah Pryce", Email: "hannah@larkmoor.example", Via: "typed name · email code", Typed: "Hannah Pryce", IP: "203.0.113.24", Browser: "Firefox on macOS", SignedAt: when}},
 		Events:  []signing.CertificateEvent{{At: when, Text: "Signed by Hannah Pryce as \"Hannah Pryce\""}}, Consent: signing.SigningConsent}
 	stamps := []signing.Stamp{{Page: 3, X: 0.1, Y: 0.7, W: 0.3, H: 0.06, Kind: "signature", Value: "Hannah Pryce"}, {Page: 2, X: 0.1, Y: 0.1, W: 0.03, H: 0.022, Kind: "tick", Value: "✓"}}
-	out := must(s.SealDocument(o, doc, stamps, c))
+	out := must(s.SealDocument(t.Context(), o, doc, stamps, c))
 
 	pages, err := api.PageCount(context.Background(), bytes.NewReader(out.PDF), model.NewDefaultConfiguration())
 	if err != nil || pages != 4 {
 		t.Errorf("the sealed document has %d pages (%v), want the 3 sent and the certificate", pages, err)
 	}
-	_, cert := must2(s.SealKey(o))
+	_, cert := must2(s.SealKey(t.Context(), o))
 	if err := signing.CheckSeal(out.PDF, cert); err != nil {
 		t.Fatalf("the seal: %v", err)
 	}
@@ -212,11 +212,11 @@ func TestASealedAgreementIsFilledInCertifiedAndShowsAnyChange(t *testing.T) {
 		c2, st2 := c, slices.Clone(stamps)
 		c2.Signers = slices.Clone(c.Signers)
 		change(&c2, st2)
-		if _, err := s.SealDocument(o, doc, st2, c2); err == nil || !strings.Contains(err.Error(), "can't show") {
+		if _, err := s.SealDocument(t.Context(), o, doc, st2, c2); err == nil || !strings.Contains(err.Error(), "can't show") {
 			t.Errorf("%s the fonts can't draw: %v", what, err)
 		}
 	}
-	_, theirs := must2(s.SealKey(mustOrg(t, s, "beta")))
+	_, theirs := must2(s.SealKey(t.Context(), mustOrg(t, s, "beta")))
 	if err := signing.CheckSeal(out.PDF, theirs); err == nil {
 		t.Error("the seal holds for another organisation's key")
 	}
@@ -239,7 +239,7 @@ func TestAStampLandsWhereItsFieldWasPlaced(t *testing.T) {
 		stamps = append(stamps, signing.Stamp{Page: i + 1, X: 0.1, Y: 0.2, W: 0.3, H: 0.05, Kind: "tick", Value: "✓"})
 	}
 	doc := pdfOf("1.7", pages...)
-	out, err := stampPDF(doc, stamps)
+	out, err := stampPDF(t.Context(), doc, stamps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -263,7 +263,7 @@ func TestAStampLandsWhereItsFieldWasPlaced(t *testing.T) {
 
 func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 	t.Helper()
-	return must(s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:]))
+	return must(s.CreateOrg(t.Context(), slug, strings.ToUpper(slug[:1])+slug[1:]))
 }
 
 // inked is a binary PGM's size and the box around its dark pixels.
@@ -295,12 +295,12 @@ func inked(t *testing.T, file string) (w, h, x0, y0, x1, y1 int) {
 }
 
 // stampPDF draws each stamp onto its page, as fillIn does, and writes the document out.
-func stampPDF(doc []byte, stamps []signing.Stamp) ([]byte, error) {
-	rc, err := signing.ReadForSealing(doc)
+func stampPDF(ctx context.Context, doc []byte, stamps []signing.Stamp) ([]byte, error) {
+	rc, err := signing.ReadForSealing(ctx, doc)
 	if err != nil {
 		return nil, err
 	}
-	if err := signing.FillIn(rc, stamps); err != nil {
+	if err := signing.FillIn(ctx, rc, stamps); err != nil {
 		return nil, err
 	}
 	var out bytes.Buffer

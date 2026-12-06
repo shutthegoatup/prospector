@@ -35,7 +35,7 @@ func TestTheAppIsOneShellAtEveryPage(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
 	c := repliedPerson(t, s, o, "Hannah Pryce")
-	task := must(s.CreateTask(o.ID, "Kitchen makers", "Heads of procurement", "Ada Lovelace"))
+	task := must(s.CreateTask(t.Context(), o.ID, "Kitchen makers", "Heads of procurement", "Ada Lovelace"))
 	pages := []string{"companies/" + itoa(*c.CompanyID), "tasks/" + itoa(task.ID), "add?popup=1&name=Hannah", "today?step=linkedin", "research?f=nonsense&task=x"}
 	pages = append(pages, appPages...)
 	for _, p := range pages {
@@ -116,8 +116,8 @@ func TestTheNavSaysWhatTheSidebarShows(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
 	repliedPerson(t, s, o, "Hannah Pryce")
-	must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Edsger Dijkstra", Email: "edsger@eindhoven.example", Message: "Colours look pale on phones"}))
-	beta := must(s.CreateOrgWithOwner("", "Beta", must(s.UserByEmail("ada@example.com"))))
+	must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "support", Name: "Edsger Dijkstra", Email: "edsger@eindhoven.example", Message: "Colours look pale on phones"}))
+	beta := must(s.CreateOrgWithOwner(t.Context(), "", "Beta", must(s.UserByEmail(t.Context(), "ada@example.com"))))
 
 	read := func(c *http.Client, header ...string) api.Nav {
 		t.Helper()
@@ -150,14 +150,14 @@ func TestTheNavSaysWhatTheSidebarShows(t *testing.T) {
 	if n.Role != "owner" || !n.Owner || !n.Sales || !n.Support || n.Work != "owner" {
 		t.Errorf("an owner works everything: %+v", n)
 	}
-	want := New(s, Config{}).nav(&request.Req{Org: o})
+	want := New(s, Config{}).nav(t.Context(), &request.Req{Org: o})
 	if n.Counts.Today != want.Today || n.Counts.Research != want.Research || n.Counts.Conversations != want.Conversations || n.Counts.Enquiries != 1 || n.Counts.Companies != want.Companies || n.Counts.Companies == 0 {
 		t.Errorf("the counts %+v, the sidebar's %+v", n.Counts, want)
 	}
 
 	mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
-	grace := must(s.UserByEmail("grace@example.com"))
-	if err := s.SetAreas(o.ID, grace.ID, []string{"support"}); err != nil {
+	grace := must(s.UserByEmail(t.Context(), "grace@example.com"))
+	if err := s.SetAreas(t.Context(), o.ID, grace.ID, []string{"support"}); err != nil {
 		t.Fatal(err)
 	}
 	g := read(signInAs(t, srv, "grace@example.com", "correct horse battery"))
@@ -168,7 +168,7 @@ func TestTheNavSaysWhatTheSidebarShows(t *testing.T) {
 		t.Errorf("a member of one organisation: %+v", g.Orgs)
 	}
 
-	key, _, err := s.CreateKey(o.ID, "scout", []string{"read"}, "Ada Lovelace")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,8 +189,8 @@ func TestStartingAnOrganisationThroughTheAPI(t *testing.T) {
 	if code != http.StatusCreated || json.Unmarshal([]byte(body), &made) != nil || made.Slug != "gamma-works" || made.Name != "Gamma Works" {
 		t.Fatalf("starting one: %d %s", code, body)
 	}
-	org := must(s.OrgBySlug("gamma-works"))
-	if m, err := s.Membership(org.ID, must(s.UserByEmail("ada@example.com")).ID); err != nil || m.Role != "owner" {
+	org := must(s.OrgBySlug(t.Context(), "gamma-works"))
+	if m, err := s.Membership(t.Context(), org.ID, must(s.UserByEmail(t.Context(), "ada@example.com")).ID); err != nil || m.Role != "owner" {
 		t.Fatalf("whoever starts one owns it: %+v %v", m, err)
 	}
 	if code, body := call(t, client, "POST", srv.URL+"/api/v1/orgs", "application/json", map[string]string{"name": "Gamma Works"}); code != http.StatusConflict {
@@ -203,7 +203,7 @@ func TestStartingAnOrganisationThroughTheAPI(t *testing.T) {
 		t.Errorf("signed out: %d", code)
 	}
 
-	key, _, err := s.CreateKey(o.ID, "scout", []string{"read", "team:write"}, "Ada Lovelace")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "team:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestStartingAnOrganisationThroughTheAPI(t *testing.T) {
 	if res.StatusCode != http.StatusForbidden {
 		t.Errorf("a key can't start an organisation: %d", res.StatusCode)
 	}
-	if _, err := s.OrgBySlug("delta"); err == nil {
+	if _, err := s.OrgBySlug(t.Context(), "delta"); err == nil {
 		t.Error("a key started an organisation")
 	}
 }

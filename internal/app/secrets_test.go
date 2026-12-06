@@ -71,11 +71,11 @@ func TestTokensAreFoundByAKeyedLookup(t *testing.T) {
 	s := tempStore(t)
 	alpha := mustOrg(t, s, "alpha")
 	u := mustUser(t, s, alpha, "ada@alpha.example", "Ada Lovelace", "owner")
-	token, err := s.NewSession(u.ID, 0)
+	token, err := s.NewSession(t.Context(), u.ID, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secret, key, err := s.CreateKey(alpha.ID, "bot", []string{"read"}, "test")
+	secret, key, err := s.CreateKey(t.Context(), alpha.ID, "bot", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,16 +95,16 @@ func TestTokensAreFoundByAKeyedLookup(t *testing.T) {
 	if err := s.DB.Create(&store.Session{TokenHash: store.HashToken("made-up"), UserID: u.ID, ExpiresAt: time.Now().Add(time.Hour)}).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SessionUser("made-up"); err == nil {
+	if _, err := s.SessionUser(t.Context(), "made-up"); err == nil {
 		t.Fatal("a session row written with a plain hash signed somebody in")
 	}
 
 	// A new key: both are still found, and move to it as they are used.
 	s.Keyring = mustKeys(t, "2:"+newKey+",1:"+oldKey)
-	if _, err := s.SessionUser(token); err != nil {
+	if _, err := s.SessionUser(t.Context(), token); err != nil {
 		t.Fatalf("a session from before the key changed: %v", err)
 	}
-	if _, err := s.KeyFor(secret); err != nil {
+	if _, err := s.KeyFor(t.Context(), secret); err != nil {
 		t.Fatalf("an API key from before the key changed: %v", err)
 	}
 	s.DB.First(&sess, sess.ID)
@@ -113,27 +113,27 @@ func TestTokensAreFoundByAKeyedLookup(t *testing.T) {
 		t.Fatalf("after use under the new key: session %q, API key %q", sess.TokenHash, key.Hash)
 	}
 	s.Keyring = mustKeys(t, "2:"+newKey)
-	if _, err := s.SessionUser(token); err != nil {
+	if _, err := s.SessionUser(t.Context(), token); err != nil {
 		t.Fatalf("a session after the old key is removed: %v", err)
 	}
-	if _, err := s.KeyFor(secret); err != nil {
+	if _, err := s.KeyFor(t.Context(), secret); err != nil {
 		t.Fatalf("an API key after the old key is removed: %v", err)
 	}
 	// Changing a password still signs out every session but the one doing it.
-	other, _ := s.NewSession(u.ID, 0)
-	if err := s.ChangePassword(u, "correct horse battery", "another of my own", token); err != nil {
+	other, _ := s.NewSession(t.Context(), u.ID, 0)
+	if err := s.ChangePassword(t.Context(), u, "correct horse battery", "another of my own", token); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SessionUser(token); err != nil {
+	if _, err := s.SessionUser(t.Context(), token); err != nil {
 		t.Fatal("the session that changed the password was signed out")
 	}
-	if _, err := s.SessionUser(other); err == nil {
+	if _, err := s.SessionUser(t.Context(), other); err == nil {
 		t.Fatal("another session outlived a password change")
 	}
-	if err := s.Logout(token); err != nil {
+	if err := s.Logout(t.Context(), token); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SessionUser(token); err == nil {
+	if _, err := s.SessionUser(t.Context(), token); err == nil {
 		t.Fatal("signing out left the session open")
 	}
 }
@@ -146,32 +146,32 @@ func TestAnAgentsKeyOutlivesTheServerBeingGivenASecretKey(t *testing.T) {
 	keys := s.Keyring
 	// As a server with no key leaves them.
 	s.Keyring = nil
-	token, _ := s.NewSession(u.ID, 0)
-	secret, key, err := s.CreateKey(alpha.ID, "bot", []string{"read"}, "test")
+	token, _ := s.NewSession(t.Context(), u.ID, 0)
+	secret, key, err := s.CreateKey(t.Context(), alpha.ID, "bot", []string{"read"}, "test")
 	if err != nil || key.Hash != store.HashToken(secret) {
 		t.Fatalf("an API key made with no secret key: %q %v", key.Hash, err)
 	}
-	if _, err := s.SessionUser(token); err != nil {
+	if _, err := s.SessionUser(t.Context(), token); err != nil {
 		t.Fatalf("a session on a server with no key: %v", err)
 	}
 
 	s.Keyring = keys
 	// People sign in again, which they can. An agent can't, so its key still works, once
 	// by its plain hash and from then on by the keyed one.
-	if _, err := s.SessionUser(token); err == nil {
+	if _, err := s.SessionUser(t.Context(), token); err == nil {
 		t.Fatal("a session found by its plain hash once there is a key")
 	}
-	if _, err := s.KeyFor(secret); err != nil {
+	if _, err := s.KeyFor(t.Context(), secret); err != nil {
 		t.Fatalf("an API key from before there was a key: %v", err)
 	}
 	s.DB.First(key, key.ID)
 	if store.LookupVersion(key.Hash) != 1 {
 		t.Fatalf("the API key after its first use: %q", key.Hash)
 	}
-	if _, err := s.KeyFor(secret); err != nil {
+	if _, err := s.KeyFor(t.Context(), secret); err != nil {
 		t.Fatalf("the API key the second time: %v", err)
 	}
-	if _, err := s.KeyFor("pk_not-a-key"); err == nil {
+	if _, err := s.KeyFor(t.Context(), "pk_not-a-key"); err == nil {
 		t.Fatal("a made-up API key was accepted")
 	}
 
@@ -180,22 +180,22 @@ func TestAnAgentsKeyOutlivesTheServerBeingGivenASecretKey(t *testing.T) {
 	s.Keyring = nil
 	cookie := deviceToken(u)
 	s.Keyring = keys
-	if _, ok := s.KnownDevice(u.Email, cookie); !ok {
+	if _, ok := s.KnownDevice(t.Context(), u.Email, cookie); !ok {
 		t.Fatal("a browser known before there was a key was forgotten")
 	}
 
 	// Two servers part-way through a key change don't move a token back and forth: one
 	// under a newer key is left where it is.
 	s.Keyring = mustKeys(t, "2:"+newKey+",1:"+oldKey)
-	fresh, _ := s.NewSession(u.ID, 0)
-	if _, err := s.KeyFor(secret); err != nil {
+	fresh, _ := s.NewSession(t.Context(), u.ID, 0)
+	if _, err := s.KeyFor(t.Context(), secret); err != nil {
 		t.Fatal(err)
 	}
 	s.Keyring = mustKeys(t, "1:"+oldKey+",2:"+newKey)
-	if _, err := s.SessionUser(fresh); err != nil {
+	if _, err := s.SessionUser(t.Context(), fresh); err != nil {
 		t.Fatalf("a session under the newer key, on a server still using the older: %v", err)
 	}
-	if _, err := s.KeyFor(secret); err != nil {
+	if _, err := s.KeyFor(t.Context(), secret); err != nil {
 		t.Fatalf("an API key under the newer key, on a server still using the older: %v", err)
 	}
 	var sess store.Session
@@ -276,13 +276,13 @@ func TestAnAgreementSealingKeyIsKeptWhenTheServersKeyChanges(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	key, _ := must2(s.SealKey(o))
+	key, _ := must2(s.SealKey(t.Context(), o))
 	s.Keyring = mustKeys(t, "2:"+newKey+",1:"+testKey)
-	if moved, err := s.Reseal(); err != nil || moved < 1 {
+	if moved, err := s.Reseal(t.Context()); err != nil || moved < 1 {
 		t.Fatalf("resealing: %d moved (%v)", moved, err)
 	}
 	s.Keyring = mustKeys(t, "2:"+newKey)
-	if after, _ := must2(s.SealKey(o)); !after.Equal(key) {
+	if after, _ := must2(s.SealKey(t.Context(), o)); !after.Equal(key) {
 		t.Error("the key changed when the server's key did")
 	}
 }
@@ -329,7 +329,7 @@ func TestEachJobHasAKeyOfItsOwnDerivedFromTheMaster(t *testing.T) {
 
 func TestTheServerSealsWhatItFindsWhenItStartsWithAKey(t *testing.T) {
 	path := freshDatabase(t)
-	seed, err := Open(path)
+	seed, err := Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -342,12 +342,12 @@ func TestTheServerSealsWhatItFindsWhenItStartsWithAKey(t *testing.T) {
 	// A social provider with nowhere to send people back stops serve before it listens.
 	env := map[string]string{"PROSPECTOR_GOOGLE_CLIENT_ID": "id", "PROSPECTOR_GOOGLE_CLIENT_SECRET": "secret", "PROSPECTOR_SECRET_KEYS": newKey + ":1"}
 	serveWith := func() error {
-		s, err := Open(path)
+		s, err := Open(t.Context(), path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer closeStore(s)
-		return Serve(s, "127.0.0.1:0", func(k string) string { return env[k] })
+		return Serve(t.Context(), s, "127.0.0.1:0", func(k string) string { return env[k] })
 	}
 	if err := serveWith(); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_SECRET_KEYS") || strings.Contains(err.Error(), newKey) {
 		t.Fatalf("starting with a malformed key: %v", err)
@@ -357,7 +357,7 @@ func TestTheServerSealsWhatItFindsWhenItStartsWithAKey(t *testing.T) {
 		t.Fatalf("serve should have stopped for want of an address: %v", err)
 	}
 
-	after, err := Open(path)
+	after, err := Open(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -417,26 +417,26 @@ func TestTheKeyIsChangedWithoutLosingAnOrganisationsSignIn(t *testing.T) {
 	}
 
 	signsIn("after the new key is promoted")
-	if moved, err := s.Reseal(); err != nil || moved != 1 {
+	if moved, err := s.Reseal(t.Context()); err != nil || moved != 1 {
 		t.Fatalf("resealing: %d %v", moved, err)
 	}
 	under2 := clientSecret(t, s, alpha.ID)
 	if under2 == under1 || s.Keyring.Behind(under2) || store.SealedVersion(under2) != 2 {
 		t.Fatal("the stored secret wasn't moved to the new key")
 	}
-	if moved, err := s.Reseal(); err != nil || moved != 0 {
+	if moved, err := s.Reseal(t.Context()); err != nil || moved != 0 {
 		t.Fatalf("resealing again, with nothing to do: %d %v", moved, err)
 	}
 	// Another server, restarted while it still lists the old key first, leaves alone what
 	// is already under the newer one: otherwise retiring the old key would lose it.
 	s.Keyring = mustKeys(t, "1:"+oldKey+",2:"+newKey)
-	if moved, err := s.Reseal(); err != nil || moved != 0 || clientSecret(t, s, alpha.ID) != under2 {
+	if moved, err := s.Reseal(t.Context()); err != nil || moved != 0 || clientSecret(t, s, alpha.ID) != under2 {
 		t.Fatalf("a server still sealing with the old key moved a secret back: %d %v", moved, err)
 	}
 	// A key swapped under the same version opens nothing, and the reseal says so
 	// rather than calling it current.
 	s.Keyring = mustKeys(t, "2:"+strings.Repeat("0d", 32))
-	if moved, err := s.Reseal(); moved != 0 || err == nil {
+	if moved, err := s.Reseal(t.Context()); moved != 0 || err == nil {
 		t.Fatalf("a different key given the same version: %d %v", moved, err)
 	}
 	// Its owner can still change the rest, such as no longer requiring it.
@@ -475,7 +475,7 @@ func TestTheKeyIsChangedWithoutLosingAnOrganisationsSignIn(t *testing.T) {
 
 	// Removed before the reseal, the old key takes the secret with it, and says so.
 	s.Keyring = mustKeys(t, "3:"+strings.Repeat("0c", 32))
-	if moved, err := s.Reseal(); moved != 0 || !errors.Is(err, store.ErrUnknownKey) {
+	if moved, err := s.Reseal(t.Context()); moved != 0 || !errors.Is(err, store.ErrUnknownKey) {
 		t.Fatalf("resealing what no held key opens: %d %v", moved, err)
 	}
 	// It isn't an outage, and people aren't told to try again.
@@ -506,7 +506,7 @@ func TestASecretKeptInClearIsSealedOnceThereIsAKey(t *testing.T) {
 	if code, _, _ := newBrowser(t, srv.URL).through(okta, "/login/sso/start?org=alpha&email=ada@alpha.example"); code != http.StatusSeeOther {
 		t.Fatalf("signing in with a secret kept in clear and no key: %d", code)
 	}
-	if moved, err := s.Reseal(); moved != 0 || !errors.Is(err, store.ErrNoKeys) {
+	if moved, err := s.Reseal(t.Context()); moved != 0 || !errors.Is(err, store.ErrNoKeys) {
 		t.Fatalf("resealing with no key: %d %v", moved, err)
 	}
 
@@ -525,7 +525,7 @@ func TestASecretKeptInClearIsSealedOnceThereIsAKey(t *testing.T) {
 	if code, body := owner.send("PUT", "/o/alpha/api/v1/sso", in); code != http.StatusOK {
 		t.Fatalf("changing a rule with no key: %d %s", code, body)
 	}
-	if sso, _ := s.SSO(alpha.ID); !sso.Required || sso.ClientSecret != "secret" {
+	if sso, _ := s.SSO(t.Context(), alpha.ID); !sso.Required || sso.ClientSecret != "secret" {
 		t.Fatalf("after changing a rule with no key: %+v", sso.SSOConnection)
 	}
 	if code, body := owner.send("PUT", "/o/alpha/api/v1/sso", map[string]any{"issuer": ""}); code != http.StatusOK {
@@ -542,7 +542,7 @@ func TestASecretKeptInClearIsSealedOnceThereIsAKey(t *testing.T) {
 	}
 
 	s.Keyring = keys
-	if moved, err := s.Reseal(); err != nil || moved != 1 {
+	if moved, err := s.Reseal(t.Context()); err != nil || moved != 1 {
 		t.Fatalf("sealing what was kept in clear: %d %v", moved, err)
 	}
 	if stored := clientSecret(t, s, alpha.ID); !store.Sealed(stored) || strings.Contains(stored, "secret") {

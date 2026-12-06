@@ -52,7 +52,7 @@ func discover(ctx context.Context, client *http.Client, spec store.IdpSpec) (*id
 	}
 	// The key set keeps fetching through this context for as long as the provider is
 	// used, so it mustn't be one request's.
-	ctx = oidc.ClientContext(context.Background(), client)
+	ctx = oidc.ClientContext(context.Background(), client) //nolint:forbidigo // it outlives the request, and a trace of its own is right for it
 	tenanted := ""
 	if strings.Contains(template, tenantPlaceholder) {
 		if !spec.ManyTenants {

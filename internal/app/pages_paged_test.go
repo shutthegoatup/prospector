@@ -23,16 +23,16 @@ func TestTheTasksPageHasPages(t *testing.T) {
 	if err := s.DB.CreateInBatches(rows, 50).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetTaskClosed(o.ID, rows[0].ID, true, "Nia"); err != nil {
+	if err := s.SetTaskClosed(t.Context(), o.ID, rows[0].ID, true, "Nia"); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
-	open, pg, err := s.Tasks(o.ID, false, 1, now)
+	open, pg, err := s.Tasks(t.Context(), o.ID, false, 1, now)
 	if err != nil || len(open) != research.TaskPageSize || pg.Total != research.TaskPageSize+1 || pg.Pages() != 2 {
 		t.Fatalf("the first page of open tasks: %d rows, %+v, %v", len(open), pg, err)
 	}
 	// With closed ones shown they come last, on the last page.
-	last, pg, err := s.Tasks(o.ID, true, 2, now)
+	last, pg, err := s.Tasks(t.Context(), o.ID, true, 2, now)
 	if err != nil || len(last) != 2 || pg.Total != research.TaskPageSize+2 || last[1].ID != rows[0].ID {
 		t.Fatalf("the last page with closed tasks: %d rows, %+v, %v", len(last), pg, err)
 	}
@@ -89,19 +89,19 @@ func TestTheEnquiriesPageHasPages(t *testing.T) {
 	if err := s.DB.CreateInBatches(rows, 50).Error; err != nil {
 		t.Fatal(err)
 	}
-	first, pg, err := s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1)
+	first, pg, err := s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1)
 	if err != nil || len(first) != tickets.EnquiryPageSize || pg.Pages() != 2 || pg.Total != len(rows) || first[0].Name != fmt.Sprint("Sender ", tickets.EnquiryPageSize) {
 		t.Fatalf("the first page: %d rows, %+v, newest %q, %v", len(first), pg, first[0].Name, err)
 	}
-	second, pg, err := s.Enquiries(o.ID, tickets.EnquiryFilter{}, 2)
+	second, pg, err := s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 2)
 	if err != nil || len(second) != 1 || pg.N != 2 || second[0].Name != "Sender 0" {
 		t.Fatalf("the second page: %d rows, %+v, %v", len(second), pg, err)
 	}
 	// A page that is no longer there shows the last one, not nothing.
-	if beyond, pg, err := s.Enquiries(o.ID, tickets.EnquiryFilter{}, 9); err != nil || len(beyond) != 1 || pg.N != 2 {
+	if beyond, pg, err := s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 9); err != nil || len(beyond) != 1 || pg.N != 2 {
 		t.Fatalf("a page past the end: %d rows, %+v, %v", len(beyond), pg, err)
 	}
-	if none, pg, err := s.Enquiries(o.ID, tickets.EnquiryFilter{Kind: "support"}, 1); err != nil || len(none) != 0 || pg.Pages() != 1 {
+	if none, pg, err := s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{Kind: "support"}, 1); err != nil || len(none) != 0 || pg.Pages() != 1 {
 		t.Fatalf("a filter that matches nothing: %d rows, %+v, %v", len(none), pg, err)
 	}
 

@@ -14,8 +14,8 @@ const taskRunsPageSize = 10
 func TestATasksPageHasPagesOfEachList(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	task := must(s.CreateTask(o.ID, "", "Find makers of garden rooms", "Nia"))
-	co := must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Larkmoor"}))
+	task := must(s.CreateTask(t.Context(), o.ID, "", "Find makers of garden rooms", "Nia"))
+	co := must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Larkmoor"}))
 	notes := make([]store.TaskNote, research.TaskNotesPageSize+5)
 	for i := range notes {
 		notes[i] = store.TaskNote{OrgID: o.ID, TaskID: task.ID, CompanyID: co.ID, Actor: "agent:scout", Kind: "next", Text: fmt.Sprint("Left note ", i, ".")}
@@ -40,7 +40,7 @@ func TestATasksPageHasPagesOfEachList(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	page, pg, err := s.TaskNotesPage(o.ID, task.ID, 2)
+	page, pg, err := s.TaskNotesPage(t.Context(), o.ID, task.ID, 2)
 	if err != nil || len(page) != 5 || pg.Pages() != 2 || page[4].Text != "Left note 0." || page[0].Company != "Larkmoor" {
 		t.Fatalf("the second page of a task's notes: %d notes, %+v, %v", len(page), pg, err)
 	}

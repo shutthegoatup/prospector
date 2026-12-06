@@ -10,7 +10,7 @@ import (
 
 func (s PrivacyAPI) ExportPerson(ctx context.Context, in api.ExportPersonRequestObject) (api.ExportPersonResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	held, err := s.Store.ExportPerson(q.Org.ID, in.Id, q.Actor())
+	held, err := s.Store.ExportPerson(ctx, q.Org.ID, in.Id, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -23,7 +23,7 @@ func (s PrivacyAPI) ExportPerson(ctx context.Context, in api.ExportPersonRequest
 
 func (s PrivacyAPI) ErasePerson(ctx context.Context, in api.ErasePersonRequestObject) (api.ErasePersonResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Store.ErasePerson(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Store.ErasePerson(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.ErasePerson204Response{}, nil
@@ -34,7 +34,7 @@ type PrivacyAPI struct{ Store *PrivacyStore }
 
 // AgentSnapshot is what `prospector pull` writes to a file.
 func (s PrivacyAPI) AgentSnapshot(ctx context.Context, _ api.AgentSnapshotRequestObject) (api.AgentSnapshotResponseObject, error) {
-	text, err := s.Store.SnapshotText(request.ReqFrom(ctx).Org.ID)
+	text, err := s.Store.SnapshotText(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}

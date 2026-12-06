@@ -15,7 +15,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	r, claude, gateway := claudeSetup(t)
 	ctx := context.Background()
 	claudeID := r.agent
-	first := must(r.s.AgentNamed(r.o.ID, "Prospector"))
+	first := must(r.s.AgentNamed(ctx, r.o.ID, "Prospector"))
 	in := agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model, ToolsURL: first.ToolsURL,
 		Tools: first.AllowedTools(), Fallback: claudeID}
 	if got := must(r.a.runs.SaveAgent(ctx, r.o.ID, in, "Ada Lovelace")); got.FallbackID != claudeID || got.FallbackMinutes != 15 {
@@ -33,7 +33,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	was := agents.MaxRunning
 	agents.MaxRunning = 1
 	t.Cleanup(func() { agents.MaxRunning = was })
-	run := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
+	run := r.finished(t, must(r.a.runs.StartRun(ctx, r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
 	if run.Status != agents.RunStopped || !strings.Contains(run.StopReason, "handed the task to Claude") || len(r.sleeps) != 0 {
 		t.Fatalf("a run facing an hour's wait should hand over at once: %+v, waited %v", run, r.sleeps)
 	}
@@ -46,7 +46,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	}
 
 	agents.MaxRunning = was
-	export := must(r.s.ExportOrg(r.o.ID, "Ada Lovelace"))
+	export := must(r.s.ExportOrg(ctx, r.o.ID, "Ada Lovelace"))
 	for _, e := range export.Agents {
 		if e.Name == "Prospector" && (e.FallsBackTo != "Claude" || e.FallbackMinutes != 15) {
 			t.Fatalf("an export should say which agent takes over: %+v", e)
@@ -54,7 +54,7 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	}
 
 	// An hour's wait inside a two-hour allowance is waited out.
-	if err := r.s.SetRequestDone(r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
+	if err := r.s.SetRequestDone(ctx, r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	in.FallbackMinutes = 120
@@ -69,14 +69,14 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 	gateway.chats = 0
 	gateway.mu.Unlock()
 	r.sleeps = nil
-	if run := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != agents.RunFinished || len(r.sleeps) != 1 {
+	if run := r.finished(t, must(r.a.runs.StartRun(ctx, r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != agents.RunFinished || len(r.sleeps) != 1 {
 		t.Fatalf("a wait inside the allowance should be waited out: %+v, waited %v", run, r.sleeps)
 	}
 
-	if err := r.a.runs.DeleteAgent(r.o.ID, claudeID, "Ada Lovelace"); err != nil {
+	if err := r.a.runs.DeleteAgent(ctx, r.o.ID, claudeID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(r.s.AgentByID(r.o.ID, first.ID)); got.FallbackID != 0 {
+	if got := must(r.s.AgentByID(ctx, r.o.ID, first.ID)); got.FallbackID != 0 {
 		t.Fatalf("deleting the fallback should leave the agent without one: %+v", got)
 	}
 }
@@ -84,8 +84,8 @@ func TestAWaitingAgentHandsItsTaskToItsFallback(t *testing.T) {
 func TestAFallbackIsAnotherOfTheOrganisationsAgents(t *testing.T) {
 	t.Parallel()
 	r, _, _ := claudeSetup(t)
-	c := must(r.s.AgentByID(r.o.ID, r.agent))
-	first := must(r.s.AgentNamed(r.o.ID, "Prospector"))
+	c := must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))
+	first := must(r.s.AgentNamed(t.Context(), r.o.ID, "Prospector"))
 	must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model,
 		ToolsURL: first.ToolsURL, Tools: first.AllowedTools(), Fallback: c.ID}, "Ada Lovelace"))
 	base := agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model, ToolsURL: c.ToolsURL, Tools: []string{searchTool}}

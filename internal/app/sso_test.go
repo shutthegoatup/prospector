@@ -277,12 +277,12 @@ func (b *browser) through(p *fakeIdP, start string) (code int, body, location st
 
 func mustUser(t *testing.T, s *Store, o *store.Org, email, name, role string) *store.User {
 	t.Helper()
-	u, err := s.CreateUser(email, name, "correct horse battery")
+	u, err := s.CreateUser(t.Context(), email, name, "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if o != nil {
-		if err := s.AddMember(o.ID, u.ID, role, name, "Owner One"); err != nil {
+		if err := s.AddMember(t.Context(), o.ID, u.ID, role, name, "Owner One"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -326,7 +326,7 @@ func TestSocialSignIn(t *testing.T) {
 	if code, body, _ := b.through(google, "/login/with/google"); code != http.StatusForbidden || !strings.Contains(body, "no account here") {
 		t.Fatalf("a stranger: %d %s", code, body)
 	}
-	if _, err := s.UserByEmail("stranger@example.com"); err == nil {
+	if _, err := s.UserByEmail(t.Context(), "stranger@example.com"); err == nil {
 		t.Fatal("a social sign-in made an account")
 	}
 
@@ -463,8 +463,8 @@ func TestLinkedInSignIn(t *testing.T) {
 func connected(t *testing.T, srv *httptest.Server, dns map[string][]string, s *Store, slug, domain string, p *fakeIdP, rules map[string]any) {
 	t.Helper()
 	owner := newBrowser(t, srv.URL)
-	o, _ := s.OrgBySlug(slug)
-	members, _ := s.Members(o.ID)
+	o, _ := s.OrgBySlug(t.Context(), slug)
+	members, _ := s.Members(t.Context(), o.ID)
 	for _, m := range members {
 		if m.Role == "owner" {
 			owner.login(m.Email, "correct horse battery")
@@ -475,7 +475,7 @@ func connected(t *testing.T, srv *httptest.Server, dns map[string][]string, s *S
 	if code, body := owner.post(base+"/domains", map[string]string{"domain": domain}); code != http.StatusCreated {
 		t.Fatalf("adding %s: %d %s", domain, code, body)
 	}
-	sso, _ := s.SSO(o.ID)
+	sso, _ := s.SSO(t.Context(), o.ID)
 	for _, d := range sso.Domains {
 		dns[d.Record()] = []string{d.Token}
 	}
@@ -495,7 +495,7 @@ func TestOrganisationSingleSignOn(t *testing.T) {
 	alpha, beta := mustOrg(t, s, "alpha"), mustOrg(t, s, "beta")
 	mustUser(t, s, alpha, "ada@alpha.example", "Ada Lovelace", "owner")
 	bob := mustUser(t, s, alpha, "bob@alpha.example", "Bob Stone", "member")
-	if err := s.AddMember(beta.ID, bob.ID, "member", bob.Name, "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), beta.ID, bob.ID, "member", bob.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	okta := newIdP(t, "", false)
@@ -547,13 +547,13 @@ func TestOrganisationSingleSignOn(t *testing.T) {
 	if code, _, location := b.through(okta, start); code != http.StatusSeeOther || location != "/o/alpha/today" {
 		t.Fatalf("a member signing in: %d to %q", code, location)
 	}
-	if err := s.SetAreas(alpha.ID, bob.ID, []string{identity.AreaSupport}); err != nil {
+	if err := s.SetAreas(t.Context(), alpha.ID, bob.ID, []string{identity.AreaSupport}); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, location := b.through(okta, start); code != http.StatusSeeOther || location != "/o/alpha/enquiries" {
 		t.Fatalf("someone in support only signing in: %d to %q", code, location)
 	}
-	if err := s.SetAreas(alpha.ID, bob.ID, []string{identity.AreaSales, identity.AreaSupport}); err != nil {
+	if err := s.SetAreas(t.Context(), alpha.ID, bob.ID, []string{identity.AreaSales, identity.AreaSupport}); err != nil {
 		t.Fatal(err)
 	}
 	if code, body, _ := b.get("/o/alpha/api/v1/nav"); code != http.StatusOK || !strings.Contains(body, `"name":"Bob Stone"`) {
@@ -592,7 +592,7 @@ func TestRequiredSingleSignOn(t *testing.T) {
 	mustUser(t, s, alpha, "ada@alpha.example", "Ada Lovelace", "owner")
 	bob := mustUser(t, s, alpha, "bob@alpha.example", "Bob Stone", "member")
 	mustUser(t, s, alpha, "carol@contractor.example", "Carol Reyes", "member")
-	if err := s.AddMember(beta.ID, bob.ID, "member", bob.Name, "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), beta.ID, bob.ID, "member", bob.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	okta := newIdP(t, "", false)
@@ -646,7 +646,7 @@ func TestRequiredSingleSignOn(t *testing.T) {
 	if code, _, _ := owner.get("/o/alpha/settings"); code != http.StatusOK {
 		t.Fatalf("an owner's password, kept so a broken provider can be put right: %d", code)
 	}
-	secret, _, err := s.CreateKey(alpha.ID, "bot", []string{"read"}, "test")
+	secret, _, err := s.CreateKey(t.Context(), alpha.ID, "bot", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -663,7 +663,7 @@ func TestRequiredSingleSignOn(t *testing.T) {
 	if code, _, _ := fresh.get("/o/alpha/today"); code != http.StatusOK {
 		t.Fatalf("a password after `sso off`: %d", code)
 	}
-	sso, _ := s.SSO(alpha.ID)
+	sso, _ := s.SSO(t.Context(), alpha.ID)
 	if spec, err := s.Keyring.IdpSpec(sso); err != nil || !sso.On() || spec.Secret != "secret" {
 		t.Fatal("`sso off` lost the connection itself")
 	}
@@ -685,14 +685,14 @@ func TestPeopleJoinThroughSingleSignOn(t *testing.T) {
 	if code, _, _ := b.through(okta, start); code != http.StatusSeeOther {
 		t.Fatalf("a newcomer at the organisation's domain: %d", code)
 	}
-	dan, err := s.UserByEmail("dan@alpha.example")
+	dan, err := s.UserByEmail(t.Context(), "dan@alpha.example")
 	if err != nil || dan.Name != "Dan Okafor" || dan.HasPassword() || dan.MustChangePassword {
 		t.Fatalf("the account made for a newcomer: %+v %v", dan, err)
 	}
-	if m, err := s.Membership(alpha.ID, dan.ID); err != nil || m.Role != "member" {
+	if m, err := s.Membership(t.Context(), alpha.ID, dan.ID); err != nil || m.Role != "member" {
 		t.Fatalf("a newcomer's membership: %+v %v", m, err)
 	}
-	if _, _, err := s.Login("dan@alpha.example", ""); err == nil {
+	if _, _, err := s.Login(t.Context(), "dan@alpha.example", ""); err == nil {
 		t.Fatal("an account with no password signs in with an empty one")
 	}
 	if _, body, _ := b.get("/o/alpha/api/v1/me"); !strings.Contains(body, `"has_password":false`) {
@@ -704,20 +704,20 @@ func TestPeopleJoinThroughSingleSignOn(t *testing.T) {
 	if code, _, _ := newBrowser(t, srv.URL).through(okta, start); code != http.StatusSeeOther {
 		t.Fatalf("an owner through single sign-on: %d", code)
 	}
-	ada, _ := s.UserByEmail("ada@alpha.example")
-	if m, _ := s.Membership(alpha.ID, ada.ID); m.Role != "owner" {
+	ada, _ := s.UserByEmail(t.Context(), "ada@alpha.example")
+	if m, _ := s.Membership(t.Context(), alpha.ID, ada.ID); m.Role != "owner" {
 		t.Fatalf("an owner was made a %s by signing in", m.Role)
 	}
 
 	// The directory is the authority: removed here but still let in there, they join again.
-	if _, err := s.RemoveMember(alpha.ID, dan.ID, "test"); err != nil {
+	if _, err := s.RemoveMember(t.Context(), alpha.ID, dan.ID, "test"); err != nil {
 		t.Fatal(err)
 	}
 	okta.says(map[string]any{"sub": "o-dan", "email": "dan@alpha.example"})
 	if code, _, _ := newBrowser(t, srv.URL).through(okta, start); code != http.StatusSeeOther {
 		t.Fatalf("rejoining: %d", code)
 	}
-	if _, err := s.Membership(alpha.ID, dan.ID); err != nil {
+	if _, err := s.Membership(t.Context(), alpha.ID, dan.ID); err != nil {
 		t.Fatal("somebody the provider still lets in didn't join again")
 	}
 }
@@ -732,14 +732,14 @@ func TestInvitersPasswordEndsAtAProviderSignIn(t *testing.T) {
 	_, srv := ssoServer(t, s, dns, okta)
 	connected(t, srv, dns, s, "alpha", "alpha.example", okta, nil)
 
-	bob, err := s.InviteUser("bob@alpha.example", "Bob Stone", "seen by the inviter")
+	bob, err := s.InviteUser(t.Context(), "bob@alpha.example", "Bob Stone", "seen by the inviter")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddMember(alpha.ID, bob.ID, "member", bob.Name, "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), alpha.ID, bob.ID, "member", bob.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	inviter, _, err := s.Login("bob@alpha.example", "seen by the inviter")
+	inviter, _, err := s.Login(t.Context(), "bob@alpha.example", "seen by the inviter")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -751,10 +751,10 @@ func TestInvitersPasswordEndsAtAProviderSignIn(t *testing.T) {
 	if code, body, _ := b.get("/o/alpha/today"); code != http.StatusOK || strings.Contains(body, "Choose your own password") {
 		t.Fatalf("asked to change a password they were never told: %d", code)
 	}
-	if _, _, err := s.Login("bob@alpha.example", "seen by the inviter"); err == nil {
+	if _, _, err := s.Login(t.Context(), "bob@alpha.example", "seen by the inviter"); err == nil {
 		t.Fatal("the password the inviter saw still signs in")
 	}
-	if _, err := s.SessionUser(inviter); err == nil {
+	if _, err := s.SessionUser(t.Context(), inviter); err == nil {
 		t.Fatal("a session opened with the inviter's password is still open")
 	}
 }
@@ -795,7 +795,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 			t.Errorf("%s: %d %s", what, code, body)
 		}
 	}
-	if sso, _ := s.SSO(alpha.ID); sso.On() {
+	if sso, _ := s.SSO(t.Context(), alpha.ID); sso.On() {
 		t.Fatal("a refused connection was saved")
 	}
 
@@ -812,7 +812,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 	if code, _ := owner.post("/o/alpha/api/v1/sso/domains/alpha.example/verify", nil); code != http.StatusBadRequest {
 		t.Fatalf("verifying a domain whose DNS holds another value: %d", code)
 	}
-	sso, _ := s.SSO(alpha.ID)
+	sso, _ := s.SSO(t.Context(), alpha.ID)
 	if sso.Proves("ada@alpha.example") {
 		t.Fatal("an unverified domain is believed")
 	}
@@ -820,7 +820,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 	if code, body := owner.post("/o/alpha/api/v1/sso/domains/alpha.example/verify", nil); code != http.StatusOK {
 		t.Fatalf("verifying a domain: %d %s", code, body)
 	}
-	sso, _ = s.SSO(alpha.ID)
+	sso, _ = s.SSO(t.Context(), alpha.ID)
 	if !sso.Proves("Ada@Alpha.Example") || sso.Proves("ada@mail.alpha.example") || sso.Proves("ada@notalpha.example") || sso.Proves("alpha.example") {
 		t.Fatal("a verified domain should cover its own addresses and no others")
 	}
@@ -832,7 +832,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 	if code, body := owner.send("PUT", "/o/alpha/api/v1/sso", with("client_secret", "")); code != http.StatusOK {
 		t.Fatalf("saving without the secret: %d %s", code, body)
 	}
-	sso, _ = s.SSO(alpha.ID)
+	sso, _ = s.SSO(t.Context(), alpha.ID)
 	if spec, err := s.Keyring.IdpSpec(sso); err != nil || spec.Secret != "s3cret-value" || sso.Required {
 		t.Fatalf("after saving again: %+v %v", sso.SSOConnection, err)
 	}
@@ -855,7 +855,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 	if code, body := owner.send("PUT", "/o/alpha/api/v1/sso", with("issuer", newIdP(t, "any-tenant", false).srv.URL)); code != http.StatusBadRequest || !strings.Contains(body, "every tenant") {
 		t.Errorf("an issuer for every tenant, at an address of its own: %d %s", code, body)
 	}
-	if sso, _ := s.SSO(alpha.ID); sso.Issuer != okta.srv.URL || sso.ClientID != "client" {
+	if sso, _ := s.SSO(t.Context(), alpha.ID); sso.Issuer != okta.srv.URL || sso.ClientID != "client" {
 		t.Fatalf("a refused change was saved: %+v", sso.SSOConnection)
 	}
 	_, page, _ := owner.get("/o/alpha/api/v1/sso")
@@ -863,7 +863,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 		t.Fatalf("Settings doesn't show the redirect URI to register, or that the secret is kept: %s", page)
 	}
 	var events []store.Event
-	s.InOrg(alpha.ID).Where("action = ?", "sso:change").Find(&events)
+	s.InOrg(t.Context(), alpha.ID).Where("action = ?", "sso:change").Find(&events)
 	if len(events) != 2 || events[0].User != "Ada Lovelace" {
 		t.Fatalf("changes to the connection in the history: %+v", events)
 	}
@@ -912,7 +912,7 @@ func TestSingleSignOnSettings(t *testing.T) {
 	if code, body := owner.send("PUT", "/o/alpha/api/v1/sso", map[string]any{"issuer": ""}); code != http.StatusOK {
 		t.Fatalf("turning it off: %d %s", code, body)
 	}
-	if sso, _ := s.SSO(alpha.ID); sso.On() || len(sso.Domains) != 1 {
+	if sso, _ := s.SSO(t.Context(), alpha.ID); sso.On() || len(sso.Domains) != 1 {
 		t.Fatalf("after turning it off: %+v", sso)
 	}
 	if _, body, _ := newBrowser(t, srv.URL).get("/login/sso?email=ada@alpha.example"); strings.Contains(body, "Continue to") {
@@ -973,7 +973,7 @@ func TestAnAccountWithNoPasswordIsRefusedAsSlowlyAsAnyOther(t *testing.T) {
 	}
 	timed := func(email string) time.Duration {
 		start := time.Now()
-		if _, _, err := s.Login(email, "a guess at it"); !errors.Is(err, identity.ErrWrongLogin) {
+		if _, _, err := s.Login(t.Context(), email, "a guess at it"); !errors.Is(err, identity.ErrWrongLogin) {
 			t.Fatalf("signing in as %s: %v", email, err)
 		}
 		return time.Since(start)
@@ -998,7 +998,7 @@ func TestSocialSignInNeedsAnAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := serve(New(tempStore(t), Config{Social: ways}), "127.0.0.1:0"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_URL") {
+	if err := serve(t.Context(), New(tempStore(t), Config{Social: ways}), "127.0.0.1:0"); err == nil || !strings.Contains(err.Error(), "PROSPECTOR_URL") {
 		t.Fatalf("social sign-in without an address to send people back to: %v", err)
 	}
 	// With no provider configured and no address, the sign-in page offers only the password.
@@ -1053,12 +1053,12 @@ func TestASignInThatCantGoAheadSaysSoOnItsOwnPage(t *testing.T) {
 // connection stays.
 func stopRequiringSSO(t *testing.T, s *Store, slug string) {
 	t.Helper()
-	sso := must(s.SSO(must(s.OrgBySlug(slug)).ID))
+	sso := must(s.SSO(t.Context(), must(s.OrgBySlug(t.Context(), slug)).ID))
 	if !sso.Required {
 		t.Fatalf("%s doesn't require single sign-on", slug)
 	}
 	sso.Required = false
-	if err := s.SaveSSO(&sso.SSOConnection, "cli"); err != nil {
+	if err := s.SaveSSO(t.Context(), &sso.SSOConnection, "cli"); err != nil {
 		t.Fatal(err)
 	}
 }

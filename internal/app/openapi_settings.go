@@ -27,7 +27,7 @@ func settingsOut(o *store.Org) api.Settings {
 }
 
 func (s apiServer) GetSettings(ctx context.Context, _ api.GetSettingsRequestObject) (api.GetSettingsResponseObject, error) {
-	o, err := s.a.s.OrgBySlug(request.ReqFrom(ctx).Org.Slug)
+	o, err := s.a.s.OrgBySlug(ctx, request.ReqFrom(ctx).Org.Slug)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +41,7 @@ func (s apiServer) ChangeSettings(ctx context.Context, in api.ChangeSettingsRequ
 	q := request.ReqFrom(ctx)
 	// Read afresh, so what this leaves out is what is saved now rather than what the
 	// request's copy held when it arrived.
-	o, err := s.a.s.OrgBySlug(q.Org.Slug)
+	o, err := s.a.s.OrgBySlug(ctx, q.Org.Slug)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (s apiServer) ChangeSettings(ctx context.Context, in api.ChangeSettingsRequ
 	// Compared as they take effect, so the page sending back the defaults it showed, or
 	// "gbp" for GBP, isn't a change.
 	changed := settingsDiff(before, settingsOut(o))
-	if err := s.a.s.ChangeSettings(o, q.Who(), changed); err != nil {
+	if err := s.a.s.ChangeSettings(ctx, o, q.Who(), changed); err != nil {
 		return nil, err
 	}
 	if len(changed) > 0 {

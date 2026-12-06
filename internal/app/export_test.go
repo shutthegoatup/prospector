@@ -25,17 +25,17 @@ func TestExportPerson(t *testing.T) {
 		}
 	}
 	for _, org := range []*store.Org{o, other} {
-		if _, err := s.Import(org.ID, readFixtures(t), "import"); err != nil {
+		if _, err := s.Import(t.Context(), org.ID, readFixtures(t), "import"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	hannah := must(s.FindOne(o.ID, "Hannah"))
-	colleague := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Nia Okafor", Company: store.Deref(hannah.Maker), Email: "nia.okafor@larkmoor.example"}, "ada"))
-	do(s.Update(o.ID, colleague.ID, "call_notes", "asked for a callback in spring", "ada"))
-	do(s.Update(o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
-	do(s.Update(o.ID, hannah.ID, "call_notes", "prefers mornings, has a dog called Biscuit", "ada"))
-	do(s.AgentMark(o.ID, store.Actor{Name: "agent:scout"}, research.MarkIn{ContactID: hannah.ID, Step: "replied", Date: "2020-01-02", Note: "she wrote back from her own gmail"}))
-	do(s.Update(o.ID, hannah.ID, "stage", "meeting", "ada"))
+	hannah := must(s.FindOne(t.Context(), o.ID, "Hannah"))
+	colleague := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Nia Okafor", Company: store.Deref(hannah.Maker), Email: "nia.okafor@larkmoor.example"}, "ada"))
+	do(s.Update(t.Context(), o.ID, colleague.ID, "call_notes", "asked for a callback in spring", "ada"))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "call_notes", "prefers mornings, has a dog called Biscuit", "ada"))
+	do(s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.MarkIn{ContactID: hannah.ID, Step: "replied", Date: "2020-01-02", Note: "she wrote back from her own gmail"}))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "stage", "meeting", "ada"))
 	do(s.DB.Create(&store.Fact{OrgID: o.ID, CompanyID: *hannah.CompanyID, ContactID: &hannah.ID, Field: "role", Value: "Head of Marketing", SourceURL: "https://larkmoor.example/team"}).Error)
 	do(s.DB.Create(&[]store.Enquiry{
 		{OrgID: o.ID, Name: "Hannah Pryce", Email: hannahEmail, Message: "Could you send pricing?", ContactID: &hannah.ID},
@@ -44,13 +44,13 @@ func TestExportPerson(t *testing.T) {
 		{OrgID: other.ID, Name: "Hannah Pryce", Email: hannahEmail, Message: "A note to the other organisation"},
 	}).Error)
 	var placeholder store.Contact
-	do(s.InOrg(o.ID).Where("key like 'org:%'").First(&placeholder).Error)
-	theirs := must(s.FindOne(other.ID, "Hannah"))
+	do(s.InOrg(t.Context(), o.ID).Where("key like 'org:%'").First(&placeholder).Error)
+	theirs := must(s.FindOne(t.Context(), other.ID, "Hannah"))
 
 	jar, _ := cookiejar.New(nil)
 	bob := &http.Client{Jar: jar}
-	u := must(s.CreateUser("bob@example.com", "Bob", "correct horse battery"))
-	do(s.AddMember(o.ID, u.ID, "member", u.Name, "Owner One"))
+	u := must(s.CreateUser(t.Context(), "bob@example.com", "Bob", "correct horse battery"))
+	do(s.AddMember(t.Context(), o.ID, u.ID, "member", u.Name, "Owner One"))
 	res, err := signInWith(bob, srv.URL, "bob@example.com", "correct horse battery")
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("login: %v", err)
@@ -64,7 +64,7 @@ func TestExportPerson(t *testing.T) {
 	if code, _ := export(bob, hannah.ID); code != http.StatusForbidden {
 		t.Fatalf("a member who isn't an owner exported someone: %d", code)
 	}
-	key, _, err := s.CreateKey(o.ID, "scout", []string{"read", "research:write", "outcomes:write", "import"}, "test")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write", "outcomes:write", "import"}, "test")
 	do(err)
 	agent := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		r.Header.Set("Authorization", "Bearer "+key)
@@ -83,7 +83,7 @@ func TestExportPerson(t *testing.T) {
 		}
 	}
 	var early int64
-	s.InOrg(o.ID).Model(&store.Event{}).Where("action = ?", "export").Count(&early)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("action = ?", "export").Count(&early)
 	if early != 0 {
 		t.Fatalf("%d refused exports were written into the history", early)
 	}
@@ -132,7 +132,7 @@ func TestExportPerson(t *testing.T) {
 	}
 
 	var noted []store.Event
-	do(s.InOrg(o.ID).Where("action = ?", "export").Find(&noted).Error)
+	do(s.InOrg(t.Context(), o.ID).Where("action = ?", "export").Find(&noted).Error)
 	if len(noted) != 1 || noted[0].ContactID != hannah.ID || noted[0].Value != nil || noted[0].User == "" {
 		t.Fatalf("the history should note one export of her, by name and with no details: %+v", noted)
 	}
@@ -142,7 +142,7 @@ func TestExportPerson(t *testing.T) {
 
 	row := store.Contact{OrgID: o.ID, Key: "pair", File: "test", Person: new("Jonas Weber, CMO; Ines Duarte, Head of Digital")}
 	do(s.DB.Create(&row).Error)
-	both := must(s.ExportPerson(o.ID, row.ID, "ada"))
+	both := must(s.ExportPerson(t.Context(), o.ID, row.ID, "ada"))
 	if both.Note == "" {
 		t.Fatal("a row naming two people was exported as if it were one person's")
 	}

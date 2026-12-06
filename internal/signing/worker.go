@@ -99,13 +99,13 @@ func (w *Worker) Round(ctx context.Context) {
 
 // Upkeep tidies spent links, ends agreements whose time ran out and seals those everyone
 // has signed.
-func (w *Worker) Upkeep(context.Context) {
+func (w *Worker) Upkeep(ctx context.Context) {
 	now := w.now()
-	w.Store.TidySigning(now)
-	if err := w.Store.ExpireAgreements(now); err != nil {
+	w.Store.TidySigning(ctx, now)
+	if err := w.Store.ExpireAgreements(ctx, now); err != nil {
 		log.Printf("ending agreements whose time ran out: %v", err)
 	}
-	sealing, err := w.Store.AgreementsSealing()
+	sealing, err := w.Store.AgreementsSealing(ctx)
 	if err != nil {
 		log.Printf("agreements to seal: %v", err)
 	}
@@ -113,9 +113,9 @@ func (w *Worker) Upkeep(context.Context) {
 		if !w.sealDue(ag.ID, now) {
 			continue
 		}
-		if err := w.seal(ag); err != nil {
+		if err := w.seal(ctx, ag); err != nil {
 			log.Printf("sealing agreement %d: %v", ag.ID, err)
-			w.Store.NoteSealProblem(ag, err)
+			w.Store.NoteSealProblem(ctx, ag, err)
 			w.sealFailed(ag.ID, now)
 			continue
 		}
@@ -150,7 +150,7 @@ func (w *Worker) sealFailed(id int64, now time.Time) {
 // SendMail sends the agreement mail that is due: each organisation's in turn, a few
 // organisations at once.
 func (w *Worker) SendMail(ctx context.Context) {
-	queued, err := w.Store.QueuedAgreementMail(w.now())
+	queued, err := w.Store.QueuedAgreementMail(ctx, w.now())
 	if err != nil {
 		log.Printf("agreement mail due: %v", err)
 	}
@@ -181,17 +181,17 @@ func (w *Worker) SendMail(ctx context.Context) {
 
 // seal seals an agreement everyone has signed. Whatever goes wrong, a panic in the PDF
 // libraries included, is a seal that failed, tried again later: never a server that stops.
-func (w *Worker) seal(ag store.Agreement) (err error) {
+func (w *Worker) seal(ctx context.Context, ag store.Agreement) (err error) {
 	defer func() {
 		if p := recover(); p != nil {
 			err = say.Errorf("sealing it failed unexpectedly: %v", p)
 		}
 	}()
-	o, err := w.Store.Identity.OrgByID(ag.OrgID)
+	o, err := w.Store.Identity.OrgByID(ctx, ag.OrgID)
 	if err != nil {
 		return err
 	}
-	return w.Store.SealSigned(o, ag)
+	return w.Store.SealSigned(ctx, o, ag)
 }
 
 // errNoMailToSend is a queued mail with nothing left to send: the agreement moved on, or
@@ -203,7 +203,7 @@ var errNoServer = say.New("this server's own mail server, or its public address,
 // send claims a queued mail, writes it and sends it. What has to follow it (a link's
 // event in the record) is recorded once the mail server has taken it.
 func (w *Worker) send(ctx context.Context, m store.AgreementMail) {
-	if !w.Store.ClaimAgreementMail(m) {
+	if !w.Store.ClaimAgreementMail(ctx, m) {
 		return
 	}
 	err := func() (err error) {
@@ -222,22 +222,22 @@ func (w *Worker) send(ctx context.Context, m store.AgreementMail) {
 	if m.Tries >= mailTries || errors.Is(err, errNoMailToSend) {
 		status = store.MailFailed
 	}
-	w.Store.AgreementMailFailed(m, status, next, err)
+	w.Store.AgreementMailFailed(ctx, m, status, next, err)
 	if !errors.Is(err, errNoMailToSend) {
 		log.Printf("agreement %d's mail %d: %v", m.AgreementID, m.ID, err)
 	}
 }
 
 func (w *Worker) writeAndSend(ctx context.Context, m store.AgreementMail) error {
-	o, err := w.Store.Identity.OrgByID(m.OrgID)
+	o, err := w.Store.Identity.OrgByID(ctx, m.OrgID)
 	if err != nil {
 		return err
 	}
-	ag, err := w.Store.Agreement(o.ID, m.AgreementID)
+	ag, err := w.Store.Agreement(ctx, o.ID, m.AgreementID)
 	if err != nil {
 		return err
 	}
-	r, err := w.Store.MailRecipient(m)
+	r, err := w.Store.MailRecipient(ctx, m)
 	if err != nil || r.Erased {
 		return errNoMailToSend
 	}
@@ -251,14 +251,14 @@ func (w *Worker) writeAndSend(ctx context.Context, m store.AgreementMail) error 
 	}
 	// The link is made, and the mail written, first; it is sent with no transaction open,
 	// since a mail server can take its time; then what went is recorded.
-	msg, kind, event, err := w.Store.WriteAgreementMail(w.Base, o, ag, r, m)
+	msg, kind, event, err := w.Store.WriteAgreementMail(ctx, w.Base, o, ag, r, m)
 	if err != nil {
 		return err
 	}
 	if err := w.Send(ctx, *w.Mail, msg); err != nil {
 		return err
 	}
-	return w.Store.AgreementMailSent(o, ag, r, m, kind, event)
+	return w.Store.AgreementMailSent(ctx, o, ag, r, m, kind, event)
 }
 
 // mailLanguage is what a recipient reads: a member's own language, or else, as for
@@ -274,14 +274,14 @@ func mailLanguage(o *store.Org, u *store.User) string {
 // WriteAgreementMail makes what a queued mail needs (a signer's link) and writes it, in
 // its reader's language: the message, and the kind and wording of the event to record
 // once it has gone. The record's wording is English, like the certificate drawn from it.
-func (s *AgreementStore) WriteAgreementMail(base string, o *store.Org, ag *store.Agreement, r *store.AgreementRecipient, m store.AgreementMail) (msg mailer.Message, kind, event string, err error) {
+func (s *AgreementStore) WriteAgreementMail(ctx context.Context, base string, o *store.Org, ag *store.Agreement, r *store.AgreementRecipient, m store.AgreementMail) (msg mailer.Message, kind, event string, err error) {
 	to := r.SentEmail
 	kind = store.EventLinkSent
 	until := ""
 	if ag.ExpiresAt != nil {
 		until = ag.ExpiresAt.Format(time.DateOnly)
 	}
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var member *store.User
 		if r.UserID != nil {
 			var u store.User
@@ -376,9 +376,9 @@ func (s *AgreementStore) WriteAgreementMail(base string, o *store.Org, ag *store
 }
 
 // AgreementMailSent records that the mail server took a queued mail, and what it did.
-func (s *AgreementStore) AgreementMailSent(o *store.Org, ag *store.Agreement, r *store.AgreementRecipient, m store.AgreementMail, kind, event string) error {
+func (s *AgreementStore) AgreementMailSent(ctx context.Context, o *store.Org, ag *store.Agreement, r *store.AgreementRecipient, m store.AgreementMail, kind, event string) error {
 	now := time.Now().UTC()
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&store.AgreementMail{}).Where("org_id = ? and id = ?", o.ID, m.ID).
 			Updates(map[string]any{"status": store.MailSent, "sent_at": now, "error": ""}).Error; err != nil {
 			return err

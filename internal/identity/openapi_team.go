@@ -41,7 +41,7 @@ func (s IdentityAPI) ChangeMe(ctx context.Context, in api.ChangeMeRequestObject)
 		if *lang != "" && !request.Speaks(*lang) {
 			return nil, say.Errorf("Prospector isn't translated into %q", *lang)
 		}
-		if err := s.Store.SetLanguage(u.ID, *lang); err != nil {
+		if err := s.Store.SetLanguage(ctx, u.ID, *lang); err != nil {
 			return nil, err
 		}
 		u.Language = *lang
@@ -49,7 +49,7 @@ func (s IdentityAPI) ChangeMe(ctx context.Context, in api.ChangeMeRequestObject)
 	if in.Body.CallerName != nil || in.Body.Signature != nil {
 		request.Put(&m.CallerName, in.Body.CallerName)
 		request.Put(&m.Signature, in.Body.Signature)
-		if err := s.Store.SaveVoice(q.Org.ID, q.User.ID, m.CallerName, m.Signature); err != nil {
+		if err := s.Store.SaveVoice(ctx, q.Org.ID, q.User.ID, m.CallerName, m.Signature); err != nil {
 			return nil, err
 		}
 		m.CallerName, m.Signature = strings.TrimSpace(m.CallerName), strings.TrimSpace(m.Signature)
@@ -96,7 +96,7 @@ func memberOut(m Member) api.Member {
 }
 
 func (s IdentityAPI) ListMembers(ctx context.Context, in api.ListMembersRequestObject) (api.ListMembersResponseObject, error) {
-	all, err := s.Store.Members(request.ReqFrom(ctx).Org.ID)
+	all, err := s.Store.Members(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -109,8 +109,8 @@ func (s IdentityAPI) ListMembers(ctx context.Context, in api.ListMembersRequestO
 	return out, nil
 }
 
-func (s IdentityAPI) member(org, user int64) (api.Member, error) {
-	all, err := s.Store.Members(org)
+func (s IdentityAPI) member(ctx context.Context, org, user int64) (api.Member, error) {
+	all, err := s.Store.Members(ctx, org)
 	if err != nil {
 		return api.Member{}, err
 	}
@@ -137,11 +137,11 @@ func (s IdentityAPI) ChangeMember(ctx context.Context, in api.ChangeMemberReques
 		return nil, say.New("send what changes, such as {\"role\": \"owner\"} or {\"areas\": [\"sales\"]}")
 	}
 	org := request.ReqFrom(ctx).Org.ID
-	if _, err := s.member(org, in.User); err != nil {
+	if _, err := s.member(ctx, org, in.User); err != nil {
 		return nil, err
 	}
 	if in.Body.Role != "" {
-		if err := s.Store.SetRole(org, in.User, string(in.Body.Role), request.ReqFrom(ctx).Actor()); err != nil {
+		if err := s.Store.SetRole(ctx, org, in.User, string(in.Body.Role), request.ReqFrom(ctx).Actor()); err != nil {
 			return nil, err
 		}
 	}
@@ -150,11 +150,11 @@ func (s IdentityAPI) ChangeMember(ctx context.Context, in api.ChangeMemberReques
 		for _, ar := range *in.Body.Areas {
 			areas = append(areas, string(ar))
 		}
-		if err := s.Store.SetAreas(org, in.User, areas); err != nil {
+		if err := s.Store.SetAreas(ctx, org, in.User, areas); err != nil {
 			return nil, err
 		}
 	}
-	m, err := s.member(org, in.User)
+	m, err := s.member(ctx, org, in.User)
 	if err != nil {
 		return nil, err
 	}
@@ -163,14 +163,14 @@ func (s IdentityAPI) ChangeMember(ctx context.Context, in api.ChangeMemberReques
 
 func (s IdentityAPI) RemoveMember(ctx context.Context, in api.RemoveMemberRequestObject) (api.RemoveMemberResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if _, err := s.Store.RemoveMember(q.Org.ID, in.User, q.Actor()); err != nil {
+	if _, err := s.Store.RemoveMember(ctx, q.Org.ID, in.User, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveMember204Response{}, nil
 }
 
-func (s IdentityAPI) ssoOut(org int64) (api.SSO, error) {
-	c, err := s.SSO.SSO(org)
+func (s IdentityAPI) ssoOut(ctx context.Context, org int64) (api.SSO, error) {
+	c, err := s.SSO.SSO(ctx, org)
 	if err != nil {
 		return api.SSO{}, err
 	}
@@ -187,7 +187,7 @@ func domainOut(d store.SSODomain) api.SSODomain {
 }
 
 func (s IdentityAPI) GetSSO(ctx context.Context, _ api.GetSSORequestObject) (api.GetSSOResponseObject, error) {
-	out, err := s.ssoOut(request.ReqFrom(ctx).Org.ID)
+	out, err := s.ssoOut(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +202,7 @@ func (s IdentityAPI) SaveSSO(ctx context.Context, in api.SaveSSORequestObject) (
 	if err := s.Auth.saveSSO(ctx, q, ssoIn{Issuer: b.Issuer, ClientID: b.ClientId, Secret: b.ClientSecret, Required: b.Required, AutoJoin: b.AutoJoin}); err != nil {
 		return nil, err
 	}
-	out, err := s.ssoOut(q.Org.ID)
+	out, err := s.ssoOut(ctx, q.Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func (s IdentityAPI) SaveSSO(ctx context.Context, in api.SaveSSORequestObject) (
 }
 
 func (s IdentityAPI) ListSSODomains(ctx context.Context, in api.ListSSODomainsRequestObject) (api.ListSSODomainsResponseObject, error) {
-	c, err := s.SSO.SSO(request.ReqFrom(ctx).Org.ID)
+	c, err := s.SSO.SSO(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +228,7 @@ func (s IdentityAPI) AddSSODomain(ctx context.Context, in api.AddSSODomainReques
 		return nil, say.New("say which: {\"domain\": \"example.com\"}")
 	}
 	q := request.ReqFrom(ctx)
-	d, err := s.Auth.addSSODomain(q.Org.ID, in.Body.Domain, q.Actor())
+	d, err := s.Auth.addSSODomain(ctx, q.Org.ID, in.Body.Domain, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -237,7 +237,7 @@ func (s IdentityAPI) AddSSODomain(ctx context.Context, in api.AddSSODomainReques
 
 func (s IdentityAPI) RemoveSSODomain(ctx context.Context, in api.RemoveSSODomainRequestObject) (api.RemoveSSODomainResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Auth.removeSSODomain(q.Org.ID, in.Domain, q.Actor()); err != nil {
+	if err := s.Auth.removeSSODomain(ctx, q.Org.ID, in.Domain, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveSSODomain204Response{}, nil

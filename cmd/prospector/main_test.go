@@ -10,14 +10,14 @@ import (
 func TestACommandThatNeedsNoDatabaseOpensNone(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
 	for _, args := range [][]string{{"help"}, {"version"}, {"secret-key", "2"}} {
-		if err := run(args); err != nil {
+		if err := run(t.Context(), args); err != nil {
 			t.Errorf("%v: %v", args, err)
 		}
 	}
-	if err := run([]string{"frobnicate"}); err == nil || !strings.Contains(err.Error(), "unknown command") {
+	if err := run(t.Context(), []string{"frobnicate"}); err == nil || !strings.Contains(err.Error(), "unknown command") {
 		t.Errorf("a mistyped command: %v", err)
 	}
-	if err := run([]string{"secret-key", "two"}); err == nil {
+	if err := run(t.Context(), []string{"secret-key", "two"}); err == nil {
 		t.Error("secret-key took a version that isn't a number")
 	}
 	for name := range storeCommands {

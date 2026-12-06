@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"log"
 	"strings"
@@ -72,12 +73,12 @@ var models = []any{&store.User{}, &store.Org{}, &store.Membership{}, &store.Sess
 	&store.Task{}, &store.TaskRequest{}, &store.TaskNote{}, &store.RequestClaim{}, &store.PasswordToken{}, &store.OrgMail{}, &store.Agent{}, &store.AgentRun{}, &store.Deal{}, &store.Subscription{}, &store.Onboarding{}, &store.OnboardingStep{}, &store.CustomerGrant{}, &store.CustomerLink{}, &store.CustomerSession{}, &store.MailDomain{}, &store.Enricher{}, &store.EnrichUsage{}, &store.Offering{}, &store.Verdict{}, &store.Role{}, &store.WebhookEndpoint{}, &store.WebhookDelivery{}, &store.HookReceipt{}, &store.HookKey{}, &store.EndpointKey{}, &store.OutreachClaim{}, &store.AgreementSealed{}, &store.SignerLink{}, &store.SignerSession{}, &store.AgreementMail{}}
 
 // Open takes a postgres:// URL and brings its schema up to date.
-func Open(dsn string) (*Store, error) {
+func Open(ctx context.Context, dsn string) (*Store, error) {
 	s, err := connect(dsn)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(ctx); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -107,8 +108,8 @@ func connect(dsn string) (*Store, error) {
 // oneNameWhateverItsCapitals backs ensureCompany's look-up with an index. Companies
 // that already differ only in capitals keep it from being built, which costs the
 // check its backing and nothing else, so the server still starts.
-func (s *Store) oneNameWhateverItsCapitals() {
-	err := s.DB.Exec("create unique index if not exists idx_companies_org_name_folded on companies (org_id, lower(name))").Error
+func (s *Store) oneNameWhateverItsCapitals(ctx context.Context) {
+	err := s.DB.WithContext(ctx).Exec("create unique index if not exists idx_companies_org_name_folded on companies (org_id, lower(name))").Error
 	if err != nil {
 		log.Printf("companies in one organisation share a name but for its capitals, so nothing but the look-up keeps another out: %v", err)
 	}

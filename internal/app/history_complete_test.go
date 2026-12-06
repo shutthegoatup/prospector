@@ -149,40 +149,40 @@ func TestAccessChangesGoInTheHistory(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	const who = "Owner One"
-	_, k := must2(s.CreateKey(o.ID, "scout", []string{"read"}, who))
+	_, k := must2(s.CreateKey(t.Context(), o.ID, "scout", []string{"read"}, who))
 	do := func(err error) {
 		t.Helper()
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	do(s.SetKeyScopes(o.ID, k.ID, []string{"read"}, who))
-	do(s.SetKeyScopes(o.ID, k.ID, []string{"read", "research:write"}, who))
-	do(s.RevokeKey(o.ID, k.ID, who))
-	do(s.RevokeKey(o.ID, k.ID, who))
-	e := must(s.SaveEnricher(o.ID, prospecting.EnricherIn{Kind: "hunter", APIKey: "hunter-key"}, who))
-	do(s.DeleteEnricher(o.ID, e.ID, who))
-	d := must(s.AddSSODomain(o.ID, "alpha.example", who))
-	do(s.VerifySSODomain(o.ID, d.ID, time.Now(), who))
-	do(s.RemoveSSODomain(o.ID, d.Domain, who))
-	do(s.RemoveSSODomain(o.ID, d.Domain, who))
-	secret, err := s.NewBounceHook(o.ID, who)
+	do(s.SetKeyScopes(t.Context(), o.ID, k.ID, []string{"read"}, who))
+	do(s.SetKeyScopes(t.Context(), o.ID, k.ID, []string{"read", "research:write"}, who))
+	do(s.RevokeKey(t.Context(), o.ID, k.ID, who))
+	do(s.RevokeKey(t.Context(), o.ID, k.ID, who))
+	e := must(s.SaveEnricher(t.Context(), o.ID, prospecting.EnricherIn{Kind: "hunter", APIKey: "hunter-key"}, who))
+	do(s.DeleteEnricher(t.Context(), o.ID, e.ID, who))
+	d := must(s.AddSSODomain(t.Context(), o.ID, "alpha.example", who))
+	do(s.VerifySSODomain(t.Context(), o.ID, d.ID, time.Now(), who))
+	do(s.RemoveSSODomain(t.Context(), o.ID, d.Domain, who))
+	do(s.RemoveSSODomain(t.Context(), o.ID, d.Domain, who))
+	secret, err := s.NewBounceHook(t.Context(), o.ID, who)
 	do(err)
 	if secret == "" {
 		t.Fatal("no webhook secret")
 	}
-	do(s.DropBounceHook(o.ID, who))
-	do(s.SaveOrgMail(o.ID, &store.OrgMail{Host: "smtp.alpha.example", Port: 587}, who))
-	do(s.DeleteOrgMail(o.ID, who))
-	u := must(s.CreateUser("bo@alpha.example", "Bo Member", "a long enough password"))
-	do(s.AddMember(o.ID, u.ID, "member", "", who))
-	do(s.SetRole(o.ID, u.ID, "owner", who))
-	do(s.SetRole(o.ID, u.ID, "owner", who))
-	row := must(s.Suppress(o.ID, "ines@larkmoor.example", who))
-	must(s.Suppress(o.ID, "ines@larkmoor.example", who))
-	do(s.Unsuppress(o.ID, row.ID, who))
-	c := must(s.AddCampaign(o.ID, marketing.CampaignIn{Name: "Spring news"}, who))
-	do(s.RemoveCampaign(o.ID, c.ID, who))
+	do(s.DropBounceHook(t.Context(), o.ID, who))
+	do(s.SaveOrgMail(t.Context(), o.ID, &store.OrgMail{Host: "smtp.alpha.example", Port: 587}, who))
+	do(s.DeleteOrgMail(t.Context(), o.ID, who))
+	u := must(s.CreateUser(t.Context(), "bo@alpha.example", "Bo Member", "a long enough password"))
+	do(s.AddMember(t.Context(), o.ID, u.ID, "member", "", who))
+	do(s.SetRole(t.Context(), o.ID, u.ID, "owner", who))
+	do(s.SetRole(t.Context(), o.ID, u.ID, "owner", who))
+	row := must(s.Suppress(t.Context(), o.ID, "ines@larkmoor.example", who))
+	must(s.Suppress(t.Context(), o.ID, "ines@larkmoor.example", who))
+	do(s.Unsuppress(t.Context(), o.ID, row.ID, who))
+	c := must(s.AddCampaign(t.Context(), o.ID, marketing.CampaignIn{Name: "Spring news"}, who))
+	do(s.RemoveCampaign(t.Context(), o.ID, c.ID, who))
 
 	var events []store.Event
 	do(s.DB.Where("org_id = ?", o.ID).Order("id").Find(&events).Error)
@@ -216,15 +216,15 @@ func TestAgreementsAndEnquiriesGoInTheCompanysHistory(t *testing.T) {
 	if err := s.DB.Create(&c).Error; err != nil {
 		t.Fatal(err)
 	}
-	a := must(s.AddAgreement(o.ID, c.ID, "Pilot terms", "Owner One"))
-	if err := s.RemoveAgreement(o.ID, a.ID, "Owner One"); err != nil {
+	a := must(s.AddAgreement(t.Context(), o.ID, c.ID, "Pilot terms", "Owner One"))
+	if err := s.RemoveAgreement(t.Context(), o.ID, a.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	q := must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Name: "Ines Varga", Email: "ines@larkmoor.example", Message: "Do you do pilots?"}))
-	if err := s.DeleteEnquiry(o.ID, q.ID, "Owner One"); err != nil {
+	q := must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Name: "Ines Varga", Email: "ines@larkmoor.example", Message: "Do you do pilots?"}))
+	if err := s.DeleteEnquiry(t.Context(), o.ID, q.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	items := must(s.HistoryAt(o.ID, c.ID, 0, 10))
+	items := must(s.HistoryAt(t.Context(), o.ID, c.ID, 0, 10))
 	var lines []string
 	for _, h := range items {
 		lines = append(lines, crm.HistoryText(h).Error())
@@ -241,12 +241,12 @@ func TestCampaignsGoInTheHistory(t *testing.T) {
 	t.Parallel()
 	_, s, o, _, _, _ := campaignSite(t)
 	c := draft(t, s, o)
-	must(s.SendCampaign(o, c.ID, "Ada Lovelace"))
-	if err := s.PauseCampaign(o.ID, c.ID, "the mail server refused"); err != nil {
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
+	if err := s.PauseCampaign(t.Context(), o.ID, c.ID, "the mail server refused"); err != nil {
 		t.Fatal(err)
 	}
-	must(s.ResumeCampaign(o.ID, c.ID, "Ada Lovelace"))
-	must(s.CancelCampaign(o.ID, c.ID, "Ada Lovelace"))
+	must(s.ResumeCampaign(t.Context(), o.ID, c.ID, "Ada Lovelace"))
+	must(s.CancelCampaign(t.Context(), o.ID, c.ID, "Ada Lovelace"))
 	var events []store.Event
 	if err := s.DB.Where("org_id = ? and action like 'campaign:%'", o.ID).Order("id").Find(&events).Error; err != nil {
 		t.Fatal(err)

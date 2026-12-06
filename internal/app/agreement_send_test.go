@@ -20,12 +20,12 @@ func draftSite(t *testing.T) *signingSite {
 	srv := strings.TrimSuffix(campaigns, "/o/alpha/api/v1/campaigns")
 	hannah := contactAt(t, s, o, "hannah@larkmoor.example")
 	tom := contactAt(t, s, o, "tom@larkmoor.example")
-	ada := must(s.UserByEmail("ada@example.com"))
-	a := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, a.ID, "terms.pdf", testPDF(2, ""), "Ada Lovelace"))
+	ada := must(s.UserByEmail(t.Context(), "ada@example.com"))
+	a := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Pilot terms", "Ada Lovelace"))
+	must(s.PutAgreementFile(t.Context(), o.ID, a.ID, "terms.pdf", testPDF(2, ""), "Ada Lovelace"))
 	var fields []store.AgreementField
 	add := func(contact, user *int64, position int) {
-		r := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, contact, user, "Ada Lovelace"))
+		r := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, contact, user, "Ada Lovelace"))
 		if err := s.DB.Model(&store.AgreementRecipient{}).Where("id = ?", r.ID).Update("position", position).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -34,7 +34,7 @@ func draftSite(t *testing.T) *signingSite {
 	add(&hannah.ID, nil, 1)
 	add(&tom.ID, nil, 1)
 	add(nil, &ada.ID, 2)
-	must(s.PutAgreementFields(o.ID, a.ID, fields))
+	must(s.PutAgreementFields(t.Context(), o.ID, a.ID, fields))
 	return &signingSite{app: app, s: s, o: o, srv: srv, member: member, box: box, a: a, worker: app.signer}
 }
 
@@ -166,25 +166,25 @@ func TestSendingIsRefusedUntilItCanGo(t *testing.T) {
 	}
 	// With a signer on the never-contact list.
 	x.o.Settings.NeverContact = "larkmoor.example"
-	if err := x.s.SaveOrg(x.o); err != nil {
+	if err := x.s.SaveOrg(t.Context(), x.o); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := send(); code == http.StatusOK || !strings.Contains(body, "can't be sent it") {
 		t.Fatalf("with a never-contact signer: %d %s", code, body)
 	}
 	x.o.Settings.NeverContact = ""
-	if err := x.s.SaveOrg(x.o); err != nil {
+	if err := x.s.SaveOrg(t.Context(), x.o); err != nil {
 		t.Fatal(err)
 	}
 	// With a text field nobody said the purpose of.
-	fields := must(x.s.AgreementFields(x.o.ID, x.a.ID))
+	fields := must(x.s.AgreementFields(t.Context(), x.o.ID, x.a.ID))
 	fields = append(fields, store.AgreementField{RecipientID: fields[0].RecipientID, Page: 2, Kind: "text", X: 0.1, Y: 0.5, W: 0.3, H: 0.05})
-	must(x.s.PutAgreementFields(x.o.ID, x.a.ID, fields))
+	must(x.s.PutAgreementFields(t.Context(), x.o.ID, x.a.ID, fields))
 	if code, body := send(); code == http.StatusOK || !strings.Contains(body, "Say what the text field on page 2 asks for.") {
 		t.Fatalf("with an unlabelled text field: %d %s", code, body)
 	}
 	fields[len(fields)-1].Label = "Job title"
-	must(x.s.PutAgreementFields(x.o.ID, x.a.ID, fields))
+	must(x.s.PutAgreementFields(t.Context(), x.o.ID, x.a.ID, fields))
 	if code, body := send(); code != http.StatusOK {
 		t.Fatalf("once it can go: %d %s", code, body)
 	}
@@ -231,13 +231,13 @@ func TestALinkIsSentAgainOnlySoOften(t *testing.T) {
 	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{}); code != http.StatusOK {
 		t.Fatalf("sending: %d %s", code, body)
 	}
-	hannah := must(x.s.AgreementRecipients(x.o.ID, x.a.ID))[0]
+	hannah := must(x.s.AgreementRecipients(t.Context(), x.o.ID, x.a.ID))[0]
 	resend := x.agreementURL("/recipients/" + itoa(hannah.ID) + "/resend")
 	if code, body := call(t, x.member, "POST", resend, "application/json", nil); code == http.StatusNoContent || !strings.Contains(body, "five minutes") {
 		t.Fatalf("again at once: %d %s", code, body)
 	}
 	// Ada, second, isn't due: there's nothing to send her again yet.
-	ada := must(x.s.AgreementRecipients(x.o.ID, x.a.ID))[2]
+	ada := must(x.s.AgreementRecipients(t.Context(), x.o.ID, x.a.ID))[2]
 	if code, _ := call(t, x.member, "POST", x.agreementURL("/recipients/"+itoa(ada.ID)+"/resend"), "application/json", nil); code == http.StatusNoContent {
 		t.Fatal("sent a link to someone whose turn hasn't come")
 	}
@@ -254,8 +254,8 @@ func TestOnlyTheMemberSignsTheirPlace(t *testing.T) {
 		t.Fatalf("the member signing out of turn: %d", code)
 	}
 	// Another member, who has no place on it, can't sign it.
-	other := must(x.s.CreateUser("bob@example.com", "Bob Byte", "correct horse battery"))
-	if err := x.s.AddMember(x.o.ID, other.ID, "owner", other.Name, "Owner One"); err != nil {
+	other := must(x.s.CreateUser(t.Context(), "bob@example.com", "Bob Byte", "correct horse battery"))
+	if err := x.s.AddMember(t.Context(), x.o.ID, other.ID, "owner", other.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	bob := freshBrowser()
@@ -266,7 +266,7 @@ func TestOnlyTheMemberSignsTheirPlace(t *testing.T) {
 		t.Fatalf("another member signing: %d %s", code, body)
 	}
 	// And no key, whatever its scopes.
-	secret, _, err := x.s.CreateKey(x.o.ID, "every scope", everyScope(), "Ada Lovelace")
+	secret, _, err := x.s.CreateKey(t.Context(), x.o.ID, "every scope", everyScope(), "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,36 +17,36 @@ import (
 func (s apiServer) GetCompanyOverview(ctx context.Context, in api.GetCompanyOverviewRequestObject) (api.GetCompanyOverviewResponseObject, error) {
 	q, st := request.ReqFrom(ctx), s.a.s
 	org := q.Org.ID
-	c, err := st.CompanyByID(org, in.Id)
+	c, err := st.CompanyByID(ctx, org, in.Id)
 	if err != nil {
 		return nil, store.Missing(err, "no company %d", in.Id)
 	}
-	facts, err := st.Facts(org, c.ID)
+	facts, err := st.Facts(ctx, org, c.ID)
 	if err != nil {
 		return nil, err
 	}
-	people, err := st.People(org, c.ID)
+	people, err := st.People(ctx, org, c.ID)
 	if err != nil {
 		return nil, err
 	}
-	pending, err := st.Pending(org, people)
+	pending, err := st.Pending(ctx, org, people)
 	if err != nil {
 		return nil, err
 	}
-	touches, err := st.Touches(org, c.ID)
+	touches, err := st.Touches(ctx, org, c.ID)
 	if err != nil {
 		return nil, err
 	}
-	onboardings, err := s.Onboardings(org, c.ID)
+	onboardings, err := s.Onboardings(ctx, org, c.ID)
 	if err != nil {
 		return nil, err
 	}
 	day := store.Today()
-	subs, err := st.Subscriptions(org, c.ID, day)
+	subs, err := st.Subscriptions(ctx, org, c.ID, day)
 	if err != nil {
 		return nil, err
 	}
-	agreements, err := st.Agreements(org, c.ID)
+	agreements, err := st.Agreements(ctx, org, c.ID)
 	if err != nil {
 		return nil, err
 	}

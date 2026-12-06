@@ -54,11 +54,11 @@ func TestAgentsWorkingAtOnceAddEachThingOnce(t *testing.T) {
 	scout := func(i int) store.Actor {
 		return store.Actor{Name: fmt.Sprintf("agent:scout-%d", i), KeyID: int64(i + 1)}
 	}
-	task := must(s.CreateTask(o.ID, "", "Find makers of garden rooms", "Nia"))
+	task := must(s.CreateTask(t.Context(), o.ID, "", "Find makers of garden rooms", "Nia"))
 
 	together(t, atOnce, func(i int) error {
 		name := []string{"Larkmoor", "LARKMOOR", "larkmoor"}[i%3]
-		_, err := s.AgentAddCompany(o.ID, scout(i), research.AddCompanyIn{Name: name})
+		_, err := s.AgentAddCompany(t.Context(), o.ID, scout(i), research.AddCompanyIn{Name: name})
 		return err
 	})
 	if n := count(t, s, &store.Company{}, "org_id = ?", o.ID); n != 1 {
@@ -66,7 +66,7 @@ func TestAgentsWorkingAtOnceAddEachThingOnce(t *testing.T) {
 	}
 
 	together(t, atOnce, func(i int) error {
-		_, err := s.AgentAddCompany(o.ID, scout(i), research.AddCompanyIn{Name: fmt.Sprintf("Fenwick Rooms %d", i), Domain: "fenwick.example"})
+		_, err := s.AgentAddCompany(t.Context(), o.ID, scout(i), research.AddCompanyIn{Name: fmt.Sprintf("Fenwick Rooms %d", i), Domain: "fenwick.example"})
 		return err
 	})
 	if n := count(t, s, &store.Company{}, "org_id = ? and domain = ?", o.ID, "fenwick.example"); n != 1 {
@@ -74,7 +74,7 @@ func TestAgentsWorkingAtOnceAddEachThingOnce(t *testing.T) {
 	}
 
 	var before store.Company
-	if err := s.InOrg(o.ID).Where("lower(name) = ?", "larkmoor").First(&before).Error; err != nil {
+	if err := s.InOrg(t.Context(), o.ID).Where("lower(name) = ?", "larkmoor").First(&before).Error; err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
@@ -85,7 +85,7 @@ func TestAgentsWorkingAtOnceAddEachThingOnce(t *testing.T) {
 	}()
 
 	together(t, atOnce, func(i int) error {
-		_, err := s.AgentAddFact(o.ID, scout(i), research.AddFactIn{Company: "Larkmoor", Task: task.ID,
+		_, err := s.AgentAddFact(t.Context(), o.ID, scout(i), research.AddFactIn{Company: "Larkmoor", Task: task.ID,
 			Field: "press", Value: "Opened a second workshop", SourceURL: "https://larkmoor.example/news"})
 		return err
 	})
@@ -131,8 +131,8 @@ func TestTheDatabaseKeepsACompanyNameToOneSpelling(t *testing.T) {
 	if err := s.DB.Create(&store.Company{OrgID: o.ID, Name: "LARKMOOR", Stage: prospecting.CompanyReview}).Error; err != nil {
 		t.Fatal(err)
 	}
-	s.oneNameWhateverItsCapitals()
-	got := must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "larkmoor"}))
+	s.oneNameWhateverItsCapitals(t.Context())
+	got := must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "larkmoor"}))
 	if !got.Existed || count(t, s, &store.Company{}, "org_id = ?", o.ID) != 2 {
 		t.Fatalf("with the index unbuilt, the look-up should still find the company: %+v", got)
 	}
@@ -143,7 +143,7 @@ func TestAnEnquirySentTwiceAtOnceIsKeptOnce(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	together(t, atOnce, func(int) error {
-		_, err := s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Kind: "demo", Name: "Ada Vale", Email: "ada.vale@larkmoor.example", Message: "Could you show us?"})
+		_, err := s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Kind: "demo", Name: "Ada Vale", Email: "ada.vale@larkmoor.example", Message: "Could you show us?"})
 		return err
 	})
 	if n := count(t, s, &store.Enquiry{}, "org_id = ?", o.ID); n != 1 {
@@ -159,13 +159,13 @@ func TestAnAgentDraftingDuringAnEditLeavesThePersonsWords(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	agent := store.Actor{Name: "agent:scout", KeyID: 1}
 	for round := range 20 {
-		p := must(s.QuickAddPerson(o, crm.QuickAdd{Name: fmt.Sprintf("Person %d", round), Company: "Larkmoor"}, "Nia"))
+		p := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: fmt.Sprintf("Person %d", round), Company: "Larkmoor"}, "Nia"))
 		together(t, 2, func(i int) error {
 			if i == 0 {
-				return s.Update(o.ID, p.ID, "body", "Nia's own words", "Nia")
+				return s.Update(t.Context(), o.ID, p.ID, "body", "Nia's own words", "Nia")
 			}
 			// Refused when the edit got there first, which is as it should be.
-			err := s.AgentDraft(o.ID, agent, research.DraftIn{ContactID: p.ID, Kind: "email", Text: "The agent's draft"})
+			err := s.AgentDraft(t.Context(), o.ID, agent, research.DraftIn{ContactID: p.ID, Kind: "email", Text: "The agent's draft"})
 			if err != nil && !strings.Contains(err.Error(), "edited this text") {
 				return err
 			}

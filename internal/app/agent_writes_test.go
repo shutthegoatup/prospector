@@ -16,11 +16,11 @@ import (
 func TestAnAgentsWritesAnswerAsTheyAlwaysHave(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	writer, _, err := s.CreateKey(o.ID, "writer", []string{"read", "research:write", "drafts:write", "enquiries:write"}, "test")
+	writer, _, err := s.CreateKey(t.Context(), o.ID, "writer", []string{"read", "research:write", "drafts:write", "enquiries:write"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
+	reader, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,11 +55,11 @@ func TestAnAgentsWritesAnswerAsTheyAlwaysHave(t *testing.T) {
 	if code != http.StatusOK || added["name"] != "Larkmoor Yachts" || added["existed"] != false || added["stage"] == nil || added["id"] == nil {
 		t.Fatalf("adding a company: %d %s", code, body)
 	}
-	lark := must(s.CompanyRef(o.ID, "Larkmoor Yachts"))
+	lark := must(s.CompanyRef(t.Context(), o.ID, "Larkmoor Yachts"))
 	if lark.Domain != "larkmoor.example" || lark.Country != "GB" || lark.Segment != "day cruisers" || lark.Fit != "A" || lark.Why != "Builds to order." {
 		t.Errorf("a company's fields didn't all land: %+v", lark)
 	}
-	facts := must(s.Facts(o.ID, lark.ID))
+	facts := must(s.Facts(t.Context(), o.ID, lark.ID))
 	if len(facts) != 1 || facts[0].Answer != "no" || !facts[0].Inferred || facts[0].SourceURL != "https://larkmoor.example/build" {
 		t.Errorf("a company's fact didn't land whole: %+v", facts)
 	}
@@ -81,17 +81,17 @@ func TestAnAgentsWritesAnswerAsTheyAlwaysHave(t *testing.T) {
 	if _, has := person["suggested"]; has {
 		t.Errorf("someone new carries suggested, which older clients never saw: %s", body)
 	}
-	hannah := must(s.ContactByID(o.ID, int64(person["id"].(float64))))
+	hannah := must(s.ContactByID(t.Context(), o.ID, int64(person["id"].(float64))))
 	if store.Deref(hannah.Email) != "hannah@larkmoor.example" || store.Deref(hannah.Linkedin) == "" || store.Deref(hannah.Phone) == "" || hannah.Title != "Head of Marketing" {
 		t.Errorf("a person's fields didn't all land: %+v", hannah)
 	}
 
-	ines := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ines Moreau", Company: "Belair Kitchens"}, "Ada Lovelace"))
+	ines := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Ines Moreau", Company: "Belair Kitchens"}, "Ada Lovelace"))
 	code, body = post(writer, "drafts", "application/json", `{"contact_id":`+jsonInt(ines.ID)+`,"kind":"email","subject":"Your kitchens","text":"Hello Ines."}`)
 	if code != http.StatusOK || strings.TrimSpace(body) != `{"ok":true}` {
 		t.Fatalf("drafting: %d %s", code, body)
 	}
-	if drafted := must(s.ContactByID(o.ID, ines.ID)); store.Deref(drafted.Body) != "Hello Ines." || store.Deref(drafted.Subject) != "Your kitchens" {
+	if drafted := must(s.ContactByID(t.Context(), o.ID, ines.ID)); store.Deref(drafted.Body) != "Hello Ines." || store.Deref(drafted.Subject) != "Your kitchens" {
 		t.Errorf("a draft didn't land whole: body %q subject %q", store.Deref(drafted.Body), store.Deref(drafted.Subject))
 	}
 

@@ -28,7 +28,7 @@ func AgreementOut(a store.Agreement) api.Agreement {
 }
 
 func (s SigningAPI) ListAgreements(ctx context.Context, in api.ListAgreementsRequestObject) (api.ListAgreementsResponseObject, error) {
-	all, err := s.Store.Agreements(request.ReqFrom(ctx).Org.ID, in.Params.Company)
+	all, err := s.Store.Agreements(ctx, request.ReqFrom(ctx).Org.ID, in.Params.Company)
 	if err != nil {
 		return nil, err
 	}
@@ -46,7 +46,7 @@ func (s SigningAPI) CreateAgreement(ctx context.Context, in api.CreateAgreementR
 		return nil, say.New("send the agreement: {\"company\": id, \"name\": …}")
 	}
 	q := request.ReqFrom(ctx)
-	a, err := s.Store.AddAgreement(q.Org.ID, in.Body.Company, in.Body.Name, q.Actor())
+	a, err := s.Store.AddAgreement(ctx, q.Org.ID, in.Body.Company, in.Body.Name, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func (s SigningAPI) CreateAgreement(ctx context.Context, in api.CreateAgreementR
 
 func (s SigningAPI) GetAgreement(ctx context.Context, in api.GetAgreementRequestObject) (api.GetAgreementResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	p, err := s.Store.Preparing(q.Org, in.Id)
+	p, err := s.Store.Preparing(ctx, q.Org, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (s SigningAPI) ChangeAgreement(ctx context.Context, in api.ChangeAgreementR
 		return nil, say.New("send what changes: {\"name\": …} or {\"in_order\": true}")
 	}
 	q := request.ReqFrom(ctx)
-	a, err := s.Store.ChangeAgreement(q.Org.ID, in.Id, in.Body.Name, in.Body.InOrder, q.Actor())
+	a, err := s.Store.ChangeAgreement(ctx, q.Org.ID, in.Id, in.Body.Name, in.Body.InOrder, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -104,7 +104,7 @@ func (s SigningAPI) ChangeAgreement(ctx context.Context, in api.ChangeAgreementR
 // recipientsOut are recipients as the API gives them, each with why the last mail to
 // them hasn't gone, if it hasn't.
 func (s SigningAPI) recipientsOut(ctx context.Context, org, id int64, rs []Party) ([]api.AgreementRecipient, error) {
-	problems, err := s.Store.MailProblems(org, id)
+	problems, err := s.Store.MailProblems(ctx, org, id)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func recipientOut(r Party) api.AgreementRecipient {
 
 // party is one recipient with who they are, as the list gives them.
 func (s SigningAPI) party(ctx context.Context, org, id, recipient int64) (api.AgreementRecipient, error) {
-	all, err := s.Store.AgreementRecipients(org, id)
+	all, err := s.Store.AgreementRecipients(ctx, org, id)
 	if err != nil {
 		return api.AgreementRecipient{}, err
 	}
@@ -150,7 +150,7 @@ func (s SigningAPI) party(ctx context.Context, org, id, recipient int64) (api.Ag
 }
 
 func (s SigningAPI) ListAgreementRecipients(ctx context.Context, in api.ListAgreementRecipientsRequestObject) (api.ListAgreementRecipientsResponseObject, error) {
-	all, err := s.Store.AgreementRecipients(request.ReqFrom(ctx).Org.ID, in.Id)
+	all, err := s.Store.AgreementRecipients(ctx, request.ReqFrom(ctx).Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,7 @@ func (s SigningAPI) AddAgreementRecipient(ctx context.Context, in api.AddAgreeme
 		return nil, say.New("send who: {\"role\": \"signer\", \"contact\": id} or {\"role\": \"copy\", \"member\": id}")
 	}
 	q := request.ReqFrom(ctx)
-	r, err := s.Store.AddRecipient(q.Org, in.Id, string(in.Body.Role), in.Body.Contact, in.Body.Member, q.Actor())
+	r, err := s.Store.AddRecipient(ctx, q.Org, in.Id, string(in.Body.Role), in.Body.Contact, in.Body.Member, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -187,7 +187,7 @@ func (s SigningAPI) ChangeAgreementRecipient(ctx context.Context, in api.ChangeA
 		r := string(*in.Body.Role)
 		role = &r
 	}
-	if _, err := s.Store.ChangeRecipient(q.Org.ID, in.Id, in.Recipient, role, in.Body.Position); err != nil {
+	if _, err := s.Store.ChangeRecipient(ctx, q.Org.ID, in.Id, in.Recipient, role, in.Body.Position); err != nil {
 		return nil, err
 	}
 	out, err := s.party(ctx, q.Org.ID, in.Id, in.Recipient)
@@ -195,7 +195,7 @@ func (s SigningAPI) ChangeAgreementRecipient(ctx context.Context, in api.ChangeA
 }
 
 func (s SigningAPI) RemoveAgreementRecipient(ctx context.Context, in api.RemoveAgreementRecipientRequestObject) (api.RemoveAgreementRecipientResponseObject, error) {
-	if err := s.Store.RemoveRecipient(request.ReqFrom(ctx).Org.ID, in.Id, in.Recipient); err != nil {
+	if err := s.Store.RemoveRecipient(ctx, request.ReqFrom(ctx).Org.ID, in.Id, in.Recipient); err != nil {
 		return nil, err
 	}
 	return api.RemoveAgreementRecipient204Response{}, nil
@@ -208,7 +208,7 @@ func fieldOut(f store.AgreementField) api.AgreementField {
 }
 
 func (s SigningAPI) ListAgreementFields(ctx context.Context, in api.ListAgreementFieldsRequestObject) (api.ListAgreementFieldsResponseObject, error) {
-	all, err := s.Store.AgreementFields(request.ReqFrom(ctx).Org.ID, in.Id)
+	all, err := s.Store.AgreementFields(ctx, request.ReqFrom(ctx).Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -229,7 +229,7 @@ func (s SigningAPI) PutAgreementFields(ctx context.Context, in api.PutAgreementF
 	for _, f := range in.Body.Items {
 		fields = append(fields, store.AgreementField{RecipientID: f.RecipientId, Page: f.Page, Kind: string(f.Kind), X: float64(f.X), Y: float64(f.Y), W: float64(f.W), H: float64(f.H), Label: f.Label})
 	}
-	kept, err := s.Store.PutAgreementFields(request.ReqFrom(ctx).Org.ID, in.Id, fields)
+	kept, err := s.Store.PutAgreementFields(ctx, request.ReqFrom(ctx).Org.ID, in.Id, fields)
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func (s SigningAPI) PutAgreementFields(ctx context.Context, in api.PutAgreementF
 
 func (s SigningAPI) RemoveAgreement(ctx context.Context, in api.RemoveAgreementRequestObject) (api.RemoveAgreementResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Store.RemoveAgreement(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Store.RemoveAgreement(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveAgreement204Response{}, nil
@@ -258,7 +258,7 @@ func (s SigningAPI) PutAgreementDocument(ctx context.Context, in api.PutAgreemen
 		return nil, fmt.Errorf("reading the document: %w", err)
 	}
 	q := request.ReqFrom(ctx)
-	a, err := s.Store.PutAgreementFile(q.Org.ID, in.Id, in.Params.Name, data, q.Actor())
+	a, err := s.Store.PutAgreementFile(ctx, q.Org.ID, in.Id, in.Params.Name, data, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +266,7 @@ func (s SigningAPI) PutAgreementDocument(ctx context.Context, in api.PutAgreemen
 }
 
 func (s SigningAPI) GetAgreementDocument(ctx context.Context, in api.GetAgreementDocumentRequestObject) (api.GetAgreementDocumentResponseObject, error) {
-	a, data, err := s.Store.AgreementDocument(request.ReqFrom(ctx).Org.ID, in.Id)
+	a, data, err := s.Store.AgreementDocument(ctx, request.ReqFrom(ctx).Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}

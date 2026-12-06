@@ -1,6 +1,7 @@
 package research_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -16,7 +17,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	storetest.Main(m, func(c *store.Core) { (&crm.CRMStore{Core: c}).IndexSearch() })
+	storetest.Main(m, func(c *store.Core) { (&crm.CRMStore{Core: c}).IndexSearch(context.Background()) })
 }
 
 // Store is research's store and the areas it calls on, put together as the server does.
@@ -46,7 +47,7 @@ func tempStore(t *testing.T) *Store {
 
 func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 	t.Helper()
-	o, err := s.CreateOrg(slug, strings.ToUpper(slug[:1])+slug[1:])
+	o, err := s.CreateOrg(t.Context(), slug, strings.ToUpper(slug[:1])+slug[1:])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +56,7 @@ func mustOrg(t *testing.T, s *Store, slug string) *store.Org {
 
 func mustSearch(t *testing.T, s *Store, org int64, q string) []research.SearchHit {
 	t.Helper()
-	hits, _, err := s.AgentSearch(org, store.Actor{}, q, paging.Page{})
+	hits, _, err := s.AgentSearch(t.Context(), org, store.Actor{}, q, paging.Page{})
 	if err != nil {
 		t.Fatal(err)
 	}

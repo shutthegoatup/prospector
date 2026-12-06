@@ -1,6 +1,7 @@
 package marketing
 
 import (
+	"context"
 	"sort"
 	"strings"
 
@@ -23,7 +24,7 @@ type OutreachStore struct {
 	Billing     *sales.SubscriptionStore
 }
 
-func (s *OutreachStore) AddCampaign(org int64, in CampaignIn, actor string) (*store.Campaign, error) {
+func (s *OutreachStore) AddCampaign(ctx context.Context, org int64, in CampaignIn, actor string) (*store.Campaign, error) {
 	if in.Kind == "" {
 		in.Kind = KindMarketing
 	}
@@ -48,7 +49,7 @@ func (s *OutreachStore) AddCampaign(org int64, in CampaignIn, actor string) (*st
 	if err := c.Fits(); err != nil {
 		return nil, err
 	}
-	return &c, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &c, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&c).Error; err != nil {
 			return err
 		}
@@ -57,9 +58,9 @@ func (s *OutreachStore) AddCampaign(org int64, in CampaignIn, actor string) (*st
 }
 
 // ChangeCampaign makes several changes to a draft, or none.
-func (s *OutreachStore) ChangeCampaign(org, id int64, changes []store.Change, actor string) (*store.Campaign, error) {
+func (s *OutreachStore) ChangeCampaign(ctx context.Context, org, id int64, changes []store.Change, actor string) (*store.Campaign, error) {
 	var c store.Campaign
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&c).Error; err != nil {
 			return store.Missing(err, "no campaign %d", id)
 		}
@@ -101,8 +102,8 @@ func (s *OutreachStore) ChangeCampaign(org, id int64, changes []store.Change, ac
 	return &c, err
 }
 
-func (s *OutreachStore) RemoveCampaign(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *OutreachStore) RemoveCampaign(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var c store.Campaign
 		res := tx.Clauses(clause.Returning{}).Where("org_id = ? and id = ? and status = ?", org, id, CampaignDraft).Delete(&c)
 		if res.Error != nil {
@@ -123,45 +124,45 @@ func (s *OutreachStore) RemoveCampaign(org, id int64, actor string) error {
 }
 
 // Campaigns are an organisation's, newest first.
-func (s *OutreachStore) Campaigns(org int64) ([]store.Campaign, error) {
+func (s *OutreachStore) Campaigns(ctx context.Context, org int64) ([]store.Campaign, error) {
 	out := []store.Campaign{}
-	return out, s.InOrg(org).Order("id desc").Find(&out).Error
+	return out, s.InOrg(ctx, org).Order("id desc").Find(&out).Error
 }
 
-func (s *OutreachStore) Campaign(org, id int64) (*store.Campaign, error) {
+func (s *OutreachStore) Campaign(ctx context.Context, org, id int64) (*store.Campaign, error) {
 	var c store.Campaign
-	if err := s.InOrg(org).Where("id = ?", id).First(&c).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", id).First(&c).Error; err != nil {
 		return nil, store.Missing(err, "no campaign %d", id)
 	}
 	return &c, nil
 }
 
 // Audience is everyone a campaign is for, those it goes to first, each address once.
-func (s *OutreachStore) Audience(o *store.Org, c store.Campaign) ([]Recipient, error) {
-	w, err := s.audienceWork(o)
+func (s *OutreachStore) Audience(ctx context.Context, o *store.Org, c store.Campaign) ([]Recipient, error) {
+	w, err := s.audienceWork(ctx, o)
 	if err != nil {
 		return nil, err
 	}
-	return s.audience(o, c, w)
+	return s.audience(ctx, o, c, w)
 }
 
-func (s *OutreachStore) audienceWork(o *store.Org) (*audienceWork, error) {
-	g, err := s.Suppression.Gate(s.DB, o)
+func (s *OutreachStore) audienceWork(ctx context.Context, o *store.Org) (*audienceWork, error) {
+	g, err := s.Suppression.Gate(s.DB.WithContext(ctx), o)
 	if err != nil {
 		return nil, err
 	}
-	customers, err := s.CustomerCompanies(o.ID)
+	customers, err := s.CustomerCompanies(ctx, o.ID)
 	if err != nil {
 		return nil, err
 	}
-	return &audienceWork{gate: g, customers: customers, noMail: s.NoMailDomains()}, nil
+	return &audienceWork{gate: g, customers: customers, noMail: s.NoMailDomains(ctx)}, nil
 }
 
-func (s *OutreachStore) audience(o *store.Org, c store.Campaign, w *audienceWork) ([]Recipient, error) {
+func (s *OutreachStore) audience(ctx context.Context, o *store.Org, c store.Campaign, w *audienceWork) ([]Recipient, error) {
 	if c.OrgID != o.ID {
 		return nil, store.NoSuch("no campaign %d", c.ID)
 	}
-	q := s.InOrg(o.ID).Where("key not like 'org:%'").Where("status <> ?", store.ContactSuggested).Where("declined is null")
+	q := s.InOrg(ctx, o.ID).Where("key not like 'org:%'").Where("status <> ?", store.ContactSuggested).Where("declined is null")
 	switch c.Audience {
 	case AudienceConversations:
 		q = q.Where(store.InConversation)
@@ -178,7 +179,7 @@ func (s *OutreachStore) audience(o *store.Org, c store.Campaign, w *audienceWork
 	if err := q.Order("id").Find(&people).Error; err != nil {
 		return nil, err
 	}
-	names, err := s.companyNames(o.ID, people)
+	names, err := s.companyNames(ctx, o.ID, people)
 	if err != nil {
 		return nil, err
 	}
@@ -218,8 +219,8 @@ func (s *OutreachStore) audience(o *store.Org, c store.Campaign, w *audienceWork
 }
 
 // CustomerCompanies are those with a subscription running today: started, not ended.
-func (s *OutreachStore) CustomerCompanies(org int64) ([]int64, error) {
-	subs, err := s.Billing.Subscriptions(org, 0, store.Today())
+func (s *OutreachStore) CustomerCompanies(ctx context.Context, org int64) ([]int64, error) {
+	subs, err := s.Billing.Subscriptions(ctx, org, 0, store.Today())
 	if err != nil {
 		return nil, err
 	}
@@ -234,7 +235,7 @@ func (s *OutreachStore) CustomerCompanies(org int64) ([]int64, error) {
 	return out, nil
 }
 
-func (s *OutreachStore) companyNames(org int64, people []store.Contact) (map[int64]string, error) {
+func (s *OutreachStore) companyNames(ctx context.Context, org int64, people []store.Contact) (map[int64]string, error) {
 	var ids []int64
 	for _, p := range people {
 		if p.CompanyID != nil {
@@ -246,7 +247,7 @@ func (s *OutreachStore) companyNames(org int64, people []store.Contact) (map[int
 		return names, nil
 	}
 	var companies []store.Company
-	if err := s.InOrg(org).Where("id in ?", ids).Find(&companies).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id in ?", ids).Find(&companies).Error; err != nil {
 		return nil, err
 	}
 	for _, c := range companies {

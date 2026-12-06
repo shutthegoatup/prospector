@@ -1,6 +1,7 @@
 package tickets
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -12,24 +13,24 @@ import (
 )
 
 // EnquiryThread is what has been said in answering one enquiry, oldest first.
-func (s *EnquiryStore) EnquiryThread(org, enquiry int64) ([]store.EnquiryMessage, error) {
-	if err := s.InOrg(org).Where("id = ?", enquiry).First(&store.Enquiry{}).Error; err != nil {
+func (s *EnquiryStore) EnquiryThread(ctx context.Context, org, enquiry int64) ([]store.EnquiryMessage, error) {
+	if err := s.InOrg(ctx, org).Where("id = ?", enquiry).First(&store.Enquiry{}).Error; err != nil {
 		return nil, store.Missing(err, "no enquiry %d", enquiry)
 	}
-	threads, err := s.EnquiryThreads(org, []int64{enquiry})
+	threads, err := s.EnquiryThreads(ctx, org, []int64{enquiry})
 	if threads[enquiry] == nil {
 		return []store.EnquiryMessage{}, err
 	}
 	return threads[enquiry], err
 }
 
-func (s *EnquiryStore) EnquiryThreads(org int64, enquiries []int64) (map[int64][]store.EnquiryMessage, error) {
+func (s *EnquiryStore) EnquiryThreads(ctx context.Context, org int64, enquiries []int64) (map[int64][]store.EnquiryMessage, error) {
 	out := map[int64][]store.EnquiryMessage{}
 	if len(enquiries) == 0 {
 		return out, nil
 	}
 	var all []store.EnquiryMessage
-	if err := s.InOrg(org).Where("enquiry_id in ?", enquiries).Where(InThread).Order("id").Find(&all).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("enquiry_id in ?", enquiries).Where(InThread).Order("id").Find(&all).Error; err != nil {
 		return nil, err
 	}
 	for _, m := range all {
@@ -40,14 +41,14 @@ func (s *EnquiryStore) EnquiryThreads(org int64, enquiries []int64) (map[int64][
 
 // StartReply keeps a reply before it is sent, so two presses of the button are one
 // reply. It is not in the thread until settleReply says it went.
-func (s *EnquiryStore) StartReply(o *store.Org, enquiry int64, text, actor string) (*store.EnquiryMessage, string, error) {
+func (s *EnquiryStore) StartReply(ctx context.Context, o *store.Org, enquiry int64, text, actor string) (*store.EnquiryMessage, string, error) {
 	text, err := threadText(text)
 	if err != nil {
 		return nil, "", err
 	}
 	var m *store.EnquiryMessage
 	var to string
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.Hold(tx, &store.Enquiry{}, o.ID, enquiry); err != nil {
 			return err
 		}
@@ -98,8 +99,8 @@ func (s *EnquiryStore) StartReply(o *store.Org, enquiry int64, text, actor strin
 // SettleReply records how sending went. A reply that went joins the thread, and the
 // enquiry waits on them, with an owner if it had none. One that didn't is forgotten,
 // and the enquiry stays as it was.
-func (s *EnquiryStore) SettleReply(org int64, m *store.EnquiryMessage, sent bool, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *EnquiryStore) SettleReply(ctx context.Context, org int64, m *store.EnquiryMessage, sent bool, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if !sent {
 			return tx.Where("org_id = ? and id = ? and sent_at is null", org, m.ID).Delete(&store.EnquiryMessage{}).Error
 		}
@@ -135,13 +136,13 @@ func (s *EnquiryStore) logEnquiry(tx *gorm.DB, org int64, e store.Enquiry, actor
 
 // HearEnquiry records what they said back, pasted in by whoever read it. Nothing is
 // sent. The enquiry is ours to answer again.
-func (s *EnquiryStore) HearEnquiry(org, enquiry int64, text, actor string) (*store.EnquiryMessage, error) {
+func (s *EnquiryStore) HearEnquiry(ctx context.Context, org, enquiry int64, text, actor string) (*store.EnquiryMessage, error) {
 	text, err := threadText(text)
 	if err != nil {
 		return nil, err
 	}
 	var m *store.EnquiryMessage
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var e store.Enquiry
 		if err := tx.Where("org_id = ? and id = ?", org, enquiry).First(&e).Error; err != nil {
 			return store.Missing(err, "no enquiry %d", enquiry)

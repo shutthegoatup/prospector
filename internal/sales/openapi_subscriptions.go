@@ -24,9 +24,9 @@ func SubscriptionOut(r SubscriptionRow, day string) api.Subscription {
 }
 
 // subscription is one as the API gives it, with where it stands today.
-func (s SalesAPI) subscription(org, company, id int64) (api.Subscription, error) {
+func (s SalesAPI) subscription(ctx context.Context, org, company, id int64) (api.Subscription, error) {
 	day := store.Today()
-	rows, err := s.Subscriptions.Subscriptions(org, company, day)
+	rows, err := s.Subscriptions.Subscriptions(ctx, org, company, day)
 	if err != nil {
 		return api.Subscription{}, err
 	}
@@ -40,7 +40,7 @@ func (s SalesAPI) subscription(org, company, id int64) (api.Subscription, error)
 
 func (s SalesAPI) ListSubscriptions(ctx context.Context, in api.ListSubscriptionsRequestObject) (api.ListSubscriptionsResponseObject, error) {
 	day := store.Today()
-	rows, err := s.Subscriptions.Subscriptions(request.ReqFrom(ctx).Org.ID, in.Params.Company, day)
+	rows, err := s.Subscriptions.Subscriptions(ctx, request.ReqFrom(ctx).Org.ID, in.Params.Company, day)
 	if err != nil {
 		return nil, err
 	}
@@ -62,12 +62,12 @@ func (s SalesAPI) AddSubscription(ctx context.Context, in api.AddSubscriptionReq
 		return nil, say.New("send the subscription: {\"company\": id, \"name\": …, \"start\": …}")
 	}
 	q, b := request.ReqFrom(ctx), in.Body
-	sub, err := s.Subscriptions.AddSubscription(q.Org.ID, SubscriptionIn{Company: b.Company, Name: b.Name, Amount: b.Amount, Per: b.Per, Start: b.Start,
+	sub, err := s.Subscriptions.AddSubscription(ctx, q.Org.ID, SubscriptionIn{Company: b.Company, Name: b.Name, Amount: b.Amount, Per: b.Per, Start: b.Start,
 		TermMonths: b.TermMonths, Then: b.Then, NoticeDays: b.NoticeDays}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.subscription(q.Org.ID, sub.CompanyID, sub.ID)
+	out, err := s.subscription(ctx, q.Org.ID, sub.CompanyID, sub.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -108,10 +108,10 @@ func (s SalesAPI) ChangeSubscription(ctx context.Context, in api.ChangeSubscript
 	if len(changes) == 0 {
 		return nil, say.New("send what to change")
 	}
-	if err := s.Subscriptions.ChangeSubscriptionFields(q.Org.ID, in.Id, changes, q.Actor()); err != nil {
+	if err := s.Subscriptions.ChangeSubscriptionFields(ctx, q.Org.ID, in.Id, changes, q.Actor()); err != nil {
 		return nil, err
 	}
-	out, err := s.subscription(q.Org.ID, 0, in.Id)
+	out, err := s.subscription(ctx, q.Org.ID, 0, in.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +120,7 @@ func (s SalesAPI) ChangeSubscription(ctx context.Context, in api.ChangeSubscript
 
 func (s SalesAPI) RemoveSubscription(ctx context.Context, in api.RemoveSubscriptionRequestObject) (api.RemoveSubscriptionResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Subscriptions.RemoveSubscription(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Subscriptions.RemoveSubscription(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveSubscription204Response{}, nil
@@ -131,7 +131,7 @@ func (s SalesAPI) StartRenewal(ctx context.Context, in api.StartRenewalRequestOb
 		return nil, say.New("say who the renewal is with: {\"contact\": id}")
 	}
 	q := request.ReqFrom(ctx)
-	d, err := s.Subscriptions.StartRenewal(q.Org.ID, in.Id, in.Body.Contact, q.Actor())
+	d, err := s.Subscriptions.StartRenewal(ctx, q.Org.ID, in.Id, in.Body.Contact, q.Actor())
 	if err != nil {
 		return nil, err
 	}

@@ -34,7 +34,7 @@ func TestTheTeamThroughTheAPI(t *testing.T) {
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
 	base := srv.URL + "/o/alpha/api/v1/members"
 	key := func(scopes ...string) string {
-		return keySecret(s.CreateKey(o.ID, "robot", scopes, "Ada Lovelace"))
+		return keySecret(s.CreateKey(t.Context(), o.ID, "robot", scopes, "Ada Lovelace"))
 	}
 	reader, team := key("read"), key("team:write")
 
@@ -57,7 +57,7 @@ func TestTheTeamThroughTheAPI(t *testing.T) {
 	if code, body := asKey(t, "POST", base, reader, newcomer); code != http.StatusForbidden || !strings.Contains(body, "team:write") {
 		t.Fatalf("a read key added someone: %d %s", code, body)
 	}
-	if code, _ := asKey(t, "POST", base, keySecret(s.CreateKey(o.ID, "settings", []string{"settings:write"}, "Ada Lovelace")), newcomer); code != http.StatusForbidden {
+	if code, _ := asKey(t, "POST", base, keySecret(s.CreateKey(t.Context(), o.ID, "settings", []string{"settings:write"}, "Ada Lovelace")), newcomer); code != http.StatusForbidden {
 		t.Fatalf("settings:write was enough to add someone: %d", code)
 	}
 	code, body = call(t, ada, "POST", base, "application/json", newcomer)
@@ -91,7 +91,7 @@ func TestTheTeamThroughTheAPI(t *testing.T) {
 	// The last owner stays.
 	only := mustOrg(t, s, "gamma")
 	ownerOfOne := mustUser(t, s, only, "solo@example.com", "Solo Owner", "owner")
-	soloKey := keySecret(s.CreateKey(only.ID, "robot", []string{"team:write"}, "Solo Owner"))
+	soloKey := keySecret(s.CreateKey(t.Context(), only.ID, "robot", []string{"team:write"}, "Solo Owner"))
 	if code, body := asKey(t, "PATCH", srv.URL+"/o/gamma/api/v1/members/"+itoa(ownerOfOne.ID), soloKey, map[string]any{"role": "member"}); code != http.StatusBadRequest || !strings.Contains(body, "needs an owner") {
 		t.Fatalf("the last owner was made a member: %d %s", code, body)
 	}
@@ -106,7 +106,7 @@ func TestTheTeamThroughTheAPI(t *testing.T) {
 	if code, _ := call(t, ada, "DELETE", member, "", nil); code != http.StatusNoContent {
 		t.Fatalf("removing Grace: %d", code)
 	}
-	if must(s.Members(o.ID)); strings.Contains(fmtMembers(must(s.Members(o.ID))), "grace@example.com") {
+	if must(s.Members(t.Context(), o.ID)); strings.Contains(fmtMembers(must(s.Members(t.Context(), o.ID))), "grace@example.com") {
 		t.Fatal("Grace is still in the team")
 	}
 }
@@ -130,7 +130,7 @@ func TestYourOwnVoiceAndPasswordThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	me := srv.URL + "/o/alpha/api/v1/me"
-	reader := keySecret(s.CreateKey(o.ID, "robot", []string{"read"}, "Ada Lovelace"))
+	reader := keySecret(s.CreateKey(t.Context(), o.ID, "robot", []string{"read"}, "Ada Lovelace"))
 
 	code, body := call(t, ada, "GET", me, "", nil)
 	var got api.Me
@@ -143,7 +143,7 @@ func TestYourOwnVoiceAndPasswordThroughTheAPI(t *testing.T) {
 	if code, body := call(t, ada, "PATCH", me, "application/json", map[string]any{"caller_name": "Ada"}); code != http.StatusOK || !strings.Contains(body, `"signature":"Ada\nAlpha"`) || !strings.Contains(body, `"caller_name":"Ada"`) {
 		t.Fatalf("what was left out should stay: %d %s", code, body)
 	}
-	members := must(s.Members(o.ID))
+	members := must(s.Members(t.Context(), o.ID))
 	if members[0].CallerName != "Ada" || members[0].Signature != "Ada\nAlpha" {
 		t.Fatalf("saved as %+v", members[0].Membership)
 	}
@@ -204,12 +204,12 @@ func TestYourOwnVoiceAndPasswordThroughTheAPI(t *testing.T) {
 func TestOutgoingMailThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	s, srv, ada, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	mustUser(t, s, o, "grace@example.com", "Grace Hopper", "member")
 	asGrace := signInAs(t, srv, "grace@example.com", "correct horse battery")
 	url := srv.URL + "/o/alpha/api/v1/mail-server"
-	reader := keySecret(s.CreateKey(o.ID, "reader", []string{"read"}, "Ada Lovelace"))
-	mailer := keySecret(s.CreateKey(o.ID, "mailer", []string{"mail:configure"}, "Ada Lovelace"))
+	reader := keySecret(s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace"))
+	mailer := keySecret(s.CreateKey(t.Context(), o.ID, "mailer", []string{"mail:configure"}, "Ada Lovelace"))
 	server := map[string]any{"host": "smtp.alpha.example", "port": 587, "username": "alpha-user", "password": "s3cret-smtp-pass", "sender": "Alpha <hello@alpha.example>"}
 
 	if code, body := call(t, asGrace, "GET", url, "", nil); code != http.StatusForbidden {
@@ -226,7 +226,7 @@ func TestOutgoingMailThroughTheAPI(t *testing.T) {
 	}
 
 	code, body := call(t, ada, "PUT", url, "application/json", server)
-	stored := must(s.OrgMail(o.ID))
+	stored := must(s.OrgMail(t.Context(), o.ID))
 	if code != http.StatusOK || !strings.Contains(body, `"has_password":true`) || strings.Contains(body, "s3cret") || strings.Contains(body, stored.Password) {
 		t.Fatalf("saving the server shows its password, or didn't save: %d %s", code, body)
 	}
@@ -273,7 +273,7 @@ func TestOutgoingMailThroughTheAPI(t *testing.T) {
 	if code, body := call(t, ada, "PUT", url, "application/json", map[string]any{"host": ""}); code != http.StatusOK || !strings.Contains(body, `"host":""`) {
 		t.Fatalf("clearing the server: %d %s", code, body)
 	}
-	if _, err := s.OrgMail(o.ID); err == nil {
+	if _, err := s.OrgMail(t.Context(), o.ID); err == nil {
 		t.Fatal("the server is still saved")
 	}
 }
@@ -302,7 +302,7 @@ func TestSingleSignOnThroughTheAPI(t *testing.T) {
 	if code, _ := do(bob, "POST", base+"/domains", map[string]any{"domain": "alpha.example"}); code != http.StatusForbidden {
 		t.Fatalf("a member who isn't an owner added a domain: %d", code)
 	}
-	reader := keySecret(s.CreateKey(alpha.ID, "reader", []string{"read"}, "Ada Lovelace"))
+	reader := keySecret(s.CreateKey(t.Context(), alpha.ID, "reader", []string{"read"}, "Ada Lovelace"))
 	if code, body := asKey(t, "GET", base+"/domains", reader, nil); code != http.StatusForbidden || !strings.Contains(body, "sso:configure") {
 		t.Fatalf("a read key listed the domains, with their tokens: %d %s", code, body)
 	}
@@ -328,7 +328,7 @@ func TestSingleSignOnThroughTheAPI(t *testing.T) {
 	if json.Unmarshal([]byte(body), &got); code != http.StatusOK || !got.HasClientSecret || !got.Required || got.RedirectUri == "" || strings.Contains(body, "the-client-secret") {
 		t.Fatalf("saving the provider: %d %s", code, body)
 	}
-	conn, _ := s.SSO(alpha.ID)
+	conn, _ := s.SSO(t.Context(), alpha.ID)
 	if conn.ClientSecret == "the-client-secret" || !store.Sealed(conn.ClientSecret) {
 		t.Fatal("the client secret is stored unsealed")
 	}
@@ -339,11 +339,11 @@ func TestSingleSignOnThroughTheAPI(t *testing.T) {
 		t.Fatalf("removing the last domain while sign-on is required: %d %s", code, body)
 	}
 
-	configurer := keySecret(s.CreateKey(alpha.ID, "configurer", []string{"sso:configure"}, "Ada Lovelace"))
+	configurer := keySecret(s.CreateKey(t.Context(), alpha.ID, "configurer", []string{"sso:configure"}, "Ada Lovelace"))
 	if code, body := asKey(t, "GET", base+"/domains", configurer, nil); code != http.StatusOK || !strings.Contains(body, "alpha.example") {
 		t.Fatalf("an sso:configure key listing domains: %d %s", code, body)
 	}
-	theirs := keySecret(s.CreateKey(beta.ID, "theirs", []string{"sso:configure"}, "Grace Hopper"))
+	theirs := keySecret(s.CreateKey(t.Context(), beta.ID, "theirs", []string{"sso:configure"}, "Grace Hopper"))
 	if code, _ := asKey(t, "PUT", base, theirs, map[string]any{"issuer": ""}); code == http.StatusOK {
 		t.Fatal("another organisation's key turned alpha's sign-on off")
 	}
@@ -365,7 +365,7 @@ func TestExportingEverythingThroughTheAPI(t *testing.T) {
 	if code, _ := call(t, asGrace, "POST", url, "application/json", nil); code != http.StatusForbidden {
 		t.Fatalf("a member who isn't an owner exported everything: %d", code)
 	}
-	if code, body := asKey(t, "POST", url, keySecret(s.CreateKey(o.ID, "reader", []string{"read"}, "Ada Lovelace")), nil); code != http.StatusForbidden || !strings.Contains(body, "org:export") {
+	if code, body := asKey(t, "POST", url, keySecret(s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace")), nil); code != http.StatusForbidden || !strings.Contains(body, "org:export") {
 		t.Fatalf("a read key exported everything: %d %s", code, body)
 	}
 	req, _ := http.NewRequest(http.MethodPost, url, nil)
@@ -380,7 +380,7 @@ func TestExportingEverythingThroughTheAPI(t *testing.T) {
 	if res.StatusCode != http.StatusOK || res.Header.Get("Cache-Control") != "no-store" || out.Organisation.Name == "" || len(out.Members) != 2 {
 		t.Fatalf("exporting: %d %q %+v", res.StatusCode, res.Header.Get("Cache-Control"), out.Organisation)
 	}
-	if code, body := asKey(t, "POST", url, keySecret(s.CreateKey(o.ID, "exporter", []string{"org:export"}, "Ada Lovelace")), nil); code != http.StatusOK || !strings.Contains(body, `"organisation"`) {
+	if code, body := asKey(t, "POST", url, keySecret(s.CreateKey(t.Context(), o.ID, "exporter", []string{"org:export"}, "Ada Lovelace")), nil); code != http.StatusOK || !strings.Contains(body, `"organisation"`) {
 		t.Fatalf("an org:export key: %d %.200s", code, body)
 	}
 }
@@ -389,7 +389,7 @@ func TestWhoTheNeverContactListHoldsBackThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	for _, name := range []string{"Hannah Pryce", "Ivo Marsh"} {
-		must(s.QuickAddPerson(o, crm.QuickAdd{Name: name, Company: "Larkmoor Yachts", Email: strings.ToLower(strings.Fields(name)[0]) + "@larkmoor.example"}, "Ada Lovelace"))
+		must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: "Larkmoor Yachts", Email: strings.ToLower(strings.Fields(name)[0]) + "@larkmoor.example"}, "Ada Lovelace"))
 
 	}
 	url := srv.URL + "/o/alpha/api/v1/never-contact/covers"

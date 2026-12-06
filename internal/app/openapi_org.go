@@ -12,11 +12,11 @@ import (
 )
 
 func (s apiServer) ListNeverContactCovers(ctx context.Context, in api.ListNeverContactCoversRequestObject) (api.ListNeverContactCoversResponseObject, error) {
-	o, err := s.a.s.OrgBySlug(request.ReqFrom(ctx).Org.Slug)
+	o, err := s.a.s.OrgBySlug(ctx, request.ReqFrom(ctx).Org.Slug)
 	if err != nil {
 		return nil, err
 	}
-	all := s.a.s.NeverContactCovers(o)
+	all := s.a.s.NeverContactCovers(ctx, o)
 	page, next, err := paging.ListPage(all, in.Params.Limit, in.Params.Cursor)
 	if err != nil {
 		return nil, err
@@ -37,7 +37,7 @@ func (e exportResponse) VisitExportOrgResponse(w http.ResponseWriter) error {
 
 func (s apiServer) ExportOrg(ctx context.Context, _ api.ExportOrgRequestObject) (api.ExportOrgResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	out, err := s.a.s.ExportOrg(q.Org.ID, q.Actor())
+	out, err := s.a.s.ExportOrg(ctx, q.Org.ID, q.Actor())
 	if err != nil {
 		return nil, err
 	}

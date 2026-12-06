@@ -18,12 +18,12 @@ func TestFindStartsTheChosenAgentsOnANewSearch(t *testing.T) {
 	app, s, srv, ada, _ := mailApp(t, nil)
 	app.runs.Client = fake.srv.Client()
 	t.Cleanup(app.runs.Wait)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	if code, body := saveAgentAt(t, ada, srv.URL, map[string]any{"name": "Gateway", "base_url": fake.srv.URL + "/v1",
 		"api_key": agentTestKey, "model": "router/auto"}); code != http.StatusOK {
 		t.Fatalf("adding Gateway: %d %s", code, body)
 	}
-	gateway := must(s.AgentNamed(o.ID, "Gateway"))
+	gateway := must(s.AgentNamed(t.Context(), o.ID, "Gateway"))
 
 	// Research offers to find with the agents that are ready, the first of them chosen.
 	_, list := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/agents", "", nil)
@@ -61,7 +61,7 @@ func TestFindStartsTheChosenAgentsOnANewSearch(t *testing.T) {
 	}
 
 	// A key needs agents:run as well to start agents on what it makes.
-	key, _, err := s.CreateKey(o.ID, "planner", []string{"tasks:write"}, "Ada Lovelace")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "planner", []string{"tasks:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +82,8 @@ func TestFindStartsTheChosenAgentsOnANewSearch(t *testing.T) {
 func TestResearchNarrowsToWhatOneSearchFound(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	yachts := must(s.CreateTask(o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
-	key, _, err := s.CreateKey(o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
+	yachts := must(s.CreateTask(t.Context(), o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
+	key, _, err := s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestResearchNarrowsToWhatOneSearchFound(t *testing.T) {
 		t.Fatalf("an unknown search: %d", code)
 	}
 	other := mustOrg(t, s, "beta")
-	theirs := must(s.CreateTask(other.ID, "Theirs", "Not yours.", "Grace Hopper"))
+	theirs := must(s.CreateTask(t.Context(), other.ID, "Theirs", "Not yours.", "Grace Hopper"))
 	if code, _ := names(fmt.Sprintf("?task=%d", theirs.ID)); code != http.StatusNotFound {
 		t.Fatalf("another organisation's search was shown: %d", code)
 	}

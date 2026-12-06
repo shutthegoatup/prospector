@@ -20,11 +20,11 @@ import (
 func TestACallerPastItsBurstWaitsAndOthersDont(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	u, err := s.CreateUser("ada@example.com", "Ada Lovelace", "correct horse battery")
+	u, err := s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddMember(o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "owner", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	clock := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
@@ -36,11 +36,11 @@ func TestACallerPastItsBurstWaitsAndOthersDont(t *testing.T) {
 	if res, err := signInWith(ada, srv.URL, "ada@example.com", "correct horse battery"); err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("sign-in: %v %v", res, err)
 	}
-	busy, _, err := s.CreateKey(o.ID, "busy", []string{"read", "import"}, "Ada Lovelace")
+	busy, _, err := s.CreateKey(t.Context(), o.ID, "busy", []string{"read", "import"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	quiet, _, err := s.CreateKey(o.ID, "quiet", []string{"read"}, "Ada Lovelace")
+	quiet, _, err := s.CreateKey(t.Context(), o.ID, "quiet", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestRatesAreOffUntilServeTurnsThemOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(main), "serve(New(s, Config{RateLimit: true,") {
+	if !strings.Contains(string(main), "serve(ctx, New(s, Config{RateLimit: true,") {
 		t.Error("serve should start the App it serves with rates on")
 	}
 }

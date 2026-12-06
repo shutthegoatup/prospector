@@ -108,29 +108,29 @@ func TestASubscriptionIsRecordedAgainstACompany(t *testing.T) {
 		"a 50-year term": {Company: company, Name: "Plan", Start: "2026-01-12", TermMonths: 600},
 		"no company":     {Company: company + 99, Name: "Plan", Start: "2026-01-12"},
 	} {
-		if _, err := s.AddSubscription(o.ID, bad, "Ada Lovelace"); err == nil {
+		if _, err := s.AddSubscription(t.Context(), o.ID, bad, "Ada Lovelace"); err == nil {
 			t.Errorf("a subscription with %s was recorded", why)
 		}
 	}
-	sub := must(s.AddSubscription(o.ID, ok, "Ada Lovelace"))
+	sub := must(s.AddSubscription(t.Context(), o.ID, ok, "Ada Lovelace"))
 	if sub.Amount != 1400000 || sub.Currency != "GBP" || sub.Per != store.PerYear || sub.Then != sales.ThenRenews {
 		t.Fatalf("the subscription recorded: %+v", sub)
 	}
-	second := must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: company, Name: "Support hours", Amount: "300", Per: store.PerMonth, Start: "2026-03-01"}, "Ada Lovelace"))
+	second := must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: company, Name: "Support hours", Amount: "300", Per: store.PerMonth, Start: "2026-03-01"}, "Ada Lovelace"))
 
-	rows := must(s.Subscriptions(o.ID, 0, "2026-10-01"))
+	rows := must(s.Subscriptions(t.Context(), o.ID, 0, "2026-10-01"))
 	if len(rows) != 2 || rows[0].ID != second.ID || rows[0].Company != "Larkmoor Yachts" || rows[1].CancelBy != "2026-11-13" {
 		t.Fatalf("the list on 1 October, soonest first: %+v", rows)
 	}
 	if got := sales.Contracted(rows); got != "£17,600" {
 		t.Errorf("contracted for the year: %q, want the yearly one and twelve of the monthly", got)
 	}
-	if only := must(s.Subscriptions(o.ID, company+99, "2026-10-01")); len(only) != 0 {
+	if only := must(s.Subscriptions(t.Context(), o.ID, company+99, "2026-10-01")); len(only) != 0 {
 		t.Errorf("another company's list: %+v", only)
 	}
 
 	change := func(field, value string) error {
-		return s.ChangeSubscription(o.ID, sub.ID, field, value, "Ada Lovelace")
+		return s.ChangeSubscription(t.Context(), o.ID, sub.ID, field, value, "Ada Lovelace")
 	}
 	for field, value := range map[string]string{"start": "last week", "term_months": "many", "notice_days": "-1", "per": "week", "then": "explodes",
 		"amount": "plenty", "name": "", "notice_on": "2025-01-01", "colour": "red"} {
@@ -143,7 +143,7 @@ func TestASubscriptionIsRecordedAgainstACompany(t *testing.T) {
 			t.Fatalf("setting a subscription's %s: %v", step[0], err)
 		}
 	}
-	rows = must(s.Subscriptions(o.ID, company, "2026-11-26"))
+	rows = must(s.Subscriptions(t.Context(), o.ID, company, "2026-11-26"))
 	if got := rows[len(rows)-1]; got.Name != "Standard plan, 3 sites" || got.Price() != "£18,000 a year" || got.Status != store.SubNotice || got.Ends != "2027-01-11" {
 		t.Errorf("after the changes: %+v", got)
 	}
@@ -151,7 +151,7 @@ func TestASubscriptionIsRecordedAgainstACompany(t *testing.T) {
 	if err := change("start", "2026-12-01"); err == nil {
 		t.Error("the start was moved to after notice was given")
 	}
-	if err := s.ChangeSubscription(o.ID, second.ID, "then", store.ThenEnds, "Ada Lovelace"); err == nil {
+	if err := s.ChangeSubscription(t.Context(), o.ID, second.ID, "then", store.ThenEnds, "Ada Lovelace"); err == nil {
 		t.Error("a subscription with nothing committed was told to end at the end of its term")
 	}
 	if second.Then != store.ThenRolls {
@@ -168,30 +168,30 @@ func TestASubscriptionIsRecordedAgainstACompany(t *testing.T) {
 	}
 
 	other := mustOrg(t, s, "beta")
-	if err := s.ChangeSubscription(other.ID, sub.ID, "name", "Theirs now", "Eve"); err == nil {
+	if err := s.ChangeSubscription(t.Context(), other.ID, sub.ID, "name", "Theirs now", "Eve"); err == nil {
 		t.Error("another organisation changed the subscription")
 	}
-	if err := s.RemoveSubscription(other.ID, sub.ID, "Eve"); err == nil {
+	if err := s.RemoveSubscription(t.Context(), other.ID, sub.ID, "Eve"); err == nil {
 		t.Error("another organisation removed the subscription")
 	}
-	if _, err := s.AddSubscription(other.ID, ok, "Eve"); err == nil {
+	if _, err := s.AddSubscription(t.Context(), other.ID, ok, "Eve"); err == nil {
 		t.Error("another organisation recorded a subscription against the first one's company")
 	}
-	if theirs := must(s.Subscriptions(other.ID, 0, "2026-10-01")); len(theirs) != 0 {
+	if theirs := must(s.Subscriptions(t.Context(), other.ID, 0, "2026-10-01")); len(theirs) != 0 {
 		t.Errorf("another organisation sees subscriptions: %+v", theirs)
 	}
 
 	// It is the company's, so it outlasts the person, and it is in the organisation's export.
-	if err := s.ErasePerson(o.ID, person.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, person.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if export := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(export.Subs) != 2 {
+	if export := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(export.Subs) != 2 {
 		t.Errorf("the export after the person was erased holds %d subscriptions", len(export.Subs))
 	}
-	if err := s.RemoveSubscription(o.ID, second.ID, "Ada Lovelace"); err != nil {
+	if err := s.RemoveSubscription(t.Context(), o.ID, second.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if left := must(s.Subscriptions(o.ID, 0, "2026-10-01")); len(left) != 1 {
+	if left := must(s.Subscriptions(t.Context(), o.ID, 0, "2026-10-01")); len(left) != 1 {
 		t.Errorf("after removing one: %+v", left)
 	}
 }
@@ -209,7 +209,7 @@ func TestSubscriptionsAreRecordedAndChangedFromThePages(t *testing.T) {
 	if code, _ := call(t, client, "POST", subs, "application/json", map[string]any{"company": company, "name": "", "start": "2026-01-12"}); code < 300 {
 		t.Error("a subscription with no name was recorded")
 	}
-	sub := must(s.Subscriptions(o.ID, 0, store.Today()))[0]
+	sub := must(s.Subscriptions(t.Context(), o.ID, 0, store.Today()))[0]
 	if code, body := call(t, client, "PATCH", subs+"/"+itoa(sub.ID), "application/json", map[string]any{"notice_days": 30}); code != http.StatusOK {
 		t.Fatalf("changing a subscription: %d %s", code, body)
 	}
@@ -270,7 +270,7 @@ func TestTodayPointsAtSubscriptionsComingDue(t *testing.T) {
 	on := func(days int) string { return now.AddDate(0, 0, days).Format(time.DateOnly) }
 	// A year-long term that began 11 months ago ends in about a month; its day to cancel by is nearer still.
 	record := func(start string, notice int) *store.Subscription {
-		return must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *person.CompanyID, Name: "Plan", Start: start, TermMonths: 12, NoticeDays: notice}, "Ada Lovelace"))
+		return must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *person.CompanyID, Name: "Plan", Start: start, TermMonths: 12, NoticeDays: notice}, "Ada Lovelace"))
 	}
 	if dueSubs(t, client, srv.URL) != 0 {
 		t.Fatal("Today points at subscriptions when there are none")
@@ -296,7 +296,7 @@ func TestTodayPointsAtSubscriptionsComingDue(t *testing.T) {
 	if soon != 1 {
 		t.Errorf("the list marks %d subscriptions as within 30 days, want the one", soon)
 	}
-	if err := s.ChangeSubscription(o.ID, near.ID, "ended_on", on(-1), "Ada Lovelace"); err != nil {
+	if err := s.ChangeSubscription(t.Context(), o.ID, near.ID, "ended_on", on(-1), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if dueSubs(t, client, srv.URL) != 0 {
@@ -321,12 +321,12 @@ func TestTodayPointsAtSubscriptionsComingDue(t *testing.T) {
 
 	// A plan that turns over every month always has a term ending within the month:
 	// that is routine, until it has a day it stops.
-	monthly := must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *person.CompanyID, Name: "Monthly", Per: store.PerMonth, Start: on(-100)}, "Ada Lovelace"))
-	rolled := must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *person.CompanyID, Name: "Rolled", Per: store.PerMonth, Start: now.AddDate(0, -8, 0).Format(time.DateOnly), TermMonths: 6, Then: store.ThenRolls}, "Ada Lovelace"))
+	monthly := must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *person.CompanyID, Name: "Monthly", Per: store.PerMonth, Start: on(-100)}, "Ada Lovelace"))
+	rolled := must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *person.CompanyID, Name: "Rolled", Per: store.PerMonth, Start: now.AddDate(0, -8, 0).Format(time.DateOnly), TermMonths: 6, Then: store.ThenRolls}, "Ada Lovelace"))
 	if dueSubs(t, client, srv.URL) != 0 {
 		t.Error("Today points at plans that only turn over monthly")
 	}
-	if err := s.ChangeSubscription(o.ID, monthly.ID, "notice_on", store.Today(), "Ada Lovelace"); err != nil {
+	if err := s.ChangeSubscription(t.Context(), o.ID, monthly.ID, "notice_on", store.Today(), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if dueSubs(t, client, srv.URL) != 1 {
@@ -355,16 +355,16 @@ func TestARenewalDealIsStartedFromASubscription(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
 	hannah := repliedPerson(t, s, o, "Hannah Pryce")
-	quiet := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Tom Ellery", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	elsewhere := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats"}, "Ada Lovelace"))
-	if err := s.Mark(o.ID, elsewhere.ID, "replied", store.Today(), "Ada Lovelace"); err != nil {
+	quiet := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Tom Ellery", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	elsewhere := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Sven Dahl", Company: "Nordkap Boats"}, "Ada Lovelace"))
+	if err := s.Mark(t.Context(), o.ID, elsewhere.ID, "replied", store.Today(), "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	start := store.MustDay(store.Today()).AddDate(0, -11, 0).Format(time.DateOnly)
-	sub := must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Amount: "1,500", Per: store.PerMonth, Start: start, TermMonths: 12, NoticeDays: 30}, "Ada Lovelace"))
-	ended := must(s.AddSubscription(o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Old plan", Start: "2020-01-01", TermMonths: 12, Then: store.ThenEnds}, "Ada Lovelace"))
+	sub := must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Standard plan", Amount: "1,500", Per: store.PerMonth, Start: start, TermMonths: 12, NoticeDays: 30}, "Ada Lovelace"))
+	ended := must(s.AddSubscription(t.Context(), o.ID, sales.SubscriptionIn{Company: *hannah.CompanyID, Name: "Old plan", Start: "2020-01-01", TermMonths: 12, Then: store.ThenEnds}, "Ada Lovelace"))
 
-	rows := must(s.Subscriptions(o.ID, 0, store.Today()))
+	rows := must(s.Subscriptions(t.Context(), o.ID, 0, store.Today()))
 	var row sales.SubscriptionRow
 	for _, r := range rows {
 		if r.ID == sub.ID {
@@ -375,15 +375,15 @@ func TestARenewalDealIsStartedFromASubscription(t *testing.T) {
 		t.Fatalf("before a renewal, the people it can be with: %+v", row)
 	}
 	for why, with := range map[string]int64{"someone who has not replied": quiet.ID, "someone at another company": elsewhere.ID, "nobody": 99999} {
-		if _, err := s.StartRenewal(o.ID, sub.ID, with, "Ada Lovelace"); err == nil {
+		if _, err := s.StartRenewal(t.Context(), o.ID, sub.ID, with, "Ada Lovelace"); err == nil {
 			t.Errorf("a renewal was started with %s", why)
 		}
 	}
-	if _, err := s.StartRenewal(o.ID, ended.ID, hannah.ID, "Ada Lovelace"); err == nil {
+	if _, err := s.StartRenewal(t.Context(), o.ID, ended.ID, hannah.ID, "Ada Lovelace"); err == nil {
 		t.Error("a renewal was started for a subscription that has ended")
 	}
 	other := mustOrg(t, s, "beta")
-	if _, err := s.StartRenewal(other.ID, sub.ID, hannah.ID, "Eve"); err == nil {
+	if _, err := s.StartRenewal(t.Context(), other.ID, sub.ID, hannah.ID, "Eve"); err == nil {
 		t.Error("another organisation started a renewal")
 	}
 
@@ -410,7 +410,7 @@ func TestARenewalDealIsStartedFromASubscription(t *testing.T) {
 	if code, body := renew(hannah.ID); code != http.StatusCreated {
 		t.Fatalf("starting the renewal: %d %s", code, body)
 	}
-	deals := must(s.OtherDeals(o.ID))["replied"]
+	deals := must(s.OtherDeals(t.Context(), o.ID))["replied"]
 	if len(deals) != 1 || deals[0].Kind != "renewal" || deals[0].SubscriptionID != sub.ID || deals[0].Value() != "£18,000" || store.Deref(deals[0].CloseDate) != row.TermEnd {
 		t.Fatalf("the renewal deal, worth a year of it and closing when the term ends: %+v", deals)
 	}
@@ -421,17 +421,17 @@ func TestARenewalDealIsStartedFromASubscription(t *testing.T) {
 		t.Error("the subscription still offers a renewal while one is open")
 	}
 	// Once the renewal is closed, another can be started next time round.
-	if err := s.ChangeDeal(o.ID, deals[0].ID, "stage", "won", "Ada Lovelace"); err != nil {
+	if err := s.ChangeDeal(t.Context(), o.ID, deals[0].ID, "stage", "won", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := offered(); !ok {
 		t.Error("after the renewal was won, the subscription offers no next one")
 	}
 	// Removing the subscription leaves the deal, pointing at nothing.
-	if err := s.RemoveSubscription(o.ID, sub.ID, "Ada Lovelace"); err != nil {
+	if err := s.RemoveSubscription(t.Context(), o.ID, sub.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if left := must(s.OtherDeals(o.ID))["won"]; len(left) != 1 || left[0].SubscriptionID != 0 {
+	if left := must(s.OtherDeals(t.Context(), o.ID))["won"]; len(left) != 1 || left[0].SubscriptionID != 0 {
 		t.Errorf("the renewal deal after its subscription was removed: %+v", left)
 	}
 }
@@ -441,14 +441,14 @@ func TestARobotWorksSubscriptionsAsItsScopesAllow(t *testing.T) {
 	s, o, srv, _ := signedIn(t)
 	other := mustOrg(t, s, "beta")
 	key := func(org int64, scopes ...string) string {
-		secret, _, err := s.CreateKey(org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
 		return secret
 	}
 	reader, writer, stranger := key(o.ID, "read"), key(o.ID, "customers:write"), key(other.ID, "read", "customers:write")
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
 	subs := srv.URL + "/o/alpha/api/v1/subscriptions"
 	plan := map[string]any{"company": *hannah.CompanyID, "name": "Standard plan", "amount": "14,000", "start": "2026-01-12", "term_months": 12, "notice_days": 60}
 
@@ -462,7 +462,7 @@ func TestARobotWorksSubscriptionsAsItsScopesAllow(t *testing.T) {
 	if code != http.StatusCreated || !strings.Contains(body, `"amount":1400000`) || !strings.Contains(body, `"per":"year"`) || !strings.Contains(body, `"then":"renews"`) || !strings.Contains(body, `"company":"Larkmoor Yachts"`) {
 		t.Fatalf("recording a subscription: %d %s", code, body)
 	}
-	sub := must(s.Subscriptions(o.ID, 0, store.Today()))[0]
+	sub := must(s.Subscriptions(t.Context(), o.ID, 0, store.Today()))[0]
 	one := subs + "/" + itoa(sub.ID)
 	if code, body := asKey(t, "PATCH", one, writer, map[string]any{}); code != http.StatusBadRequest {
 		t.Errorf("changing nothing: %d %s", code, body)
@@ -473,7 +473,7 @@ func TestARobotWorksSubscriptionsAsItsScopesAllow(t *testing.T) {
 	// Saved together or not at all, and a date cleared in the same change counts as cleared.
 	if code, body := asKey(t, "PATCH", one, writer, map[string]any{"name": "Renamed", "per": "fortnight"}); code != http.StatusBadRequest {
 		t.Errorf("a change with one part refused: %d %s", code, body)
-	} else if now := must(s.Subscriptions(o.ID, 0, store.Today()))[0]; now.Name != "Standard plan" {
+	} else if now := must(s.Subscriptions(t.Context(), o.ID, 0, store.Today()))[0]; now.Name != "Standard plan" {
 		t.Errorf("the part before the refused one was saved: %q", now.Name)
 	}
 	if code, body := asKey(t, "PATCH", one, writer, map[string]any{"notice_on": "2026-03-01"}); code != http.StatusOK {
@@ -502,7 +502,7 @@ func TestARobotWorksSubscriptionsAsItsScopesAllow(t *testing.T) {
 	if code, body := asKey(t, "DELETE", theirs, stranger, nil); code != http.StatusNotFound {
 		t.Errorf("another organisation removing ours by number: %d %s", code, body)
 	}
-	if now := must(s.Subscriptions(o.ID, 0, store.Today())); len(now) != 1 || now[0].Name != "Standard plan" {
+	if now := must(s.Subscriptions(t.Context(), o.ID, 0, store.Today())); len(now) != 1 || now[0].Name != "Standard plan" {
 		t.Errorf("another organisation's key changed something: %+v", now)
 	}
 

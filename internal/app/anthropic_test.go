@@ -112,7 +112,7 @@ func claudeSetup(t *testing.T) (*runSetup, *fakeClaude, *fakeEndpoint) {
 func TestAClaudeAgentIsSetUpFromAnthropicsModelList(t *testing.T) {
 	t.Parallel()
 	r, _, tools := claudeSetup(t)
-	c := must(r.s.AgentByID(r.o.ID, r.agent))
+	c := must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))
 	if c.Kind != store.KindAnthropic || c.Model != agents.DefaultClaude || strings.Join(c.ModelList(), " ") != "claude-haiku-5-5 claude-opus-5-5" || !c.Ready() {
 		t.Fatalf("an Anthropic agent should list Anthropic's models and pick Claude Opus 5.5: %+v", c)
 	}
@@ -150,11 +150,11 @@ func TestAClaudeAgentWorksATaskThroughAnthropicsAPI(t *testing.T) {
 		}
 		return 200, claudeTurn("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFinished || got.Turns != 3 || got.Added != 1 || got.TokensIn != 3*1300 || got.TokensOut != 3*40 {
 		t.Fatalf("a run with Claude: %+v", got)
 	}
-	if facts := must(r.s.Facts(r.o.ID, must(r.s.CompanyRef(r.o.ID, "Larkmoor Yachts")).ID)); len(facts) != 1 {
+	if facts := must(r.s.Facts(t.Context(), r.o.ID, must(r.s.CompanyRef(t.Context(), r.o.ID, "Larkmoor Yachts")).ID)); len(facts) != 1 {
 		t.Fatalf("only the fact from a page Claude was shown should be stored: %+v", facts)
 	}
 	tools.mu.Lock()
@@ -203,7 +203,7 @@ func TestAnAgentChangesKindOnlyWhenTold(t *testing.T) {
 	t.Parallel()
 	r, _, tools := claudeSetup(t)
 	ctx := context.Background()
-	c := must(r.s.AgentByID(r.o.ID, r.agent))
+	c := must(r.s.AgentByID(ctx, r.o.ID, r.agent))
 	same := agents.AgentSettingsIn{ID: c.ID, Name: c.Name, BaseURL: c.BaseURL, Model: c.Model, ToolsURL: c.ToolsURL, Tools: []string{searchTool}}
 	kept := must(r.a.runs.SaveAgent(ctx, r.o.ID, same, "Ada Lovelace"))
 	if kept.Kind != store.KindAnthropic || kept.Problem != "" {
@@ -217,7 +217,7 @@ func TestAnAgentChangesKindOnlyWhenTold(t *testing.T) {
 	}
 	toOpenAI.BaseURL, toOpenAI.APIKey, toOpenAI.Model = tools.srv.URL+"/v1", agentTestKey, ""
 	moved := must(r.a.runs.SaveAgent(ctx, r.o.ID, toOpenAI, "Ada Lovelace"))
-	stored := must(r.s.AgentByID(r.o.ID, r.agent))
+	stored := must(r.s.AgentByID(ctx, r.o.ID, r.agent))
 	if stored.Kind != store.KindOpenAI || slices.Contains(stored.ModelList(), agents.DefaultClaude) || moved.Kind != store.KindOpenAI {
 		t.Fatalf("the new kind should be stored, with the old endpoint's models gone: %+v", stored)
 	}
@@ -240,7 +240,7 @@ func TestAClaudeRunWaitsOutAnOverloadAnOutageAndADroppedConnection(t *testing.T)
 		}
 		return 200, claudeTurn("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFinished || len(r.sleeps) != 3 {
 		t.Fatalf("a run should wait out an overload, an outage and a dropped connection, and go on past an empty answer: %+v, waited %v", got, r.sleeps)
 	}
@@ -262,7 +262,7 @@ func TestAClaudeRunWaitsOutItsLimitAndEndsOnAWrongModelOrARefusal(t *testing.T) 
 		}
 		return 200, claudeTurn("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunFinished || len(r.sleeps) != 1 || r.sleeps[0].Round(time.Second) != 45*time.Second {
 		t.Fatalf("a run should wait as long as Anthropic says, then carry on: %+v, waited %v", got, r.sleeps)
 	}
@@ -271,7 +271,7 @@ func TestAClaudeRunWaitsOutItsLimitAndEndsOnAWrongModelOrARefusal(t *testing.T) 
 		"model: claude-opus-9": `{"type":"error","error":{"type":"not_found_error","message":"model: claude-opus-9"}}`,
 		"declined":             `{"id":"msg_2","type":"message","role":"assistant","model":"claude-opus-5-5","content":[],"stop_reason":"refusal","usage":{"input_tokens":10,"output_tokens":0}}`,
 	} {
-		if err := r.s.SetRequestDone(r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
+		if err := r.s.SetRequestDone(t.Context(), r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
 		status := http.StatusNotFound
@@ -279,7 +279,7 @@ func TestAClaudeRunWaitsOutItsLimitAndEndsOnAWrongModelOrARefusal(t *testing.T) 
 			status = http.StatusOK
 		}
 		claude.reply = func(int) (int, string) { return status, reply }
-		got := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
+		got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 		if got.Status != agents.RunFailed || !strings.Contains(got.StopReason, reason) {
 			t.Fatalf("a run should end saying %q: %+v", reason, got)
 		}

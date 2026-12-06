@@ -1,6 +1,7 @@
 package marketing
 
 import (
+	"context"
 	"time"
 
 	"gorm.io/gorm"
@@ -16,13 +17,13 @@ type SuppressionStore struct{ *store.Core }
 
 // Suppress puts an address on the list. Asking twice changes nothing, and an address
 // someone unsubscribed stays theirs even if a member adds it too.
-func (s *SuppressionStore) Suppress(org int64, address, actor string) (*store.Suppression, error) {
+func (s *SuppressionStore) Suppress(ctx context.Context, org int64, address, actor string) (*store.Suppression, error) {
 	addr, err := store.BareAddress(address)
 	if err != nil {
 		return nil, err
 	}
 	var row *store.Suppression
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var was store.Suppression
 		if err := tx.Where("org_id = ? and address = ?", org, addr).Limit(1).Find(&was).Error; err != nil {
 			return err
@@ -73,12 +74,12 @@ func (s *SuppressionStore) SuppressIn(tx *gorm.DB, org int64, addr, reason, acto
 // Unsuppress takes off an address a member or key added, or one that bounced, as when
 // it was mended. One the person unsubscribed or complained about can't be taken off
 // from here: only they can ask again.
-func (s *SuppressionStore) Unsuppress(org, id int64, actor string) error {
+func (s *SuppressionStore) Unsuppress(ctx context.Context, org, id int64, actor string) error {
 	var row store.Suppression
-	if err := s.InOrg(org).Where("id = ?", id).First(&row).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", id).First(&row).Error; err != nil {
 		return store.Missing(err, "no suppression %d", id)
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Checked again in the delete itself: they may have unsubscribed since it was read.
 		gone := tx.Clauses(clause.Returning{}).Where("org_id = ? and id = ? and reason in ?", org, id, []string{SuppressAdded, SuppressBounced}).Delete(&row)
 		if gone.Error != nil {
@@ -93,8 +94,8 @@ func (s *SuppressionStore) Unsuppress(org, id int64, actor string) error {
 }
 
 // Suppressions are the list, newest first, a page at a time.
-func (s *SuppressionStore) Suppressions(org int64, page paging.Page) ([]store.Suppression, string, error) {
-	return paging.ByID(s.InOrg(org), page, true, func(r store.Suppression) int64 { return r.ID })
+func (s *SuppressionStore) Suppressions(ctx context.Context, org int64, page paging.Page) ([]store.Suppression, string, error) {
+	return paging.ByID(s.InOrg(ctx, org), page, true, func(r store.Suppression) int64 { return r.ID })
 }
 
 // Marketable says why marketing mail can't go to an address, or nil when it can: it
@@ -143,18 +144,18 @@ func (s *SuppressionStore) MintUnsubscribeLink(tx *gorm.DB, org int64, address s
 // are answered alike.
 // UnsubscribeLinkOrg is the organisation an unsubscribe link is from, to speak its
 // language on the link's page.
-func (s *SuppressionStore) UnsubscribeLinkOrg(token string) (*store.Org, error) {
+func (s *SuppressionStore) UnsubscribeLinkOrg(ctx context.Context, token string) (*store.Org, error) {
 	var org store.Org
-	err := s.DB.Joins("join unsubscribe_links on unsubscribe_links.org_id = orgs.id").
+	err := s.DB.WithContext(ctx).Joins("join unsubscribe_links on unsubscribe_links.org_id = orgs.id").
 		Where("unsubscribe_links.token_hash = ?", store.HashToken(token)).Take(&org).Error
 	return &org, err
 }
 
-func (s *SuppressionStore) UnsubscribeByToken(token string) error {
+func (s *SuppressionStore) UnsubscribeByToken(ctx context.Context, token string) error {
 	if token == "" {
 		return nil
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var link store.UnsubscribeLink
 		found := tx.Where("token_hash = ?", store.HashToken(token)).Limit(1).Find(&link)
 		if found.Error != nil || found.RowsAffected == 0 {

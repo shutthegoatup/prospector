@@ -1,6 +1,7 @@
 package crm
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"slices"
@@ -23,30 +24,30 @@ type CRMStore struct {
 	Sales *sales.DealStore
 }
 
-func (s *CRMStore) CompanyCount(org int64) (int64, error) {
+func (s *CRMStore) CompanyCount(ctx context.Context, org int64) (int64, error) {
 	var n int64
-	return n, s.InOrg(org).Model(&store.Company{}).Count(&n).Error
+	return n, s.InOrg(ctx, org).Model(&store.Company{}).Count(&n).Error
 }
 
 // CompanyNotes is one page of the notes left on a company, newest first, and how many there are.
-func (s *CRMStore) CompanyNotes(org, company int64, offset, limit int) ([]store.TaskNote, int64, error) {
+func (s *CRMStore) CompanyNotes(ctx context.Context, org, company int64, offset, limit int) ([]store.TaskNote, int64, error) {
 	var total int64
-	if err := s.InOrg(org).Model(&store.TaskNote{}).Where("company_id = ?", company).Count(&total).Error; err != nil {
+	if err := s.InOrg(ctx, org).Model(&store.TaskNote{}).Where("company_id = ?", company).Count(&total).Error; err != nil {
 		return nil, 0, err
 	}
 	var notes []store.TaskNote
-	return notes, total, s.InOrg(org).Where("company_id = ?", company).Order("id desc").Limit(limit).Offset(offset).Find(&notes).Error
+	return notes, total, s.InOrg(ctx, org).Where("company_id = ?", company).Order("id desc").Limit(limit).Offset(offset).Find(&notes).Error
 }
 
-func (s *CRMStore) CompanyByID(org, id int64) (*store.Company, error) {
+func (s *CRMStore) CompanyByID(ctx context.Context, org, id int64) (*store.Company, error) {
 	var c store.Company
-	return &c, s.InOrg(org).First(&c, id).Error
+	return &c, s.InOrg(ctx, org).First(&c, id).Error
 }
 
 // CompanyRef resolves an agent's "company" argument: an id or a name.
-func (s *CRMStore) CompanyRef(org int64, ref string) (*store.Company, error) {
+func (s *CRMStore) CompanyRef(ctx context.Context, org int64, ref string) (*store.Company, error) {
 	var c store.Company
-	q := s.InOrg(org)
+	q := s.InOrg(ctx, org)
 	var id int64
 	if _, err := fmt.Sscan(ref, &id); err == nil && fmt.Sprint(id) == strings.TrimSpace(ref) {
 		q = q.Where("id = ?", id)
@@ -59,41 +60,41 @@ func (s *CRMStore) CompanyRef(org int64, ref string) (*store.Company, error) {
 	return &c, nil
 }
 
-func (s *CRMStore) Facts(org, company int64) ([]store.Fact, error) {
+func (s *CRMStore) Facts(ctx context.Context, org, company int64) ([]store.Fact, error) {
 	var f []store.Fact
-	return f, s.InOrg(org).Where("company_id = ?", company).Order("id").Find(&f).Error
+	return f, s.InOrg(ctx, org).Where("company_id = ?", company).Order("id").Find(&f).Error
 }
 
-func (s *CRMStore) People(org, company int64) ([]store.Contact, error) {
+func (s *CRMStore) People(ctx context.Context, org, company int64) ([]store.Contact, error) {
 	var c []store.Contact
-	return c, s.InOrg(org).Where("company_id = ? and key not like 'org:%'", company).Order("status desc, id").Find(&c).Error
+	return c, s.InOrg(ctx, org).Where("company_id = ? and key not like 'org:%'", company).Order("status desc, id").Find(&c).Error
 }
 
 // History is one page of what happened at a company, newest first.
-func (s *CRMStore) History(org, company int64, page int) ([]HistoryItem, Page, error) {
-	total, err := s.HistoryCount(org, company)
+func (s *CRMStore) History(ctx context.Context, org, company int64, page int) ([]HistoryItem, Page, error) {
+	total, err := s.HistoryCount(ctx, org, company)
 	if err != nil {
 		return nil, Page{}, err
 	}
 	pg := PageOf(page, HistoryPageSize, total)
-	out, err := s.HistoryAt(org, company, pg.Offset(), pg.Size)
+	out, err := s.HistoryAt(ctx, org, company, pg.Offset(), pg.Size)
 	return out, pg, err
 }
 
-func (s *CRMStore) HistoryCount(org, company int64) (int, error) {
+func (s *CRMStore) HistoryCount(ctx context.Context, org, company int64) (int, error) {
 	var total int64
-	err := s.InOrg(org).Model(&store.Event{}).Where("company_id = ?", company).Count(&total).Error
+	err := s.InOrg(ctx, org).Model(&store.Event{}).Where("company_id = ?", company).Count(&total).Error
 	return int(total), err
 }
 
-func (s *CRMStore) HistoryAt(org, company int64, offset, limit int) ([]HistoryItem, error) {
+func (s *CRMStore) HistoryAt(ctx context.Context, org, company int64, offset, limit int) ([]HistoryItem, error) {
 	var events []store.Event
-	if err := s.InOrg(org).Where("company_id = ?", company).Order("at desc, id desc").Limit(limit).Offset(offset).Find(&events).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("company_id = ?", company).Order("at desc, id desc").Limit(limit).Offset(offset).Find(&events).Error; err != nil {
 		return nil, err
 	}
 	names := map[int64]string{}
 	var people []store.Contact
-	if err := s.InOrg(org).Where("company_id = ?", company).Find(&people).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("company_id = ?", company).Find(&people).Error; err != nil {
 		return nil, err
 	}
 	for _, p := range people {
@@ -108,22 +109,22 @@ func (s *CRMStore) HistoryAt(org, company int64, offset, limit int) ([]HistoryIt
 
 // Touches counts every time someone at a company was reached out to, whichever page
 // of its history is on show.
-func (s *CRMStore) Touches(org, company int64) (int, error) {
+func (s *CRMStore) Touches(ctx context.Context, org, company int64) (int, error) {
 	var n int64
-	err := s.InOrg(org).Model(&store.Event{}).Where("company_id = ? and action in ?", company,
+	err := s.InOrg(ctx, org).Model(&store.Event{}).Where("company_id = ? and action in ?", company,
 		[]string{store.Marked.Of("linkedin").String(), store.Marked.Of("email").String(), store.Marked.Of("followup").String(), store.Marked.Of("call").String()}).Count(&n).Error
 	return int(n), err
 }
 
 // PickContact moves a suggested person into outreach, with a note from the org's template.
-func (s *CRMStore) PickContact(org int64, o *store.Org, id int64, actor string) error {
-	return s.PickContactFor(org, o, id, nil, actor)
+func (s *CRMStore) PickContact(ctx context.Context, org int64, o *store.Org, id int64, actor string) error {
+	return s.PickContactFor(ctx, org, o, id, nil, actor)
 }
 
 // PickContactFor picks someone for an offering, whatever they were suggested for, or for
 // what they were suggested for when it is nil.
-func (s *CRMStore) PickContactFor(org int64, o *store.Org, id int64, offeringID *int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *CRMStore) PickContactFor(ctx context.Context, org int64, o *store.Org, id int64, offeringID *int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var c store.Contact
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&c).Error; err != nil {
 			return store.Missing(err, "no contact %d", id)
@@ -187,9 +188,9 @@ func (s *CRMStore) PickContactFor(org int64, o *store.Org, id int64, offeringID 
 	})
 }
 
-func (s *CRMStore) Conversations(org int64) (map[string][]store.Contact, error) {
+func (s *CRMStore) Conversations(ctx context.Context, org int64) (map[string][]store.Contact, error) {
 	var rows []store.Contact
-	if err := s.InOrg(org).Where(store.InConversation).Order("next_date nulls first, id").Find(&rows).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where(store.InConversation).Order("next_date nulls first, id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
 	out := map[string][]store.Contact{}
@@ -199,8 +200,8 @@ func (s *CRMStore) Conversations(org int64) (map[string][]store.Contact, error) 
 	return out, nil
 }
 
-func (s *CRMStore) Companies(org int64, q, segment, stage string, page int) ([]CompanyListRow, Page, error) {
-	db, people := s.companiesQuery(org, q, segment, stage)
+func (s *CRMStore) Companies(ctx context.Context, org int64, q, segment, stage string, page int) ([]CompanyListRow, Page, error) {
+	db, people := s.companiesQuery(ctx, org, q, segment, stage)
 	var total int64
 	if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, Page{}, err
@@ -211,12 +212,12 @@ func (s *CRMStore) Companies(org int64, q, segment, stage string, page int) ([]C
 }
 
 // CompaniesList is a page of the Companies list for the API, with how many match in all.
-func (s *CRMStore) CompaniesList(org int64, q, segment, stage string, in paging.Page) ([]CompanyListRow, int, string, error) {
+func (s *CRMStore) CompaniesList(ctx context.Context, org int64, q, segment, stage string, in paging.Page) ([]CompanyListRow, int, string, error) {
 	from, err := in.Offset()
 	if err != nil {
 		return nil, 0, "", err
 	}
-	db, people := s.companiesQuery(org, q, segment, stage)
+	db, people := s.companiesQuery(ctx, org, q, segment, stage)
 	var total int64
 	if err := db.Session(&gorm.Session{}).Count(&total).Error; err != nil {
 		return nil, 0, "", err
@@ -226,10 +227,10 @@ func (s *CRMStore) CompaniesList(org int64, q, segment, stage string, in paging.
 }
 
 // companiesQuery is the companies the filters leave, and each company's standing from its people.
-func (s *CRMStore) companiesQuery(org int64, q, segment, stage string) (db, people *gorm.DB) {
-	people = s.DB.Model(&store.Contact{}).Select("company_id, count(*) as people, "+furthestSQL+" as furthest").
+func (s *CRMStore) companiesQuery(ctx context.Context, org int64, q, segment, stage string) (db, people *gorm.DB) {
+	people = s.DB.WithContext(ctx).Model(&store.Contact{}).Select("company_id, count(*) as people, "+furthestSQL+" as furthest").
 		Where("org_id = ? and company_id is not null and key not like 'org:%'", org).Group("company_id")
-	db = s.DB.Model(&store.Company{}).Where("companies.org_id = ?", org)
+	db = s.DB.WithContext(ctx).Model(&store.Company{}).Where("companies.org_id = ?", org)
 	if q = strings.TrimSpace(strings.ToLower(q)); q != "" {
 		// A union, so each half is answered by its own search index.
 		company, args := s.CompanyMatch(q)
@@ -287,28 +288,28 @@ func (s *CRMStore) companyRows(db, people *gorm.DB, offset, limit int) ([]Compan
 	return out, nil
 }
 
-func (s *CRMStore) Segments(org int64) ([]string, error) {
+func (s *CRMStore) Segments(ctx context.Context, org int64) ([]string, error) {
 	var out []string
-	return out, store.Logged(s.InOrg(org).Model(&store.Company{}).Where("segment <> ''").Distinct().Order("segment").Pluck("segment", &out))
+	return out, store.Logged(s.InOrg(ctx, org).Model(&store.Company{}).Where("segment <> ''").Distinct().Order("segment").Pluck("segment", &out))
 }
 
-func (s *CRMStore) Week(org int64, now time.Time) Stats {
+func (s *CRMStore) Week(ctx context.Context, org int64, now time.Time) Stats {
 	since := now.AddDate(0, 0, -7)
 	day := since.Format(time.DateOnly)
 	var st Stats
 	// From the contacts' own dates, so history brought over from an import counts.
 	for _, col := range []string{"linkedin_added", "email_sent", "followup_sent", "called"} {
 		var n int64
-		_ = store.Logged(s.InOrg(org).Model(&store.Contact{}).Where(col+" >= ?", day).Count(&n))
+		_ = store.Logged(s.InOrg(ctx, org).Model(&store.Contact{}).Where(col+" >= ?", day).Count(&n))
 		st.Touches += n
 	}
-	_ = store.Logged(s.InOrg(org).Model(&store.Contact{}).Where("replied >= ?", day).Count(&st.Replies))
-	_ = store.Logged(s.InOrg(org).Model(&store.Event{}).Where("at >= ? and action = ? and value = ?", since, store.SetField.Of("stage").String(), "meeting").Count(&st.Meetings))
-	_ = store.Logged(s.InOrg(org).Model(&store.Company{}).Where("created_at >= ? and found_by <> 'import'", since).Count(&st.Researched))
+	_ = store.Logged(s.InOrg(ctx, org).Model(&store.Contact{}).Where("replied >= ?", day).Count(&st.Replies))
+	_ = store.Logged(s.InOrg(ctx, org).Model(&store.Event{}).Where("at >= ? and action = ? and value = ?", since, store.SetField.Of("stage").String(), "meeting").Count(&st.Meetings))
+	_ = store.Logged(s.InOrg(ctx, org).Model(&store.Company{}).Where("created_at >= ? and found_by <> 'import'", since).Count(&st.Researched))
 	return st
 }
 
-func (s *CRMStore) QuickAddPerson(o *store.Org, in QuickAdd, actor string) (*store.Contact, error) {
+func (s *CRMStore) QuickAddPerson(ctx context.Context, o *store.Org, in QuickAdd, actor string) (*store.Contact, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Linkedin = strings.TrimSpace(in.Linkedin)
 	if in.Name == "" {
@@ -320,11 +321,11 @@ func (s *CRMStore) QuickAddPerson(o *store.Org, in QuickAdd, actor string) (*sto
 	if err := s.Allowed(o, in.Email, in.Linkedin); err != nil {
 		return nil, err
 	}
-	if err := ErasedIn(s.DB, o.ID, in.Name, in.Company, in.Email, in.Linkedin); err != nil {
+	if err := ErasedIn(s.DB.WithContext(ctx), o.ID, in.Name, in.Company, in.Email, in.Linkedin); err != nil {
 		return nil, err
 	}
 	var out store.Contact
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, o.ID); err != nil {
 			return err
 		}
@@ -374,12 +375,12 @@ func (s *CRMStore) Allowed(o *store.Org, email, link string) error {
 
 // NeverContactCovers names the people the list is keeping out of the outreach queues:
 // those who would otherwise be open for a next step.
-func (s *CRMStore) NeverContactCovers(o *store.Org) []string {
+func (s *CRMStore) NeverContactCovers(ctx context.Context, o *store.Org) []string {
 	if strings.TrimSpace(o.Settings.NeverContact) == "" {
 		return nil
 	}
 	var people []store.Contact
-	_ = store.Logged(s.InOrg(o.ID).Where(openContacts).Where(companyNotRejected).Order("id").Find(&people))
+	_ = store.Logged(s.InOrg(ctx, o.ID).Where(openContacts).Where(companyNotRejected).Order("id").Find(&people))
 	var names []string
 	for _, p := range people {
 		if o.Settings.Listed(store.Deref(p.Email), store.Deref(p.Linkedin)) != nil {
@@ -390,9 +391,9 @@ func (s *CRMStore) NeverContactCovers(o *store.Org) []string {
 }
 
 // IndexSearch never stops the server starting: without the index, search scans as it always did.
-func (s *CRMStore) IndexSearch() {
+func (s *CRMStore) IndexSearch(ctx context.Context) {
 	for _, stmt := range postgresSearch {
-		if err := s.DB.Exec(stmt).Error; err != nil {
+		if err := s.DB.WithContext(ctx).Exec(stmt).Error; err != nil {
 			log.Printf("search index unavailable, searching by scan: %v", err)
 			return
 		}

@@ -80,7 +80,7 @@ func TestADatabaseFromBeforeGooseIsOnlyRecorded(t *testing.T) {
 	}
 	before := tablesOf(t, s)
 	o := mustOrg(t, s, "alpha")
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	// The baseline is recorded as run; the migrations after it run as on any database.
@@ -88,7 +88,7 @@ func TestADatabaseFromBeforeGooseIsOnlyRecorded(t *testing.T) {
 	if err := s.DB.Raw("select count(*) from goose_db_version where version_id = 1").Scan(&baselines).Error; err != nil || baselines != 1 {
 		t.Fatalf("the baseline recorded %d times: %v", baselines, err)
 	}
-	if got := must(s.OrgBySlug("alpha")); got.ID != o.ID {
+	if got := must(s.OrgBySlug(t.Context(), "alpha")); got.ID != o.ID {
 		t.Fatalf("the organisation was lost: %+v", got)
 	}
 	after := tablesOf(t, s)
@@ -120,7 +120,7 @@ func TestWhatEarlierMovesLeftBehindIsDropped(t *testing.T) {
 	if err := s.DB.Create(&c).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	have := tablesOf(t, s)
@@ -141,14 +141,14 @@ func TestWhatEarlierMovesLeftBehindIsDropped(t *testing.T) {
 func TestGoingBackAReleaseStillStarts(t *testing.T) {
 	t.Parallel()
 	s := emptyStore(t)
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	later := fstest.MapFS{"99999_later.sql": {Data: []byte("-- +goose Up\ncreate table later_thing (id bigint primary key);\n")}}
-	if err := s.migrateWith(later, "."); err != nil {
+	if err := s.migrateWith(t.Context(), later, "."); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.migrate(); err != nil {
+	if err := s.migrate(t.Context()); err != nil {
 		t.Fatalf("an earlier release refused a database a later one migrated: %v", err)
 	}
 	var versions []int64

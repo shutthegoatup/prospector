@@ -16,10 +16,10 @@ func TestSettingsChangeWithALookForList(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
 	o.Settings.LookFor = "careers_page: a page of open roles\nats (must): an applicant tracking system"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	secret, _, err := s.CreateKey(o.ID, "robot", []string{"settings:write"}, "Ada Lovelace")
+	secret, _, err := s.CreateKey(t.Context(), o.ID, "robot", []string{"settings:write"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,7 @@ func TestSettingsChangeWithALookForList(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, `"look_for":"careers_page: a page of open roles"`) {
 		t.Fatalf("changing the look-for list itself: %d %s", code, body)
 	}
-	if activity, _ := s.AgentActivity(o.ID, 1); len(activity) == 0 || !strings.Contains(activity[0].Value, "look_for") {
+	if activity, _ := s.AgentActivity(t.Context(), o.ID, 1); len(activity) == 0 || !strings.Contains(activity[0].Value, "look_for") {
 		t.Fatalf("the change should be in the history, naming what changed: %+v", activity)
 	}
 }
@@ -40,12 +40,12 @@ func TestSettingsChangeThroughTheAPIOnlyWhatIsSent(t *testing.T) {
 	t.Parallel()
 	s, o, srv, ada := signedIn(t)
 	o.Settings.Pitch, o.Settings.NeverContact = "We help {company}.", "rival.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	url := srv.URL + "/o/alpha/api/v1/settings"
 	key := func(scopes ...string) string {
-		secret, _, err := s.CreateKey(o.ID, "robot", scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), o.ID, "robot", scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -61,16 +61,16 @@ func TestSettingsChangeThroughTheAPIOnlyWhatIsSent(t *testing.T) {
 	if json.Unmarshal([]byte(body), &got); code != http.StatusOK || got.EnquirySites != "https://www.alpha.example" || got.Pitch != "We help {company}." || got.Name == "" {
 		t.Fatalf("changing only the enquiry sites: %d %s", code, body)
 	}
-	saved := must(s.OrgBySlug("alpha"))
+	saved := must(s.OrgBySlug(t.Context(), "alpha"))
 	if !saved.Settings.TakesEnquiriesFrom("https://www.alpha.example") || saved.Settings.NeverContact != "rival.example" {
 		t.Fatalf("what was left out should stay as it was: %+v", saved.Settings)
 	}
-	if activity, _ := s.AgentActivity(o.ID, 1); len(activity) != 1 || activity[0].Actor != "robot" || activity[0].Action != "settings:change" || activity[0].Value != "enquiry_sites" {
+	if activity, _ := s.AgentActivity(t.Context(), o.ID, 1); len(activity) != 1 || activity[0].Actor != "robot" || activity[0].Action != "settings:change" || activity[0].Value != "enquiry_sites" {
 		t.Fatalf("the key's change should be in the history, naming what it changed: %+v", activity)
 	}
 
 	beta := mustOrg(t, s, "beta")
-	theirs, _, _ := s.CreateKey(beta.ID, "theirs", []string{"settings:write"}, "Grace Hopper")
+	theirs, _, _ := s.CreateKey(t.Context(), beta.ID, "theirs", []string{"settings:write"}, "Grace Hopper")
 	mustUser(t, s, beta, "owner@beta.example", "Barbara Liskov", "owner")
 	betaOwner := signInAs(t, srv, "owner@beta.example", "correct horse battery")
 	if code, _ := asKey(t, "PATCH", url, theirs, map[string]any{"pitch": "theirs"}); code == http.StatusOK {
@@ -79,14 +79,14 @@ func TestSettingsChangeThroughTheAPIOnlyWhatIsSent(t *testing.T) {
 	if code, _ := call(t, betaOwner, "PATCH", url, "application/json", map[string]any{"pitch": "theirs"}); code == http.StatusOK {
 		t.Fatal("another organisation's owner changed alpha's settings")
 	}
-	if must(s.OrgBySlug("alpha")).Settings.Pitch != "We help {company}." {
+	if must(s.OrgBySlug(t.Context(), "alpha")).Settings.Pitch != "We help {company}." {
 		t.Fatal("alpha's pitch was changed from another organisation")
 	}
 
 	if code, body := asKey(t, "PATCH", url, writer, map[string]any{"enquiry_sites": "alpha.example", "pitch": "changed"}); code != http.StatusBadRequest || !strings.Contains(body, "isn't a site address") {
 		t.Fatalf("a site without a scheme was saved: %d %s", code, body)
 	}
-	if must(s.OrgBySlug("alpha")).Settings.Pitch != "We help {company}." {
+	if must(s.OrgBySlug(t.Context(), "alpha")).Settings.Pitch != "We help {company}." {
 		t.Fatal("a refused change saved part of itself")
 	}
 	if code, body := asKey(t, "PATCH", url, writer, map[string]any{"name": "  "}); code != http.StatusBadRequest || !strings.Contains(body, "needs a name") {

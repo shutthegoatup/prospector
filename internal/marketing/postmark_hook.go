@@ -36,7 +36,7 @@ func (b postmarkRecord) permanent() bool {
 
 func (h PostmarkHook) Verify(r *http.Request, _ []byte) (int64, error) {
 	slug, secret, _ := r.BasicAuth()
-	o, ok := h.Mail.BounceHookOrg(slug, secret)
+	o, ok := h.Mail.BounceHookOrg(r.Context(), slug, secret)
 	if !ok {
 		return 0, hooks.ErrUnauthorized
 	}
@@ -59,7 +59,7 @@ func (h PostmarkHook) EventID(body []byte) string {
 	return ""
 }
 
-func (h PostmarkHook) Handle(_ context.Context, org int64, _ *http.Request, body []byte) error {
+func (h PostmarkHook) Handle(ctx context.Context, org int64, _ *http.Request, body []byte) error {
 	var b postmarkRecord
 	if err := json.Unmarshal(body, &b); err != nil || b.RecordType == "" {
 		return hooks.ErrMalformed
@@ -77,5 +77,5 @@ func (h PostmarkHook) Handle(_ context.Context, org int64, _ *http.Request, body
 	if err != nil {
 		return nil //nolint:nilerr // An address no mail could reach is nothing to keep, nor to send again.
 	}
-	return h.Mail.MailFailed(org, addr, reason, said)
+	return h.Mail.MailFailed(ctx, org, addr, reason, said)
 }

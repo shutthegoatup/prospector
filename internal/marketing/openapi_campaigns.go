@@ -19,12 +19,12 @@ func campaignOut(c store.Campaign) api.Campaign {
 }
 
 // tallied gives campaigns their counts of mail.
-func (s MarketingAPI) tallied(org int64, list []store.Campaign) ([]api.Campaign, error) {
+func (s MarketingAPI) tallied(ctx context.Context, org int64, list []store.Campaign) ([]api.Campaign, error) {
 	ids := make([]int64, 0, len(list))
 	for _, c := range list {
 		ids = append(ids, c.ID)
 	}
-	tally, err := s.Campaigns.CampaignTally(org, ids)
+	tally, err := s.Campaigns.CampaignTally(ctx, org, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -37,8 +37,8 @@ func (s MarketingAPI) tallied(org int64, list []store.Campaign) ([]api.Campaign,
 	return out, nil
 }
 
-func (s MarketingAPI) oneTallied(org int64, c *store.Campaign) (api.Campaign, error) {
-	out, err := s.tallied(org, []store.Campaign{*c})
+func (s MarketingAPI) oneTallied(ctx context.Context, org int64, c *store.Campaign) (api.Campaign, error) {
+	out, err := s.tallied(ctx, org, []store.Campaign{*c})
 	if err != nil {
 		return api.Campaign{}, err
 	}
@@ -47,14 +47,14 @@ func (s MarketingAPI) oneTallied(org int64, c *store.Campaign) (api.Campaign, er
 
 func (s MarketingAPI) SendCampaign(ctx context.Context, in api.SendCampaignRequestObject) (api.SendCampaignResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.App.Sendable(q.Org); err != nil {
+	if err := s.App.Sendable(ctx, q.Org); err != nil {
 		return nil, err
 	}
-	c, err := s.Campaigns.SendCampaign(q.Org, in.Id, q.Actor())
+	c, err := s.Campaigns.SendCampaign(ctx, q.Org, in.Id, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.oneTallied(q.Org.ID, c)
+	out, err := s.oneTallied(ctx, q.Org.ID, c)
 	if err != nil {
 		return nil, err
 	}
@@ -63,11 +63,11 @@ func (s MarketingAPI) SendCampaign(ctx context.Context, in api.SendCampaignReque
 
 func (s MarketingAPI) CancelCampaign(ctx context.Context, in api.CancelCampaignRequestObject) (api.CancelCampaignResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	c, err := s.Campaigns.CancelCampaign(q.Org.ID, in.Id, q.Actor())
+	c, err := s.Campaigns.CancelCampaign(ctx, q.Org.ID, in.Id, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.oneTallied(q.Org.ID, c)
+	out, err := s.oneTallied(ctx, q.Org.ID, c)
 	if err != nil {
 		return nil, err
 	}
@@ -76,14 +76,14 @@ func (s MarketingAPI) CancelCampaign(ctx context.Context, in api.CancelCampaignR
 
 func (s MarketingAPI) ResumeCampaign(ctx context.Context, in api.ResumeCampaignRequestObject) (api.ResumeCampaignResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.App.Sendable(q.Org); err != nil {
+	if err := s.App.Sendable(ctx, q.Org); err != nil {
 		return nil, err
 	}
-	c, err := s.Campaigns.ResumeCampaign(q.Org.ID, in.Id, q.Actor())
+	c, err := s.Campaigns.ResumeCampaign(ctx, q.Org.ID, in.Id, q.Actor())
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.oneTallied(q.Org.ID, c)
+	out, err := s.oneTallied(ctx, q.Org.ID, c)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (s MarketingAPI) ListCampaignMail(ctx context.Context, in api.ListCampaignM
 	if err != nil {
 		return nil, err
 	}
-	page, next, err := s.Campaigns.CampaignMail(request.ReqFrom(ctx).Org.ID, in.Id, at)
+	page, next, err := s.Campaigns.CampaignMail(ctx, request.ReqFrom(ctx).Org.ID, in.Id, at)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func (s MarketingAPI) ListCampaignMail(ctx context.Context, in api.ListCampaignM
 }
 
 func (s MarketingAPI) ListCampaigns(ctx context.Context, in api.ListCampaignsRequestObject) (api.ListCampaignsResponseObject, error) {
-	all, err := s.Campaigns.Campaigns(request.ReqFrom(ctx).Org.ID)
+	all, err := s.Campaigns.Campaigns(ctx, request.ReqFrom(ctx).Org.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -118,12 +118,12 @@ func (s MarketingAPI) ListCampaigns(ctx context.Context, in api.ListCampaignsReq
 		return nil, err
 	}
 	out := api.ListCampaigns200JSONResponse{Headers: api.ListCampaigns200ResponseHeaders{Link: request.NextLink(ctx, next)}}
-	items, err := s.tallied(request.ReqFrom(ctx).Org.ID, page)
+	items, err := s.tallied(ctx, request.ReqFrom(ctx).Org.ID, page)
 	if err != nil {
 		return nil, err
 	}
 	out.Body.Items, out.Body.NextCursor = items, next
-	if err := s.App.Sendable(request.ReqFrom(ctx).Org); err != nil {
+	if err := s.App.Sendable(ctx, request.ReqFrom(ctx).Org); err != nil {
 		out.Body.NotReady = say.ErrorIn(err, request.LanguageFrom(ctx))
 	}
 	return out, nil
@@ -134,7 +134,7 @@ func (s MarketingAPI) CreateCampaign(ctx context.Context, in api.CreateCampaignR
 		return nil, say.New("send the campaign: {\"name\": …}")
 	}
 	q, b := request.ReqFrom(ctx), in.Body
-	c, err := s.Campaigns.AddCampaign(q.Org.ID, CampaignIn{Name: b.Name, Kind: b.Kind, Audience: b.Audience, Subject: b.Subject, Body: b.Body}, q.Actor())
+	c, err := s.Campaigns.AddCampaign(ctx, q.Org.ID, CampaignIn{Name: b.Name, Kind: b.Kind, Audience: b.Audience, Subject: b.Subject, Body: b.Body}, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -150,7 +150,7 @@ func (s MarketingAPI) ChangeCampaign(ctx context.Context, in api.ChangeCampaignR
 		return nil, say.New("send what to change: name, audience, subject or body")
 	}
 	q := request.ReqFrom(ctx)
-	c, err := s.Campaigns.ChangeCampaign(q.Org.ID, in.Id, changes, q.Actor())
+	c, err := s.Campaigns.ChangeCampaign(ctx, q.Org.ID, in.Id, changes, q.Actor())
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (s MarketingAPI) ChangeCampaign(ctx context.Context, in api.ChangeCampaignR
 
 func (s MarketingAPI) RemoveCampaign(ctx context.Context, in api.RemoveCampaignRequestObject) (api.RemoveCampaignResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	if err := s.Campaigns.RemoveCampaign(q.Org.ID, in.Id, q.Actor()); err != nil {
+	if err := s.Campaigns.RemoveCampaign(ctx, q.Org.ID, in.Id, q.Actor()); err != nil {
 		return nil, err
 	}
 	return api.RemoveCampaign204Response{}, nil
@@ -167,11 +167,11 @@ func (s MarketingAPI) RemoveCampaign(ctx context.Context, in api.RemoveCampaignR
 
 func (s MarketingAPI) ListCampaignAudience(ctx context.Context, in api.ListCampaignAudienceRequestObject) (api.ListCampaignAudienceResponseObject, error) {
 	q := request.ReqFrom(ctx)
-	c, err := s.Campaigns.Campaign(q.Org.ID, in.Id)
+	c, err := s.Campaigns.Campaign(ctx, q.Org.ID, in.Id)
 	if err != nil {
 		return nil, err
 	}
-	people, err := s.Campaigns.Audience(q.Org, *c)
+	people, err := s.Campaigns.Audience(ctx, q.Org, *c)
 	if err != nil {
 		return nil, err
 	}
@@ -210,5 +210,5 @@ type MarketingAPI struct {
 // marketingApp is what marketing asks of the app: whether an organisation can send a
 // campaign from here.
 type marketingApp interface {
-	Sendable(o *store.Org) error
+	Sendable(ctx context.Context, o *store.Org) error
 }

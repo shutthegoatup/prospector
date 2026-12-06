@@ -15,11 +15,11 @@ import (
 func TestPushAndPullAnswerAsTheyAlwaysHave(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
-	importer, _, err := s.CreateKey(o.ID, "laptop", []string{"import"}, "test")
+	importer, _, err := s.CreateKey(t.Context(), o.ID, "laptop", []string{"import"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	reader, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
+	reader, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestPushAndPullAnswerAsTheyAlwaysHave(t *testing.T) {
 	if res.StatusCode != http.StatusOK || strings.TrimSpace(body) != `{"contacts":1}` {
 		t.Fatalf("a push: %d %s", res.StatusCode, body)
 	}
-	people := must(s.FindOne(o.ID, "Hannah Pryce"))
+	people := must(s.FindOne(t.Context(), o.ID, "Hannah Pryce"))
 	if store.Deref(people.Email) != "hannah@larkmoor.example" || store.Deref(people.Subject) != "Your boats" || store.Deref(people.Phone) == "" {
 		t.Errorf("a pushed draft didn't land whole: %+v", people)
 	}

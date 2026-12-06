@@ -1,6 +1,7 @@
 package marketing
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -14,33 +15,35 @@ import (
 
 // FreeStaleMail gives up, in every organisation, on mails claimed before a time: their
 // server stopped while sending them, so whether they went isn't known.
-func (s *OutreachStore) FreeStaleMail(before time.Time) error {
-	return s.DB.Model(&store.CampaignRecipient{}).Where("status = ? and claimed_at < ?", MailSending, before).
+func (s *OutreachStore) FreeStaleMail(ctx context.Context, before time.Time) error {
+	return s.DB.WithContext(ctx).Model(&store.CampaignRecipient{}).Where("status = ? and claimed_at < ?", MailSending, before).
 		Updates(map[string]any{"status": MailUnknown, "reason": "the server stopped while it was being sent"}).Error
 }
 
 // CampaignsSending is every organisation's campaigns being sent.
-func (s *OutreachStore) CampaignsSending() ([]store.Campaign, error) {
+func (s *OutreachStore) CampaignsSending(ctx context.Context) ([]store.Campaign, error) {
 	var going []store.Campaign
-	return going, s.DB.Where("status = ?", CampaignSending).Order("id").Find(&going).Error
+	return going, s.DB.WithContext(ctx).Where("status = ?", CampaignSending).Order("id").Find(&going).Error
 }
 
-func (s *OutreachStore) MailGate(o *store.Org) (*MailGate, error) { return s.Suppression.Gate(s.DB, o) }
+func (s *OutreachStore) MailGate(ctx context.Context, o *store.Org) (*MailGate, error) {
+	return s.Suppression.Gate(s.DB.WithContext(ctx), o)
+}
 
-func (s *OutreachStore) UnsubscribeLink(org int64, address string) (string, error) {
-	return s.Suppression.MintUnsubscribeLink(s.DB, org, address)
+func (s *OutreachStore) UnsubscribeLink(ctx context.Context, org int64, address string) (string, error) {
+	return s.Suppression.MintUnsubscribeLink(s.DB.WithContext(ctx), org, address)
 }
 
 // MailSentSince counts the campaign mails an organisation has sent since a time.
-func (s *OutreachStore) MailSentSince(org int64, since time.Time) (int64, error) {
+func (s *OutreachStore) MailSentSince(ctx context.Context, org int64, since time.Time) (int64, error) {
 	var n int64
-	return n, s.InOrg(org).Model(&store.CampaignRecipient{}).Where("status = ? and sent_at >= ?", MailSent, since).Count(&n).Error
+	return n, s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("status = ? and sent_at >= ?", MailSent, since).Count(&n).Error
 }
 
 // NextQueued is the campaign's next mail to send, or nil when none is left.
-func (s *OutreachStore) NextQueued(org, campaign int64) (*store.CampaignRecipient, error) {
+func (s *OutreachStore) NextQueued(ctx context.Context, org, campaign int64) (*store.CampaignRecipient, error) {
 	var r store.CampaignRecipient
-	res := s.InOrg(org).Where("campaign_id = ? and status = ?", campaign, MailQueued).Order("id").Limit(1).Find(&r)
+	res := s.InOrg(ctx, org).Where("campaign_id = ? and status = ?", campaign, MailQueued).Order("id").Limit(1).Find(&r)
 	if res.Error != nil || res.RowsAffected == 0 {
 		return nil, res.Error
 	}
@@ -48,21 +51,21 @@ func (s *OutreachStore) NextQueued(org, campaign int64) (*store.CampaignRecipien
 }
 
 // SkipMail leaves out a mail still queued.
-func (s *OutreachStore) SkipMail(org, id int64, reason string) error {
-	return s.InOrg(org).Model(&store.CampaignRecipient{}).Where("id = ? and status = ?", id, MailQueued).
+func (s *OutreachStore) SkipMail(ctx context.Context, org, id int64, reason string) error {
+	return s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ? and status = ?", id, MailQueued).
 		Updates(map[string]any{"status": MailSkipped, "reason": reason}).Error
 }
 
 // ClaimMail holds a mail for sending only while it is still queued to the address that
 // was checked, so an erasure or a cancel that lands first leaves nothing to send.
-func (s *OutreachStore) ClaimMail(org, id int64, address string) (bool, error) {
-	res := s.InOrg(org).Model(&store.CampaignRecipient{}).Where("id = ? and status = ? and address = ?", id, MailQueued, address).
+func (s *OutreachStore) ClaimMail(ctx context.Context, org, id int64, address string) (bool, error) {
+	res := s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ? and status = ? and address = ?", id, MailQueued, address).
 		Updates(map[string]any{"status": MailSending, "claimed_at": time.Now()})
 	return res.RowsAffected > 0, res.Error
 }
 
 // SettleMail records how a claimed mail went; one put back in the queue is no longer claimed.
-func (s *OutreachStore) SettleMail(org, id int64, status, reason string) error {
+func (s *OutreachStore) SettleMail(ctx context.Context, org, id int64, status, reason string) error {
 	updates := map[string]any{"status": status, "reason": reason}
 	if status == MailSent {
 		updates["sent_at"] = time.Now()
@@ -70,45 +73,45 @@ func (s *OutreachStore) SettleMail(org, id int64, status, reason string) error {
 	if status == MailQueued {
 		updates["claimed_at"] = nil
 	}
-	return s.InOrg(org).Model(&store.CampaignRecipient{}).Where("id = ?", id).Updates(updates).Error
+	return s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ?", id).Updates(updates).Error
 }
 
 // CampaignWent records a mail that went, which ends any run of failures.
-func (s *OutreachStore) CampaignWent(org, id int64) error {
-	return s.InOrg(org).Model(&store.Campaign{}).Where("id = ?", id).Updates(map[string]any{"failures": 0, "sent_at": time.Now()}).Error
+func (s *OutreachStore) CampaignWent(ctx context.Context, org, id int64) error {
+	return s.InOrg(ctx, org).Model(&store.Campaign{}).Where("id = ?", id).Updates(map[string]any{"failures": 0, "sent_at": time.Now()}).Error
 }
 
 // CampaignFailed counts a mail that didn't plainly go, and says how many have in a row.
-func (s *OutreachStore) CampaignFailed(org, id int64) (int, error) {
-	if err := s.InOrg(org).Model(&store.Campaign{}).Where("id = ?", id).Update("failures", gorm.Expr("failures + 1")).Error; err != nil {
+func (s *OutreachStore) CampaignFailed(ctx context.Context, org, id int64) (int, error) {
+	if err := s.InOrg(ctx, org).Model(&store.Campaign{}).Where("id = ?", id).Update("failures", gorm.Expr("failures + 1")).Error; err != nil {
 		return 0, err
 	}
-	c, err := s.Campaign(org, id)
+	c, err := s.Campaign(ctx, org, id)
 	if err != nil {
 		return 0, err
 	}
 	return c.Failures, nil
 }
 
-func (s *OutreachStore) PauseCampaign(org, id int64, why string) error {
-	return s.InOrg(org).Model(&store.Campaign{}).Where("id = ? and status = ?", id, CampaignSending).
+func (s *OutreachStore) PauseCampaign(ctx context.Context, org, id int64, why string) error {
+	return s.InOrg(ctx, org).Model(&store.Campaign{}).Where("id = ? and status = ?", id, CampaignSending).
 		Updates(map[string]any{"status": CampaignPaused, "paused": why}).Error
 }
 
 // FinishIfDone marks a campaign sent once nothing of it is waiting or on its way.
-func (s *OutreachStore) FinishIfDone(org, id int64) error {
+func (s *OutreachStore) FinishIfDone(ctx context.Context, org, id int64) error {
 	var left int64
-	if err := s.InOrg(org).Model(&store.CampaignRecipient{}).Where("campaign_id = ? and status in ?", id, []string{MailQueued, MailSending}).Count(&left).Error; err != nil || left > 0 {
+	if err := s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("campaign_id = ? and status in ?", id, []string{MailQueued, MailSending}).Count(&left).Error; err != nil || left > 0 {
 		return err
 	}
-	return s.InOrg(org).Model(&store.Campaign{}).Where("id = ? and status = ?", id, CampaignSending).Update("status", CampaignSent).Error
+	return s.InOrg(ctx, org).Model(&store.Campaign{}).Where("id = ? and status = ?", id, CampaignSending).Update("status", CampaignSent).Error
 }
 
 // SendCampaign fixes who a draft goes to, as its audience stands now, and sets it
 // going. Asked twice at once, it is sent once.
-func (s *OutreachStore) SendCampaign(o *store.Org, id int64, actor string) (*store.Campaign, error) {
+func (s *OutreachStore) SendCampaign(ctx context.Context, o *store.Org, id int64, actor string) (*store.Campaign, error) {
 	var c store.Campaign
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Where("org_id = ? and id = ?", o.ID, id).First(&c).Error; err != nil {
 			return store.Missing(err, "no campaign %d", id)
 		}
@@ -136,11 +139,11 @@ func (s *OutreachStore) SendCampaign(o *store.Org, id int64, actor string) (*sto
 		if err := c.Fits(); err != nil {
 			return err
 		}
-		w, err := s.audienceWork(o)
+		w, err := s.audienceWork(ctx, o)
 		if err != nil {
 			return err
 		}
-		people, err := s.audience(o, c, w)
+		people, err := s.audience(ctx, o, c, w)
 		if err != nil {
 			return err
 		}
@@ -167,9 +170,9 @@ func (s *OutreachStore) SendCampaign(o *store.Org, id int64, actor string) (*sto
 }
 
 // CancelCampaign stops what hasn't gone. What went stays recorded.
-func (s *OutreachStore) CancelCampaign(org, id int64, actor string) (*store.Campaign, error) {
+func (s *OutreachStore) CancelCampaign(ctx context.Context, org, id int64, actor string) (*store.Campaign, error) {
 	var c store.Campaign
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&store.Campaign{}).Where("org_id = ? and id = ? and status in ?", org, id, []string{CampaignSending, CampaignPaused}).
 			Update("status", CampaignCancelled)
 		if res.Error != nil {
@@ -197,9 +200,9 @@ func (s *OutreachStore) CancelCampaign(org, id int64, actor string) (*store.Camp
 }
 
 // ResumeCampaign sets a paused campaign going again, once someone has looked.
-func (s *OutreachStore) ResumeCampaign(org, id int64, actor string) (*store.Campaign, error) {
+func (s *OutreachStore) ResumeCampaign(ctx context.Context, org, id int64, actor string) (*store.Campaign, error) {
 	var c store.Campaign
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&store.Campaign{}).Where("org_id = ? and id = ? and status = ?", org, id, CampaignPaused).
 			Updates(map[string]any{"status": CampaignSending, "paused": "", "failures": 0})
 		if res.Error != nil {
@@ -220,7 +223,7 @@ func (s *OutreachStore) ResumeCampaign(org, id int64, actor string) (*store.Camp
 }
 
 // CampaignTally counts a campaign's mails by how they went.
-func (s *OutreachStore) CampaignTally(org int64, ids []int64) (map[int64]map[string]int, error) {
+func (s *OutreachStore) CampaignTally(ctx context.Context, org int64, ids []int64) (map[int64]map[string]int, error) {
 	out := map[int64]map[string]int{}
 	if len(ids) == 0 {
 		return out, nil
@@ -230,7 +233,7 @@ func (s *OutreachStore) CampaignTally(org int64, ids []int64) (map[int64]map[str
 		Status     string
 		N          int
 	}
-	if err := s.InOrg(org).Model(&store.CampaignRecipient{}).Select("campaign_id, status, count(*) as n").Where("campaign_id in ?", ids).
+	if err := s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Select("campaign_id, status, count(*) as n").Where("campaign_id in ?", ids).
 		Group("campaign_id, status").Scan(&rows).Error; err != nil {
 		return nil, err
 	}
@@ -243,25 +246,25 @@ func (s *OutreachStore) CampaignTally(org int64, ids []int64) (map[int64]map[str
 	return out, nil
 }
 
-func (s *OutreachStore) CampaignRecipients(org, campaign int64) ([]store.CampaignRecipient, error) {
-	if _, err := s.Campaign(org, campaign); err != nil {
+func (s *OutreachStore) CampaignRecipients(ctx context.Context, org, campaign int64) ([]store.CampaignRecipient, error) {
+	if _, err := s.Campaign(ctx, org, campaign); err != nil {
 		return nil, err
 	}
 	out := []store.CampaignRecipient{}
-	return out, s.InOrg(org).Where("campaign_id = ?", campaign).Order("id").Find(&out).Error
+	return out, s.InOrg(ctx, org).Where("campaign_id = ?", campaign).Order("id").Find(&out).Error
 }
 
 // CampaignMail is a page of a campaign's recipients, in the order they were added.
-func (s *OutreachStore) CampaignMail(org, campaign int64, page paging.Page) ([]store.CampaignRecipient, string, error) {
-	if _, err := s.Campaign(org, campaign); err != nil {
+func (s *OutreachStore) CampaignMail(ctx context.Context, org, campaign int64, page paging.Page) ([]store.CampaignRecipient, string, error) {
+	if _, err := s.Campaign(ctx, org, campaign); err != nil {
 		return nil, "", err
 	}
-	return paging.ByID(s.InOrg(org).Where("campaign_id = ?", campaign), page, false, func(r store.CampaignRecipient) int64 { return r.ID })
+	return paging.ByID(s.InOrg(ctx, org).Where("campaign_id = ?", campaign), page, false, func(r store.CampaignRecipient) int64 { return r.ID })
 }
 
-func (s *OutreachStore) DropUnsubscribeLink(token string) {
+func (s *OutreachStore) DropUnsubscribeLink(ctx context.Context, token string) {
 	if token != "" {
-		stored(s.DB.Where("token_hash = ?", store.HashToken(token)).Delete(&store.UnsubscribeLink{}))
+		stored(s.DB.WithContext(ctx).Where("token_hash = ?", store.HashToken(token)).Delete(&store.UnsubscribeLink{}))
 	}
 }
 

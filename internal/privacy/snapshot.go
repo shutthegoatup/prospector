@@ -1,6 +1,7 @@
 package privacy
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -68,9 +69,9 @@ func SqlQuote(p *string) string {
 }
 
 // SnapshotText is the sorted text snapshot the Python tracker wrote, so the committed history carries on.
-func (s *PrivacyStore) SnapshotText(org int64) (string, error) {
+func (s *PrivacyStore) SnapshotText(ctx context.Context, org int64) (string, error) {
 	var rows []store.Contact
-	if err := s.InOrg(org).Find(&rows).Error; err != nil {
+	if err := s.InOrg(ctx, org).Find(&rows).Error; err != nil {
 		return "", err
 	}
 	sort.Slice(rows, func(i, j int) bool { return rows[i].Key < rows[j].Key })
@@ -202,17 +203,17 @@ func parseInsert(text string, named map[string]bool) (*store.Contact, string, er
 
 // Restore replaces an organisation's contacts with the snapshot's. Ids are kept so the
 // snapshot round-trips; it fails if another organisation already holds one of them.
-func (s *PrivacyStore) Restore(org int64, text string) (int, error) {
+func (s *PrivacyStore) Restore(ctx context.Context, org int64, text string) (int, error) {
 	rows, absent, err := ParseInserts(text)
 	if err != nil {
 		return 0, err
 	}
-	return s.ReplaceContacts(org, rows, absent)
+	return s.ReplaceContacts(ctx, org, rows, absent)
 }
 
 // ImportLegacy copies the Python tracker's live database, opened read-only, into an
 // organisation, replacing its contacts. It carries marks made since the last snapshot.
-func (s *PrivacyStore) ImportLegacy(org int64, path string) (int, error) {
+func (s *PrivacyStore) ImportLegacy(ctx context.Context, org int64, path string) (int, error) {
 	if _, err := os.Stat(path); err != nil {
 		return 0, err
 	}
@@ -260,14 +261,14 @@ func (s *PrivacyStore) ImportLegacy(org int64, path string) (int, error) {
 			}
 		}
 	}
-	return s.ReplaceContacts(org, rows, LaterColumns)
+	return s.ReplaceContacts(ctx, org, rows, LaterColumns)
 }
 
 // ReplaceContacts swaps an organisation's contacts for rows. absent names the
 // laterColumns the rows' source doesn't hold: someone already here under the same key
 // keeps what they have in those, since the source says nothing about them.
-func (s *PrivacyStore) ReplaceContacts(org int64, rows []store.Contact, absent []string) (int, error) {
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *PrivacyStore) ReplaceContacts(ctx context.Context, org int64, rows []store.Contact, absent []string) (int, error) {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		kept := rows[:0]
 		for _, r := range rows {
 			err := crm.ErasedIn(tx, org, store.DisplayName(r), store.Deref(r.Maker), store.Deref(r.Email), store.Deref(r.Linkedin))

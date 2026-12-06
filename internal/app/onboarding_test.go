@@ -56,21 +56,21 @@ func TestACustomerIsOnboardedStepByStep(t *testing.T) {
 	person := repliedPerson(t, s, o, "Hannah Pryce")
 	company := *person.CompanyID
 	in := onboarding.OnboardingIn{Company: company, Name: "Leith site", Start: "2026-11-02"}
-	if _, err := s.StartOnboarding(o.ID, in, "Ada Lovelace"); err == nil {
+	if _, err := s.StartOnboarding(t.Context(), o.ID, in, "Ada Lovelace"); err == nil {
 		t.Error("an onboarding was started with no steps written")
 	}
 	o.Settings.OnboardingSteps = fourSteps
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	for why, bad := range map[string]onboarding.OnboardingIn{"no start": {Company: company}, "no company": {Company: company + 99, Start: "2026-11-02"}} {
-		if _, err := s.StartOnboarding(o.ID, bad, "Ada Lovelace"); err == nil {
+		if _, err := s.StartOnboarding(t.Context(), o.ID, bad, "Ada Lovelace"); err == nil {
 			t.Errorf("an onboarding with %s was started", why)
 		}
 	}
-	ob := must(s.StartOnboarding(o.ID, in, "Ada Lovelace"))
+	ob := must(s.StartOnboarding(t.Context(), o.ID, in, "Ada Lovelace"))
 
-	rows := must(s.Onboardings(o.ID, 0, "2026-11-09"))
+	rows := must(s.Onboardings(t.Context(), o.ID, 0, "2026-11-09"))
 	if len(rows) != 1 || rows[0].ID != ob.ID || rows[0].Company != "Larkmoor Yachts" || len(rows[0].Steps) != 4 {
 		t.Fatalf("the onboarding as started: %+v", rows)
 	}
@@ -84,11 +84,11 @@ func TestACustomerIsOnboardedStepByStep(t *testing.T) {
 
 	// Changing the steps in Settings leaves this one as it was.
 	o.Settings.OnboardingSteps = "Only one step now"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	set := func(seq int, field, value string) error {
-		return s.SetOnboardingStep(o.ID, r.Steps[seq-1].ID, field, value, "Ada Lovelace")
+		return s.SetOnboardingStep(t.Context(), o.ID, r.Steps[seq-1].ID, field, value, "Ada Lovelace")
 	}
 	for field, value := range map[string]string{"due": "next week", "name": "Renamed", "who": "them", "done": "no"} {
 		if err := set(1, field, value); err == nil {
@@ -104,10 +104,10 @@ func TestACustomerIsOnboardedStepByStep(t *testing.T) {
 		}
 	}
 	// A teammate on a page that hadn't caught up presses Done on a step already done.
-	if err := s.SetOnboardingStep(o.ID, r.Steps[0].ID, "done", "yes", "Grace Okoro"); err != nil {
+	if err := s.SetOnboardingStep(t.Context(), o.ID, r.Steps[0].ID, "done", "yes", "Grace Okoro"); err != nil {
 		t.Fatal(err)
 	}
-	r = must(s.Onboardings(o.ID, company, "2026-11-13"))[0]
+	r = must(s.Onboardings(t.Context(), o.ID, company, "2026-11-13"))[0]
 	if len(r.Steps) != 4 || r.Done != 1 || r.Steps[0].DoneBy != "Ada Lovelace" || store.Deref(r.Steps[0].DoneOn) != store.Today() ||
 		r.Late != 1 || r.Next.Seq != 2 || store.Deref(r.Steps[1].Due) != "2026-11-20" || r.Steps[2].DoneOn != nil || r.Steps[2].DoneBy != "" {
 		t.Errorf("part way through: %+v", r)
@@ -117,7 +117,7 @@ func TestACustomerIsOnboardedStepByStep(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if r = must(s.Onboardings(o.ID, 0, "2026-11-13"))[0]; !r.Live() || r.LiveOn != store.Today() || r.Late != 0 || r.Next != nil {
+	if r = must(s.Onboardings(t.Context(), o.ID, 0, "2026-11-13"))[0]; !r.Live() || r.LiveOn != store.Today() || r.Late != 0 || r.Next != nil {
 		t.Errorf("with every step done: %+v", r)
 	}
 
@@ -132,40 +132,40 @@ func TestACustomerIsOnboardedStepByStep(t *testing.T) {
 
 	other := mustOrg(t, s, "beta")
 	other.Settings.OnboardingSteps = fourSteps
-	if err := s.SaveOrg(other); err != nil {
+	if err := s.SaveOrg(t.Context(), other); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.StartOnboarding(other.ID, in, "Eve"); err == nil {
+	if _, err := s.StartOnboarding(t.Context(), other.ID, in, "Eve"); err == nil {
 		t.Error("another organisation started an onboarding for the first one's company")
 	}
-	if err := s.SetOnboardingStep(other.ID, r.Steps[0].ID, "done", "", "Eve"); err == nil {
+	if err := s.SetOnboardingStep(t.Context(), other.ID, r.Steps[0].ID, "done", "", "Eve"); err == nil {
 		t.Error("another organisation reopened a step")
 	}
-	if err := s.RemoveOnboarding(other.ID, ob.ID, "Eve"); err == nil {
+	if err := s.RemoveOnboarding(t.Context(), other.ID, ob.ID, "Eve"); err == nil {
 		t.Error("another organisation removed the onboarding")
 	}
-	if theirs := must(s.Onboardings(other.ID, 0, "2026-11-13")); len(theirs) != 0 {
+	if theirs := must(s.Onboardings(t.Context(), other.ID, 0, "2026-11-13")); len(theirs) != 0 {
 		t.Errorf("another organisation sees onboardings: %+v", theirs)
 	}
 
 	// A second for the same company, late, sorts ahead of the one that is live.
 	o.Settings.OnboardingSteps = fourSteps
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	second := must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: company, Name: "Perth site", Start: "2026-11-01"}, "Ada Lovelace"))
-	if rows := must(s.Onboardings(o.ID, 0, "2026-11-13")); len(rows) != 2 || rows[0].ID != second.ID || rows[0].Late != 3 {
+	second := must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: company, Name: "Perth site", Start: "2026-11-01"}, "Ada Lovelace"))
+	if rows := must(s.Onboardings(t.Context(), o.ID, 0, "2026-11-13")); len(rows) != 2 || rows[0].ID != second.ID || rows[0].Late != 3 {
 		t.Errorf("two onboardings, the late one first: %+v", rows)
 	}
 
 	// It is the company's, so it outlasts the person and is in the organisation's export.
-	if err := s.ErasePerson(o.ID, person.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, person.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if export := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(export.Onboardings) != 2 || len(export.OnboardSteps) != 8 {
+	if export := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(export.Onboardings) != 2 || len(export.OnboardSteps) != 8 {
 		t.Errorf("the export holds %d onboardings and %d steps", len(export.Onboardings), len(export.OnboardSteps))
 	}
-	if err := s.RemoveOnboarding(o.ID, second.ID, "Ada Lovelace"); err != nil {
+	if err := s.RemoveOnboarding(t.Context(), o.ID, second.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var steps int64
@@ -198,7 +198,7 @@ func TestOnboardingIsWorkedFromItsPages(t *testing.T) {
 	if code, body := call(t, client, "POST", srv.URL+"/o/alpha/api/v1/onboardings", "application/json", map[string]any{"company": company, "name": "Leith site", "start": "2020-01-06"}); code != http.StatusCreated || !strings.Contains(body, `"who":"them"`) {
 		t.Fatalf("starting an onboarding: %d %s", code, body)
 	}
-	row := must(s.Onboardings(o.ID, 0, store.Today()))[0]
+	row := must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0]
 	// The API says who could be invited and whether a link can go, as the page does.
 	if _, body := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/onboardings", "", nil); !strings.Contains(body, `"invitable":[`) || !strings.Contains(body, `"can_invite":false`) {
 		t.Errorf("the onboardings should say who could be invited and that no link can go without mail: %s", body)
@@ -246,7 +246,7 @@ func TestAWonDealOffersOnboarding(t *testing.T) {
 	s, o, srv, client := signedIn(t)
 	won := repliedPerson(t, s, o, "Hannah Pryce")
 	open := repliedPerson(t, s, o, "Tom Ellery")
-	if err := s.Update(o.ID, won.ID, "stage", "won", "Ada Lovelace"); err != nil {
+	if err := s.Update(t.Context(), o.ID, won.ID, "stage", "won", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	// The board offers to start onboarding on a won card whose company has none, once steps are written.
@@ -279,7 +279,7 @@ func TestAWonDealOffersOnboarding(t *testing.T) {
 		t.Errorf("onboarding is offered though no steps are written: %d steps", planned)
 	}
 	o.Settings.OnboardingSteps = fourSteps
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if planned, offered, _ := board(); planned != 4 || offered != 1 {
@@ -292,8 +292,8 @@ func TestAWonDealOffersOnboarding(t *testing.T) {
 		t.Error("a won deal whose company is being onboarded still offers to start")
 	}
 	// A renewal that is won, with the same company, says the same.
-	renewal := must(s.StartDeal(o.ID, open.ID, "renewal", "Ada Lovelace"))
-	if err := s.ChangeDeal(o.ID, renewal.ID, "stage", "won", "Ada Lovelace"); err != nil {
+	renewal := must(s.StartDeal(t.Context(), o.ID, open.ID, "renewal", "Ada Lovelace"))
+	if err := s.ChangeDeal(t.Context(), o.ID, renewal.ID, "stage", "won", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, running := board(); running != 2 {
@@ -306,16 +306,16 @@ func TestAWonDealSaysWhenItsCompanyIsOnboarded(t *testing.T) {
 	t.Parallel()
 	s, o, srv, client := signedIn(t)
 	won := repliedPerson(t, s, o, "Hannah Pryce")
-	if err := s.Update(o.ID, won.ID, "stage", "won", "Ada Lovelace"); err != nil {
+	if err := s.Update(t.Context(), o.ID, won.ID, "stage", "won", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	o.Settings.OnboardingSteps = "Go live"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *won.CompanyID, Start: store.Today()}, "Ada Lovelace"))
-	step := must(s.Onboardings(o.ID, 0, store.Today()))[0].Steps[0]
-	if err := s.SetOnboardingStep(o.ID, step.ID, "done", "yes", "Ada Lovelace"); err != nil {
+	must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *won.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	step := must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0].Steps[0]
+	if err := s.SetOnboardingStep(t.Context(), o.ID, step.ID, "done", "yes", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	_, body := call(t, client, "GET", srv.URL+"/o/alpha/api/v1/conversations", "", nil)
@@ -327,21 +327,21 @@ func TestAWonDealSaysWhenItsCompanyIsOnboarded(t *testing.T) {
 func TestARobotWorksOnboardingAsItsScopesAllow(t *testing.T) {
 	t.Parallel()
 	s, srv, _, box := mailSite(t, nil)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	other := mustOrg(t, s, "beta")
 	o.Settings.OnboardingSteps = "them: Send your product files, 7 days\nus: Go live"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	key := func(org int64, scopes ...string) string {
-		secret, _, err := s.CreateKey(org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
 		return secret
 	}
 	reader, writer, inviter, stranger := key(o.ID, "read"), key(o.ID, "read", "customers:write"), key(o.ID, "customers:invite"), key(other.ID, "read", "customers:write", "customers:invite")
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
 	base := srv.URL + "/o/alpha/api/v1/"
 	start := map[string]any{"company": *hannah.CompanyID, "name": "Leith site", "start": "2020-01-06"}
 
@@ -355,7 +355,7 @@ func TestARobotWorksOnboardingAsItsScopesAllow(t *testing.T) {
 	if code != http.StatusCreated || !strings.Contains(body, `"due":"2020-01-13"`) || !strings.Contains(body, `"company":"Larkmoor Yachts"`) {
 		t.Fatalf("starting an onboarding: %d %s", code, body)
 	}
-	row := must(s.Onboardings(o.ID, 0, store.Today()))[0]
+	row := must(s.Onboardings(t.Context(), o.ID, 0, store.Today()))[0]
 	step := base + "onboarding-steps/" + itoa(row.Steps[0].ID)
 	if code, body := asKey(t, "PATCH", step, reader, map[string]any{"done": true}); code != http.StatusForbidden {
 		t.Errorf("a read key marking a step: %d %s", code, body)
@@ -397,7 +397,7 @@ func TestARobotWorksOnboardingAsItsScopesAllow(t *testing.T) {
 	}
 
 	// Another organisation's key reaches none of it, here or by number from its own address.
-	grant := must(s.CustomerInvites(o.ID))[row.ID][0]
+	grant := must(s.CustomerInvites(t.Context(), o.ID))[row.ID][0]
 	theirs := srv.URL + "/o/beta/api/v1/"
 	for what, try := range map[string][3]string{
 		"listing": {"GET", base + "onboardings", ""}, "marking": {"PATCH", theirs + "onboarding-steps/" + itoa(row.Steps[0].ID), `done`},
@@ -416,7 +416,7 @@ func TestARobotWorksOnboardingAsItsScopesAllow(t *testing.T) {
 		}
 	}
 	box.take(t, 0)
-	if left := must(s.Onboardings(o.ID, 0, store.Today())); len(left) != 1 || left[0].Steps[0].DoneOn != nil {
+	if left := must(s.Onboardings(t.Context(), o.ID, 0, store.Today())); len(left) != 1 || left[0].Steps[0].DoneOn != nil {
 		t.Errorf("another organisation's key changed something: %+v", left)
 	}
 

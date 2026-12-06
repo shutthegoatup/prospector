@@ -1,6 +1,7 @@
 package onboarding
 
 import (
+	"context"
 	"sort"
 	"strings"
 	"time"
@@ -15,13 +16,13 @@ import (
 type OnboardingStore struct{ *store.Core }
 
 // StartOnboarding copies the organisation's steps for a company, dated from start.
-func (s *OnboardingStore) StartOnboarding(org int64, in OnboardingIn, actor string) (*store.Onboarding, error) {
+func (s *OnboardingStore) StartOnboarding(ctx context.Context, org int64, in OnboardingIn, actor string) (*store.Onboarding, error) {
 	start, err := store.ParseDay(in.Start)
 	if err != nil {
 		return nil, err
 	}
 	var ob store.Onboarding
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var c store.Company
 		if err := tx.Where("org_id = ? and id = ?", org, in.Company).First(&c).Error; err != nil {
 			return store.Missing(err, "no company %d", in.Company)
@@ -59,9 +60,9 @@ func (s *OnboardingStore) StartOnboarding(org int64, in OnboardingIn, actor stri
 	return &ob, nil
 }
 
-func (s *OnboardingStore) OnboardingStepByID(org, id int64) (*store.OnboardingStep, error) {
+func (s *OnboardingStore) OnboardingStepByID(ctx context.Context, org, id int64) (*store.OnboardingStep, error) {
 	var st store.OnboardingStep
-	if err := s.InOrg(org).Where("id = ?", id).First(&st).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id = ?", id).First(&st).Error; err != nil {
 		return nil, store.Missing(err, "no onboarding step %d", id)
 	}
 	return &st, nil
@@ -69,9 +70,9 @@ func (s *OnboardingStore) OnboardingStepByID(org, id int64) (*store.OnboardingSt
 
 // SetOnboardingStep marks a step done or not, or moves the day it is due. The steps
 // are the organisation's own wording, so the history names the one that was done.
-func (s *OnboardingStore) SetOnboardingStep(org, id int64, field, value, actor string) error {
+func (s *OnboardingStore) SetOnboardingStep(ctx context.Context, org, id int64, field, value, actor string) error {
 	value = strings.TrimSpace(value)
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var st store.OnboardingStep
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&st).Error; err != nil {
 			return store.Missing(err, "no onboarding step %d", id)
@@ -120,8 +121,8 @@ func (s *OnboardingStore) SetOnboardingStep(org, id int64, field, value, actor s
 }
 
 // RemoveOnboarding takes back one started by mistake, with its steps.
-func (s *OnboardingStore) RemoveOnboarding(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *OnboardingStore) RemoveOnboarding(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var ob store.Onboarding
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&ob).Error; err != nil {
 			return store.Missing(err, "no onboarding %d", id)
@@ -141,8 +142,8 @@ func (s *OnboardingStore) RemoveOnboarding(org, id int64, actor string) error {
 
 // Onboardings lists an organisation's with the ones running late first, then the rest
 // still running, then those that are done; company narrows it to one company's.
-func (s *OnboardingStore) Onboardings(org, company int64, day string) ([]OnboardingRow, error) {
-	q := s.InOrg(org)
+func (s *OnboardingStore) Onboardings(ctx context.Context, org, company int64, day string) ([]OnboardingRow, error) {
+	q := s.InOrg(ctx, org)
 	if company != 0 {
 		q = q.Where("company_id = ?", company)
 	}
@@ -158,11 +159,11 @@ func (s *OnboardingStore) Onboardings(org, company int64, day string) ([]Onboard
 		ids[i], companyIDs[i] = ob.ID, ob.CompanyID
 	}
 	var steps []store.OnboardingStep
-	if err := s.InOrg(org).Where("onboarding_id in ?", ids).Order("onboarding_id, seq").Find(&steps).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("onboarding_id in ?", ids).Order("onboarding_id, seq").Find(&steps).Error; err != nil {
 		return nil, err
 	}
 	var companies []store.Company
-	if err := s.InOrg(org).Where("id in ?", companyIDs).Find(&companies).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id in ?", companyIDs).Find(&companies).Error; err != nil {
 		return nil, err
 	}
 	names := make(map[int64]string, len(companies))

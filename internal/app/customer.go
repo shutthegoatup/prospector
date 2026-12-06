@@ -10,15 +10,17 @@ import (
 )
 
 // CustomerMailOn is whether a link can be mailed for this organisation.
-func (a *App) CustomerMailOn(org int64) bool { return a.customers.MailOn(org) }
+func (a *App) CustomerMailOn(ctx context.Context, org int64) bool {
+	return a.customers.MailOn(ctx, org)
+}
 
 func (a *App) CustomerLinkMail(ctx context.Context, org *store.Org, to, token string) error {
 	return a.customers.LinkMail(ctx, org, to, token)
 }
 
 // CustomerControls fills in who has been let see each onboarding and who could be.
-func (a *App) CustomerControls(org int64, rows []onboarding.OnboardingRow) error {
-	return a.customers.Controls(org, rows)
+func (a *App) CustomerControls(ctx context.Context, org int64, rows []onboarding.OnboardingRow) error {
+	return a.customers.Controls(ctx, org, rows)
 }
 
 func (a *App) customerRender(w http.ResponseWriter, r *http.Request, code int, v onboarding.CustomerView) {

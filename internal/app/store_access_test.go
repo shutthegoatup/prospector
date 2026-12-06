@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -165,6 +166,25 @@ func TestNoStoreMethodHandsOutTheDatabase(t *testing.T) {
 			if out == handle {
 				t.Errorf("Store.%s gives back a *gorm.DB", m.Name)
 			}
+		}
+	}
+}
+
+// reachesNoDatabase are the store's methods that only work on what they are handed.
+var reachesNoDatabase = map[string]bool{"Allowed": true, "CompanyMatch": true, "ContactMatch": true}
+
+// TestEveryStoreMethodTakesItsContextFirst keeps a query under its request's or
+// worker's ctx, so it is traced as their child and stops when they do. One handed a
+// transaction has the ctx the transaction was begun with.
+func TestEveryStoreMethodTakesItsContextFirst(t *testing.T) {
+	t.Parallel()
+	ctx := reflect.TypeFor[context.Context]()
+	for m := range reflect.TypeFor[*Store]().Methods() {
+		if withinTheStore[m.Name] || reachesNoDatabase[m.Name] {
+			continue
+		}
+		if m.Type.NumIn() < 2 || m.Type.In(1) != ctx {
+			t.Errorf("Store.%s doesn't take a context.Context first", m.Name)
 		}
 	}
 }

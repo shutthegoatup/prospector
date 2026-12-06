@@ -133,7 +133,7 @@ func TestFrontPageEnquiryForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent.Body.Close()
-	rows, err := firstOf(s.Enquiries(o.ID, tickets.EnquiryFilter{}, 1))
+	rows, err := firstOf(s.Enquiries(t.Context(), o.ID, tickets.EnquiryFilter{}, 1))
 	if sent.StatusCode != http.StatusOK || err != nil || len(rows) != 1 || rows[0].Kind != "demo" || rows[0].Site != srv.URL {
 		t.Fatalf("the form's enquiry: %d, kept %+v, %v", sent.StatusCode, rows, err)
 	}
@@ -168,10 +168,10 @@ func TestFrontOrgIsMadeOnce(t *testing.T) {
 	s := tempStore(t)
 	mustOrg(t, s, "alpha")
 	const address = "https://crm.alpha.example"
-	if err := s.EnsureFrontOrg(address + ":443"); err != nil {
+	if err := s.EnsureFrontOrg(t.Context(), address+":443"); err != nil {
 		t.Fatal(err)
 	}
-	o, err := s.OrgBySlug(identity.FrontOrgSlug)
+	o, err := s.OrgBySlug(t.Context(), identity.FrontOrgSlug)
 	if err != nil || o.Settings.EnquirySites != address {
 		t.Fatalf("the front organisation: %+v, %v", o, err)
 	}
@@ -183,10 +183,10 @@ func TestFrontOrgIsMadeOnce(t *testing.T) {
 
 	// What its owners change afterwards isn't put back at the next start.
 	takeEnquiriesFrom(t, s, o, "")
-	if err := s.EnsureFrontOrg(address); err != nil {
+	if err := s.EnsureFrontOrg(t.Context(), address); err != nil {
 		t.Fatal(err)
 	}
-	if o, _ := s.OrgBySlug(identity.FrontOrgSlug); o.Settings.EnquirySites != "" {
+	if o, _ := s.OrgBySlug(t.Context(), identity.FrontOrgSlug); o.Settings.EnquirySites != "" {
 		t.Errorf("a restart listed %q again", o.Settings.EnquirySites)
 	}
 	var orgs int64
@@ -196,10 +196,10 @@ func TestFrontOrgIsMadeOnce(t *testing.T) {
 
 	// A server that doesn't know its address has the organisation and no form.
 	bare := tempStore(t)
-	if err := bare.EnsureFrontOrg(""); err != nil {
+	if err := bare.EnsureFrontOrg(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
-	if o, err := bare.OrgBySlug(identity.FrontOrgSlug); err != nil || o.Settings.EnquirySites != "" {
+	if o, err := bare.OrgBySlug(t.Context(), identity.FrontOrgSlug); err != nil || o.Settings.EnquirySites != "" {
 		t.Errorf("without an address: %+v, %v", o, err)
 	}
 }
@@ -220,7 +220,7 @@ func TestTheServerSaysWhyTheFrontPageHasNoForm(t *testing.T) {
 		s := tempStore(t)
 		o := mustOrg(t, s, identity.FrontOrgSlug)
 		takeEnquiriesFrom(t, s, o, c.sites)
-		why := s.FrontFormOff(c.base)
+		why := s.FrontFormOff(t.Context(), c.base)
 		if c.want == "" && why != "" || c.want != "" && (!strings.Contains(why, c.want) || !strings.Contains(why, "member add prospector")) {
 			t.Errorf("%s: %q", name, why)
 		}

@@ -37,26 +37,26 @@ func TestErasePerson(t *testing.T) {
 		}
 	}
 	for _, org := range []*store.Org{o, other} {
-		if _, err := s.Import(org.ID, readFixtures(t), "import"); err != nil {
+		if _, err := s.Import(t.Context(), org.ID, readFixtures(t), "import"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	hannah := must(s.FindOne(o.ID, "Hannah"))
-	before := must(s.SnapshotText(o.ID))
+	hannah := must(s.FindOne(t.Context(), o.ID, "Hannah"))
+	before := must(s.SnapshotText(t.Context(), o.ID))
 
-	do(s.Update(o.ID, hannah.ID, "linkedin", "https://www.linkedin.com/in/hannah-pryce-4a2b1c/", "ada"))
-	do(s.Update(o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
-	do(s.Update(o.ID, hannah.ID, "call_notes", "prefers mornings, has a dog called Biscuit", "ada"))
-	do(s.AgentMark(o.ID, store.Actor{Name: "agent:scout"}, research.MarkIn{ContactID: hannah.ID, Step: "replied", Date: "2020-01-02", Note: "she wrote back from her own gmail"}))
-	do(s.Update(o.ID, hannah.ID, "stage", "meeting", "ada"))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "linkedin", "https://www.linkedin.com/in/hannah-pryce-4a2b1c/", "ada"))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "phone", "+44 20 7946 0000", "ada"))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "call_notes", "prefers mornings, has a dog called Biscuit", "ada"))
+	do(s.AgentMark(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.MarkIn{ContactID: hannah.ID, Step: "replied", Date: "2020-01-02", Note: "she wrote back from her own gmail"}))
+	do(s.Update(t.Context(), o.ID, hannah.ID, "stage", "meeting", "ada"))
 	do(s.DB.Create(&store.Fact{OrgID: o.ID, CompanyID: *hannah.CompanyID, ContactID: &hannah.ID, Field: "role", Value: "Head of Marketing", SourceURL: "https://larkmoor.example/team"}).Error)
 	var placeholder store.Contact
-	do(s.InOrg(o.ID).Where("key like 'org:%'").First(&placeholder).Error)
+	do(s.InOrg(t.Context(), o.ID).Where("key like 'org:%'").First(&placeholder).Error)
 
 	jar, _ := cookiejar.New(nil)
 	bob := &http.Client{Jar: jar}
-	u := must(s.CreateUser("bob@example.com", "Bob", "correct horse battery"))
-	do(s.AddMember(o.ID, u.ID, "member", u.Name, "Owner One"))
+	u := must(s.CreateUser(t.Context(), "bob@example.com", "Bob", "correct horse battery"))
+	do(s.AddMember(t.Context(), o.ID, u.ID, "member", u.Name, "Owner One"))
 	res, err := signInWith(bob, srv.URL, "bob@example.com", "correct horse battery")
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("login: %v", err)
@@ -86,20 +86,20 @@ func TestErasePerson(t *testing.T) {
 	gone := func(when string) {
 		t.Helper()
 		var n int64
-		s.InOrg(o.ID).Model(&store.Contact{}).Where("id = ? or lower(email) = ? or person like 'Hannah%'", hannah.ID, hannahEmail).Count(&n)
+		s.InOrg(t.Context(), o.ID).Model(&store.Contact{}).Where("id = ? or lower(email) = ? or person like 'Hannah%'", hannah.ID, hannahEmail).Count(&n)
 		if n != 0 {
 			t.Fatalf("%s: Hannah is in the contacts", when)
 		}
 	}
 	gone("after erasing")
 	var facts, attached int64
-	s.InOrg(o.ID).Model(&store.Fact{}).Where("contact_id = ?", hannah.ID).Count(&facts)
-	s.InOrg(o.ID).Model(&store.Event{}).Where("contact_id = ?", hannah.ID).Count(&attached)
+	s.InOrg(t.Context(), o.ID).Model(&store.Fact{}).Where("contact_id = ?", hannah.ID).Count(&facts)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("contact_id = ?", hannah.ID).Count(&attached)
 	if facts != 0 || attached != 0 {
 		t.Fatalf("%d facts and %d events still point at her", facts, attached)
 	}
 	var events []store.Event
-	do(s.InOrg(o.ID).Find(&events).Error)
+	do(s.InOrg(t.Context(), o.ID).Find(&events).Error)
 	kept := map[string]string{}
 	for _, e := range events {
 		v := strings.ToLower(store.Deref(e.Value))
@@ -126,11 +126,11 @@ func TestErasePerson(t *testing.T) {
 		t.Fatalf("the company page still names her, or doesn't say someone was erased: %s", page)
 	}
 
-	if _, err := s.Import(o.ID, readFixtures(t), "import"); err == nil || !strings.Contains(err.Error(), "erased on request") {
+	if _, err := s.Import(t.Context(), o.ID, readFixtures(t), "import"); err == nil || !strings.Contains(err.Error(), "erased on request") {
 		t.Fatalf("an import that still holds her went through: %v", err)
 	}
 	gone("after re-importing her file")
-	if _, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "H Pryce", Email: " Hannah.Pryce@Larkmoor.example "}, "ada"); !errors.Is(err, store.ErrErased) {
+	if _, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "H Pryce", Email: " Hannah.Pryce@Larkmoor.example "}, "ada"); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("she was added again by email: %v", err)
 	}
 	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "H Pryce",
@@ -138,49 +138,49 @@ func TestErasePerson(t *testing.T) {
 		t.Fatalf("an agent suggested her again by profile: %v", err)
 	}
 	for _, link := range []string{"https://www.linkedin.com/in/Hannah-Pryce-4a2b1c/details/experience/", "linkedin.com/in/hannah-pryce-4a2b1c/en"} {
-		if _, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "H Pryce", Linkedin: "https://" + strings.TrimPrefix(link, "https://")}, "ada"); !errors.Is(err, store.ErrErased) {
+		if _, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "H Pryce", Linkedin: "https://" + strings.TrimPrefix(link, "https://")}, "ada"); !errors.Is(err, store.ErrErased) {
 			t.Fatalf("she was added again by a page under her profile, %s: %v", link, err)
 		}
 	}
-	if _, err := s.QuickAddPerson(o, crm.QuickAdd{Name: "H Pryce", Email: "mailto:" + hannahEmail}, "ada"); !errors.Is(err, store.ErrErased) {
+	if _, err := s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "H Pryce", Email: "mailto:" + hannahEmail}, "ada"); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("she was added again by a mailto link: %v", err)
 	}
 	if _, err := s.AgentAddContact(t.Context(), o, store.Actor{Name: "agent:scout"}, prospecting.AddContactIn{Company: strconv.FormatInt(*hannah.CompanyID, 10), Name: "hannah pryce",
 		Title: "Head of Marketing", SourceURL: "https://larkmoor.example/team"}); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("an agent suggested her again by name at the same company: %v", err)
 	}
-	namesake := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Ostrel"}, "ada"))
-	withNamesake := must(s.SnapshotText(o.ID))
-	if n, err := s.Restore(o.ID, withNamesake); err != nil || n == 0 {
+	namesake := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Ostrel"}, "ada"))
+	withNamesake := must(s.SnapshotText(t.Context(), o.ID))
+	if n, err := s.Restore(t.Context(), o.ID, withNamesake); err != nil || n == 0 {
 		t.Fatalf("restore: %d, %v", n, err)
 	}
 	var twin store.Contact
-	if err := s.InOrg(o.ID).First(&twin, namesake.ID).Error; err != nil {
+	if err := s.InOrg(t.Context(), o.ID).First(&twin, namesake.ID).Error; err != nil {
 		t.Fatal("a restore dropped someone at another company who shares her name")
 	}
 	do(s.DB.Delete(&twin).Error)
-	jonas := must(s.FindOne(o.ID, "Jonas"))
-	if err := s.Update(o.ID, jonas.ID, "email", hannahEmail, "ada"); !errors.Is(err, store.ErrErased) {
+	jonas := must(s.FindOne(t.Context(), o.ID, "Jonas"))
+	if err := s.Update(t.Context(), o.ID, jonas.ID, "email", hannahEmail, "ada"); !errors.Is(err, store.ErrErased) {
 		t.Fatalf("her address was put on someone else: %v", err)
 	}
-	n, err := s.Restore(o.ID, before)
+	n, err := s.Restore(t.Context(), o.ID, before)
 	do(err)
 	gone("after restoring a snapshot from before")
-	if n == 0 || must(s.FindOne(o.ID, "Jonas")) == nil {
+	if n == 0 || must(s.FindOne(t.Context(), o.ID, "Jonas")) == nil {
 		t.Fatal("the restore dropped everyone, not just her")
 	}
 
-	fresh := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Nia Okafor", Company: "Larkmoor"}, "ada"))
+	fresh := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Nia Okafor", Company: "Larkmoor"}, "ada"))
 	var inherited int64
-	s.InOrg(o.ID).Model(&store.Event{}).Where("contact_id = ? and action <> ?", fresh.ID, "add:person").Count(&inherited)
+	s.InOrg(t.Context(), o.ID).Model(&store.Event{}).Where("contact_id = ? and action <> ?", fresh.ID, "add:person").Count(&inherited)
 	if inherited != 0 {
 		t.Fatalf("the next person added inherited %d lines of history", inherited)
 	}
 
-	if _, err := s.FindOne(other.ID, "Hannah"); err != nil {
+	if _, err := s.FindOne(t.Context(), other.ID, "Hannah"); err != nil {
 		t.Fatalf("erasing her in one organisation removed her from another: %v", err)
 	}
-	if _, err := s.Import(other.ID, readFixtures(t), "import"); err != nil {
+	if _, err := s.Import(t.Context(), other.ID, readFixtures(t), "import"); err != nil {
 		t.Fatalf("another organisation can no longer import her: %v", err)
 	}
 }

@@ -34,7 +34,7 @@ func TestRecentRunsHavePages(t *testing.T) {
 	var all []research.Run
 	before, pages := time.Time{}, 0
 	for {
-		runs, _, next := s.Runs(o.ID, before, 7)
+		runs, _, next := s.Runs(t.Context(), o.ID, before, 7)
 		all, pages = append(all, runs...), pages+1
 		if next.IsZero() || pages > 20 {
 			break
@@ -66,13 +66,13 @@ func TestRecentRunsHavePages(t *testing.T) {
 	if err := s.DB.CreateInBatches(more, 50).Error; err != nil {
 		t.Fatal(err)
 	}
-	first, _, next := s.Runs(o.ID, time.Time{}, 1)
+	first, _, next := s.Runs(t.Context(), o.ID, time.Time{}, 1)
 	if len(first) != 1 || first[0].Changes != 20 || next.IsZero() {
 		t.Fatalf("the latest run: %+v, next %v", first, next)
 	}
 	// Ask for the page before a moment inside that run, as a stale link might.
 	inside := long.At.Add(95 * time.Minute)
-	for _, r := range must(runsOnly(s.Runs(o.ID, inside, 50))) {
+	for _, r := range must(runsOnly(s.Runs(t.Context(), o.ID, inside, 50))) {
 		if r.Actor == "agent:third" {
 			t.Fatalf("the start of a run that carries on past the page was shown as a run: %+v", r)
 		}
@@ -117,7 +117,7 @@ func TestARunCutShortByWhatIsReadWaitsForTheNextPage(t *testing.T) {
 	}
 	seen, before, pages := 0, time.Time{}, 0
 	for {
-		page, _, next := s.Runs(o.ID, before, runs)
+		page, _, next := s.Runs(t.Context(), o.ID, before, runs)
 		for _, r := range page {
 			if r.Changes != each {
 				t.Fatalf("a run of %d changes on page %d, want %d", r.Changes, pages+1, each)

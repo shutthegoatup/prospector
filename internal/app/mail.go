@@ -47,8 +47,8 @@ func (a *App) Deliver(ctx context.Context, via mailer.Server, m mailer.Message) 
 }
 
 // MailFor is the organisation's own server when it has one, else the app's, else nil.
-func (a *App) MailFor(org int64) (*mailer.Server, error) {
-	m, err := a.s.OrgMail(org)
+func (a *App) MailFor(ctx context.Context, org int64) (*mailer.Server, error) {
+	m, err := a.s.OrgMail(ctx, org)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return a.mail, nil
 	}
@@ -73,9 +73,9 @@ type MailView struct {
 	SiteMail bool
 }
 
-func (a *App) mailView(org int64) MailView {
+func (a *App) mailView(ctx context.Context, org int64) MailView {
 	v := MailView{Port: 587, SiteMail: a.MailOn()}
-	if m, err := a.s.OrgMail(org); err == nil {
+	if m, err := a.s.OrgMail(ctx, org); err == nil {
 		v.Host, v.Port, v.Username, v.Sender, v.HasPassword = m.Host, m.Port, m.Username, m.Sender, m.Password != ""
 	}
 	return v
@@ -90,10 +90,10 @@ type mailIn struct {
 }
 
 // saveMail keeps an organisation's own mail server, or drops it for an empty host.
-func (a *App) saveMail(org int64, in mailIn, actor string) (cleared bool, err error) {
+func (a *App) saveMail(ctx context.Context, org int64, in mailIn, actor string) (cleared bool, err error) {
 	in.Host = strings.TrimSpace(in.Host)
 	if in.Host == "" {
-		return true, a.s.DeleteOrgMail(org, actor)
+		return true, a.s.DeleteOrgMail(ctx, org, actor)
 	}
 	m := &store.OrgMail{OrgID: org, Host: in.Host, Port: in.Port, Username: strings.TrimSpace(in.Username), Sender: strings.TrimSpace(in.Sender)}
 	err = (mailer.Server{Host: m.Host, Port: m.Port, From: m.Sender}).Check()
@@ -105,7 +105,7 @@ func (a *App) saveMail(org int64, in mailIn, actor string) (cleared bool, err er
 		return false, err
 	}
 	// An empty password field means the one already saved, which is never sent back.
-	if old, err := a.s.OrgMail(org); err == nil && in.Password == "" && old.Host == m.Host && old.Username == m.Username {
+	if old, err := a.s.OrgMail(ctx, org); err == nil && in.Password == "" && old.Host == m.Host && old.Username == m.Username {
 		m.Password = old.Password
 	} else if in.Password != "" {
 		if a.s.Keyring == nil {
@@ -115,11 +115,11 @@ func (a *App) saveMail(org int64, in mailIn, actor string) (cleared bool, err er
 			return false, err
 		}
 	}
-	return false, a.s.SaveOrgMail(org, m, actor)
+	return false, a.s.SaveOrgMail(ctx, org, m, actor)
 }
 
 func (a *App) testMail(ctx context.Context, q *request.Req) (string, error) {
-	via, err := a.MailFor(q.Org.ID)
+	via, err := a.MailFor(ctx, q.Org.ID)
 	if err == nil && via == nil {
 		err = say.New("there is no mail server to test: save one first")
 	}

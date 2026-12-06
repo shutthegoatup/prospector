@@ -22,7 +22,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
-func push(opts map[string]string, rest []string) error {
+func push(ctx context.Context, opts map[string]string, rest []string) error {
 	if len(rest) < 1 {
 		return fmt.Errorf("usage: prospector push https://host/o/<org> [--dir=.] [--own-domain=…]")
 	}
@@ -31,7 +31,7 @@ func push(opts map[string]string, rest []string) error {
 		return err
 	}
 	b, _ := json.Marshal(p)
-	res, err := remote("POST", strings.TrimRight(rest[0], "/")+"/api/v1/import", bytes.NewReader(b))
+	res, err := remote(ctx, "POST", strings.TrimRight(rest[0], "/")+"/api/v1/import", bytes.NewReader(b))
 	if err != nil {
 		return err
 	}
@@ -40,11 +40,11 @@ func push(opts map[string]string, rest []string) error {
 	return err
 }
 
-func pull(_ map[string]string, rest []string) error {
+func pull(ctx context.Context, _ map[string]string, rest []string) error {
 	if len(rest) < 2 {
 		return fmt.Errorf("usage: prospector pull https://host/o/<org> <file>")
 	}
-	res, err := remote("GET", strings.TrimRight(rest[0], "/")+"/api/v1/snapshot", nil)
+	res, err := remote(ctx, "GET", strings.TrimRight(rest[0], "/")+"/api/v1/snapshot", nil)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func pull(_ map[string]string, rest []string) error {
 }
 
 // secretKey prints an entry of PROSPECTOR_SECRET_KEYS, version and all.
-func secretKey(_ map[string]string, rest []string) error {
+func secretKey(_ context.Context, _ map[string]string, rest []string) error {
 	version := arg(rest, 0, "1")
 	if v, err := strconv.Atoi(version); err != nil || v < 0 || strconv.Itoa(v) != version {
 		return fmt.Errorf("usage: prospector secret-key [version], a whole number one more than the key it replaces")
@@ -66,27 +66,27 @@ func secretKey(_ map[string]string, rest []string) error {
 	return nil
 }
 
-func serveCommand(s *app.Store, _ map[string]string, rest []string) error {
+func serveCommand(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
 	addr := "127.0.0.1:8766"
 	if port := os.Getenv("PORT"); port != "" {
 		addr = ":" + port
 	}
-	stopTracing, err := tracing.Start(context.Background(), version)
+	stopTracing, err := tracing.Start(ctx, version)
 	if err != nil {
 		return fmt.Errorf("tracing, as the OTEL_ variables ask: %w", err)
 	}
 	// Serve returns once the server has stopped; what traces are still queued go then.
 	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		if err := stopTracing(ctx); err != nil {
 			log.Printf("tracing: %v", err)
 		}
 	}()
-	return app.Serve(s, arg(rest, 0, addr), os.Getenv)
+	return app.Serve(ctx, s, arg(rest, 0, addr), os.Getenv)
 }
 
-func mailCommand(_ *app.Store, _ map[string]string, rest []string) error {
+func mailCommand(ctx context.Context, _ *app.Store, _ map[string]string, rest []string) error {
 	if arg(rest, 0, "") != "test" || len(rest) < 2 {
 		return fmt.Errorf("usage: prospector mail test <address>")
 	}
@@ -97,7 +97,7 @@ func mailCommand(_ *app.Store, _ map[string]string, rest []string) error {
 	if via == nil {
 		return fmt.Errorf("set SMTP_ADDR and MAIL_FROM first")
 	}
-	err = mailer.Send(context.Background(), *via, mailer.Message{To: rest[1], Subject: "Prospector can send mail",
+	err = mailer.Send(ctx, *via, mailer.Message{To: rest[1], Subject: "Prospector can send mail",
 		Body: "This is the test from `prospector mail test`.\n\nIt was sent through " + via.Host + " as " + via.From + ".\n"})
 	if err != nil {
 		return err
@@ -106,13 +106,13 @@ func mailCommand(_ *app.Store, _ map[string]string, rest []string) error {
 	return nil
 }
 
-func userCommand(s *app.Store, _ map[string]string, rest []string) error {
+func userCommand(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
 	switch arg(rest, 0, "") {
 	case "add":
 		if len(rest) < 3 {
 			return fmt.Errorf("usage: prospector user add <email> <name>")
 		}
-		u, err := s.CreateUser(rest[1], strings.Join(rest[2:], " "), readPassword())
+		u, err := s.CreateUser(ctx, rest[1], strings.Join(rest[2:], " "), readPassword())
 		if err != nil {
 			return err
 		}
@@ -122,18 +122,18 @@ func userCommand(s *app.Store, _ map[string]string, rest []string) error {
 		if len(rest) < 2 {
 			return fmt.Errorf("usage: prospector user password <email>")
 		}
-		return s.SetPassword(rest[1], readPassword())
+		return s.SetPassword(ctx, rest[1], readPassword())
 	}
 	return fmt.Errorf("usage: prospector user add|password …")
 }
 
-func orgAdd(s *app.Store, opts map[string]string, rest []string) error {
+func orgAdd(ctx context.Context, s *app.Store, opts map[string]string, rest []string) error {
 	if arg(rest, 0, "") != "add" || len(rest) < 3 {
 		return fmt.Errorf("usage: prospector org add <slug> <name> [--owner=<email>]")
 	}
 	name := strings.Join(rest[2:], " ")
 	if opts["owner"] == "" {
-		o, err := s.CreateOrg(rest[1], name)
+		o, err := s.CreateOrg(ctx, rest[1], name)
 		if err != nil {
 			return err
 		}
@@ -141,11 +141,11 @@ func orgAdd(s *app.Store, opts map[string]string, rest []string) error {
 		fmt.Fprintf(os.Stderr, "nobody can open it yet: prospector member add %s <email> owner\n", o.Slug)
 		return nil
 	}
-	u, err := s.UserByEmail(opts["owner"])
+	u, err := s.UserByEmail(ctx, opts["owner"])
 	if err != nil {
 		return fmt.Errorf("no user %q", opts["owner"])
 	}
-	o, err := s.CreateOrgWithOwner(rest[1], name, u)
+	o, err := s.CreateOrgWithOwner(ctx, rest[1], name, u)
 	if err != nil {
 		return err
 	}
@@ -153,22 +153,22 @@ func orgAdd(s *app.Store, opts map[string]string, rest []string) error {
 	return nil
 }
 
-func memberAdd(s *app.Store, _ map[string]string, rest []string) error {
+func memberAdd(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
 	if arg(rest, 0, "") != "add" || len(rest) < 3 {
 		return fmt.Errorf("usage: prospector member add <org> <email> [owner|member]")
 	}
-	o, err := s.OrgBySlug(rest[1])
+	o, err := s.OrgBySlug(ctx, rest[1])
 	if err != nil {
 		return fmt.Errorf("no organisation %q", rest[1])
 	}
-	u, err := s.UserByEmail(rest[2])
+	u, err := s.UserByEmail(ctx, rest[2])
 	if err != nil {
 		return fmt.Errorf("no user %q", rest[2])
 	}
-	return s.AddMember(o.ID, u.ID, arg(rest, 3, "owner"), u.Name, "cli")
+	return s.AddMember(ctx, o.ID, u.ID, arg(rest, 3, "owner"), u.Name, "cli")
 }
 
-func keyAdd(s *app.Store, _ map[string]string, rest []string) error {
+func keyAdd(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
 	if arg(rest, 0, "") != "add" || len(rest) < 4 {
 		return fmt.Errorf("usage: prospector key add <org> <name> <scope>…")
 	}
@@ -177,11 +177,11 @@ func keyAdd(s *app.Store, _ map[string]string, rest []string) error {
 	if s.Keyring, err = app.ParseKeys(os.Getenv("PROSPECTOR_SECRET_KEYS")); err != nil {
 		return err
 	}
-	o, err := s.OrgBySlug(rest[1])
+	o, err := s.OrgBySlug(ctx, rest[1])
 	if err != nil {
 		return fmt.Errorf("no organisation %q", rest[1])
 	}
-	secret, _, err := s.CreateKey(o.ID, rest[2], rest[3:], "cli")
+	secret, _, err := s.CreateKey(ctx, o.ID, rest[2], rest[3:], "cli")
 	if err != nil {
 		return err
 	}
@@ -189,12 +189,12 @@ func keyAdd(s *app.Store, _ map[string]string, rest []string) error {
 	return nil
 }
 
-func importRepo(s *app.Store, org *store.Org, opts map[string]string, _ []string) error {
+func importRepo(ctx context.Context, s *app.Store, org *store.Org, opts map[string]string, _ []string) error {
 	p, err := privacy.ReadRepo(opts["dir"], opts["own-domain"])
 	if err != nil {
 		return err
 	}
-	total, err := s.Import(org.ID, p, "cli")
+	total, err := s.Import(ctx, org.ID, p, "cli")
 	if err != nil {
 		return err
 	}
@@ -202,11 +202,11 @@ func importRepo(s *app.Store, org *store.Org, opts map[string]string, _ []string
 	return nil
 }
 
-func exportSnapshot(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func exportSnapshot(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 1 {
 		return fmt.Errorf("usage: prospector export <file>")
 	}
-	text, err := s.SnapshotText(org.ID)
+	text, err := s.SnapshotText(ctx, org.ID)
 	if err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func exportSnapshot(s *app.Store, org *store.Org, _ map[string]string, rest []st
 	return nil
 }
 
-func restoreSnapshot(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func restoreSnapshot(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 1 {
 		return fmt.Errorf("usage: prospector restore <file>")
 	}
@@ -225,7 +225,7 @@ func restoreSnapshot(s *app.Store, org *store.Org, _ map[string]string, rest []s
 	if err != nil {
 		return err
 	}
-	n, err := s.Restore(org.ID, string(text))
+	n, err := s.Restore(ctx, org.ID, string(text))
 	if err != nil {
 		return err
 	}
@@ -233,11 +233,11 @@ func restoreSnapshot(s *app.Store, org *store.Org, _ map[string]string, rest []s
 	return nil
 }
 
-func importLegacy(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func importLegacy(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 1 {
 		return fmt.Errorf("usage: prospector import-legacy <file.sqlite>")
 	}
-	n, err := s.ImportLegacy(org.ID, rest[0])
+	n, err := s.ImportLegacy(ctx, org.ID, rest[0])
 	if err != nil {
 		return err
 	}
@@ -258,11 +258,11 @@ func writeJSONFile(file string, v any) error {
 	return nil
 }
 
-func exportOrg(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func exportOrg(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 1 {
 		return fmt.Errorf("usage: prospector export-org <file>")
 	}
-	out, err := s.ExportOrg(org.ID, "cli")
+	out, err := s.ExportOrg(ctx, org.ID, "cli")
 	if err != nil {
 		return err
 	}
@@ -271,8 +271,8 @@ func exportOrg(s *app.Store, org *store.Org, _ map[string]string, rest []string)
 
 // wholeName is the person named, when name is all of their name: a command that can't be
 // taken back doesn't act on whoever a part of one finds first.
-func wholeName(s *app.Store, org int64, name, cmd string) (*store.Contact, error) {
-	c, err := s.FindOne(org, name)
+func wholeName(ctx context.Context, s *app.Store, org int64, name, cmd string) (*store.Contact, error) {
+	c, err := s.FindOne(ctx, org, name)
 	if err != nil {
 		return nil, err
 	}
@@ -282,69 +282,69 @@ func wholeName(s *app.Store, org int64, name, cmd string) (*store.Contact, error
 	return c, nil
 }
 
-func exportPerson(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func exportPerson(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 2 {
 		return fmt.Errorf("usage: prospector export-person <name> <file>")
 	}
-	c, err := wholeName(s, org.ID, rest[0], "export-person")
+	c, err := wholeName(ctx, s, org.ID, rest[0], "export-person")
 	if err != nil {
 		return err
 	}
-	out, err := s.ExportPerson(org.ID, c.ID, "cli")
+	out, err := s.ExportPerson(ctx, org.ID, c.ID, "cli")
 	if err != nil {
 		return err
 	}
 	return writeJSONFile(rest[1], out)
 }
 
-func erasePerson(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func erasePerson(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 1 {
 		return fmt.Errorf("usage: prospector erase <name>")
 	}
-	c, err := wholeName(s, org.ID, rest[0], "erase")
+	c, err := wholeName(ctx, s, org.ID, rest[0], "erase")
 	if err != nil {
 		return err
 	}
-	if err := s.ErasePerson(org.ID, c.ID, "cli"); err != nil {
+	if err := s.ErasePerson(ctx, org.ID, c.ID, "cli"); err != nil {
 		return err
 	}
 	fmt.Printf("erased %s @ %s; take them out of your lead files too\n", store.Deref(c.Person), store.Deref(c.Maker))
 	return nil
 }
 
-func markPerson(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func markPerson(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 2 {
 		return fmt.Errorf("usage: prospector mark <name> <step> [date]")
 	}
-	c, err := s.FindOne(org.ID, rest[0])
+	c, err := s.FindOne(ctx, org.ID, rest[0])
 	if err != nil {
 		return err
 	}
 	date := arg(rest, 2, store.Today())
-	if err := s.Mark(org.ID, c.ID, rest[1], date, "cli"); err != nil {
+	if err := s.Mark(ctx, org.ID, c.ID, rest[1], date, "cli"); err != nil {
 		return err
 	}
 	fmt.Printf("%s @ %s: %s = %s\n", store.Deref(c.First), store.Deref(c.Maker), crm.Marks[rest[1]], date)
 	return nil
 }
 
-func setField(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+func setField(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
 	if len(rest) < 3 {
 		return fmt.Errorf("usage: prospector set <name> <field> <value>")
 	}
-	c, err := s.FindOne(org.ID, rest[0])
+	c, err := s.FindOne(ctx, org.ID, rest[0])
 	if err != nil {
 		return err
 	}
-	if err := s.Update(org.ID, c.ID, rest[1], rest[2], "cli"); err != nil {
+	if err := s.Update(ctx, org.ID, c.ID, rest[1], rest[2], "cli"); err != nil {
 		return err
 	}
 	fmt.Printf("%s @ %s: %s = %s\n", store.Deref(c.First), store.Deref(c.Maker), rest[1], rest[2])
 	return nil
 }
 
-func listDue(s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	rows, err := s.Due(org.ID, arg(rest, 0, "linkedin"), time.Now(), org.Settings)
+func listDue(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
+	rows, err := s.Due(ctx, org.ID, arg(rest, 0, "linkedin"), time.Now(), org.Settings)
 	if err != nil {
 		return err
 	}
@@ -358,12 +358,12 @@ func listDue(s *app.Store, org *store.Org, _ map[string]string, rest []string) e
 
 // agentCommand sets up an organisation's agents from the shell. A key comes from the
 // environment, so it never sits in shell history or a process listing.
-func agentCommand(s *app.Store, rest []string) error {
+func agentCommand(ctx context.Context, s *app.Store, rest []string) error {
 	usage := say.Errorf("usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>")
 	if len(rest) < 2 {
 		return usage
 	}
-	o, err := s.OrgBySlug(rest[1])
+	o, err := s.OrgBySlug(ctx, rest[1])
 	if err != nil {
 		return say.Errorf("no organisation %q", rest[1])
 	}
@@ -382,7 +382,7 @@ func agentCommand(s *app.Store, rest []string) error {
 		}
 		// The name says which: an agent already called that is changed, else one is made.
 		if name, err := agents.CleanName(in.Name); err == nil {
-			if c, err := s.AgentNamed(o.ID, name); err == nil {
+			if c, err := s.AgentNamed(ctx, o.ID, name); err == nil {
 				in.ID, in.Fallback, in.FallbackMinutes, in.SearchURL, in.ThinkingOff = c.ID, c.FallbackID, c.FallbackMinutes, c.SearchURL, c.ThinkingOff
 			}
 		}
@@ -396,7 +396,7 @@ func agentCommand(s *app.Store, rest []string) error {
 		default:
 			return say.Errorf("PROSPECTOR_AGENT_THINKING is off or on, not %q", thinking)
 		}
-		c, err := app.New(s, app.Config{}).Runner().SaveAgent(context.Background(), o.ID, in, "cli")
+		c, err := app.New(s, app.Config{}).Runner().SaveAgent(ctx, o.ID, in, "cli")
 		if err != nil {
 			return err
 		}
@@ -407,7 +407,7 @@ func agentCommand(s *app.Store, rest []string) error {
 	default:
 		return usage
 	}
-	agents, err := s.Agents(o.ID)
+	agents, err := s.Agents(ctx, o.ID)
 	if err != nil {
 		return err
 	}
@@ -425,15 +425,15 @@ func agentCommand(s *app.Store, rest []string) error {
 }
 
 // ssoCommand is the way back in when a required provider has broken and no owner can sign in.
-func ssoCommand(s *app.Store, rest []string) error {
+func ssoCommand(ctx context.Context, s *app.Store, rest []string) error {
 	if arg(rest, 0, "") != "off" || len(rest) < 2 {
 		return say.Errorf("usage: prospector sso off <org>")
 	}
-	o, err := s.OrgBySlug(rest[1])
+	o, err := s.OrgBySlug(ctx, rest[1])
 	if err != nil {
 		return say.Errorf("no organisation %q", rest[1])
 	}
-	sso, err := s.SSO(o.ID)
+	sso, err := s.SSO(ctx, o.ID)
 	if err != nil {
 		return err
 	}
@@ -442,7 +442,7 @@ func ssoCommand(s *app.Store, rest []string) error {
 		return nil
 	}
 	sso.Required = false
-	if err := s.SaveSSO(&sso.SSOConnection, "cli"); err != nil {
+	if err := s.SaveSSO(ctx, &sso.SSOConnection, "cli"); err != nil {
 		return err
 	}
 	fmt.Println(o.Slug, "no longer requires single sign-on; passwords work again")

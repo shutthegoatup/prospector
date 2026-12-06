@@ -64,11 +64,11 @@ func TestAFailedQueryIsntTakenForNothingThere(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	co := must(s.AgentAddCompany(o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Larkmoor"}))
+	co := must(s.AgentAddCompany(t.Context(), o.ID, store.Actor{Name: "agent:scout"}, research.AddCompanyIn{Name: "Larkmoor"}))
 	if err := s.DB.Migrator().DropTable(&store.Contact{}, &store.Membership{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := firstOf(s.History(o.ID, co.ID, 1)); err == nil {
+	if _, err := firstOf(s.History(t.Context(), o.ID, co.ID, 1)); err == nil {
 		t.Error("a company's history came back as if complete when its people couldn't be read")
 	}
 	srv := newAPIServer(New(s, Config{}))

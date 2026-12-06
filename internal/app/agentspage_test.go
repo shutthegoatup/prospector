@@ -31,7 +31,7 @@ func TestTheAgentsPageSaysWhichAgentsAreReady(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	s, srv, ada := agentSite(t, fake)
-	o := must(s.OrgBySlug("alpha"))
+	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	settings := func(name string, extra map[string]any) map[string]any {
 		body := map[string]any{"name": name, "base_url": fake.srv.URL + "/v1", "api_key": agentTestKey, "model": "router/auto"}
 		maps.Copy(body, extra)
@@ -40,7 +40,7 @@ func TestTheAgentsPageSaysWhichAgentsAreReady(t *testing.T) {
 	if code, body := saveAgentAt(t, ada, srv.URL, settings("Local", map[string]any{"thinking_off": true})); code != http.StatusOK {
 		t.Fatalf("adding Local: %d %s", code, body)
 	}
-	local := must(s.AgentNamed(o.ID, "Local"))
+	local := must(s.AgentNamed(t.Context(), o.ID, "Local"))
 	if !local.ThinkingOff {
 		t.Fatal("thinking off wasn't kept")
 	}
@@ -55,7 +55,7 @@ func TestTheAgentsPageSaysWhichAgentsAreReady(t *testing.T) {
 	if code, body := saveAgentAt(t, ada, srv.URL, settings("Spent", nil)); code != http.StatusOK {
 		t.Fatalf("adding Spent: %d %s", code, body)
 	}
-	if _, _, err := s.CreateKey(o.ID, "research-bot", []string{"read", "research:write"}, "Ada Lovelace"); err != nil {
+	if _, _, err := s.CreateKey(t.Context(), o.ID, "research-bot", []string{"read", "research:write"}, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,8 +97,8 @@ func TestTheAgentsPageSaysWhichAgentsAreReady(t *testing.T) {
 	}
 
 	// A member sees each agent's state but not its setup.
-	u := must(s.CreateUser("grace@example.com", "Grace Hopper", "correct horse battery"))
-	if err := s.AddMember(o.ID, u.ID, "member", u.Name, "Owner One"); err != nil {
+	u := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, u.ID, "member", u.Name, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	grace := newMailClient()
@@ -120,14 +120,14 @@ func TestAnAgentWithThinkingOffAsksItsModelNotToThink(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
-	first := must(r.s.AgentByID(r.o.ID, r.agent))
+	first := must(r.s.AgentByID(t.Context(), r.o.ID, r.agent))
 	in := agents.AgentSettingsIn{ID: first.ID, Name: first.Name, BaseURL: first.BaseURL, Model: first.Model, ToolsURL: first.ToolsURL,
 		Tools: first.AllowedTools(), ThinkingOff: true}
 	must(r.a.runs.SaveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"))
 	fake.chat = func(int, map[string]any) (int, string) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	if run := r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != agents.RunFinished {
+	if run := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID); run.Status != agents.RunFinished {
 		t.Fatalf("the run: %+v", run)
 	}
 	fake.mu.Lock()
@@ -141,10 +141,10 @@ func TestAnAgentWithThinkingOffAsksItsModelNotToThink(t *testing.T) {
 	// An agent left to think sends nothing an endpoint might not know.
 	in.ThinkingOff = false
 	must(r.a.runs.SaveAgent(context.Background(), r.o.ID, in, "Ada Lovelace"))
-	if err := r.s.SetRequestDone(r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
+	if err := r.s.SetRequestDone(t.Context(), r.o.ID, r.brief, false, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	r.finished(t, must(r.a.runs.StartRun(r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
+	r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, first.ID, "Ada Lovelace")).ID)
 	fake.mu.Lock()
 	body = fake.bodies[len(fake.bodies)-1]
 	fake.mu.Unlock()

@@ -15,11 +15,11 @@ func TestANewHookSecretOverlapsTheOld(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	signs := func(secret string) bool {
 		t.Helper()
-		_, ok := s.BounceHookOrg("alpha", secret)
+		_, ok := s.BounceHookOrg(t.Context(), "alpha", secret)
 		return ok
 	}
-	first := must(s.NewBounceHook(o.ID, "Ada Lovelace"))
-	second := must(s.NewBounceHook(o.ID, "Ada Lovelace"))
+	first := must(s.NewBounceHook(t.Context(), o.ID, "Ada Lovelace"))
+	second := must(s.NewBounceHook(t.Context(), o.ID, "Ada Lovelace"))
 	if !signs(first) || !signs(second) || signs("a guess") {
 		t.Fatalf("while they overlap: first %v, second %v", signs(first), signs(second))
 	}
@@ -35,14 +35,14 @@ func TestANewHookSecretOverlapsTheOld(t *testing.T) {
 	if signs(first) || !signs(second) {
 		t.Fatalf("once the overlap is over: first %v, second %v", signs(first), signs(second))
 	}
-	if !s.HasBounceHook(o.ID) {
+	if !s.HasBounceHook(t.Context(), o.ID) {
 		t.Fatal("the hook is gone while a secret signs in")
 	}
 	// Stopping it stops every secret.
-	if err := s.DropBounceHook(o.ID, "Ada Lovelace"); err != nil {
+	if err := s.DropBounceHook(t.Context(), o.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if signs(second) || s.HasBounceHook(o.ID) {
+	if signs(second) || s.HasBounceHook(t.Context(), o.ID) {
 		t.Fatal("a stopped hook still signs in")
 	}
 }

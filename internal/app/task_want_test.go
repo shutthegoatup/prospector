@@ -32,9 +32,9 @@ func TestASearchAsksForAboutSoManyCompanies(t *testing.T) {
 	}
 
 	scout := store.Actor{Name: "agent:scout", KeyID: 1}
-	must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example", Task: made.Id}))
-	kept := must(s.AgentAddCompany(o.ID, scout, research.AddCompanyIn{Name: "Halvard Marine", Domain: "halvard.example", Task: made.Id}))
-	if err := s.SetCompanyStage(o.ID, kept.ID, prospecting.CompanyQualified, "A", "Ada Lovelace"); err != nil {
+	must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Larkmoor Yachts", Domain: "larkmoor.example", Task: made.Id}))
+	kept := must(s.AgentAddCompany(t.Context(), o.ID, scout, research.AddCompanyIn{Name: "Halvard Marine", Domain: "halvard.example", Task: made.Id}))
+	if err := s.SetCompanyStage(t.Context(), o.ID, kept.ID, prospecting.CompanyQualified, "A", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -48,7 +48,7 @@ func TestASearchAsksForAboutSoManyCompanies(t *testing.T) {
 		t.Errorf("the search should be 2 of about 3, 1 to review: %s", list)
 	}
 
-	brief := must(s.AgentTask(o.ID, scout, made.Id, paging.Page{}))
+	brief := must(s.AgentTask(t.Context(), o.ID, scout, made.Id, paging.Page{}))
 	if brief.Want != 3 || brief.Review != 1 {
 		t.Errorf("an agent should be told the number and what waits: want %d, to review %d", brief.Want, brief.Review)
 	}
@@ -59,7 +59,7 @@ func TestASearchAsksForAboutSoManyCompanies(t *testing.T) {
 	if code != http.StatusCreated || json.Unmarshal([]byte(body), &plain) != nil || plain.Want != 0 {
 		t.Fatalf("a search with no number: %d %s", code, body)
 	}
-	if out, _ := json.Marshal(must(s.AgentTask(o.ID, scout, plain.Id, paging.Page{})).TaskBrief); strings.Contains(string(out), `"want"`) {
+	if out, _ := json.Marshal(must(s.AgentTask(t.Context(), o.ID, scout, plain.Id, paging.Page{})).TaskBrief); strings.Contains(string(out), `"want"`) {
 		t.Errorf("an agent is given a number nobody asked for: %s", out)
 	}
 }

@@ -29,9 +29,9 @@ import (
 func preparing(t *testing.T) (s *Store, o *store.Org, base string, member *http.Client, a *store.Agreement, hannah, theo *store.Contact) {
 	t.Helper()
 	s, o, srv, member := signedIn(t)
-	hannah = must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	theo = must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Theo Marsh", Company: "Larkmoor Yachts", Email: "theo@larkmoor.example"}, "Ada Lovelace"))
-	a = must(s.AddAgreement(o.ID, *hannah.CompanyID, "Service agreement", "Ada Lovelace"))
+	hannah = must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	theo = must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Theo Marsh", Company: "Larkmoor Yachts", Email: "theo@larkmoor.example"}, "Ada Lovelace"))
+	a = must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Service agreement", "Ada Lovelace"))
 	base = srv.URL + "/o/alpha/api/v1/agreements/" + itoa(a.ID)
 	if code, body, _ := upload(t, member, base+"/document?name=service.pdf", "", "application/pdf", testPDF(2, "")); code != http.StatusOK {
 		t.Fatalf("uploading: %d %s", code, body)
@@ -52,14 +52,14 @@ func TestAnAgreementsSignersAreItsCompanysPeopleOrItsMembers(t *testing.T) {
 	t.Parallel()
 	s, o, base, member, a, hannah, theo := preparing(t)
 	recipients := base + "/recipients"
-	ada := must(s.UserByEmail("ada@example.com"))
+	ada := must(s.UserByEmail(t.Context(), "ada@example.com"))
 
-	if got := must(s.Agreement(o.ID, a.ID)); got.PageCount != 2 || got.Round != 1 || !got.InOrder {
+	if got := must(s.Agreement(t.Context(), o.ID, a.ID)); got.PageCount != 2 || got.Round != 1 || !got.InOrder {
 		t.Errorf("a new draft with its document: %d pages, round %d, in order %v", got.PageCount, got.Round, got.InOrder)
 	}
 
-	elsewhere := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Rhys Doyle", Company: "Ferncliff Marine", Email: "rhys@ferncliff.example"}, "Ada Lovelace"))
-	noAddress := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Mo Lind", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	elsewhere := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Rhys Doyle", Company: "Ferncliff Marine", Email: "rhys@ferncliff.example"}, "Ada Lovelace"))
+	noAddress := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Mo Lind", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	for why, body := range map[string]map[string]any{
 		"someone at another company":          {"role": "signer", "contact": elsewhere.ID},
 		"someone with no address":             {"role": "signer", "contact": noAddress.ID},
@@ -95,9 +95,9 @@ func TestAnAgreementsSignersAreItsCompanysPeopleOrItsMembers(t *testing.T) {
 	if list := items[signing.Party](t, body); list[0].Name != "Ada Lovelace" || list[1].Name != "Hannah Pryce" {
 		t.Errorf("the order after moving: %+v", list)
 	}
-	ines := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ines Ward", Company: "Larkmoor Yachts", Email: "ines@larkmoor.example"}, "Ada Lovelace"))
+	ines := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Ines Ward", Company: "Larkmoor Yachts", Email: "ines@larkmoor.example"}, "Ada Lovelace"))
 	o.Settings.NeverContact = "ines@larkmoor.example"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := call(t, member, "POST", recipients, "application/json", map[string]any{"role": "signer", "contact": ines.ID}); code != http.StatusBadRequest {
@@ -108,8 +108,8 @@ func TestAnAgreementsSignersAreItsCompanysPeopleOrItsMembers(t *testing.T) {
 func TestFieldsLieOnTheDocumentForItsSigners(t *testing.T) {
 	t.Parallel()
 	s, o, base, member, a, hannah, theo := preparing(t)
-	signer := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	copied := must(s.AddRecipient(o, a.ID, signing.RecipientCopy, &theo.ID, nil, "Ada Lovelace"))
+	signer := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	copied := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientCopy, &theo.ID, nil, "Ada Lovelace"))
 	fields := base + "/fields"
 	field := func(recipient int64, page int, kind string, x, y, w, h float64) map[string]any {
 		return map[string]any{"recipient_id": recipient, "page": page, "kind": kind, "x": x, "y": y, "w": w, "h": h}
@@ -118,7 +118,7 @@ func TestFieldsLieOnTheDocumentForItsSigners(t *testing.T) {
 		return call(t, member, "PUT", fields, "application/json", map[string]any{"items": fs})
 	}
 
-	if missing := must(s.Readiness(o.ID, *must(s.Agreement(o.ID, a.ID)))); len(missing) != 1 || !strings.Contains(missing[0].Error(), "Hannah Pryce") {
+	if missing := must(s.Readiness(t.Context(), o.ID, *must(s.Agreement(t.Context(), o.ID, a.ID)))); len(missing) != 1 || !strings.Contains(missing[0].Error(), "Hannah Pryce") {
 		t.Errorf("before any fields, it lacks %v", missing)
 	}
 	for why, f := range map[string]map[string]any{
@@ -135,7 +135,7 @@ func TestFieldsLieOnTheDocumentForItsSigners(t *testing.T) {
 	if code, out := put(field(signer.ID, 2, "signature", 0.1, 0.7, 0.35, 0.06), field(signer.ID, 2, "date", 0.1, 0.8, 0.2, 0.03)); code != http.StatusOK || len(items[store.AgreementField](t, out)) != 2 {
 		t.Fatalf("placing two fields: %d %s", code, out)
 	}
-	if missing := must(s.Readiness(o.ID, *must(s.Agreement(o.ID, a.ID)))); len(missing) != 0 {
+	if missing := must(s.Readiness(t.Context(), o.ID, *must(s.Agreement(t.Context(), o.ID, a.ID)))); len(missing) != 0 {
 		t.Errorf("with a signature placed, it still lacks %v", missing)
 	}
 
@@ -143,7 +143,7 @@ func TestFieldsLieOnTheDocumentForItsSigners(t *testing.T) {
 	if code, body, _ := upload(t, member, base+"/document?name=short.pdf", "", "application/pdf", testPDF(1, "")); code != http.StatusOK {
 		t.Fatalf("replacing the document: %d %s", code, body)
 	}
-	if left := must(s.AgreementFields(o.ID, a.ID)); len(left) != 0 {
+	if left := must(s.AgreementFields(t.Context(), o.ID, a.ID)); len(left) != 0 {
 		t.Errorf("fields on a page the new document hasn't were kept: %+v", left)
 	}
 	if code, out := put(field(signer.ID, 1, "signature", 0.1, 0.7, 0.35, 0.06)); code != http.StatusOK {
@@ -154,7 +154,7 @@ func TestFieldsLieOnTheDocumentForItsSigners(t *testing.T) {
 	if code, out := call(t, member, "PATCH", base+"/recipients/"+itoa(signer.ID), "application/json", map[string]any{"role": "copy"}); code != http.StatusOK {
 		t.Fatalf("making Hannah a copy: %d %s", code, out)
 	}
-	if left := must(s.AgreementFields(o.ID, a.ID)); len(left) != 0 {
+	if left := must(s.AgreementFields(t.Context(), o.ID, a.ID)); len(left) != 0 {
 		t.Errorf("someone who only gets a copy kept fields: %+v", left)
 	}
 	if code, _ := call(t, member, "DELETE", base+"/recipients/"+itoa(copied.ID), "", nil); code != http.StatusNoContent {
@@ -169,23 +169,23 @@ func TestFieldsLieOnTheDocumentForItsSigners(t *testing.T) {
 func TestAnAgreementThatWentOutKeepsWhoItWentTo(t *testing.T) {
 	t.Parallel()
 	s, o, _, _, a, hannah, _ := preparing(t)
-	grace := must(s.CreateUser("grace@example.com", "Grace Hopper", "correct horse battery"))
-	if err := s.AddMember(o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
+	grace := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	h := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	g := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, nil, &grace.ID, "Ada Lovelace"))
-	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{{RecipientID: h.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}}))
-	draft := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Still a draft", "Ada Lovelace"))
-	must(s.AddRecipient(o, draft.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	h := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	g := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, nil, &grace.ID, "Ada Lovelace"))
+	must(s.PutAgreementFields(t.Context(), o.ID, a.ID, []store.AgreementField{{RecipientID: h.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}}))
+	draft := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Still a draft", "Ada Lovelace"))
+	must(s.AddRecipient(t.Context(), o, draft.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
 	if err := s.DB.Model(&store.Agreement{}).Where("id = ?", a.ID).Update("status", "sent").Error; err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.ErasePerson(o.ID, hannah.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.RemoveMember(o.ID, grace.ID, "Ada Lovelace"); err != nil {
+	if _, err := s.RemoveMember(t.Context(), o.ID, grace.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var rows []store.AgreementRecipient
@@ -199,7 +199,7 @@ func TestAnAgreementThatWentOutKeepsWhoItWentTo(t *testing.T) {
 	if err := s.DB.Model(&store.AgreementField{}).Where("agreement_id = ?", a.ID).Count(&fields).Error; err != nil || fields != 1 {
 		t.Errorf("the sent agreement's fields: %d (%v)", fields, err)
 	}
-	if left := must(s.AgreementRecipients(o.ID, draft.ID)); len(left) != 0 {
+	if left := must(s.AgreementRecipients(t.Context(), o.ID, draft.ID)); len(left) != 0 {
 		t.Errorf("the draft kept the erased person: %+v", left)
 	}
 }
@@ -231,38 +231,38 @@ func TestAnOperationWithoutAKeyScopeRefusesKeys(t *testing.T) {
 func TestAnAgreementsRecipientsGoWithWhoTheyStandFor(t *testing.T) {
 	t.Parallel()
 	s, o, _, _, a, hannah, theo := preparing(t)
-	grace := must(s.CreateUser("grace@example.com", "Grace Hopper", "correct horse battery"))
-	if err := s.AddMember(o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
+	grace := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	h := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	g := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, nil, &grace.ID, "Ada Lovelace"))
-	must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &theo.ID, nil, "Ada Lovelace"))
-	must(s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{
+	h := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	g := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, nil, &grace.ID, "Ada Lovelace"))
+	must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &theo.ID, nil, "Ada Lovelace"))
+	must(s.PutAgreementFields(t.Context(), o.ID, a.ID, []store.AgreementField{
 		{RecipientID: h.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05},
 		{RecipientID: g.ID, Page: 1, Kind: "signature", X: 0.5, Y: 0.1, W: 0.3, H: 0.05},
 	}))
-	if export := must(s.ExportPerson(o.ID, hannah.ID, "Ada Lovelace")); len(export.Agreements) != 1 {
+	if export := must(s.ExportPerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace")); len(export.Agreements) != 1 {
 		t.Errorf("Hannah's export of what she is to sign: %+v", export.Agreements)
 	}
-	if export := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(export.Recipients) != 3 || len(export.Fields) != 2 {
+	if export := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(export.Recipients) != 3 || len(export.Fields) != 2 {
 		t.Errorf("the organisation's export: %d recipients, %d fields", len(export.Recipients), len(export.Fields))
 	}
 
-	if err := s.ErasePerson(o.ID, hannah.ID, "Ada Lovelace"); err != nil {
+	if err := s.ErasePerson(t.Context(), o.ID, hannah.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.RemoveMember(o.ID, grace.ID, "Ada Lovelace"); err != nil {
+	if _, err := s.RemoveMember(t.Context(), o.ID, grace.ID, "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
-	left := must(s.AgreementRecipients(o.ID, a.ID))
+	left := must(s.AgreementRecipients(t.Context(), o.ID, a.ID))
 	if len(left) != 1 || left[0].Name != "Theo Marsh" {
 		t.Errorf("after erasing Hannah and removing Grace: %+v", left)
 	}
-	if fs := must(s.AgreementFields(o.ID, a.ID)); len(fs) != 0 {
+	if fs := must(s.AgreementFields(t.Context(), o.ID, a.ID)); len(fs) != 0 {
 		t.Errorf("their fields stayed: %+v", fs)
 	}
-	if err := s.RemoveAgreement(o.ID, a.ID, "Owner One"); err != nil {
+	if err := s.RemoveAgreement(t.Context(), o.ID, a.ID, "Owner One"); err != nil {
 		t.Fatal(err)
 	}
 	var n int64
@@ -275,7 +275,7 @@ func TestAKeyPreparesAnAgreementWithTheWriteScope(t *testing.T) {
 	t.Parallel()
 	s, o, base, _, _, hannah, _ := preparing(t)
 	key := func(scopes ...string) string {
-		secret, _, err := s.CreateKey(o.ID, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), o.ID, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -303,10 +303,10 @@ func TestAKeyPreparesAnAgreementWithTheWriteScope(t *testing.T) {
 func TestAnAgreementIsPreparedOnItsOwnPage(t *testing.T) {
 	t.Parallel()
 	s, o, base, member, a, hannah, theo := preparing(t)
-	must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	must(s.AddRecipient(o, a.ID, signing.RecipientCopy, &theo.ID, nil, "Ada Lovelace"))
+	must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientCopy, &theo.ID, nil, "Ada Lovelace"))
 	// Ada signs after Hannah, with Theo's copy between them in the order.
-	ada := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, nil, &must(s.UserByEmail("ada@example.com")).ID, "Ada Lovelace"))
+	ada := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, nil, &must(s.UserByEmail(t.Context(), "ada@example.com")).ID, "Ada Lovelace"))
 	srv := strings.TrimSuffix(base, "/o/alpha/api/v1/agreements/"+itoa(a.ID))
 	page := srv + "/o/alpha/agreements/" + itoa(a.ID) + "/prepare"
 
@@ -345,11 +345,11 @@ func TestAnAgreementIsPreparedOnItsOwnPage(t *testing.T) {
 		t.Errorf("the company's page should offer to prepare the agreement: %+v", shown)
 	}
 
-	grace := must(s.CreateUser("grace@example.com", "Grace Hopper", "correct horse battery"))
-	if err := s.AddMember(o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
+	grace := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetAreas(o.ID, grace.ID, []string{"support"}); err != nil {
+	if err := s.SetAreas(t.Context(), o.ID, grace.ID, []string{"support"}); err != nil {
 		t.Fatal(err)
 	}
 	support := newMailClient()
@@ -407,7 +407,7 @@ func TestAnAgreementTakesAPDFThatBendsItsVersionsRules(t *testing.T) {
 	if code, body, _ := upload(t, member, base+"/document?name=form.pdf", "", "application/pdf", bent); code != http.StatusOK {
 		t.Fatalf("a PDF that bends its version's rules: %d %s", code, body)
 	}
-	if got := must(s.Agreement(o.ID, a.ID)); got.PageCount != 3 {
+	if got := must(s.Agreement(t.Context(), o.ID, a.ID)); got.PageCount != 3 {
 		t.Errorf("its pages: %d", got.PageCount)
 	}
 }
@@ -418,7 +418,7 @@ func TestAnAgreementTakesAPDFThatBendsItsVersionsRules(t *testing.T) {
 func TestTheReactPreparePageReadsItsAgreementThroughTheAPI(t *testing.T) {
 	t.Parallel()
 	s, o, base, member, a, hannah, theo := preparing(t)
-	must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
 	srv := strings.TrimSuffix(base, "/o/alpha/api/v1/agreements/"+itoa(a.ID))
 
 	code, body := call(t, member, "GET", base, "", nil)
@@ -446,7 +446,7 @@ func TestTheReactPreparePageReadsItsAgreementThroughTheAPI(t *testing.T) {
 	if len(got.Members) != 1 || got.Members[0].Email != "ada@example.com" {
 		t.Errorf("members who could be added: %+v", got.Members)
 	}
-	reader, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "Ada Lovelace")
+	reader, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -505,10 +505,10 @@ func TestAgreementsSavedBeforePagesWereCountedArePrepared(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
-	hannah := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	readable := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Service agreement", "Ada Lovelace"))
-	must(s.PutAgreementFile(o.ID, readable.ID, "service.pdf", testPDF(2, ""), "Ada Lovelace"))
-	legacy := must(s.AddAgreement(o.ID, *hannah.CompanyID, "Old agreement", "Ada Lovelace"))
+	hannah := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	readable := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Service agreement", "Ada Lovelace"))
+	must(s.PutAgreementFile(t.Context(), o.ID, readable.ID, "service.pdf", testPDF(2, ""), "Ada Lovelace"))
+	legacy := must(s.AddAgreement(t.Context(), o.ID, *hannah.CompanyID, "Old agreement", "Ada Lovelace"))
 	scrap := []byte("%PDF-1.7 only its first bytes were ever checked")
 	sum := sha256.Sum256(scrap)
 	if err := s.DB.Create(&store.AgreementFile{AgreementID: legacy.ID, OrgID: o.ID, Data: scrap}).Error; err != nil {
@@ -521,21 +521,21 @@ func TestAgreementsSavedBeforePagesWereCountedArePrepared(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r := must(s.AddRecipient(o, readable.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	if _, err := s.PutAgreementFields(o.ID, readable.ID, []store.AgreementField{{RecipientID: r.ID, Page: 2, Kind: "signature", X: 0.1, Y: 0.8, W: 0.3, H: 0.05}}); err != nil {
+	r := must(s.AddRecipient(t.Context(), o, readable.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	if _, err := s.PutAgreementFields(t.Context(), o.ID, readable.ID, []store.AgreementField{{RecipientID: r.ID, Page: 2, Kind: "signature", X: 0.1, Y: 0.8, W: 0.3, H: 0.05}}); err != nil {
 		t.Fatalf("placing a field on an agreement whose pages weren't counted: %v", err)
 	}
-	if a := must(s.Agreement(o.ID, readable.ID)); a.PageCount != 2 {
+	if a := must(s.Agreement(t.Context(), o.ID, readable.ID)); a.PageCount != 2 {
 		t.Errorf("its pages, counted when first needed: %d", a.PageCount)
 	}
 
-	l := must(s.AddRecipient(o, legacy.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	l := must(s.AddRecipient(t.Context(), o, legacy.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
 	field := []store.AgreementField{{RecipientID: l.ID, Page: 1, Kind: "signature", X: 0.1, Y: 0.8, W: 0.3, H: 0.05}}
-	if _, err := s.PutAgreementFields(o.ID, legacy.ID, field); err == nil || !strings.Contains(err.Error(), "can't be read") {
+	if _, err := s.PutAgreementFields(t.Context(), o.ID, legacy.ID, field); err == nil || !strings.Contains(err.Error(), "can't be read") {
 		t.Errorf("fields on a document that can't be read: %v", err)
 	}
-	must(s.PutAgreementFile(o.ID, legacy.ID, "old.pdf", testPDF(1, ""), "Ada Lovelace"))
-	if _, err := s.PutAgreementFields(o.ID, legacy.ID, field); err != nil {
+	must(s.PutAgreementFile(t.Context(), o.ID, legacy.ID, "old.pdf", testPDF(1, ""), "Ada Lovelace"))
+	if _, err := s.PutAgreementFields(t.Context(), o.ID, legacy.ID, field); err != nil {
 		t.Errorf("fields once it is uploaded again: %v", err)
 	}
 }
@@ -545,8 +545,8 @@ func TestAgreementsSavedBeforePagesWereCountedArePrepared(t *testing.T) {
 func TestAFieldThatDoesntFitIsRefusedInTheReadersLanguage(t *testing.T) {
 	t.Parallel()
 	s, o, _, _, a, hannah, _ := preparing(t)
-	h := must(s.AddRecipient(o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
-	_, err := s.PutAgreementFields(o.ID, a.ID, []store.AgreementField{{RecipientID: h.ID, Page: 9, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}})
+	h := must(s.AddRecipient(t.Context(), o, a.ID, signing.RecipientSigner, &hannah.ID, nil, "Ada Lovelace"))
+	_, err := s.PutAgreementFields(t.Context(), o.ID, a.ID, []store.AgreementField{{RecipientID: h.ID, Page: 9, Kind: "signature", X: 0.1, Y: 0.1, W: 0.3, H: 0.05}})
 	if got := say.ErrorIn(err, "de"); !strings.HasPrefix(got, "field 1: ") || !strings.Contains(got, "Das Dokument hat die Seiten") {
 		t.Fatalf("refused as %q", got)
 	}

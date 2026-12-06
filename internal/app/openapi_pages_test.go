@@ -104,11 +104,11 @@ func reader(key string) string { return key }
 func TestTheAPIsListsWalkToTheirEnd(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	key, _, err := s.CreateKey(o.ID, "reader", []string{"read"}, "test")
+	key, _, err := s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	task := must(s.CreateTask(o.ID, "", "Find makers of garden rooms", "Nia"))
+	task := must(s.CreateTask(t.Context(), o.ID, "", "Find makers of garden rooms", "Nia"))
 	for i := range 5 {
 		if err := s.DB.Create(&store.Agent{OrgID: o.ID, Name: fmt.Sprint("Agent ", i), Kind: store.KindOpenAI, Models: "[]", Tools: "[]", Allowed: "[]"}).Error; err != nil {
 			t.Fatal(err)
@@ -116,7 +116,7 @@ func TestTheAPIsListsWalkToTheirEnd(t *testing.T) {
 		if err := s.DB.Create(&store.AgentRun{OrgID: o.ID, TaskID: task.ID, Status: "done", StartedBy: "Nia"}).Error; err != nil {
 			t.Fatal(err)
 		}
-		must(s.AddEnquiry(o.ID, "form", tickets.EnquiryIn{Name: fmt.Sprint("Sender ", i), Email: fmt.Sprintf("sender%d@larkmoor.example", i), Message: "Could you show us?"}))
+		must(s.AddEnquiry(t.Context(), o.ID, "form", tickets.EnquiryIn{Name: fmt.Sprint("Sender ", i), Email: fmt.Sprintf("sender%d@larkmoor.example", i), Message: "Could you show us?"}))
 	}
 	base := srv.URL + "/o/alpha/api/v1/"
 	for _, list := range []string{"agents", fmt.Sprintf("tasks/%d/runs", task.ID), "enquiries"} {
@@ -168,7 +168,7 @@ func TestTheAPIsListsWalkToTheirEnd(t *testing.T) {
 
 	// Closing each open enquiry as it is read, as an agent working through them would,
 	// leaves none of the others unread.
-	writer, _, err := s.CreateKey(o.ID, "closer", []string{"read", "pipeline:write"}, "test")
+	writer, _, err := s.CreateKey(t.Context(), o.ID, "closer", []string{"read", "pipeline:write"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}

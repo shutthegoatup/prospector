@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"crypto/hmac"
 	"errors"
 	"fmt"
@@ -19,17 +20,17 @@ import (
 // IdentityStore is the identity area's queries: people, organisations and who belongs to which, sessions, API keys and password resets.
 type IdentityStore struct{ *store.Core }
 
-func (s *IdentityStore) CreateUser(email, name, password string) (*store.User, error) {
-	return s.newUser(email, name, password, false)
+func (s *IdentityStore) CreateUser(ctx context.Context, email, name, password string) (*store.User, error) {
+	return s.newUser(ctx, email, name, password, false)
 }
 
 // InviteUser creates an account whose first password the inviter has seen, so its
 // owner is made to choose their own before doing anything else.
-func (s *IdentityStore) InviteUser(email, name, password string) (*store.User, error) {
-	return s.newUser(email, name, password, true)
+func (s *IdentityStore) InviteUser(ctx context.Context, email, name, password string) (*store.User, error) {
+	return s.newUser(ctx, email, name, password, true)
 }
 
-func (s *IdentityStore) newUser(email, name, password string, mustChange bool) (*store.User, error) {
+func (s *IdentityStore) newUser(ctx context.Context, email, name, password string, mustChange bool) (*store.User, error) {
 	email = store.EmailKey(email)
 	if !strings.Contains(email, "@") {
 		return nil, say.Errorf("%q isn't an email address", email)
@@ -42,10 +43,10 @@ func (s *IdentityStore) newUser(email, name, password string, mustChange bool) (
 		return nil, err
 	}
 	u := &store.User{Email: email, Name: strings.TrimSpace(name), PasswordHash: string(hash), MustChangePassword: mustChange}
-	return u, s.DB.Create(u).Error
+	return u, s.DB.WithContext(ctx).Create(u).Error
 }
 
-func (s *IdentityStore) SetPassword(email, password string) error {
+func (s *IdentityStore) SetPassword(ctx context.Context, email, password string) error {
 	if len(password) < 10 {
 		return say.New("passwords need at least 10 characters")
 	}
@@ -53,15 +54,15 @@ func (s *IdentityStore) SetPassword(email, password string) error {
 	if err != nil {
 		return err
 	}
-	u, err := s.UserByEmail(email)
+	u, err := s.UserByEmail(ctx, email)
 	if err != nil {
 		return say.Errorf("no user %s", email)
 	}
-	return s.savePassword(u.ID, string(hash), "")
+	return s.savePassword(ctx, u.ID, string(hash), "")
 }
 
 // ChangePassword is a signed-in user changing their own; keepToken is the session doing it.
-func (s *IdentityStore) ChangePassword(u *store.User, current, password, keepToken string) error {
+func (s *IdentityStore) ChangePassword(ctx context.Context, u *store.User, current, password, keepToken string) error {
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(current)) != nil {
 		return ErrWrongCurrent
 	}
@@ -75,12 +76,12 @@ func (s *IdentityStore) ChangePassword(u *store.User, current, password, keepTok
 	if err != nil {
 		return err
 	}
-	return s.savePassword(u.ID, string(hash), keepToken)
+	return s.savePassword(ctx, u.ID, string(hash), keepToken)
 }
 
 // savePassword also signs the user out everywhere except the session in keepToken.
-func (s *IdentityStore) savePassword(user int64, hash, keepToken string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error { return s.savePasswordIn(tx, user, hash, keepToken) })
+func (s *IdentityStore) savePassword(ctx context.Context, user int64, hash, keepToken string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return s.savePasswordIn(tx, user, hash, keepToken) })
 }
 
 // A new password also ends any emailed link that could still have set one.
@@ -95,25 +96,25 @@ func (s *IdentityStore) savePasswordIn(tx *gorm.DB, user int64, hash, keepToken 
 	return tx.Where("user_id = ? and token_hash not in ?", user, s.Keyring.Lookups(Sessions, keepToken)).Delete(&store.Session{}).Error
 }
 
-func (s *IdentityStore) UserByEmail(email string) (*store.User, error) {
+func (s *IdentityStore) UserByEmail(ctx context.Context, email string) (*store.User, error) {
 	var u store.User
-	return &u, s.DB.Where("email = ?", store.EmailKey(email)).First(&u).Error
+	return &u, s.DB.WithContext(ctx).Where("email = ?", store.EmailKey(email)).First(&u).Error
 }
 
 // CreateOrg makes an organisation nobody belongs to yet, for the CLI to add members to.
-func (s *IdentityStore) CreateOrg(slug, name string) (*store.Org, error) {
-	return createOrg(s.DB, slug, name)
+func (s *IdentityStore) CreateOrg(ctx context.Context, slug, name string) (*store.Org, error) {
+	return createOrg(s.DB.WithContext(ctx), slug, name)
 }
 
 // EnsureFrontOrg makes that organisation on a server that hasn't one. A new one takes
 // enquiries from the server's own address when that is known; from then on its sites
 // are its owners' to change, so an existing one is left as it is.
-func (s *IdentityStore) EnsureFrontOrg(base string) error {
-	if _, err := s.OrgBySlug(FrontOrgSlug); !errors.Is(err, gorm.ErrRecordNotFound) {
+func (s *IdentityStore) EnsureFrontOrg(ctx context.Context, base string) error {
+	if _, err := s.OrgBySlug(ctx, FrontOrgSlug); !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
 	// Made and given its site together: one left without would never be given it.
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		o, err := createOrg(tx, FrontOrgSlug, "Prospector")
 		if err != nil || base == "" {
 			return err
@@ -123,7 +124,7 @@ func (s *IdentityStore) EnsureFrontOrg(base string) error {
 	})
 	if err != nil {
 		// Another server on the same database may have just made it.
-		if _, found := s.OrgBySlug(FrontOrgSlug); found == nil {
+		if _, found := s.OrgBySlug(ctx, FrontOrgSlug); found == nil {
 			return nil
 		}
 	}
@@ -132,8 +133,8 @@ func (s *IdentityStore) EnsureFrontOrg(base string) error {
 
 // FrontFormOff says why the front page will have no contact form at base, the address
 // people reach the server at, or nothing when it will have one.
-func (s *IdentityStore) FrontFormOff(base string) string {
-	o, err := s.OrgBySlug(FrontOrgSlug)
+func (s *IdentityStore) FrontFormOff(ctx context.Context, base string) string {
+	o, err := s.OrgBySlug(ctx, FrontOrgSlug)
 	if err != nil {
 		return err.Error()
 	}
@@ -159,9 +160,9 @@ func (s *IdentityStore) FrontFormOff(base string) string {
 
 // CreateOrgWithOwner makes the organisation and its first owner together, so a failure
 // can't leave one nobody can get into.
-func (s *IdentityStore) CreateOrgWithOwner(slug, name string, owner *store.User) (*store.Org, error) {
+func (s *IdentityStore) CreateOrgWithOwner(ctx context.Context, slug, name string, owner *store.User) (*store.Org, error) {
 	var o *store.Org
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var err error
 		if o, err = createOrg(tx, slug, name); err != nil {
 			return err
@@ -174,22 +175,22 @@ func (s *IdentityStore) CreateOrgWithOwner(slug, name string, owner *store.User)
 	return o, nil
 }
 
-func (s *IdentityStore) OrgByID(id int64) (*store.Org, error) {
+func (s *IdentityStore) OrgByID(ctx context.Context, id int64) (*store.Org, error) {
 	var o store.Org
-	return &o, s.DB.First(&o, id).Error
+	return &o, s.DB.WithContext(ctx).First(&o, id).Error
 }
 
-func (s *IdentityStore) OrgBySlug(slug string) (*store.Org, error) {
+func (s *IdentityStore) OrgBySlug(ctx context.Context, slug string) (*store.Org, error) {
 	var o store.Org
-	return &o, s.DB.Where("slug = ?", slug).First(&o).Error
+	return &o, s.DB.WithContext(ctx).Where("slug = ?", slug).First(&o).Error
 }
 
 // AddMember adds a user to an organisation, or changes the role of one already in it.
-func (s *IdentityStore) AddMember(org, user int64, role, callerName, actor string) error {
+func (s *IdentityStore) AddMember(ctx context.Context, org, user int64, role, callerName, actor string) error {
 	if role != "owner" && role != "member" {
 		return say.Errorf("a role is owner or member, not %q", role)
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -213,11 +214,11 @@ func (s *IdentityStore) AddMember(org, user int64, role, callerName, actor strin
 }
 
 // SetRole changes the role of someone already in the organisation.
-func (s *IdentityStore) SetRole(org, user int64, role, actor string) error {
+func (s *IdentityStore) SetRole(ctx context.Context, org, user int64, role, actor string) error {
 	if role != "owner" && role != "member" {
 		return say.Errorf("a role is owner or member, not %q", role)
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -233,9 +234,9 @@ func (s *IdentityStore) SetRole(org, user int64, role, actor string) error {
 
 // RemoveMember takes a user out of an organisation and returns who it was. Their
 // account, and anything they added, stays.
-func (s *IdentityStore) RemoveMember(org, user int64, actor string) (*store.User, error) {
+func (s *IdentityStore) RemoveMember(ctx context.Context, org, user int64, actor string) (*store.User, error) {
 	var u store.User
-	return &u, s.DB.Transaction(func(tx *gorm.DB) error {
+	return &u, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := store.HoldOrg(tx, org); err != nil {
 			return err
 		}
@@ -264,29 +265,29 @@ func (s *IdentityStore) RemoveMember(org, user int64, actor string) (*store.User
 	})
 }
 
-func (s *IdentityStore) OrgsFor(user int64) ([]store.OrgMembership, error) {
+func (s *IdentityStore) OrgsFor(ctx context.Context, user int64) ([]store.OrgMembership, error) {
 	var out []store.OrgMembership
-	err := s.DB.Table("orgs").Select("orgs.*, memberships.role").
+	err := s.DB.WithContext(ctx).Table("orgs").Select("orgs.*, memberships.role").
 		Joins("join memberships on memberships.org_id = orgs.id").
 		Where("memberships.user_id = ?", user).Order("orgs.name").Scan(&out).Error
 	return out, err
 }
 
-func (s *IdentityStore) Membership(org, user int64) (*store.Membership, error) {
+func (s *IdentityStore) Membership(ctx context.Context, org, user int64) (*store.Membership, error) {
 	var m store.Membership
-	return &m, s.DB.Where("org_id = ? and user_id = ?", org, user).First(&m).Error
+	return &m, s.DB.WithContext(ctx).Where("org_id = ? and user_id = ?", org, user).First(&m).Error
 }
 
-func (s *IdentityStore) Members(org int64) ([]Member, error) {
+func (s *IdentityStore) Members(ctx context.Context, org int64) ([]Member, error) {
 	var out []Member
-	err := s.DB.Table("memberships").Select("memberships.*, users.email, users.name").
+	err := s.DB.WithContext(ctx).Table("memberships").Select("memberships.*, users.email, users.name").
 		Joins("join users on users.id = memberships.user_id").
 		Where("memberships.org_id = ?", org).Order("users.name").Scan(&out).Error
 	return out, err
 }
 
-func (s *IdentityStore) Login(email, password string) (string, *store.User, error) {
-	u, err := s.UserByEmail(email)
+func (s *IdentityStore) Login(ctx context.Context, email, password string) (string, *store.User, error) {
+	u, err := s.UserByEmail(ctx, email)
 	if err != nil {
 		_ = bcrypt.CompareHashAndPassword(DummyHash, []byte(password))
 		// An address the database won't even compare, such as one holding a NUL, is no
@@ -304,57 +305,57 @@ func (s *IdentityStore) Login(email, password string) (string, *store.User, erro
 	if bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
 		return "", nil, ErrWrongLogin
 	}
-	token, err := s.NewSession(u.ID, 0)
+	token, err := s.NewSession(ctx, u.ID, 0)
 	return token, u, err
 }
 
 // NewSession signs a user in. One that began at an organisation's own sign-in is
 // limited to that organisation: its provider vouches for nothing else.
-func (s *IdentityStore) NewSession(user, ssoOrg int64) (string, error) {
+func (s *IdentityStore) NewSession(ctx context.Context, user, ssoOrg int64) (string, error) {
 	token := store.RandomToken(32)
 	sess := &store.Session{TokenHash: s.Keyring.Lookup(Sessions, token), UserID: user, ExpiresAt: time.Now().Add(SessionLife)}
 	if ssoOrg != 0 {
 		sess.Limited = true
 		sess.Prove(ssoOrg, time.Now())
 	}
-	_ = store.Logged(s.DB.Where("expires_at < ?", time.Now()).Delete(&store.Session{}))
-	return token, s.DB.Create(sess).Error
+	_ = store.Logged(s.DB.WithContext(ctx).Where("expires_at < ?", time.Now()).Delete(&store.Session{}))
+	return token, s.DB.WithContext(ctx).Create(sess).Error
 }
 
 // AddProof records that a session already open has now been through org's own sign-in too.
-func (s *IdentityStore) AddProof(sess *store.Session, org int64) error {
+func (s *IdentityStore) AddProof(ctx context.Context, sess *store.Session, org int64) error {
 	sess.Prove(org, time.Now())
-	return s.DB.Model(sess).Update("sso_orgs", sess.SSOOrgs).Error
+	return s.DB.WithContext(ctx).Model(sess).Update("sso_orgs", sess.SSOOrgs).Error
 }
 
-func (s *IdentityStore) SessionFor(token string) (*store.Session, *store.User, error) {
+func (s *IdentityStore) SessionFor(ctx context.Context, token string) (*store.Session, *store.User, error) {
 	var sess store.Session
-	if err := s.DB.Where("token_hash in ? and expires_at > ?", s.Keyring.Lookups(Sessions, token), time.Now()).First(&sess).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("token_hash in ? and expires_at > ?", s.Keyring.Lookups(Sessions, token), time.Now()).First(&sess).Error; err != nil {
 		return nil, nil, err
 	}
 	// Found by an older key: moved to the current one, so that key can be removed. One
 	// under a newer key is another server's doing and is left alone.
 	if s.Keyring.LookupBehind(sess.TokenHash) {
 		current := s.Keyring.Lookup(Sessions, token)
-		if s.DB.Model(&sess).Update("token_hash", current).Error == nil {
+		if s.DB.WithContext(ctx).Model(&sess).Update("token_hash", current).Error == nil {
 			sess.TokenHash = current
 		}
 	}
 	var u store.User
-	return &sess, &u, s.DB.First(&u, sess.UserID).Error
+	return &sess, &u, s.DB.WithContext(ctx).First(&u, sess.UserID).Error
 }
 
-func (s *IdentityStore) SessionUser(token string) (*store.User, error) {
-	_, u, err := s.SessionFor(token)
+func (s *IdentityStore) SessionUser(ctx context.Context, token string) (*store.User, error) {
+	_, u, err := s.SessionFor(ctx, token)
 	return u, err
 }
 
-func (s *IdentityStore) Logout(token string) error {
-	return s.DB.Where("token_hash in ?", s.Keyring.Lookups(Sessions, token)).Delete(&store.Session{}).Error
+func (s *IdentityStore) Logout(ctx context.Context, token string) error {
+	return s.DB.WithContext(ctx).Where("token_hash in ?", s.Keyring.Lookups(Sessions, token)).Delete(&store.Session{}).Error
 }
 
 // CreateKey returns the secret once; only its hash is stored.
-func (s *IdentityStore) CreateKey(org int64, name string, scopes []string, by string) (string, *store.APIKey, error) {
+func (s *IdentityStore) CreateKey(ctx context.Context, org int64, name string, scopes []string, by string) (string, *store.APIKey, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return "", nil, say.New("give the key a name")
@@ -364,7 +365,7 @@ func (s *IdentityStore) CreateKey(org int64, name string, scopes []string, by st
 	}
 	secret := "pk_" + store.RandomToken(24)
 	k := &store.APIKey{OrgID: org, Name: name, Prefix: secret[:7], Hash: s.Keyring.Lookup(ApiKeys, secret), Scopes: strings.Join(scopes, " "), CreatedBy: by}
-	return secret, k, s.DB.Transaction(func(tx *gorm.DB) error {
+	return secret, k, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(k).Error; err != nil {
 			return err
 		}
@@ -372,14 +373,14 @@ func (s *IdentityStore) CreateKey(org int64, name string, scopes []string, by st
 	})
 }
 
-func (s *IdentityStore) KeyFor(secret string) (*store.APIKey, error) {
+func (s *IdentityStore) KeyFor(ctx context.Context, secret string) (*store.APIKey, error) {
 	var k store.APIKey
 	// A key made before there was a secret key is still found by its plain hash: an
 	// agent can't be asked to sign in again the way a person can. It moves on first
 	// use. The cost is that a row written straight into the database with a plain hash
 	// is taken for one of those, so the keyed lookup guards sessions and not API keys.
 	found := append(s.Keyring.Lookups(ApiKeys, secret), store.HashToken(secret))
-	if err := s.DB.Where("hash in ? and revoked_at is null", found).First(&k).Error; err != nil {
+	if err := s.DB.WithContext(ctx).Where("hash in ? and revoked_at is null", found).First(&k).Error; err != nil {
 		return nil, err
 	}
 	now := time.Now()
@@ -393,23 +394,23 @@ func (s *IdentityStore) KeyFor(secret string) (*store.APIKey, error) {
 		set["hash"] = s.Keyring.Lookup(ApiKeys, secret)
 	}
 	if len(set) > 0 {
-		_ = store.Logged(s.DB.Model(&k).Updates(set))
+		_ = store.Logged(s.DB.WithContext(ctx).Model(&k).Updates(set))
 	}
 	return &k, nil
 }
 
-func (s *IdentityStore) Keys(org int64) ([]store.APIKey, error) {
+func (s *IdentityStore) Keys(ctx context.Context, org int64) ([]store.APIKey, error) {
 	var keys []store.APIKey
-	return keys, s.InOrg(org).Where("revoked_at is null").Order("created_at desc").Find(&keys).Error
+	return keys, s.InOrg(ctx, org).Where("revoked_at is null").Order("created_at desc").Find(&keys).Error
 }
 
 // SetKeyScopes changes what a key may do without changing its secret.
-func (s *IdentityStore) SetKeyScopes(org, id int64, scopes []string, actor string) error {
+func (s *IdentityStore) SetKeyScopes(ctx context.Context, org, id int64, scopes []string, actor string) error {
 	if err := checkScopes(scopes); err != nil {
 		return err
 	}
 	var k store.APIKey
-	if err := s.InOrg(org).Where("id = ? and revoked_at is null", id).First(&k).Error; errors.Is(err, gorm.ErrRecordNotFound) {
+	if err := s.InOrg(ctx, org).Where("id = ? and revoked_at is null", id).First(&k).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		return store.NoSuch("that key isn't in this organisation, or has been revoked")
 	} else if err != nil {
 		return err
@@ -428,7 +429,7 @@ func (s *IdentityStore) SetKeyScopes(org, id int64, scopes []string, actor strin
 	if now == k.Scopes {
 		return nil
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Model(&store.APIKey{}).Where("org_id = ? and id = ? and revoked_at is null", org, id).Update("scopes", now)
 		if res.Error != nil {
 			return res.Error
@@ -440,8 +441,8 @@ func (s *IdentityStore) SetKeyScopes(org, id int64, scopes []string, actor strin
 	})
 }
 
-func (s *IdentityStore) RevokeKey(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *IdentityStore) RevokeKey(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var k store.APIKey
 		res := tx.Model(&k).Clauses(clause.Returning{}).Where("org_id = ? and id = ? and revoked_at is null", org, id).Update("revoked_at", time.Now())
 		if res.Error != nil {
@@ -457,16 +458,16 @@ func (s *IdentityStore) RevokeKey(org, id int64, actor string) error {
 	})
 }
 
-func (s *IdentityStore) SaveOrg(o *store.Org) error {
+func (s *IdentityStore) SaveOrg(ctx context.Context, o *store.Org) error {
 	if !colorRe.MatchString(o.Color) {
 		return say.Errorf("colour must look like #56c5f4")
 	}
-	return s.DB.Model(o).Select("name", "color", "settings").Updates(o).Error
+	return s.DB.WithContext(ctx).Model(o).Select("name", "color", "settings").Updates(o).Error
 }
 
 // ChangeSettings saves o and notes in its history who changed which settings, since a
 // key can now empty the never-contact list or open the enquiry route to a site.
-func (s *IdentityStore) ChangeSettings(o *store.Org, who store.Actor, changed []string) error {
+func (s *IdentityStore) ChangeSettings(ctx context.Context, o *store.Org, who store.Actor, changed []string) error {
 	if len(changed) == 0 {
 		return nil
 	}
@@ -474,7 +475,7 @@ func (s *IdentityStore) ChangeSettings(o *store.Org, who store.Actor, changed []
 		return say.Errorf("colour must look like #56c5f4")
 	}
 	what := strings.Join(changed, ", ")
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(o).Select("name", "color", "settings").Updates(o).Error; err != nil {
 			return err
 		}
@@ -483,24 +484,24 @@ func (s *IdentityStore) ChangeSettings(o *store.Org, who store.Actor, changed []
 }
 
 // SetLanguage keeps the language someone chose for themselves, in every organisation.
-func (s *IdentityStore) SetLanguage(user int64, lang string) error {
-	return s.DB.Model(&store.User{}).Where("id = ?", user).Update("language", lang).Error
+func (s *IdentityStore) SetLanguage(ctx context.Context, user int64, lang string) error {
+	return s.DB.WithContext(ctx).Model(&store.User{}).Where("id = ?", user).Update("language", lang).Error
 }
 
-func (s *IdentityStore) SaveVoice(org, user int64, caller, signature string) error {
-	return s.DB.Model(&store.Membership{}).Where("org_id = ? and user_id = ?", org, user).
+func (s *IdentityStore) SaveVoice(ctx context.Context, org, user int64, caller, signature string) error {
+	return s.DB.WithContext(ctx).Model(&store.Membership{}).Where("org_id = ? and user_id = ?", org, user).
 		Updates(map[string]any{"caller_name": strings.TrimSpace(caller), "signature": strings.TrimSpace(signature)}).Error
 }
 
 // KnownDevice reports whether token was issued to this email's account, and if so
 // the name its attempts are counted under: the email and the device together, so
 // guesses made elsewhere don't hold this browser up, and its own are still slowed.
-func (s *IdentityStore) KnownDevice(email, token string) (who string, ok bool) {
+func (s *IdentityStore) KnownDevice(ctx context.Context, email, token string) (who string, ok bool) {
 	nonce, signature, found := strings.Cut(token, ".")
 	if !found || len(token) > 200 {
 		return "", false
 	}
-	u, err := s.UserByEmail(email)
+	u, err := s.UserByEmail(ctx, email)
 	if err != nil || !hmac.Equal([]byte(signature), []byte(DeviceMAC(u, nonce))) {
 		return "", false
 	}
@@ -508,13 +509,13 @@ func (s *IdentityStore) KnownDevice(email, token string) (who string, ok bool) {
 }
 
 // Users is how many people can sign in, in any organisation.
-func (s *IdentityStore) Users() (int64, error) {
+func (s *IdentityStore) Users(ctx context.Context) (int64, error) {
 	var n int64
-	return n, s.DB.Model(&store.User{}).Count(&n).Error
+	return n, s.DB.WithContext(ctx).Model(&store.User{}).Count(&n).Error
 }
 
 // SetAreas says what someone works on. None leaves them reading only.
-func (s *IdentityStore) SetAreas(org, user int64, areas []string) error {
+func (s *IdentityStore) SetAreas(ctx context.Context, org, user int64, areas []string) error {
 	for _, ar := range areas {
 		if ar != AreaSales && ar != AreaSupport {
 			return say.Errorf("unknown area %q", ar)
@@ -526,7 +527,7 @@ func (s *IdentityStore) SetAreas(org, user int64, areas []string) error {
 			keep = append(keep, ar.Name)
 		}
 	}
-	res := s.DB.Model(&store.Membership{}).Where("org_id = ? and user_id = ?", org, user).Update("areas", strings.Join(keep, " "))
+	res := s.DB.WithContext(ctx).Model(&store.Membership{}).Where("org_id = ? and user_id = ?", org, user).Update("areas", strings.Join(keep, " "))
 	if res.Error == nil && res.RowsAffected == 0 {
 		return store.NoSuch("that person isn't in this organisation")
 	}

@@ -13,11 +13,11 @@ import (
 func markedOnboarding(t *testing.T, s *Store, o *store.Org) (theirs, ours store.OnboardingStep, hannah *store.Contact, plan *store.Onboarding) {
 	t.Helper()
 	o.Settings.OnboardingSteps = "them: Send your product files\nus: Set up the account"
-	if err := s.SaveOrg(o); err != nil {
+	if err := s.SaveOrg(t.Context(), o); err != nil {
 		t.Fatal(err)
 	}
-	hannah = must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
-	plan = must(s.StartOnboarding(o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
+	hannah = must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts", Email: "hannah@larkmoor.example"}, "Ada Lovelace"))
+	plan = must(s.StartOnboarding(t.Context(), o.ID, onboarding.OnboardingIn{Company: *hannah.CompanyID, Start: store.Today()}, "Ada Lovelace"))
 	var steps []store.OnboardingStep
 	if err := s.DB.Where("org_id = ? and onboarding_id = ?", o.ID, plan.ID).Order("seq").Find(&steps).Error; err != nil || len(steps) != 2 {
 		t.Fatalf("steps: %v %+v", err, steps)
@@ -47,10 +47,10 @@ func TestACustomersMarkReachesTheWebhooks(t *testing.T) {
 	if err := s.DB.Create(&grant).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CustomerSetStep(o.ID, &onboarding.CustomerAccess{Grant: grant, Org: *o, Onboarding: *plan, Contact: *hannah}, theirs.ID, true); err != nil {
+	if err := s.CustomerSetStep(t.Context(), o.ID, &onboarding.CustomerAccess{Grant: grant, Org: *o, Onboarding: *plan, Contact: *hannah}, theirs.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetOnboardingStep(o.ID, ours.ID, "done", "yes", "Ada Lovelace"); err != nil {
+	if err := s.SetOnboardingStep(t.Context(), o.ID, ours.ID, "done", "yes", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	var types []string
@@ -69,7 +69,7 @@ func TestAStepIsMarkedOnceWhenTwoMarkItAtOnce(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	_, ours, _, _ := markedOnboarding(t, s, o)
-	if err := s.SetOnboardingStep(o.ID, ours.ID, "done", "", "Ada Lovelace"); err != nil {
+	if err := s.SetOnboardingStep(t.Context(), o.ID, ours.ID, "done", "", "Ada Lovelace"); err != nil {
 		t.Fatal(err)
 	}
 	if n := eventsNamed(t, s, o.ID, store.ActOnboardUndone); n != 0 {
@@ -79,7 +79,7 @@ func TestAStepIsMarkedOnceWhenTwoMarkItAtOnce(t *testing.T) {
 		var wg sync.WaitGroup
 		for _, who := range []string{"Ada Lovelace", "Kit Moreau"} {
 			wg.Go(func() {
-				if err := s.SetOnboardingStep(o.ID, ours.ID, "done", "yes", who); err != nil {
+				if err := s.SetOnboardingStep(t.Context(), o.ID, ours.ID, "done", "yes", who); err != nil {
 					t.Error(err)
 				}
 			})
@@ -88,7 +88,7 @@ func TestAStepIsMarkedOnceWhenTwoMarkItAtOnce(t *testing.T) {
 		if n := eventsNamed(t, s, o.ID, store.ActOnboardDone); n != int64(round+1) {
 			t.Fatalf("round %d: %d entries for marking it done", round, n)
 		}
-		if err := s.SetOnboardingStep(o.ID, ours.ID, "done", "", "Ada Lovelace"); err != nil {
+		if err := s.SetOnboardingStep(t.Context(), o.ID, ours.ID, "done", "", "Ada Lovelace"); err != nil {
 			t.Fatal(err)
 		}
 	}

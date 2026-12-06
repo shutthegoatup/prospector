@@ -13,22 +13,22 @@ import (
 
 // sendReset mails a link to choose a new password, in the language its owner chose, or
 // else in that of whoever asked for it, who is most likely the one who reads it.
-func (a *Auth) sendReset(email, lang string) {
-	u, err := a.Store.UserByEmail(email)
+func (a *Auth) sendReset(ctx context.Context, email, lang string) {
+	u, err := a.Store.UserByEmail(ctx, email)
 	if err != nil {
 		return
 	}
 	if u.Language != "" {
 		lang = u.Language
 	}
-	token, err := a.Store.ResetToken(u.ID)
+	token, err := a.Store.ResetToken(ctx, u.ID)
 	if err != nil {
 		if !errors.Is(err, ErrTooSoon) {
 			log.Print("password reset: ", err)
 		}
 		return
 	}
-	err = a.App.Deliver(context.Background(), *a.App.SiteMail(), mailer.Message{To: u.Email, Subject: say.New("Reset your Prospector password").In(lang),
+	err = a.App.Deliver(ctx, *a.App.SiteMail(), mailer.Message{To: u.Email, Subject: say.New("Reset your Prospector password").In(lang),
 		Body: say.Errorf("Someone asked to reset the password for this address at %s.\n\n"+
 			"Choose a new one here, within the hour:\n%s\n\n"+
 			"If that wasn't you, ignore this email: your password stays as it is.\n", a.Base, a.Base+"/reset/"+token).In(lang)})
@@ -46,7 +46,7 @@ func (a *Auth) sendReset(email, lang string) {
 func (a *Auth) invite(ctx context.Context, q *request.Req, u *store.User, created bool) (bool, error) {
 	via, err := a.App.SiteMail(), error(nil)
 	if created {
-		via, err = a.App.MailFor(q.Org.ID)
+		via, err = a.App.MailFor(ctx, q.Org.ID)
 	}
 	if a.Base == "" || (via == nil && err == nil) {
 		return false, nil
@@ -54,7 +54,7 @@ func (a *Auth) invite(ctx context.Context, q *request.Req, u *store.User, create
 	if err != nil {
 		return false, err
 	}
-	token, err := a.Store.InviteToken(u.ID)
+	token, err := a.Store.InviteToken(ctx, u.ID)
 	if err != nil {
 		return false, err
 	}
@@ -69,7 +69,7 @@ func (a *Auth) invite(ctx context.Context, q *request.Req, u *store.User, create
 			"Then sign in with %s.\n", q.Actor(), q.Org.Name, a.Base, a.Base+"/reset/"+token, u.Email).In(lang)})
 	if err != nil {
 		// Nothing was sent, so the wait before another try doesn't apply.
-		if err := a.Store.DropInvites(u.ID); err != nil {
+		if err := a.Store.DropInvites(ctx, u.ID); err != nil {
 			log.Printf("user %d: unsent invite not dropped: %v", u.ID, err)
 		}
 	}
@@ -88,14 +88,14 @@ func (a *Auth) addMember(ctx context.Context, q *request.Req, in memberIn) (stri
 	if in.Role != "owner" && in.Role != "member" {
 		in.Role = "member"
 	}
-	u, err := a.Store.UserByEmail(in.Email)
+	u, err := a.Store.UserByEmail(ctx, in.Email)
 	password := ""
 	if err != nil {
 		password = store.RandomToken(12)
-		u, err = a.Store.InviteUser(in.Email, in.Name, password)
+		u, err = a.Store.InviteUser(ctx, in.Email, in.Name, password)
 	}
 	if err == nil {
-		err = a.Store.AddMember(q.Org.ID, u.ID, in.Role, u.Name, q.Actor())
+		err = a.Store.AddMember(ctx, q.Org.ID, u.ID, in.Role, u.Name, q.Actor())
 	}
 	if err != nil {
 		return "", err

@@ -74,14 +74,14 @@ func TestAnAgreementKeepsItsDocumentAsUploaded(t *testing.T) {
 	s, o, srv, member := signedIn(t)
 	other := mustOrg(t, s, "beta")
 	key := func(org int64, scopes ...string) string {
-		secret, _, err := s.CreateKey(org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
+		secret, _, err := s.CreateKey(t.Context(), org, "robot "+strings.Join(scopes, "+"), scopes, "Ada Lovelace")
 		if err != nil {
 			t.Fatal(err)
 		}
 		return secret
 	}
 	reader, writer, stranger := key(o.ID, "read"), key(o.ID, "agreements:write"), key(other.ID, "read", "agreements:write")
-	company := *must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
+	company := *must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
 	list := srv.URL + "/o/alpha/api/v1/agreements"
 
 	if code, body := asKey(t, "POST", list, reader, map[string]any{"company": company, "name": "Service agreement"}); code != http.StatusForbidden || !strings.Contains(body, "agreements:write") {
@@ -97,7 +97,7 @@ func TestAnAgreementKeepsItsDocumentAsUploaded(t *testing.T) {
 	if code != http.StatusCreated || !strings.Contains(body, `"name":"Annual service agreement"`) || !strings.Contains(body, `"status":"draft"`) || !strings.Contains(body, `"file_hash":""`) {
 		t.Fatalf("starting an agreement: %d %s", code, body)
 	}
-	a := must(s.Agreements(o.ID, 0))[0]
+	a := must(s.Agreements(t.Context(), o.ID, 0))[0]
 	doc := list + "/" + itoa(a.ID) + "/document"
 
 	if code, _, _ := upload(t, http.DefaultClient, doc+"?name=a.pdf", writer, "application/pdf", []byte("<html><script>alert(1)</script>")); code != http.StatusBadRequest {
@@ -114,7 +114,7 @@ func TestAnAgreementKeepsItsDocumentAsUploaded(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, hex.EncodeToString(sum[:])) || !strings.Contains(body, `"file_size":`+itoa(int64(len(samplePDF)))) {
 		t.Fatalf("uploading the document: %d %s", code, body)
 	}
-	if now := must(s.Agreement(o.ID, a.ID)); strings.ContainsAny(now.FileName, "/\r\n\"") || !strings.HasSuffix(now.FileName, ".pdf") {
+	if now := must(s.Agreement(t.Context(), o.ID, a.ID)); strings.ContainsAny(now.FileName, "/\r\n\"") || !strings.HasSuffix(now.FileName, ".pdf") {
 		t.Errorf("the file name was kept as %q", now.FileName)
 	}
 
@@ -159,7 +159,7 @@ func TestAnAgreementKeepsItsDocumentAsUploaded(t *testing.T) {
 	if code, body := asKey(t, "DELETE", srv.URL+"/o/beta/api/v1/agreements/"+itoa(a.ID), stranger, nil); code != http.StatusNotFound {
 		t.Errorf("another organisation removing ours: %d %s", code, body)
 	}
-	if export := must(s.ExportOrg(o.ID, "Ada Lovelace")); len(export.Agreements) != 1 || export.Agreements[0].FileHash == "" {
+	if export := must(s.ExportOrg(t.Context(), o.ID, "Ada Lovelace")); len(export.Agreements) != 1 || export.Agreements[0].FileHash == "" {
 		t.Errorf("the organisation's export of agreements: %+v", export.Agreements)
 	}
 	if code, body := call(t, member, "DELETE", list+"/"+itoa(a.ID), "", nil); code != http.StatusNoContent {
@@ -174,11 +174,11 @@ func TestAnAgreementKeepsItsDocumentAsUploaded(t *testing.T) {
 func TestAnAgreementIsWorkedFromItsCompanysPage(t *testing.T) {
 	t.Parallel()
 	s, o, srv, member := signedIn(t)
-	company := *must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
+	company := *must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
 	if code, body := call(t, member, "POST", srv.URL+"/o/alpha/api/v1/agreements", "application/json", map[string]any{"company": company, "name": "Service agreement"}); code != http.StatusCreated {
 		t.Fatalf("starting from the page: %d %s", code, body)
 	}
-	a := must(s.Agreements(o.ID, company))[0]
+	a := must(s.Agreements(t.Context(), o.ID, company))[0]
 	doc := srv.URL + "/o/alpha/api/v1/agreements/" + itoa(a.ID) + "/document"
 	// The page's own upload: a PUT of the PDF with the member's session.
 	if code, body, _ := upload(t, member, doc+"?name=service.pdf", "", "application/pdf", samplePDF); code != http.StatusOK {
@@ -211,14 +211,14 @@ func TestAnAgreementIsWorkedFromItsCompanysPage(t *testing.T) {
 func TestADocumentIsKeptByteForByte(t *testing.T) {
 	t.Parallel()
 	s, o, srv, member := signedIn(t)
-	company := *must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
-	a := must(s.AddAgreement(o.ID, company, "API agreement", "Ada Lovelace"))
+	company := *must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
+	a := must(s.AddAgreement(t.Context(), o.ID, company, "API agreement", "Ada Lovelace"))
 	doc := srv.URL + "/o/alpha/api/v1/agreements/" + itoa(a.ID) + "/document"
 	quoting := testPDF(1, "(the API sends \\u0000 for a NUL) Tj")
 	if code, body, _ := upload(t, member, doc, "", "application/pdf", quoting); code != http.StatusOK {
 		t.Fatalf("uploading: %d %s", code, body)
 	}
-	_, data := must2(s.AgreementDocument(o.ID, a.ID))
+	_, data := must2(s.AgreementDocument(t.Context(), o.ID, a.ID))
 	if !bytes.Equal(data, quoting) {
 		t.Errorf("the document was changed on the way in:\n%q\n%q", quoting, data)
 	}
@@ -246,13 +246,13 @@ func must2[A, B any](a A, b B, err error) (A, B) {
 func TestOnlySalesWorksAgreements(t *testing.T) {
 	t.Parallel()
 	s, o, srv, _ := signedIn(t)
-	company := *must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
-	a := must(s.AddAgreement(o.ID, company, "Service agreement", "Ada Lovelace"))
-	grace := must(s.CreateUser("grace@example.com", "Grace Hopper", "correct horse battery"))
-	if err := s.AddMember(o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
+	company := *must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace")).CompanyID
+	a := must(s.AddAgreement(t.Context(), o.ID, company, "Service agreement", "Ada Lovelace"))
+	grace := must(s.CreateUser(t.Context(), "grace@example.com", "Grace Hopper", "correct horse battery"))
+	if err := s.AddMember(t.Context(), o.ID, grace.ID, "member", "Ada Lovelace", "Owner One"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetAreas(o.ID, grace.ID, []string{"support"}); err != nil {
+	if err := s.SetAreas(t.Context(), o.ID, grace.ID, []string{"support"}); err != nil {
 		t.Fatal(err)
 	}
 	support := newMailClient()

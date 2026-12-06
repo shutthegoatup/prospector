@@ -45,11 +45,11 @@ func newHookReceiver(t *testing.T) *hookReceiver {
 // endpoint is pointed at the test's server, which a real one couldn't be.
 func hooked(t *testing.T, s *Store, o *store.Org, rcv *hookReceiver, events ...string) (*store.WebhookEndpoint, string, *webhooks.Deliverer) {
 	t.Helper()
-	_, key, err := s.CreateKey(o.ID, "crm-sync", []string{"read"}, "test")
+	_, key, err := s.CreateKey(t.Context(), o.ID, "crm-sync", []string{"read"}, "test")
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, secret := must2(s.AddWebhook(o.ID, key.ID, hookURL, events, "Ada Lovelace"))
+	e, secret := must2(s.AddWebhook(t.Context(), o.ID, key.ID, hookURL, events, "Ada Lovelace"))
 	if err := s.DB.Model(e).Update("url", rcv.srv.URL).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestAnEventGoesToItsEndpointSigned(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	rcv := newHookReceiver(t)
 	_, secret, d := hooked(t, s, o, rcv, "contact.added")
-	c := must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	queued := deliveriesOf(t, s, o.ID)
 	if len(queued) != 1 || queued[0].Type != "contact.added" || queued[0].Status != store.DeliveryPending || !strings.HasPrefix(queued[0].MessageID, "msg_") {
 		t.Fatalf("queued: %+v", queued)
@@ -119,24 +119,24 @@ func TestNothingIsQueuedWithoutAnEndpointThatAsked(t *testing.T) {
 	o, beta := mustOrg(t, s, "alpha"), mustOrg(t, s, "beta")
 	rcv := newHookReceiver(t)
 	e, _, _ := hooked(t, s, o, rcv, "deal.changed")
-	must(s.QuickAddPerson(beta, crm.QuickAdd{Name: "Tom Vell", Company: "Vell Studio"}, "Bob"))
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), beta, crm.QuickAdd{Name: "Tom Vell", Company: "Vell Studio"}, "Bob"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	if got := deliveriesOf(t, s, o.ID); len(got) != 0 {
 		t.Fatalf("an event it didn't ask for was queued: %+v", got)
 	}
 	if got := deliveriesOf(t, s, beta.ID); len(got) != 0 {
 		t.Fatalf("queued for an organisation with no endpoint: %+v", got)
 	}
-	must(s.ChangeWebhook(o.ID, e.ID, webhooks.WebhookChange{Events: &[]string{"contact.added"}, Enabled: new(false)}, "Ada Lovelace"))
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Ines Ward", Company: "Harbourline"}, "Ada Lovelace"))
+	must(s.ChangeWebhook(t.Context(), o.ID, e.ID, webhooks.WebhookChange{Events: &[]string{"contact.added"}, Enabled: new(false)}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Ines Ward", Company: "Harbourline"}, "Ada Lovelace"))
 	if got := deliveriesOf(t, s, o.ID); len(got) != 0 {
 		t.Fatalf("queued for a stopped endpoint: %+v", got)
 	}
-	must(s.ChangeWebhook(o.ID, e.ID, webhooks.WebhookChange{Enabled: new(true)}, "Ada Lovelace"))
-	if err := s.RevokeKey(o.ID, e.KeyID, "test"); err != nil {
+	must(s.ChangeWebhook(t.Context(), o.ID, e.ID, webhooks.WebhookChange{Enabled: new(true)}, "Ada Lovelace"))
+	if err := s.RevokeKey(t.Context(), o.ID, e.KeyID, "test"); err != nil {
 		t.Fatal(err)
 	}
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Olu Bright", Company: "Brightworks"}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Olu Bright", Company: "Brightworks"}, "Ada Lovelace"))
 	if got := deliveriesOf(t, s, o.ID); len(got) != 0 {
 		t.Fatalf("queued for a revoked key: %+v", got)
 	}
@@ -149,7 +149,7 @@ func TestAFailingEndpointIsTriedAgainThenStopped(t *testing.T) {
 	rcv := newHookReceiver(t)
 	e, _, d := hooked(t, s, o, rcv, "contact.added")
 	rcv.status = http.StatusInternalServerError
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	now := time.Now()
 	d.Now = func() time.Time { return now }
 	d.Round(context.Background())
@@ -166,7 +166,7 @@ func TestAFailingEndpointIsTriedAgainThenStopped(t *testing.T) {
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed {
 		t.Fatalf("after its window: %+v", got)
 	}
-	if stopped := must(s.Webhook(o.ID, e.ID)); stopped.DisabledAt == nil || !strings.HasPrefix(stopped.DisabledWhy, "unanswered:") {
+	if stopped := must(s.Webhook(t.Context(), o.ID, e.ID)); stopped.DisabledAt == nil || !strings.HasPrefix(stopped.DisabledWhy, "unanswered:") {
 		t.Fatalf("not stopped: %+v", stopped)
 	}
 	var said int64
@@ -183,12 +183,12 @@ func TestAnEndpointThatIsGoneIsStoppedAtOnce(t *testing.T) {
 	rcv := newHookReceiver(t)
 	e, _, d := hooked(t, s, o, rcv, "contact.added")
 	rcv.status = http.StatusGone
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	d.Round(context.Background())
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed || got.LastCode != http.StatusGone {
 		t.Fatalf("%+v", got)
 	}
-	if stopped := must(s.Webhook(o.ID, e.ID)); stopped.DisabledAt == nil || stopped.DisabledWhy != "gone" {
+	if stopped := must(s.Webhook(t.Context(), o.ID, e.ID)); stopped.DisabledAt == nil || stopped.DisabledWhy != "gone" {
 		t.Fatalf("not stopped: %+v", stopped)
 	}
 }
@@ -200,8 +200,8 @@ func TestADeliveryThatMayNoLongerGoIsCancelled(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	rcv := newHookReceiver(t)
 	e, _, d := hooked(t, s, o, rcv, "contact.added")
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	if err := s.RevokeKey(o.ID, e.KeyID, "test"); err != nil {
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	if err := s.RevokeKey(t.Context(), o.ID, e.KeyID, "test"); err != nil {
 		t.Fatal(err)
 	}
 	d.Round(context.Background())
@@ -217,8 +217,8 @@ func TestANewSecretSignsBesideTheOld(t *testing.T) {
 	o := mustOrg(t, s, "alpha")
 	rcv := newHookReceiver(t)
 	e, _, d := hooked(t, s, o, rcv, "contact.added")
-	must(s.RotateWebhookSecret(o.ID, e.ID, "Ada Lovelace"))
-	must(s.QuickAddPerson(o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	must(s.RotateWebhookSecret(t.Context(), o.ID, e.ID, "Ada Lovelace"))
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	d.Round(context.Background())
 	if sigs := strings.Fields(rcv.got[0].Header.Get("webhook-signature")); len(sigs) != 2 {
 		t.Fatalf("signatures: %v", sigs)

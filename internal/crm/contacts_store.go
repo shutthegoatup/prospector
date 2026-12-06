@@ -1,6 +1,7 @@
 package crm
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -12,9 +13,9 @@ import (
 	"github.com/shutthegoatup/prospector/internal/tz"
 )
 
-func (s *CRMStore) ContactByID(org, id int64) (*store.Contact, error) {
+func (s *CRMStore) ContactByID(ctx context.Context, org, id int64) (*store.Contact, error) {
 	var c store.Contact
-	if err := s.InOrg(org).First(&c, id).Error; err != nil {
+	if err := s.InOrg(ctx, org).First(&c, id).Error; err != nil {
 		return nil, store.Missing(err, "no contact %d in this organisation", id)
 	}
 	return &c, nil
@@ -23,10 +24,10 @@ func (s *CRMStore) ContactByID(org, id int64) (*store.Contact, error) {
 // Due returns one outreach step's queue for an organisation.
 // People on the never-contact list are left out here rather than marked, so the list
 // and the queue can't drift apart: listing someone hides them, unlisting brings them back.
-func (s *CRMStore) Due(org int64, step string, now time.Time, set store.OrgSettings) ([]store.Contact, error) {
+func (s *CRMStore) Due(ctx context.Context, org int64, step string, now time.Time, set store.OrgSettings) ([]store.Contact, error) {
 	set = set.WithDefaults()
 	var rows []store.Contact
-	q := s.InOrg(org).Model(&store.Contact{}).Where(companyNotRejected)
+	q := s.InOrg(ctx, org).Model(&store.Contact{}).Where(companyNotRejected)
 	switch step {
 	case "linkedin":
 		q = q.Where(openContacts + " and linkedin_added is null and note is not null and note <> ''").Order("fit nulls first, file")
@@ -59,8 +60,8 @@ func (s *CRMStore) Due(org int64, step string, now time.Time, set store.OrgSetti
 	return due, nil
 }
 
-func (s *CRMStore) Mark(org, id int64, step, date, actor string) error {
-	return s.MarkAs(org, id, step, date, store.Actor{Name: actor}, "", "")
+func (s *CRMStore) Mark(ctx context.Context, org, id int64, step, date, actor string) error {
+	return s.MarkAs(ctx, org, id, step, date, store.Actor{Name: actor}, "", "")
 }
 
 // AlreadyMarked refuses a mark made from a Today card that someone had already marked.
@@ -79,7 +80,7 @@ var CardMarks = map[string][]string{
 // MarkAs records a step for someone. Marked from a Today card (fromCard, its step), it
 // is refused once anyone has marked that card, so two people working the same list
 // can't both act on one person.
-func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, note string, fromCard string) error {
+func (s *CRMStore) MarkAs(ctx context.Context, org, id int64, step, date string, who store.Actor, note string, fromCard string) error {
 	column, ok := Marks[step]
 	if !ok {
 		return say.Errorf("unknown step %q", step)
@@ -91,7 +92,7 @@ func (s *CRMStore) MarkAs(org, id int64, step, date string, who store.Actor, not
 	if err := MarkDate(date, time.Now()); err != nil {
 		return err
 	}
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var c store.Contact
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&c).Error; err != nil {
 			return store.Missing(err, "no contact %d", id)
@@ -135,8 +136,8 @@ func alreadyMarked(tx *gorm.DB, org, id int64, steps []string) error {
 	return AlreadyMarked{say.Errorf("%s has already marked this", store.AgentName(last.User))}
 }
 
-func (s *CRMStore) Update(org, id int64, field, value, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *CRMStore) Update(ctx context.Context, org, id int64, field, value, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if of, ok := strings.CutPrefix(field, "deal_"); ok {
 			return s.Sales.SetDeal(tx, org, id, of, value, actor)
 		}
@@ -146,8 +147,8 @@ func (s *CRMStore) Update(org, id int64, field, value, actor string) error {
 
 // ChangeContactFields makes several changes to a person, or none: one that is refused
 // takes back those before it.
-func (s *CRMStore) ChangeContactFields(org, id int64, changes []store.Change, actor string) error {
-	return s.Apply(changes, func(tx *gorm.DB, ch store.Change) error {
+func (s *CRMStore) ChangeContactFields(ctx context.Context, org, id int64, changes []store.Change, actor string) error {
+	return s.Apply(ctx, changes, func(tx *gorm.DB, ch store.Change) error {
 		return s.SetContactField(tx, org, id, ch.Field, ch.Value, actor)
 	})
 }
@@ -207,15 +208,15 @@ func (s *CRMStore) SetContactField(tx *gorm.DB, org, id int64, field, value, act
 }
 
 // Find matches the CLI's name argument against person, maker or first name.
-func (s *CRMStore) Find(org int64, name string) ([]store.Contact, error) {
+func (s *CRMStore) Find(ctx context.Context, org int64, name string) ([]store.Contact, error) {
 	var rows []store.Contact
 	like := "%" + strings.ToLower(name) + "%"
-	err := s.InOrg(org).Where("lower(person) like ? or lower(maker) like ? or first = ?", like, like, name).Find(&rows).Error
+	err := s.InOrg(ctx, org).Where("lower(person) like ? or lower(maker) like ? or first = ?", like, like, name).Find(&rows).Error
 	return rows, err
 }
 
-func (s *CRMStore) FindOne(org int64, name string) (*store.Contact, error) {
-	rows, err := s.Find(org, name)
+func (s *CRMStore) FindOne(ctx context.Context, org int64, name string) (*store.Contact, error) {
+	rows, err := s.Find(ctx, org, name)
 	if err != nil {
 		return nil, err
 	}

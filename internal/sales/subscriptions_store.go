@@ -1,6 +1,7 @@
 package sales
 
 import (
+	"context"
 	"slices"
 	"sort"
 	"strconv"
@@ -15,7 +16,7 @@ import (
 // SubscriptionStore is the subscriptions area's queries: what each customer is on, and its renewals.
 type SubscriptionStore struct{ *store.Core }
 
-func (s *SubscriptionStore) AddSubscription(org int64, in SubscriptionIn, actor string) (*store.Subscription, error) {
+func (s *SubscriptionStore) AddSubscription(ctx context.Context, org int64, in SubscriptionIn, actor string) (*store.Subscription, error) {
 	in.Name = store.Clip(strings.TrimSpace(in.Name), 200)
 	if in.Name == "" {
 		return nil, say.New("say what they are on")
@@ -47,7 +48,7 @@ func (s *SubscriptionStore) AddSubscription(org int64, in SubscriptionIn, actor 
 		return nil, err
 	}
 	var sub store.Subscription
-	err = s.DB.Transaction(func(tx *gorm.DB) error {
+	err = s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var c store.Company
 		if err := tx.Where("org_id = ? and id = ?", org, in.Company).First(&c).Error; err != nil {
 			return store.Missing(err, "no company %d", in.Company)
@@ -72,14 +73,14 @@ func (s *SubscriptionStore) AddSubscription(org int64, in SubscriptionIn, actor 
 // ChangeSubscription sets one field. The history keeps dates and terms, which say what
 // was agreed when; a name is free text and a price is the customer's business, so
 // those are noted as changed and no more.
-func (s *SubscriptionStore) ChangeSubscription(org, id int64, field, value, actor string) error {
-	return s.ChangeSubscriptionFields(org, id, []store.Change{{Field: field, Value: value}}, actor)
+func (s *SubscriptionStore) ChangeSubscription(ctx context.Context, org, id int64, field, value, actor string) error {
+	return s.ChangeSubscriptionFields(ctx, org, id, []store.Change{{Field: field, Value: value}}, actor)
 }
 
 // ChangeSubscriptionFields makes several changes or none: one that is refused takes
 // back those before it.
-func (s *SubscriptionStore) ChangeSubscriptionFields(org, id int64, changes []store.Change, actor string) error {
-	return s.Apply(changes, func(tx *gorm.DB, ch store.Change) error {
+func (s *SubscriptionStore) ChangeSubscriptionFields(ctx context.Context, org, id int64, changes []store.Change, actor string) error {
+	return s.Apply(ctx, changes, func(tx *gorm.DB, ch store.Change) error {
 		return s.changeSubscription(tx, org, id, ch.Field, strings.TrimSpace(ch.Value), actor)
 	})
 }
@@ -172,8 +173,8 @@ func (s *SubscriptionStore) changeSubscription(tx *gorm.DB, org, id int64, field
 
 // RemoveSubscription takes back one recorded by mistake. One that ran its course is
 // given an end date instead, so the record of it stays.
-func (s *SubscriptionStore) RemoveSubscription(org, id int64, actor string) error {
-	return s.DB.Transaction(func(tx *gorm.DB) error {
+func (s *SubscriptionStore) RemoveSubscription(ctx context.Context, org, id int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var sub store.Subscription
 		if err := tx.Where("org_id = ? and id = ?", org, id).First(&sub).Error; err != nil {
 			return store.Missing(err, "no subscription %d", id)
@@ -191,8 +192,8 @@ func (s *SubscriptionStore) RemoveSubscription(org, id int64, actor string) erro
 
 // Subscriptions lists an organisation's, the one needing attention soonest first;
 // company narrows it to one company's when it isn't 0.
-func (s *SubscriptionStore) Subscriptions(org, company int64, day string) ([]SubscriptionRow, error) {
-	q := s.InOrg(org)
+func (s *SubscriptionStore) Subscriptions(ctx context.Context, org, company int64, day string) ([]SubscriptionRow, error) {
+	q := s.InOrg(ctx, org)
 	if company != 0 {
 		q = q.Where("company_id = ?", company)
 	}
@@ -204,7 +205,7 @@ func (s *SubscriptionStore) Subscriptions(org, company int64, day string) ([]Sub
 		return nil, nil
 	}
 	var companies []store.Company
-	if err := s.InOrg(org).Where("id in (?)", s.InOrg(org).Model(&store.Subscription{}).Select("company_id")).Find(&companies).Error; err != nil {
+	if err := s.InOrg(ctx, org).Where("id in (?)", s.InOrg(ctx, org).Model(&store.Subscription{}).Select("company_id")).Find(&companies).Error; err != nil {
 		return nil, err
 	}
 	names := make(map[int64]string, len(companies))
@@ -216,12 +217,12 @@ func (s *SubscriptionStore) Subscriptions(org, company int64, day string) ([]Sub
 		rows[i] = SubscriptionRow{Subscription: sub, Company: names[sub.CompanyID], Standing: sub.On(day)}
 	}
 	var renewing []int64
-	if err := s.InOrg(org).Model(&store.Deal{}).Where("subscription_id <> 0 and stage not in ?", []string{"won", "lost"}).
+	if err := s.InOrg(ctx, org).Model(&store.Deal{}).Where("subscription_id <> 0 and stage not in ?", []string{"won", "lost"}).
 		Pluck("subscription_id", &renewing).Error; err != nil {
 		return nil, err
 	}
 	var people []store.Contact
-	if err := s.InOrg(org).Where("company_id in (?)", s.InOrg(org).Model(&store.Subscription{}).Select("company_id")).
+	if err := s.InOrg(ctx, org).Where("company_id in (?)", s.InOrg(ctx, org).Model(&store.Subscription{}).Select("company_id")).
 		Where(store.InConversation).Order("id").Find(&people).Error; err != nil {
 		return nil, err
 	}
@@ -240,9 +241,9 @@ func (s *SubscriptionStore) Subscriptions(org, company int64, day string) ([]Sub
 // StartRenewal opens a renewal deal for a subscription with someone at its company who
 // is already in conversation. The deal starts with what the subscription costs for a
 // year and closes when the term in hand ends, both of which can then be changed.
-func (s *SubscriptionStore) StartRenewal(org, subscription, contact int64, actor string) (*store.Deal, error) {
+func (s *SubscriptionStore) StartRenewal(ctx context.Context, org, subscription, contact int64, actor string) (*store.Deal, error) {
 	var d store.Deal
-	err := s.DB.Transaction(func(tx *gorm.DB) error {
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// The subscription is held so two people can't each start its renewal with a
 		// different person at once, and the contact so their deals are numbered in turn.
 		if err := store.Hold(tx, &store.Subscription{}, org, subscription); err != nil {

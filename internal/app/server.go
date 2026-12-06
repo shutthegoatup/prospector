@@ -255,7 +255,7 @@ func (a *App) Session(r *http.Request) (*store.Session, *store.User) {
 	if err != nil {
 		return nil, nil
 	}
-	sess, u, err := a.s.SessionFor(c.Value)
+	sess, u, err := a.s.SessionFor(r.Context(), c.Value)
 	if err != nil {
 		return nil, nil
 	}
@@ -300,17 +300,17 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		q := &request.Req{User: u, Session: sess}
-		orgs, _ := a.s.OrgsFor(u.ID)
+		orgs, _ := a.s.OrgsFor(r.Context(), u.ID)
 		for _, o := range orgs {
 			if sess.Opens(o.ID) {
 				q.Orgs = append(q.Orgs, o)
 			}
 		}
 		if slug := r.PathValue("org"); slug != "" {
-			org, err := a.s.OrgBySlug(slug)
+			org, err := a.s.OrgBySlug(r.Context(), slug)
 			var m *store.Membership
 			if err == nil {
-				m, err = a.s.Membership(org.ID, u.ID)
+				m, err = a.s.Membership(r.Context(), org.ID, u.ID)
 			}
 			if err != nil {
 				request.RefuseAs(w, r, http.StatusNotFound, "no organisation "+slug+" of yours")
@@ -321,7 +321,7 @@ func (a *App) member(next http.HandlerFunc) http.HandlerFunc {
 				signedOut(api.ProblemTypeSessionLimited)
 				return
 			}
-			if a.auth.SSORequired(org, u, m, sess) {
+			if a.auth.SSORequired(r.Context(), org, u, m, sess) {
 				refuse(http.StatusForbidden, api.ProblemTypeSsoRequired, say.Errorf("%s requires its single sign-on: reload the page to go through it", org.Name),
 					identity.SSOPageURL(org, u.Email, r.URL.RequestURI()))
 				return
@@ -343,12 +343,12 @@ func (a *App) agent(scope string, next http.HandlerFunc) http.HandlerFunc {
 			challenge(w, r, http.StatusUnauthorized, "", "", say.New("an API key is needed: Authorization: Bearer pk_…"))
 			return
 		}
-		k, err := a.s.KeyFor(strings.TrimSpace(secret))
+		k, err := a.s.KeyFor(r.Context(), strings.TrimSpace(secret))
 		if err != nil {
 			challenge(w, r, http.StatusUnauthorized, "invalid_token", "", say.New("unknown or revoked API key"))
 			return
 		}
-		org, err := a.s.OrgBySlug(r.PathValue("org"))
+		org, err := a.s.OrgBySlug(r.Context(), r.PathValue("org"))
 		if err != nil || org.ID != k.OrgID {
 			request.WriteProblem(w, r, http.StatusForbidden, say.New("this key belongs to another organisation"))
 			return
@@ -487,7 +487,7 @@ func (a *App) signInRoutes(mux *http.ServeMux) {
 		a.shell(w, r)
 	})
 	mux.HandleFunc("GET /reset/{token}", func(w http.ResponseWriter, r *http.Request) {
-		if _, err := a.s.PasswordTokenUser(r.PathValue("token")); err != nil {
+		if _, err := a.s.PasswordTokenUser(r.Context(), r.PathValue("token")); err != nil {
 			fail(w, r, identity.ErrBadLink, http.StatusGone)
 			return
 		}
@@ -513,7 +513,7 @@ func (a *App) signInRoutes(mux *http.ServeMux) {
 
 func (a *App) EndSession(r *http.Request) {
 	if c, err := r.Cookie(identity.SessionCookie); err == nil {
-		if err := a.s.Logout(c.Value); err != nil {
+		if err := a.s.Logout(r.Context(), c.Value); err != nil {
 			log.Print("signing out: ", err)
 		}
 	}
@@ -536,7 +536,7 @@ func (a *App) frontIntake(r *http.Request) (intake, origin string) {
 		return "", ""
 	}
 	origin = identity.BrowserOrigin(a.baseURL(r))
-	org, err := a.s.OrgBySlug(a.frontOrg)
+	org, err := a.s.OrgBySlug(r.Context(), a.frontOrg)
 	if err != nil || !org.Settings.TakesEnquiriesFrom(origin) {
 		return "", ""
 	}
@@ -546,7 +546,7 @@ func (a *App) frontIntake(r *http.Request) (intake, origin string) {
 func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	q := reqOf(r)
 	if len(q.Orgs) > 0 {
-		m, _ := a.s.Membership(q.Orgs[0].ID, q.User.ID)
+		m, _ := a.s.Membership(r.Context(), q.Orgs[0].ID, q.User.ID)
 		http.Redirect(w, r, "/o/"+q.Orgs[0].Slug+"/"+identity.Landing(m), http.StatusSeeOther)
 		return
 	}
@@ -560,8 +560,8 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 
 // serve starts even with no users: every page needs a sign-in, so nobody gets in
 // until `prospector user add` has run against the same database.
-func serve(a *App, addr string) error {
-	if users, err := a.s.Users(); noted(err) && users == 0 {
+func serve(ctx context.Context, a *App, addr string) error {
+	if users, err := a.s.Users(ctx); noted(err) && users == 0 {
 		log.Print("no users yet: create one with `prospector user add <email> <name>`")
 	}
 	if a.base == "" && len(a.social) > 0 {
@@ -573,13 +573,13 @@ func serve(a *App, addr string) error {
 	if a.mail != nil && a.base == "" {
 		log.Print("PROSPECTOR_URL isn't set: mail is off, because an emailed link needs the address to point at")
 	}
-	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", addr)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		return err
 	}
 	log.Printf("listening on http://%s", addr)
 	// A release is installed by stopping this process, so every merge sends one of these.
-	asked, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	asked, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	// Asked once, it stops listening for signals, so asking again stops it at once.
 	context.AfterFunc(asked, stop)
 	a.startWorkers(asked)
@@ -618,7 +618,7 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 	case <-asked.Done():
 	}
 	log.Print("stopping: finishing the requests in hand")
-	grace, cancel := context.WithTimeout(context.Background(), within)
+	grace, cancel := context.WithTimeout(context.WithoutCancel(asked), within)
 	defer cancel()
 	if err := srv.Shutdown(grace); err != nil {
 		_ = srv.Close()
