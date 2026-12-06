@@ -228,9 +228,7 @@ func (s SignerAPI) SendSigningCode(ctx context.Context, _ signer.SendSigningCode
 	}
 	lang := request.LanguageOf(signerOf(ctx).r)
 	who := signerFrom(ctx)
-	// The code is mailed inside the transaction that keeps it, which a signer going away
-	// mustn't roll back once the mail has gone.
-	_, err = s.Store.SigningCode(context.WithoutCancel(ctx), g, token, who.IP, who.Browser, func(to, code string) error {
+	_, err = s.Store.SigningCode(ctx, g, token, who.IP, who.Browser, func(to, code string) error {
 		return s.App.Deliver(ctx, *s.App.SiteMail(), CodeMail(g.Agreement, to, code, lang))
 	})
 	if err != nil {

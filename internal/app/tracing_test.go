@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -196,5 +197,43 @@ func TestAFailedQuerySpanSaysNothingOfWhatItWasGiven(t *testing.T) {
 	}
 	if failed < 2 {
 		t.Errorf("the failed queries' spans don't say they failed: %+v", exp.GetSpans())
+	}
+}
+
+func TestAChangeIsMadeThoughItsCallerHasGone(t *testing.T) {
+	t.Parallel()
+	s := tempStore(t)
+	o := mustOrg(t, s, "alpha")
+	key := keySecret(s.CreateKey(t.Context(), o.ID, "scout", []string{"read", "research:write"}, "Ada Lovelace"))
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	req := httptest.NewRequestWithContext(gone, http.MethodPost, "/o/alpha/api/v1/companies", strings.NewReader(`{"name": "Larkmoor Yachts", "domain": "larkmoor.example"}`))
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	New(s, Config{}).Routes().ServeHTTP(w, req)
+	if w.Code != http.StatusCreated && w.Code != http.StatusOK {
+		t.Fatalf("a change whose caller went away wasn't made: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestAChangeFinishesOnceBegunAndAReadStopsWithItsCaller(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		method, path string
+		finished     bool
+	}{
+		{http.MethodGet, "/o/acme/api/v1/companies", false},
+		{http.MethodHead, "/o/acme/api/v1/companies", false},
+		{http.MethodPost, "/o/acme/api/v1/companies", true},
+		{http.MethodPatch, "/o/acme/api/v1/companies/1", true},
+		{http.MethodDelete, "/o/acme/api/v1/companies/1", true},
+		{http.MethodPost, "/hooks/postmark", true},
+		{http.MethodGet, "/login/callback", true},
+		{http.MethodPost, "/o/acme/mcp", false},
+	} {
+		if got := finishedOnceBegun(httptest.NewRequest(c.method, c.path, nil)); got != c.finished {
+			t.Errorf("%s %s: finished once begun is %v", c.method, c.path, got)
+		}
 	}
 }

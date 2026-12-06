@@ -229,6 +229,9 @@ func (a *App) traceCalls(next mcp.MethodHandler) mcp.MethodHandler {
 		name := method
 		if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
 			name += " " + p.Name
+			// A tool that changes something finishes once begun, as a request that does
+			// (finishedOnceBegun), whatever becomes of its session.
+			ctx = context.WithoutCancel(ctx)
 		}
 		ctx, span := tracing.Call(ctx, a.tracer, name)
 		defer span.End()

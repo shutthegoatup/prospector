@@ -30,8 +30,7 @@ func (s TicketsAPI) replyEnquiry(ctx context.Context, o *store.Org, enquiry int6
 	sendCtx, cancel := context.WithTimeout(ctx, mailer.SendLimit)
 	defer cancel()
 	sendErr := s.Mail.Deliver(sendCtx, *via, mailer.Message{To: to, ReplyTo: answers, Subject: "Your message to " + o.Name, Body: m.Text + "\n"})
-	// What the mail server said is recorded even if the person asking has gone.
-	if err := s.Enquiries.SettleReply(context.WithoutCancel(ctx), o.ID, m, sendErr == nil, actor); err != nil {
+	if err := s.Enquiries.SettleReply(ctx, o.ID, m, sendErr == nil, actor); err != nil {
 		return nil, err
 	}
 	if sendErr != nil {

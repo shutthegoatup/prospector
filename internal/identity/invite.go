@@ -69,7 +69,7 @@ func (a *Auth) invite(ctx context.Context, q *request.Req, u *store.User, create
 			"Then sign in with %s.\n", q.Actor(), q.Org.Name, a.Base, a.Base+"/reset/"+token, u.Email).In(lang)})
 	if err != nil {
 		// Nothing was sent, so the wait before another try doesn't apply.
-		if err := a.Store.DropInvites(context.WithoutCancel(ctx), u.ID); err != nil {
+		if err := a.Store.DropInvites(ctx, u.ID); err != nil {
 			log.Printf("user %d: unsent invite not dropped: %v", u.ID, err)
 		}
 	}

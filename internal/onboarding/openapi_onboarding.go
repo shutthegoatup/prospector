@@ -137,7 +137,7 @@ func (s OnboardingAPI) InviteCustomer(ctx context.Context, in api.InviteCustomer
 	}
 	if err := s.App.CustomerLinkMail(ctx, q.Org, store.Deref(c.Email), token); err != nil {
 		// Nothing was sent, so the wait before another try doesn't apply.
-		s.Customers.DropCustomerLink(context.WithoutCancel(ctx), token)
+		s.Customers.DropCustomerLink(ctx, token)
 		log.Printf("a customer's link wasn't sent: %v", err)
 		return nil, store.NotSent{Err: say.New("they were let in, but the mail server didn't take the link; invite them again to send another")}
 	}

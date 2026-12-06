@@ -170,6 +170,22 @@ func (a *App) setDeadlines(w http.ResponseWriter, r *http.Request) {
 
 // streaming lifts the answer deadline for a route whose answer stays open. It sits
 // behind the key check, so only a request that has shown a key is left unbounded.
+// finishedOnceBegun is whether a request goes on when its caller goes away: one that
+// changes something, which may mail someone, call a vendor or take a webhook before it
+// records that it did, and the sign-in callback, which spends the provider's code. Its
+// queries keep the request's trace but aren't cancelled with it. A read is. So is an
+// MCP request, whose stream the SDK holds open until its caller goes; the calls on it
+// are finished once begun by traceCalls.
+func finishedOnceBegun(r *http.Request) bool {
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/mcp"):
+		return false
+	case r.Method == http.MethodGet && r.URL.Path == "/login/callback":
+		return true
+	}
+	return r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions
+}
+
 func streaming(next http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
@@ -429,6 +445,9 @@ func (a *App) Routes() http.Handler {
 		}
 	}
 	return tracing.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if finishedOnceBegun(r) {
+			r = r.WithContext(context.WithoutCancel(r.Context()))
+		}
 		a.setDeadlines(w, r)
 		// A webhook is verified over its body as it came; hooks cleans it once it is.
 		if !strings.HasPrefix(r.URL.Path, "/hooks/") && !cleantext.Request(r) {

@@ -135,18 +135,16 @@ func (en *Enrichment) enrichField(ctx context.Context, o *store.Org, who store.A
 			asked = EnrichAsked{Field: field, Vendor: e.Kind, Outcome: "failed", Detail: v.Name() + ": " + err.Error()}
 			continue
 		}
-		// A lookup paid for is kept, or its miss noted, even if whoever asked has gone.
-		paid := context.WithoutCancel(ctx)
 		value := strings.TrimSpace(found.Value)
 		if value == "" {
 			asked = EnrichAsked{Field: field, Vendor: e.Kind, Outcome: "none"}
-			en.logEnrich(paid, o.ID, who, c, field, e.Kind+": "+LookupNone)
+			en.logEnrich(ctx, o.ID, who, c, field, e.Kind+": "+LookupNone)
 			continue
 		}
-		kept := en.keepFind(paid, o, who, c, field, e.Kind, value, found.EmailStatus)
+		kept := en.keepFind(ctx, o, who, c, field, e.Kind, value, found.EmailStatus)
 		if kept.Outcome == "skipped" {
 			// Asking again would only spend another lookup on the same answer.
-			en.logEnrich(paid, o.ID, who, c, field, e.Kind+": "+LookupNotKept)
+			en.logEnrich(ctx, o.ID, who, c, field, e.Kind+": "+LookupNotKept)
 		}
 		return kept
 	}

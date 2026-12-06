@@ -60,7 +60,7 @@ func TestOnlyTheStoreTouchesTheDatabase(t *testing.T) {
 		for _, decl := range f.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			// Open and connect make the store, so they reach its database.
-			if !ok || fn.Body == nil || onStore(fn) || fn.Recv == nil && (fn.Name.Name == "Open" || fn.Name.Name == "connect") {
+			if !ok || fn.Body == nil || onStore(fn) || fn.Recv == nil && (fn.Name.Name == "Open" || fn.Name.Name == "connect" || fn.Name.Name == "connectTraced") {
 				continue
 			}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
