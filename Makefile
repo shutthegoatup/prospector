@@ -8,6 +8,7 @@ MAKEFLAGS += --warn-undefined-variables --no-builtin-rules
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 DEADCODE ?= go run golang.org/x/tools/cmd/deadcode@v0.53.0
 GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
+ACTIONLINT ?= go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
 .PHONY: help
 help: ## List the targets
@@ -43,8 +44,11 @@ lint: node_modules ## Run every linter CI runs
 	$(GOLANGCI_LINT) run ./...
 	@# Its own exit status first: a deadcode that failed to load prints nothing either.
 	out=$$($(DEADCODE) -test ./...); \
-	dead=$$(grep -v -e '^node_modules/' -e '^$$' <<<"$$out" || true); \
+	dead=$$(printf '%s\n' "$$out" | grep -v -e '^node_modules/' -e '^$$' || true); \
 	if [ -n "$$dead" ]; then echo "$$dead"; exit 1; fi
+	@# Without shellcheck, actionlint passes the workflows' scripts unread.
+	@command -v shellcheck >/dev/null || { echo "make lint needs shellcheck on PATH"; exit 1; }
+	$(ACTIONLINT)
 
 .PHONY: fmt
 fmt: node_modules ## Format, and fix what the linters can
