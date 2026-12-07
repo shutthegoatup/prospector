@@ -367,6 +367,7 @@ Re-importing refreshes text from the files but never clears a date or edit recor
 ```sh
 make web                                                # npm ci && npm run build: the React app, which the binary embeds, into web/dist
 make build                                              # or goreleaser build --snapshot --clean
+make help                                               # the other targets: test, lint, fmt, a11y, vulncheck, check
 PROSPECTOR_TEST_PG=postgres://… go test ./...           # a Postgres it may create and drop databases on
 PROSPECTOR_TEST_PG=postgres://… PROSPECTOR_WRITE_APIDOC=1 go test -run TestTheAPIReferenceIsBuiltFromTheSpec ./internal/apidoc  # after editing the spec, for /api
 ```

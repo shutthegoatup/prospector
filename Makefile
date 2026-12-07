@@ -1,37 +1,68 @@
-.PHONY: build web generate test lint a11y clean
+SHELL := bash
+.SHELLFLAGS := -eu -o pipefail -c
+MAKEFLAGS += --warn-undefined-variables --no-builtin-rules
+.DELETE_ON_ERROR:
+.DEFAULT_GOAL := build
 
-# The version CI runs.
+# The versions CI runs.
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+DEADCODE ?= go run golang.org/x/tools/cmd/deadcode@v0.53.0
+GOVULNCHECK ?= go run golang.org/x/vuln/cmd/govulncheck@v1.10.0
 
-build: web
+.PHONY: help
+help: ## List the targets
+	@awk 'BEGIN { FS = ":.*## " } /^[a-zA-Z0-9_-]+:.*## / { printf "  %-10s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+.PHONY: build
+build: web ## Build the web app and the binary that embeds it
 	go build -o prospector ./cmd/prospector
 
-web: node_modules
+.PHONY: web
+web: node_modules ## Build the web app into web/dist
 	npm run build
 
 node_modules: package-lock.json
 	npm ci --no-audit --no-fund
 	@touch node_modules
 
-generate:
+.PHONY: generate
+generate: ## Regenerate the API's Go code from the specs
 	go generate ./api
 
-# Needs PROSPECTOR_TEST_PG (see CLAUDE.md).
-test: web
+.PHONY: test
+test: web ## Type-check and run the Vitest and Go tests (needs PROSPECTOR_TEST_PG)
 	npm run check
 	npm test
 	go test ./...
 
-lint: node_modules
+.PHONY: lint
+lint: node_modules ## Run every linter CI runs
 	npm run lint
 	npm run format:check
 	npm run lint:api
 	$(GOLANGCI_LINT) run ./...
+	@# Its own exit status first: a deadcode that failed to load prints nothing either.
+	out=$$($(DEADCODE) -test ./...); \
+	dead=$$(grep -v -e '^node_modules/' -e '^$$' <<<"$$out" || true); \
+	if [ -n "$$dead" ]; then echo "$$dead"; exit 1; fi
 
-# Needs PROSPECTOR_TEST_PG, like the tests.
-a11y: web
+.PHONY: fmt
+fmt: node_modules ## Format, and fix what the linters can
+	npm run format
+	$(GOLANGCI_LINT) run --fix ./...
+
+.PHONY: a11y
+a11y: web ## Check every page with axe in Chromium (needs PROSPECTOR_TEST_PG)
 	npm run a11y
 
-clean:
+.PHONY: vulncheck
+vulncheck: ## Report known vulnerabilities in the code this module calls
+	$(GOVULNCHECK) ./...
+
+.PHONY: check
+check: lint test a11y ## Everything a change must pass before it is done
+
+.PHONY: clean
+clean: ## Remove what the builds wrote
 	rm -rf prospector web/src/lang node_modules/.vite
 	find web/dist -mindepth 1 ! -name .gitkeep -delete
