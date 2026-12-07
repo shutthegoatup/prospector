@@ -82,6 +82,11 @@ jobs:
           out=$(go run golang.org/x/tools/cmd/deadcode@v0.53.0 -test ./...)
           dead=$(printf '%s\n' "$out" | grep -v -e '^node_modules/' -e '^$' || true)
           if [ -n "$dead" ]; then echo "$dead"; exit 1; fi
+      # The workflows, and through shellcheck (which the runner has) the scripts in them.
+      - name: Workflows and their scripts
+        run: |
+          shellcheck --version
+          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
   tests:
     runs-on: ubuntu-latest
