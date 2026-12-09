@@ -643,8 +643,6 @@
   "unknown vendor %q: one of %s": "不明なサービス%q：%sのいずれかです",
   "unterminated string": "文字列が閉じられていません",
   "upload the PDF before placing fields on it": "フィールドを配置する前にPDFをアップロードしてください",
-  "usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>": "使い方：prospector agent set \u003corg\u003e \u003cname\u003e \u003cendpoint\u003e \u003cmodel\u003e [\u003ctools-url\u003e [\u003ctool\u003e…]]、または prospector agent show \u003corg\u003e",
-  "usage: prospector sso off <org>": "使い方：prospector sso off \u003corg\u003e",
   "verify a domain first: requiring single sign-on, or letting people join, applies to addresses at your verified domains": "先にドメインを確認してください。シングルサインオンの必須化や自動参加は、確認済みドメインのアドレスに適用されます",
   "wait between a minute and a week before falling back": "代替エージェントに切り替えるまでの待機時間は、1分から1週間の間にしてください",
   "waits are between 0 and 60 days": "待機日数は0〜60日です",

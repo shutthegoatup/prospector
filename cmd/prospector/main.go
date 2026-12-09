@@ -51,6 +51,8 @@ import (
 	"strings"
 	_ "time/tzdata"
 
+	"github.com/spf13/cobra"
+
 	"github.com/shutthegoatup/prospector/internal/app"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -60,33 +62,82 @@ import (
 var version = "dev"
 
 func main() {
-	if err := run(context.Background(), os.Args[1:]); err != nil {
+	// Only serve traps signals, itself: a command waiting on stdin for a password ends at the first Ctrl-C.
+	if err := root().ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintln(os.Stderr, "prospector:", err)
 		os.Exit(1)
 	}
 }
 
-func defaultDSN() string { return os.Getenv("DATABASE_URL") }
+func root() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:           "prospector",
+		Short:         "A self-hosted, account-based prospecting workbench",
+		Long:          "Prospector serves the web app, its REST API and MCP server for agents, and is their CLI.\nSee the README for details.",
+		Version:       version,
+		SilenceErrors: true,
+		// Usage follows a mistyped flag or argument, which cobra finds before this runs, not a failure.
+		PersistentPreRun: func(cmd *cobra.Command, _ []string) { cmd.SilenceUsage = true },
+	}
+	cmd.AddCommand(
+		&cobra.Command{Use: "version", Short: "Print the version", Args: cobra.NoArgs,
+			Run: func(*cobra.Command, []string) { fmt.Println(version) }},
+		secretKeyCommand(), pushCommand(), pullCommand(),
+		serveCommand(), userCommand(), orgCommand(), memberCommand(), keyCommand(), mailCommand(), ssoCommand(), agentCommand(),
+	)
+	for _, onOrg := range []*cobra.Command{importCommand(), exportCommand(), restoreCommand(), importLegacyCommand(),
+		exportOrgCommand(), exportPersonCommand(), eraseCommand(), markCommand(), setCommand(), listCommand()} {
+		onOrg.Flags().String("org", os.Getenv("PROSPECTOR_ORG"), "the organisation's slug, or $PROSPECTOR_ORG")
+		cmd.AddCommand(onOrg)
+	}
+	return cmd
+}
+
+// group is a command that only holds others, such as `user` for `user add`.
+func group(use, short string, subs ...*cobra.Command) *cobra.Command {
+	// Runnable, so cobra checks its arguments: without RunE a mistyped `user pasword` would print help and succeed.
+	cmd := &cobra.Command{Use: use, Short: short, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return fmt.Errorf("%s needs a subcommand (try %[1]s --help)", cmd.CommandPath())
+	}}
+	cmd.AddCommand(subs...)
+	return cmd
+}
+
+// withStore opens the database for a command before it runs.
+func withStore(run func(ctx context.Context, s *app.Store, args []string) error) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		dsn := os.Getenv("DATABASE_URL")
+		s, err := app.Open(cmd.Context(), dsn)
+		if err != nil {
+			return fmt.Errorf("open %s: %w", redact(dsn), err)
+		}
+		s.DNS = net.DefaultResolver
+		return run(cmd.Context(), s, args)
+	}
+}
+
+// withOrg opens the database and finds the organisation --org names.
+func withOrg(run func(ctx context.Context, s *app.Store, org *store.Org, args []string) error) func(*cobra.Command, []string) error {
+	return func(cmd *cobra.Command, args []string) error {
+		slug, _ := cmd.Flags().GetString("org")
+		if slug == "" {
+			return fmt.Errorf("%s needs an organisation: --org=<slug> or PROSPECTOR_ORG", cmd.Name())
+		}
+		return withStore(func(ctx context.Context, s *app.Store, args []string) error {
+			org, err := s.OrgBySlug(ctx, slug)
+			if err != nil {
+				return fmt.Errorf("no organisation %q: create it with `prospector org add %s <name>`", slug, slug)
+			}
+			return run(ctx, s, org, args)
+		})(cmd, args)
+	}
+}
 
 func arg(args []string, i int, fallback string) string {
 	if len(args) > i {
 		return args[i]
 	}
 	return fallback
-}
-
-// flags takes --name=value options out of args.
-func flags(args []string) (map[string]string, []string) {
-	opts := map[string]string{"org": os.Getenv("PROSPECTOR_ORG"), "dir": "."}
-	var rest []string
-	for _, a := range args {
-		if name, value, ok := strings.Cut(strings.TrimPrefix(a, "--"), "="); ok && strings.HasPrefix(a, "--") {
-			opts[name] = value
-		} else {
-			rest = append(rest, a)
-		}
-	}
-	return opts, rest
 }
 
 func remote(ctx context.Context, method, url string, body io.Reader) (*http.Response, error) {
@@ -130,82 +181,4 @@ func redact(dsn string) string {
 		}
 	}
 	return dsn
-}
-
-// The commands, by what each needs: nothing, the store, or one organisation in it.
-type (
-	plainCommand func(ctx context.Context, opts map[string]string, rest []string) error
-	storeCommand func(ctx context.Context, s *app.Store, opts map[string]string, rest []string) error
-	orgCommand   func(ctx context.Context, s *app.Store, org *store.Org, opts map[string]string, rest []string) error
-)
-
-var plainCommands = map[string]plainCommand{
-	"version": func(context.Context, map[string]string, []string) error { fmt.Println(version); return nil },
-	"help":    help, "-h": help, "--help": help,
-	"push":       push,
-	"pull":       pull,
-	"secret-key": secretKey,
-}
-
-var storeCommands = map[string]storeCommand{
-	"serve": serveCommand,
-	"sso": func(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
-		return ssoCommand(ctx, s, rest)
-	},
-	"agent": func(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
-		return agentCommand(ctx, s, rest)
-	},
-	"mail":   mailCommand,
-	"user":   userCommand,
-	"org":    orgAdd,
-	"member": memberAdd,
-	"key":    keyAdd,
-}
-
-var orgCommands = map[string]orgCommand{
-	"import":        importRepo,
-	"export":        exportSnapshot,
-	"restore":       restoreSnapshot,
-	"import-legacy": importLegacy,
-	"export-org":    exportOrg,
-	"export-person": exportPerson,
-	"erase":         erasePerson,
-	"mark":          markPerson,
-	"set":           setField,
-	"list":          listDue,
-}
-
-func run(ctx context.Context, args []string) error {
-	opts, args := flags(args)
-	cmd := arg(args, 0, "help")
-	rest := args[min(1, len(args)):]
-	if f, ok := plainCommands[cmd]; ok {
-		return f(ctx, opts, rest)
-	}
-	inStore, onOrg := storeCommands[cmd], orgCommands[cmd]
-	if inStore == nil && onOrg == nil {
-		return fmt.Errorf("unknown command %q (try prospector help)", cmd)
-	}
-	dsn := defaultDSN()
-	s, err := app.Open(ctx, dsn)
-	if err != nil {
-		return fmt.Errorf("open %s: %w", redact(dsn), err)
-	}
-	s.DNS = net.DefaultResolver
-	if inStore != nil {
-		return inStore(ctx, s, opts, rest)
-	}
-	if opts["org"] == "" {
-		return fmt.Errorf("%s needs an organisation: --org=<slug> or PROSPECTOR_ORG", cmd)
-	}
-	org, err := s.OrgBySlug(ctx, opts["org"])
-	if err != nil {
-		return fmt.Errorf("no organisation %q: create it with `prospector org add %s <name>`", opts["org"], opts["org"])
-	}
-	return onOrg(ctx, s, org, opts, rest)
-}
-
-func help(context.Context, map[string]string, []string) error {
-	fmt.Println("usage: prospector serve | user | org | member | key | sso | secret-key | import | export | restore | import-legacy | mark | set | list | push | pull | version\nSee the README for details.")
-	return nil
 }

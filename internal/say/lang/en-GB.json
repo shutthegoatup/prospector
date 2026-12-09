@@ -832,8 +832,6 @@
   "unknown vendor %q: one of %s": "unknown vendor %q: one of %s",
   "unterminated string": "unterminated string",
   "upload the PDF before placing fields on it": "upload the PDF before placing fields on it",
-  "usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>": "usage: prospector agent set \u003corg\u003e \u003cname\u003e \u003cendpoint\u003e \u003cmodel\u003e [\u003ctools-url\u003e [\u003ctool\u003e…]], or prospector agent show \u003corg\u003e",
-  "usage: prospector sso off <org>": "usage: prospector sso off \u003corg\u003e",
   "verified a sign-on domain": "verified a sign-on domain",
   "verify a domain first: requiring single sign-on, or letting people join, applies to addresses at your verified domains": "verify a domain first: requiring single sign-on, or letting people join, applies to addresses at your verified domains",
   "wait between a minute and a week before falling back": "wait between a minute and a week before falling back",
