@@ -43,8 +43,8 @@ func sourceFiles(t *testing.T) (names []string) {
 	return names
 }
 
-// wrongField reads, from a refused body, the field that was the wrong kind of value.
-var wrongField = regexp.MustCompile(`cannot unmarshal \w+ into Go (?:struct field|value of type) \S*?\.?([a-z_]+) of type`)
+// specRefused is how a body the spec doesn't allow is refused, before any handler sees it.
+var specRefused = regexp.MustCompile(`^(?:bad request body: )?request body has an error`)
 
 var pathParam = regexp.MustCompile(`\{(?:[a-z_]+)\}`)
 
@@ -70,11 +70,17 @@ var bodySchemas = sync.OnceValue(func() map[string]*openapi3.Schema {
 })
 
 // fitBody holds a body to what its operation's schema lets through, so it reaches the
-// handler: only the fields the schema names, each of its type, and one with choices one
-// of them. A list of objects is left out unless it must be sent, then sent empty.
+// handler: only the fields the schema names, every one it requires, each of its type, and
+// one with choices one of them. A list of objects is left out unless it must be sent,
+// then sent empty.
 func fitBody(body map[string]any, schema *openapi3.Schema, word string) {
 	if schema == nil || len(schema.Properties) == 0 {
 		return
+	}
+	for _, name := range schema.Required {
+		if _, sent := body[name]; !sent {
+			body[name] = word
+		}
 	}
 	for name, v := range body {
 		prop := schema.Properties[name]
@@ -105,7 +111,16 @@ func fitBody(body map[string]any, schema *openapi3.Schema, word string) {
 				delete(body, name)
 			}
 		case p.Type.Includes("array"):
-			if _, isList := v.([]string); !isList {
+			var choices []any
+			if p.Items != nil && p.Items.Value != nil {
+				choices = p.Items.Value.Enum
+			}
+			list, isList := v.([]string)
+			switch {
+			case len(choices) > 0 && (!isList || len(list) == 0 || !slices.Contains(choices, any(list[0]))):
+				first, _ := choices[0].(string)
+				body[name] = []string{first}
+			case !isList:
 				body[name] = []string{word}
 			}
 		}
@@ -374,21 +389,9 @@ func tryRoutesAsAnotherOrganisation(t *testing.T, gets, posts []string) int {
 					}
 					body["date"], body["next_date"], body["close_date"] = "2020-01-02", "2020-01-02", "2020-01-02"
 					fitBody(body, schema, word)
-					var code int
-					var said string
-					// A field this form reads as something else (a list, say) is left out and the form tried again.
-					for range 8 {
-						code, said = call(t, intruder, method, srv.URL+strings.Replace(route, "{org}", "beta", 1), "application/json", body)
-						wrong := wrongField.FindStringSubmatch(said)
-						if wrong == nil {
-							break
-						}
-						// Text where a list was wanted: the same name is both, somewhere.
-						if _, wasList := body[wrong[1]].([]string); lists[wrong[1]] && !wasList {
-							body[wrong[1]] = []string{word}
-						} else {
-							delete(body, wrong[1])
-						}
+					code, said := call(t, intruder, method, srv.URL+strings.Replace(route, "{org}", "beta", 1), "application/json", body)
+					if specRefused.MatchString(problemDetail(said)) {
+						t.Errorf("%s %s: the spec refused the body, so it never reached the form: %s", method, route, problemDetail(said))
 					}
 					if strings.Contains(said, theirs) {
 						t.Errorf("%s %s as another organisation's owner answered with the first one's rows: %.200s", method, route, said)
@@ -417,6 +420,7 @@ func tryRoutesAsAnotherOrganisation(t *testing.T, gets, posts []string) int {
 
 	for _, route := range posts {
 		method, route, _ := strings.Cut(route, " ")
+		schema := bodySchemas()[method+" "+route]
 		route = strings.ReplaceAll(route, "{id}", "1")
 		// Once more with the first organisation's own values, as its rows hold them, for
 		// a form that finds a row by its text. The answer may say them back, so only what
@@ -425,19 +429,17 @@ func tryRoutesAsAnotherOrganisation(t *testing.T, gets, posts []string) int {
 		for name := range texts {
 			named[name] = theirs + " " + name
 		}
-		said := ""
-		for range 8 {
-			_, said = call(t, intruder, method, srv.URL+strings.Replace(route, "{org}", "beta", 1), "application/json", named)
-			wrong := wrongField.FindStringSubmatch(said)
-			if wrong == nil {
-				break
-			}
-			delete(named, wrong[1])
+		fitBody(named, schema, theirs)
+		_, said := call(t, intruder, method, srv.URL+strings.Replace(route, "{org}", "beta", 1), "application/json", named)
+		if specRefused.MatchString(problemDetail(said)) {
+			t.Errorf("%s %s with the first organisation's own values: the spec refused the body, so it never reached the form: %s", method, route, problemDetail(said))
 		}
 		// What it says back of what it was sent isn't a leak; anything else of theirs is.
 		for _, sent := range named {
 			// A look-for list says back each line's name as the field it reads it into.
-			said = strings.ReplaceAll(strings.ReplaceAll(said, sent.(string), ""), store.AssetKey(sent.(string)), "")
+			if sent, isText := sent.(string); isText {
+				said = strings.ReplaceAll(strings.ReplaceAll(said, sent, ""), store.AssetKey(sent), "")
+			}
 		}
 		// A part of one, quoted back by a form that reads several from one field.
 		said = strings.ReplaceAll(strings.ReplaceAll(said, `"`+theirs+`"`, ""), `\"`+theirs+`\"`, "")
