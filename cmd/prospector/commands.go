@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spf13/cobra"
+
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/app"
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -22,51 +24,70 @@ import (
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
-func push(ctx context.Context, opts map[string]string, rest []string) error {
-	if len(rest) < 1 {
-		return fmt.Errorf("usage: prospector push https://host/o/<org> [--dir=.] [--own-domain=…]")
-	}
-	p, err := privacy.ReadRepo(opts["dir"], opts["own-domain"])
-	if err != nil {
-		return err
-	}
-	b, _ := json.Marshal(p)
-	res, err := remote(ctx, "POST", strings.TrimRight(rest[0], "/")+"/api/v1/import", bytes.NewReader(b))
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	_, err = io.Copy(os.Stdout, res.Body)
-	return err
+// repoFlags adds where the markdown drafts are, for import and push.
+func repoFlags(cmd *cobra.Command) (dir, ownDomain *string) {
+	return cmd.Flags().String("dir", ".", "the checkout of the markdown drafts"),
+		cmd.Flags().String("own-domain", "", "your own domain, whose addresses aren't prospects")
 }
 
-func pull(ctx context.Context, _ map[string]string, rest []string) error {
-	if len(rest) < 2 {
-		return fmt.Errorf("usage: prospector pull https://host/o/<org> <file>")
-	}
-	res, err := remote(ctx, "GET", strings.TrimRight(rest[0], "/")+"/api/v1/snapshot", nil)
-	if err != nil {
+func pushCommand() *cobra.Command {
+	cmd := &cobra.Command{Use: "push https://host/o/<org>", Args: cobra.ExactArgs(1),
+		Short: "Send the markdown drafts to a running server, with an import key in $PROSPECTOR_KEY"}
+	dir, ownDomain := repoFlags(cmd)
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		p, err := privacy.ReadRepo(*dir, *ownDomain)
+		if err != nil {
+			return err
+		}
+		b, _ := json.Marshal(p)
+		res, err := remote(cmd.Context(), "POST", strings.TrimRight(args[0], "/")+"/api/v1/import", bytes.NewReader(b))
+		if err != nil {
+			return err
+		}
+		defer res.Body.Close()
+		_, err = io.Copy(os.Stdout, res.Body)
 		return err
 	}
-	defer res.Body.Close()
-	text, err := io.ReadAll(res.Body)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(rest[1], text, 0o600)
+	return cmd
 }
 
-// secretKey prints an entry of PROSPECTOR_SECRET_KEYS, version and all.
-func secretKey(_ context.Context, _ map[string]string, rest []string) error {
-	version := arg(rest, 0, "1")
-	if v, err := strconv.Atoi(version); err != nil || v < 0 || strconv.Itoa(v) != version {
-		return fmt.Errorf("usage: prospector secret-key [version], a whole number one more than the key it replaces")
-	}
-	fmt.Println(version + ":" + app.NewSecretKey())
-	return nil
+func pullCommand() *cobra.Command {
+	return &cobra.Command{Use: "pull https://host/o/<org> <file>", Args: cobra.ExactArgs(2),
+		Short: "Write a running server's contacts snapshot, with an import key in $PROSPECTOR_KEY",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			res, err := remote(cmd.Context(), "GET", strings.TrimRight(args[0], "/")+"/api/v1/snapshot", nil)
+			if err != nil {
+				return err
+			}
+			defer res.Body.Close()
+			text, err := io.ReadAll(res.Body)
+			if err != nil {
+				return err
+			}
+			return os.WriteFile(args[1], text, 0o600)
+		}}
 }
 
-func serveCommand(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
+// secretKeyCommand prints an entry of PROSPECTOR_SECRET_KEYS, version and all.
+func secretKeyCommand() *cobra.Command {
+	return &cobra.Command{Use: "secret-key [version]", Args: cobra.MaximumNArgs(1),
+		Short: "Print a new entry for PROSPECTOR_SECRET_KEYS",
+		RunE: func(_ *cobra.Command, args []string) error {
+			version := arg(args, 0, "1")
+			if v, err := strconv.Atoi(version); err != nil || v < 0 || strconv.Itoa(v) != version {
+				return fmt.Errorf("the version is a whole number one more than the key it replaces, not %q", version)
+			}
+			fmt.Println(version + ":" + app.NewSecretKey())
+			return nil
+		}}
+}
+
+func serveCommand() *cobra.Command {
+	return &cobra.Command{Use: "serve [addr]", Args: cobra.MaximumNArgs(1),
+		Short: "Serve the app, on 127.0.0.1:8766, or :$PORT when it is set", RunE: withStore(serve)}
+}
+
+func serve(ctx context.Context, s *app.Store, args []string) error {
 	addr := "127.0.0.1:8766"
 	if port := os.Getenv("PORT"); port != "" {
 		addr = ":" + port
@@ -83,57 +104,59 @@ func serveCommand(ctx context.Context, s *app.Store, _ map[string]string, rest [
 			log.Printf("tracing: %v", err)
 		}
 	}()
-	return app.Serve(ctx, s, arg(rest, 0, addr), os.Getenv)
+	return app.Serve(ctx, s, arg(args, 0, addr), os.Getenv)
 }
 
-func mailCommand(ctx context.Context, _ *app.Store, _ map[string]string, rest []string) error {
-	if arg(rest, 0, "") != "test" || len(rest) < 2 {
-		return fmt.Errorf("usage: prospector mail test <address>")
-	}
-	via, err := mailer.FromEnv(os.Getenv)
-	if err != nil {
-		return err
-	}
-	if via == nil {
-		return fmt.Errorf("set SMTP_ADDR and MAIL_FROM first")
-	}
-	err = mailer.Send(ctx, *via, mailer.Message{To: rest[1], Subject: "Prospector can send mail",
-		Body: "This is the test from `prospector mail test`.\n\nIt was sent through " + via.Host + " as " + via.From + ".\n"})
-	if err != nil {
-		return err
-	}
-	fmt.Println("sent to", rest[1], "through", via.Host)
-	return nil
+func mailCommand() *cobra.Command {
+	return group("mail", "Check the mail server", &cobra.Command{Use: "test <address>", Args: cobra.ExactArgs(1),
+		Short: "Send a test through SMTP_ADDR",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			via, err := mailer.FromEnv(os.Getenv)
+			if err != nil {
+				return err
+			}
+			if via == nil {
+				return fmt.Errorf("set SMTP_ADDR and MAIL_FROM first")
+			}
+			err = mailer.Send(cmd.Context(), *via, mailer.Message{To: args[0], Subject: "Prospector can send mail",
+				Body: "This is the test from `prospector mail test`.\n\nIt was sent through " + via.Host + " as " + via.From + ".\n"})
+			if err != nil {
+				return err
+			}
+			fmt.Println("sent to", args[0], "through", via.Host)
+			return nil
+		}})
 }
 
-func userCommand(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
-	switch arg(rest, 0, "") {
-	case "add":
-		if len(rest) < 3 {
-			return fmt.Errorf("usage: prospector user add <email> <name>")
-		}
-		u, err := s.CreateUser(ctx, rest[1], strings.Join(rest[2:], " "), readPassword())
-		if err != nil {
-			return err
-		}
-		fmt.Println("added", u.Email)
-		return nil
-	case "password":
-		if len(rest) < 2 {
-			return fmt.Errorf("usage: prospector user password <email>")
-		}
-		return s.SetPassword(ctx, rest[1], readPassword())
-	}
-	return fmt.Errorf("usage: prospector user add|password …")
+func userCommand() *cobra.Command {
+	return group("user", "Add the people who sign in, and set their passwords",
+		&cobra.Command{Use: "add <email> <name>", Args: cobra.MinimumNArgs(2), Short: "Add a user, with their password from stdin",
+			RunE: withStore(func(ctx context.Context, s *app.Store, args []string) error {
+				u, err := s.CreateUser(ctx, args[0], strings.Join(args[1:], " "), readPassword())
+				if err != nil {
+					return err
+				}
+				fmt.Println("added", u.Email)
+				return nil
+			})},
+		&cobra.Command{Use: "password <email>", Args: cobra.ExactArgs(1), Short: "Set a user's password from stdin, signing them out everywhere",
+			RunE: withStore(func(ctx context.Context, s *app.Store, args []string) error {
+				return s.SetPassword(ctx, args[0], readPassword())
+			})})
 }
 
-func orgAdd(ctx context.Context, s *app.Store, opts map[string]string, rest []string) error {
-	if arg(rest, 0, "") != "add" || len(rest) < 3 {
-		return fmt.Errorf("usage: prospector org add <slug> <name> [--owner=<email>]")
-	}
-	name := strings.Join(rest[2:], " ")
-	if opts["owner"] == "" {
-		o, err := s.CreateOrg(ctx, rest[1], name)
+func orgCommand() *cobra.Command {
+	add := &cobra.Command{Use: "add <slug> <name>", Args: cobra.MinimumNArgs(2), Short: "Add an organisation"}
+	owner := add.Flags().String("owner", "", "the email of the user who owns it")
+	add.RunE = withStore(func(ctx context.Context, s *app.Store, args []string) error {
+		return orgAdd(ctx, s, args[0], strings.Join(args[1:], " "), *owner)
+	})
+	return group("org", "Add organisations", add)
+}
+
+func orgAdd(ctx context.Context, s *app.Store, slug, name, owner string) error {
+	if owner == "" {
+		o, err := s.CreateOrg(ctx, slug, name)
 		if err != nil {
 			return err
 		}
@@ -141,11 +164,11 @@ func orgAdd(ctx context.Context, s *app.Store, opts map[string]string, rest []st
 		fmt.Fprintf(os.Stderr, "nobody can open it yet: prospector member add %s <email> owner\n", o.Slug)
 		return nil
 	}
-	u, err := s.UserByEmail(ctx, opts["owner"])
+	u, err := s.UserByEmail(ctx, owner)
 	if err != nil {
-		return fmt.Errorf("no user %q", opts["owner"])
+		return fmt.Errorf("no user %q", owner)
 	}
-	o, err := s.CreateOrgWithOwner(ctx, rest[1], name, u)
+	o, err := s.CreateOrgWithOwner(ctx, slug, name, u)
 	if err != nil {
 		return err
 	}
@@ -153,35 +176,40 @@ func orgAdd(ctx context.Context, s *app.Store, opts map[string]string, rest []st
 	return nil
 }
 
-func memberAdd(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
-	if arg(rest, 0, "") != "add" || len(rest) < 3 {
-		return fmt.Errorf("usage: prospector member add <org> <email> [owner|member]")
-	}
-	o, err := s.OrgBySlug(ctx, rest[1])
-	if err != nil {
-		return fmt.Errorf("no organisation %q", rest[1])
-	}
-	u, err := s.UserByEmail(ctx, rest[2])
-	if err != nil {
-		return fmt.Errorf("no user %q", rest[2])
-	}
-	return s.AddMember(ctx, o.ID, u.ID, arg(rest, 3, "owner"), u.Name, "cli")
+func memberCommand() *cobra.Command {
+	return group("member", "Add members to organisations",
+		&cobra.Command{Use: "add <org> <email> [owner|member]", Args: cobra.RangeArgs(2, 3),
+			Short: "Add a user to an organisation, as an owner unless it says member",
+			RunE: withStore(func(ctx context.Context, s *app.Store, args []string) error {
+				o, err := s.OrgBySlug(ctx, args[0])
+				if err != nil {
+					return fmt.Errorf("no organisation %q", args[0])
+				}
+				u, err := s.UserByEmail(ctx, args[1])
+				if err != nil {
+					return fmt.Errorf("no user %q", args[1])
+				}
+				return s.AddMember(ctx, o.ID, u.ID, arg(args, 2, "owner"), u.Name, "cli")
+			})})
 }
 
-func keyAdd(ctx context.Context, s *app.Store, _ map[string]string, rest []string) error {
-	if arg(rest, 0, "") != "add" || len(rest) < 4 {
-		return fmt.Errorf("usage: prospector key add <org> <name> <scope>…")
-	}
+func keyCommand() *cobra.Command {
+	return group("key", "Add API keys",
+		&cobra.Command{Use: "add <org> <name> <scope>…", Args: cobra.MinimumNArgs(3),
+			Short: "Add an API key to an organisation, printing it once", RunE: withStore(keyAdd)})
+}
+
+func keyAdd(ctx context.Context, s *app.Store, args []string) error {
 	// So a key made here is stored the way the server stores one.
 	var err error
 	if s.Keyring, err = app.ParseKeys(os.Getenv("PROSPECTOR_SECRET_KEYS")); err != nil {
 		return err
 	}
-	o, err := s.OrgBySlug(ctx, rest[1])
+	o, err := s.OrgBySlug(ctx, args[0])
 	if err != nil {
-		return fmt.Errorf("no organisation %q", rest[1])
+		return fmt.Errorf("no organisation %q", args[0])
 	}
-	secret, _, err := s.CreateKey(ctx, o.ID, rest[2], rest[3:], "cli")
+	secret, _, err := s.CreateKey(ctx, o.ID, args[1], args[2:], "cli")
 	if err != nil {
 		return err
 	}
@@ -189,60 +217,66 @@ func keyAdd(ctx context.Context, s *app.Store, _ map[string]string, rest []strin
 	return nil
 }
 
-func importRepo(ctx context.Context, s *app.Store, org *store.Org, opts map[string]string, _ []string) error {
-	p, err := privacy.ReadRepo(opts["dir"], opts["own-domain"])
-	if err != nil {
-		return err
-	}
-	total, err := s.Import(ctx, org.ID, p, "cli")
-	if err != nil {
-		return err
-	}
-	fmt.Printf("%d contacts in %s\n", total, org.Slug)
-	return nil
+func importCommand() *cobra.Command {
+	cmd := &cobra.Command{Use: "import", Args: cobra.NoArgs, Short: "Load the markdown drafts (see the README)"}
+	dir, ownDomain := repoFlags(cmd)
+	cmd.RunE = withOrg(func(ctx context.Context, s *app.Store, org *store.Org, _ []string) error {
+		p, err := privacy.ReadRepo(*dir, *ownDomain)
+		if err != nil {
+			return err
+		}
+		total, err := s.Import(ctx, org.ID, p, "cli")
+		if err != nil {
+			return err
+		}
+		fmt.Printf("%d contacts in %s\n", total, org.Slug)
+		return nil
+	})
+	return cmd
 }
 
-func exportSnapshot(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 1 {
-		return fmt.Errorf("usage: prospector export <file>")
-	}
-	text, err := s.SnapshotText(ctx, org.ID)
-	if err != nil {
-		return err
-	}
-	if err := os.WriteFile(rest[0], []byte(text), 0o600); err != nil {
-		return err
-	}
-	fmt.Println("wrote", rest[0])
-	return nil
+func exportCommand() *cobra.Command {
+	return &cobra.Command{Use: "export <file>", Args: cobra.ExactArgs(1), Short: "Write the contacts snapshot",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			text, err := s.SnapshotText(ctx, org.ID)
+			if err != nil {
+				return err
+			}
+			if err := os.WriteFile(args[0], []byte(text), 0o600); err != nil {
+				return err
+			}
+			fmt.Println("wrote", args[0])
+			return nil
+		})}
 }
 
-func restoreSnapshot(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 1 {
-		return fmt.Errorf("usage: prospector restore <file>")
-	}
-	text, err := os.ReadFile(rest[0])
-	if err != nil {
-		return err
-	}
-	n, err := s.Restore(ctx, org.ID, string(text))
-	if err != nil {
-		return err
-	}
-	fmt.Printf("restored %d contacts into %s from %s\n", n, org.Slug, rest[0])
-	return nil
+func restoreCommand() *cobra.Command {
+	return &cobra.Command{Use: "restore <file>", Args: cobra.ExactArgs(1), Short: "Replace the organisation's contacts with a snapshot",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			text, err := os.ReadFile(args[0])
+			if err != nil {
+				return err
+			}
+			n, err := s.Restore(ctx, org.ID, string(text))
+			if err != nil {
+				return err
+			}
+			fmt.Printf("restored %d contacts into %s from %s\n", n, org.Slug, args[0])
+			return nil
+		})}
 }
 
-func importLegacy(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 1 {
-		return fmt.Errorf("usage: prospector import-legacy <file.sqlite>")
-	}
-	n, err := s.ImportLegacy(ctx, org.ID, rest[0])
-	if err != nil {
-		return err
-	}
-	fmt.Printf("copied %d contacts from %s into %s\n", n, rest[0], org.Slug)
-	return nil
+func importLegacyCommand() *cobra.Command {
+	return &cobra.Command{Use: "import-legacy <file.sqlite>", Args: cobra.ExactArgs(1),
+		Short: "Replace the organisation's contacts with a legacy tracker database's, read-only",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			n, err := s.ImportLegacy(ctx, org.ID, args[0])
+			if err != nil {
+				return err
+			}
+			fmt.Printf("copied %d contacts from %s into %s\n", n, args[0], org.Slug)
+			return nil
+		})}
 }
 
 // writeJSONFile writes v to file, indented, readable only by its owner.
@@ -258,15 +292,15 @@ func writeJSONFile(file string, v any) error {
 	return nil
 }
 
-func exportOrg(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 1 {
-		return fmt.Errorf("usage: prospector export-org <file>")
-	}
-	out, err := s.ExportOrg(ctx, org.ID, "cli")
-	if err != nil {
-		return err
-	}
-	return writeJSONFile(rest[0], out)
+func exportOrgCommand() *cobra.Command {
+	return &cobra.Command{Use: "export-org <file>", Args: cobra.ExactArgs(1), Short: "Write everything the organisation holds, without secrets",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			out, err := s.ExportOrg(ctx, org.ID, "cli")
+			if err != nil {
+				return err
+			}
+			return writeJSONFile(args[0], out)
+		})}
 }
 
 // wholeName is the person named, when name is all of their name: a command that can't be
@@ -282,130 +316,139 @@ func wholeName(ctx context.Context, s *app.Store, org int64, name, cmd string) (
 	return c, nil
 }
 
-func exportPerson(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 2 {
-		return fmt.Errorf("usage: prospector export-person <name> <file>")
-	}
-	c, err := wholeName(ctx, s, org.ID, rest[0], "export-person")
-	if err != nil {
-		return err
-	}
-	out, err := s.ExportPerson(ctx, org.ID, c.ID, "cli")
-	if err != nil {
-		return err
-	}
-	return writeJSONFile(rest[1], out)
+func exportPersonCommand() *cobra.Command {
+	return &cobra.Command{Use: "export-person <name> <file>", Args: cobra.ExactArgs(2), Short: "Write everything held on one person, on their request",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			c, err := wholeName(ctx, s, org.ID, args[0], "export-person")
+			if err != nil {
+				return err
+			}
+			out, err := s.ExportPerson(ctx, org.ID, c.ID, "cli")
+			if err != nil {
+				return err
+			}
+			return writeJSONFile(args[1], out)
+		})}
 }
 
-func erasePerson(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 1 {
-		return fmt.Errorf("usage: prospector erase <name>")
-	}
-	c, err := wholeName(ctx, s, org.ID, rest[0], "erase")
-	if err != nil {
-		return err
-	}
-	if err := s.ErasePerson(ctx, org.ID, c.ID, "cli"); err != nil {
-		return err
-	}
-	fmt.Printf("erased %s @ %s; take them out of your lead files too\n", store.Deref(c.Person), store.Deref(c.Maker))
-	return nil
+func eraseCommand() *cobra.Command {
+	return &cobra.Command{Use: "erase <name>", Args: cobra.ExactArgs(1), Short: "Delete a person for good, on their request",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			c, err := wholeName(ctx, s, org.ID, args[0], "erase")
+			if err != nil {
+				return err
+			}
+			if err := s.ErasePerson(ctx, org.ID, c.ID, "cli"); err != nil {
+				return err
+			}
+			fmt.Printf("erased %s @ %s; take them out of your lead files too\n", store.Deref(c.Person), store.Deref(c.Maker))
+			return nil
+		})}
 }
 
-func markPerson(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 2 {
-		return fmt.Errorf("usage: prospector mark <name> <step> [date]")
-	}
-	c, err := s.FindOne(ctx, org.ID, rest[0])
-	if err != nil {
-		return err
-	}
-	date := arg(rest, 2, store.Today())
-	if err := s.Mark(ctx, org.ID, c.ID, rest[1], date, "cli"); err != nil {
-		return err
-	}
-	fmt.Printf("%s @ %s: %s = %s\n", store.Deref(c.First), store.Deref(c.Maker), crm.Marks[rest[1]], date)
-	return nil
+func markCommand() *cobra.Command {
+	return &cobra.Command{Use: "mark <name> <step> [date]", Args: cobra.RangeArgs(2, 3), Short: "Mark a step done for a person, today unless a date is given",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			c, err := s.FindOne(ctx, org.ID, args[0])
+			if err != nil {
+				return err
+			}
+			date := arg(args, 2, store.Today())
+			if err := s.Mark(ctx, org.ID, c.ID, args[1], date, "cli"); err != nil {
+				return err
+			}
+			fmt.Printf("%s @ %s: %s = %s\n", store.Deref(c.First), store.Deref(c.Maker), crm.Marks[args[1]], date)
+			return nil
+		})}
 }
 
-func setField(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	if len(rest) < 3 {
-		return fmt.Errorf("usage: prospector set <name> <field> <value>")
-	}
-	c, err := s.FindOne(ctx, org.ID, rest[0])
-	if err != nil {
-		return err
-	}
-	if err := s.Update(ctx, org.ID, c.ID, rest[1], rest[2], "cli"); err != nil {
-		return err
-	}
-	fmt.Printf("%s @ %s: %s = %s\n", store.Deref(c.First), store.Deref(c.Maker), rest[1], rest[2])
-	return nil
+func setCommand() *cobra.Command {
+	return &cobra.Command{Use: "set <name> <field> <value>", Args: cobra.ExactArgs(3), Short: "Set one of a person's fields",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			c, err := s.FindOne(ctx, org.ID, args[0])
+			if err != nil {
+				return err
+			}
+			if err := s.Update(ctx, org.ID, c.ID, args[1], args[2], "cli"); err != nil {
+				return err
+			}
+			fmt.Printf("%s @ %s: %s = %s\n", store.Deref(c.First), store.Deref(c.Maker), args[1], args[2])
+			return nil
+		})}
 }
 
-func listDue(ctx context.Context, s *app.Store, org *store.Org, _ map[string]string, rest []string) error {
-	rows, err := s.Due(ctx, org.ID, arg(rest, 0, "linkedin"), time.Now(), org.Settings)
-	if err != nil {
-		return err
-	}
-	for _, r := range rows {
-		maker := []rune(store.Deref(r.Maker))
-		fmt.Printf("%-6s %-28s %-12s %-10s %s\n", store.Deref(r.Fit), string(maker[:min(28, len(maker))]),
-			store.Deref(r.First), store.Deref(r.LinkedinAdded), store.Deref(r.Email))
-	}
-	return nil
+func listCommand() *cobra.Command {
+	return &cobra.Command{Use: "list [step]", Args: cobra.MaximumNArgs(1), Short: "List who is due a step, the LinkedIn one unless another is named",
+		RunE: withOrg(func(ctx context.Context, s *app.Store, org *store.Org, args []string) error {
+			rows, err := s.Due(ctx, org.ID, arg(args, 0, "linkedin"), time.Now(), org.Settings)
+			if err != nil {
+				return err
+			}
+			for _, r := range rows {
+				maker := []rune(store.Deref(r.Maker))
+				fmt.Printf("%-6s %-28s %-12s %-10s %s\n", store.Deref(r.Fit), string(maker[:min(28, len(maker))]),
+					store.Deref(r.First), store.Deref(r.LinkedinAdded), store.Deref(r.Email))
+			}
+			return nil
+		})}
 }
 
 // agentCommand sets up an organisation's agents from the shell. A key comes from the
 // environment, so it never sits in shell history or a process listing.
-func agentCommand(ctx context.Context, s *app.Store, rest []string) error {
-	usage := say.Errorf("usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>")
-	if len(rest) < 2 {
-		return usage
-	}
-	o, err := s.OrgBySlug(ctx, rest[1])
+func agentCommand() *cobra.Command {
+	return group("agent", "Set up an organisation's agents",
+		&cobra.Command{Use: "set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]]", Args: cobra.MinimumNArgs(4),
+			Short: "Add an agent, or change the one with that name",
+			Long: "Add an agent, or change the one with that name. Its key comes from $PROSPECTOR_AGENT_API_KEY, its kind from\n" +
+				"$PROSPECTOR_AGENT_KIND, SearXNG from $PROSPECTOR_AGENT_SEARCH_URL, and $PROSPECTOR_AGENT_THINKING is off or on.",
+			RunE: withStore(agentSet)},
+		&cobra.Command{Use: "show <org>", Args: cobra.ExactArgs(1), Short: "Print each agent's endpoint, model and tools, never its key",
+			RunE: withStore(func(ctx context.Context, s *app.Store, args []string) error { return agentShow(ctx, s, args[0]) })})
+}
+
+func agentSet(ctx context.Context, s *app.Store, args []string) error {
+	o, err := s.OrgBySlug(ctx, args[0])
 	if err != nil {
-		return say.Errorf("no organisation %q", rest[1])
+		return say.Errorf("no organisation %q", args[0])
 	}
-	switch rest[0] {
-	case "set":
-		if len(rest) < 5 {
-			return usage
+	if s.Keyring, err = app.ParseKeys(os.Getenv("PROSPECTOR_SECRET_KEYS")); err != nil {
+		return err
+	}
+	in := agents.AgentSettingsIn{Name: args[1], Kind: os.Getenv("PROSPECTOR_AGENT_KIND"), BaseURL: args[2], Model: args[3],
+		APIKey: os.Getenv("PROSPECTOR_AGENT_API_KEY"), Tools: []string{}}
+	if len(args) > 4 {
+		in.ToolsURL, in.Tools = args[4], args[5:]
+	}
+	// The name says which: an agent already called that is changed, else one is made.
+	if name, err := agents.CleanName(in.Name); err == nil {
+		if c, err := s.AgentNamed(ctx, o.ID, name); err == nil {
+			in.ID, in.Fallback, in.FallbackMinutes, in.SearchURL, in.ThinkingOff = c.ID, c.FallbackID, c.FallbackMinutes, c.SearchURL, c.ThinkingOff
 		}
-		if s.Keyring, err = app.ParseKeys(os.Getenv("PROSPECTOR_SECRET_KEYS")); err != nil {
-			return err
-		}
-		in := agents.AgentSettingsIn{Name: rest[2], Kind: os.Getenv("PROSPECTOR_AGENT_KIND"), BaseURL: rest[3], Model: rest[4],
-			APIKey: os.Getenv("PROSPECTOR_AGENT_API_KEY"), Tools: []string{}}
-		if len(rest) > 5 {
-			in.ToolsURL, in.Tools = rest[5], rest[6:]
-		}
-		// The name says which: an agent already called that is changed, else one is made.
-		if name, err := agents.CleanName(in.Name); err == nil {
-			if c, err := s.AgentNamed(ctx, o.ID, name); err == nil {
-				in.ID, in.Fallback, in.FallbackMinutes, in.SearchURL, in.ThinkingOff = c.ID, c.FallbackID, c.FallbackMinutes, c.SearchURL, c.ThinkingOff
-			}
-		}
-		if search, ok := os.LookupEnv("PROSPECTOR_AGENT_SEARCH_URL"); ok {
-			in.SearchURL = search
-		}
-		switch thinking, ok := os.LookupEnv("PROSPECTOR_AGENT_THINKING"); {
-		case !ok:
-		case thinking == "off" || thinking == "on":
-			in.ThinkingOff = thinking == "off"
-		default:
-			return say.Errorf("PROSPECTOR_AGENT_THINKING is off or on, not %q", thinking)
-		}
-		c, err := app.New(s, app.Config{}).Runner().SaveAgent(ctx, o.ID, in, "cli")
-		if err != nil {
-			return err
-		}
-		if c.Problem != "" {
-			fmt.Fprintln(os.Stderr, "saved, but", c.Problem)
-		}
-	case "show":
+	}
+	if search, ok := os.LookupEnv("PROSPECTOR_AGENT_SEARCH_URL"); ok {
+		in.SearchURL = search
+	}
+	switch thinking, ok := os.LookupEnv("PROSPECTOR_AGENT_THINKING"); {
+	case !ok:
+	case thinking == "off" || thinking == "on":
+		in.ThinkingOff = thinking == "off"
 	default:
-		return usage
+		return say.Errorf("PROSPECTOR_AGENT_THINKING is off or on, not %q", thinking)
+	}
+	c, err := app.New(s, app.Config{}).Runner().SaveAgent(ctx, o.ID, in, "cli")
+	if err != nil {
+		return err
+	}
+	if c.Problem != "" {
+		fmt.Fprintln(os.Stderr, "saved, but", c.Problem)
+	}
+	return agentShow(ctx, s, o.Slug)
+}
+
+func agentShow(ctx context.Context, s *app.Store, slug string) error {
+	o, err := s.OrgBySlug(ctx, slug)
+	if err != nil {
+		return say.Errorf("no organisation %q", slug)
 	}
 	agents, err := s.Agents(ctx, o.ID)
 	if err != nil {
@@ -425,13 +468,16 @@ func agentCommand(ctx context.Context, s *app.Store, rest []string) error {
 }
 
 // ssoCommand is the way back in when a required provider has broken and no owner can sign in.
-func ssoCommand(ctx context.Context, s *app.Store, rest []string) error {
-	if arg(rest, 0, "") != "off" || len(rest) < 2 {
-		return say.Errorf("usage: prospector sso off <org>")
-	}
-	o, err := s.OrgBySlug(ctx, rest[1])
+func ssoCommand() *cobra.Command {
+	return group("sso", "Single sign-on",
+		&cobra.Command{Use: "off <org>", Args: cobra.ExactArgs(1), Short: "Stop requiring single sign-on, when its provider has broken",
+			RunE: withStore(ssoOff)})
+}
+
+func ssoOff(ctx context.Context, s *app.Store, args []string) error {
+	o, err := s.OrgBySlug(ctx, args[0])
 	if err != nil {
-		return say.Errorf("no organisation %q", rest[1])
+		return say.Errorf("no organisation %q", args[0])
 	}
 	sso, err := s.SSO(ctx, o.ID)
 	if err != nil {
