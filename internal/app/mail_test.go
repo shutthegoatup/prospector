@@ -224,8 +224,9 @@ func TestPasswordReset(t *testing.T) {
 			t.Fatalf("whose link %s is: %d %s", link, code, body)
 		}
 	}
-	if code, body := choose(t, srv, link, "short"); code != http.StatusBadRequest || !strings.Contains(body, "10 characters") {
-		t.Fatalf("a short password: %d", code)
+	// The spec's minimum refuses it before the store's own rule is asked.
+	if code, body := choose(t, srv, link, "short"); code != http.StatusBadRequest || !strings.Contains(body, "minLength: got 5, want 10") {
+		t.Fatalf("a short password: %d %s", code, body)
 	}
 	if code, _ := choose(t, srv, link+"x", "a brand new password"); code != http.StatusGone {
 		t.Fatalf("a made-up link: %d", code)

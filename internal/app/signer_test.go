@@ -218,8 +218,16 @@ func TestAForwardedLinkOpensNothingWithoutItsCode(t *testing.T) {
 	if opened["proven"] != false || opened["message"] != nil {
 		t.Fatalf("a forwarded link: %v", opened)
 	}
-	for _, try := range []struct{ method, path string }{{"GET", "/s/api/v1/document"}, {"POST", "/s/api/v1/sign"}, {"POST", "/s/api/v1/decline"}, {"GET", "/s/api/v1/sealed"}} {
-		if p := problemOf(t, asBrowser(t, other, try.method, x.srv+try.path, map[string]any{"typed_name": "Mallory", "consent": true})); p.Type != api.ProblemTypeCodeNeeded {
+	for _, try := range []struct {
+		method, path string
+		body         any
+	}{
+		{"GET", "/s/api/v1/document", nil},
+		{"POST", "/s/api/v1/sign", map[string]any{"typed_name": "Mallory", "consent": true}},
+		{"POST", "/s/api/v1/decline", map[string]any{"reason": "Mallory"}},
+		{"GET", "/s/api/v1/sealed", nil},
+	} {
+		if p := problemOf(t, asBrowser(t, other, try.method, x.srv+try.path, try.body)); p.Type != api.ProblemTypeCodeNeeded {
 			t.Errorf("%s %s with a forwarded link: %+v", try.method, try.path, p)
 		}
 	}

@@ -29,7 +29,7 @@ func TestATaskFindsCompaniesForItsOffering(t *testing.T) {
 
 	beta := mustOrg(t, s, "beta")
 	theirs := must(s.AddOffering(t.Context(), beta.ID, store.Offering{Name: "Theirs"}, "Grace"))
-	if code, body := asKey(t, "POST", srv.URL+"/o/alpha/api/v1/tasks", secret, map[string]any{"brief": "x", "offering": theirs.ID}); code != http.StatusNotFound {
+	if code, body := asKey(t, "POST", srv.URL+"/o/alpha/api/v1/tasks", secret, map[string]any{"title": "x", "brief": "x", "offering": theirs.ID}); code != http.StatusNotFound {
 		t.Fatalf("a task for another organisation's offering: %d %s", code, body)
 	}
 
