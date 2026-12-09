@@ -140,6 +140,29 @@ func TestTracingIsOnOnlyWhenTheEnvironmentAsks(t *testing.T) {
 	}
 }
 
+// Serial: it sets the environment.
+func TestTheShareOfTracesKeptIsTheSamplersOwn(t *testing.T) {
+	for _, c := range []struct {
+		sampler, arg string
+		ratio        float64
+	}{
+		{"", "", 1},
+		{"parentbased_always_on", "", 1},
+		{"parentbased_traceidratio", "0.1", 0.1},
+		{"traceidratio", "0.25", 0.25},
+		// As the SDK reads them: an argument it can't take keeps every trace.
+		{"parentbased_traceidratio", "a tenth", 1},
+		{"parentbased_traceidratio", "2", 1},
+		{"always_on", "0.1", 1},
+	} {
+		t.Setenv("OTEL_TRACES_SAMPLER", c.sampler)
+		t.Setenv("OTEL_TRACES_SAMPLER_ARG", c.arg)
+		if got := sampleRatio(); got != c.ratio {
+			t.Errorf("%s %q: %v, want %v", c.sampler, c.arg, got, c.ratio)
+		}
+	}
+}
+
 // Serial: it sets the global provider, as Start does.
 func TestAWorkersRoundGathersWhatItDoes(t *testing.T) {
 	was := otel.GetTracerProvider()
