@@ -22,7 +22,7 @@
     "openapi-fetch": "0.17.0",
     "openapi-react-query": "0.5.4",
     "pdfjs-dist": "6.5.438",
-    "radix-ui": "1.8.2",
+    "radix-ui": "1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-intl": "12.2.3",
