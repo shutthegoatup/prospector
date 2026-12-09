@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/exaring/otelpgx"
@@ -43,9 +44,7 @@ func Start(ctx context.Context, version string) (shutdown func(context.Context) 
 	if err != nil {
 		return nil, err
 	}
-	// OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES, read last, win over these.
-	res, err := resource.New(ctx, resource.WithAttributes(attribute.String("service.name", "prospector"),
-		attribute.String("service.version", version)), resource.WithTelemetrySDK(), resource.WithFromEnv())
+	res, err := describe(ctx, version)
 	if err != nil {
 		return nil, err
 	}
@@ -53,6 +52,31 @@ func Start(ctx context.Context, version string) (shutdown func(context.Context) 
 	otel.SetTracerProvider(tp)
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 	return tp.Shutdown, nil
+}
+
+// describe is what each span says of the process that sent it. OTEL_SERVICE_NAME and
+// OTEL_RESOURCE_ATTRIBUTES, read last, win over these.
+func describe(ctx context.Context, version string) (*resource.Resource, error) {
+	return resource.New(ctx, resource.WithAttributes(attribute.String("service.name", "prospector"),
+		attribute.String("service.version", version), attribute.Float64(sampleRatioKey, sampleRatio())),
+		resource.WithTelemetrySDK(), resource.WithFromEnv())
+}
+
+// sampleRatioKey names the share of traces kept, as Tempo's span metrics read it
+// (span_multiplier_key), so the requests they count are all of them, not that share.
+const sampleRatioKey = "X-SampleRatio"
+
+// sampleRatio is the share of traces OTEL_TRACES_SAMPLER keeps: its argument for a ratio
+// sampler, as the SDK reads it, else all of them. Every request is a root of its own, as
+// Handler doesn't take a caller's trace as its parent.
+func sampleRatio() float64 {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("OTEL_TRACES_SAMPLER"))) {
+	case "traceidratio", "parentbased_traceidratio":
+		if r, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("OTEL_TRACES_SAMPLER_ARG")), 64); err == nil && r > 0 && r <= 1 {
+			return r
+		}
+	}
+	return 1
 }
 
 // newProvider reads OTEL_TRACES_SAMPLER and its argument, as the SDK does by default.

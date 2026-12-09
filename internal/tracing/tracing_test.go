@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -137,6 +138,38 @@ func TestTracingIsOnOnlyWhenTheEnvironmentAsks(t *testing.T) {
 	h := http.NotFoundHandler()
 	if fmt.Sprint(Handler(h, nil)) != fmt.Sprint(h) {
 		t.Error("a nil provider wrapped the handler")
+	}
+}
+
+// Serial: it sets the environment.
+func TestTheShareOfTracesKeptIsTheSamplersOwn(t *testing.T) {
+	for _, c := range []struct {
+		sampler, arg string
+		ratio        float64
+	}{
+		{"", "", 1},
+		{"parentbased_always_on", "", 1},
+		{"parentbased_traceidratio", "0.1", 0.1},
+		{"traceidratio", "0.25", 0.25},
+		// As the SDK reads them: an argument it can't take keeps every trace.
+		{"parentbased_traceidratio", "a tenth", 1},
+		{"parentbased_traceidratio", "2", 1},
+		{"always_on", "0.1", 1},
+		{" ParentBased_TraceIDRatio ", " 0.5 ", 0.5},
+	} {
+		t.Setenv("OTEL_TRACES_SAMPLER", c.sampler)
+		t.Setenv("OTEL_TRACES_SAMPLER_ARG", c.arg)
+		if got := sampleRatio(); got != c.ratio {
+			t.Errorf("%s %q: %v, want %v", c.sampler, c.arg, got, c.ratio)
+		}
+	}
+	// Tempo reads the ratio only as a float.
+	res, err := describe(t.Context(), "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := res.Set().Value(sampleRatioKey); !ok || v.Type() != attribute.FLOAT64 || v.AsFloat64() != 0.5 {
+		t.Errorf("the resource's %s is %v", sampleRatioKey, v)
 	}
 }
 
