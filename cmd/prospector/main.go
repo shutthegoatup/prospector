@@ -48,9 +48,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 	_ "time/tzdata"
 
 	"github.com/spf13/cobra"
@@ -64,10 +62,8 @@ import (
 var version = "dev"
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	// Asked once, it stops listening for signals, so asking again stops it at once.
-	context.AfterFunc(ctx, stop)
-	if err := root().ExecuteContext(ctx); err != nil {
+	// Only serve traps signals, itself: a command waiting on stdin for a password ends at the first Ctrl-C.
+	if err := root().ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintln(os.Stderr, "prospector:", err)
 		os.Exit(1)
 	}
@@ -99,7 +95,10 @@ func root() *cobra.Command {
 
 // group is a command that only holds others, such as `user` for `user add`.
 func group(use, short string, subs ...*cobra.Command) *cobra.Command {
-	cmd := &cobra.Command{Use: use, Short: short, Args: cobra.NoArgs}
+	// Runnable, so cobra checks its arguments: without RunE a mistyped `user pasword` would print help and succeed.
+	cmd := &cobra.Command{Use: use, Short: short, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		return fmt.Errorf("%s needs a subcommand (try %[1]s --help)", cmd.CommandPath())
+	}}
 	cmd.AddCommand(subs...)
 	return cmd
 }

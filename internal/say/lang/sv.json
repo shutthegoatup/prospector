@@ -656,8 +656,6 @@
   "unknown vendor %q: one of %s": "okänd leverantör %q: en av %s",
   "unterminated string": "oavslutad sträng",
   "upload the PDF before placing fields on it": "ladda upp PDF:en innan du placerar fält på den",
-  "usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>": "användning: prospector agent set \u003corg\u003e \u003cname\u003e \u003cendpoint\u003e \u003cmodel\u003e [\u003ctools-url\u003e [\u003ctool\u003e…]], eller prospector agent show \u003corg\u003e",
-  "usage: prospector sso off <org>": "användning: prospector sso off \u003corg\u003e",
   "verify a domain first: requiring single sign-on, or letting people join, applies to addresses at your verified domains": "verifiera en domän först: att kräva enkel inloggning, eller låta personer ansluta, gäller adresser på era verifierade domäner",
   "wait between a minute and a week before falling back": "vänta mellan en minut och en vecka innan reserven tar över",
   "waits are between 0 and 60 days": "väntetider är mellan 0 och 60 dagar",

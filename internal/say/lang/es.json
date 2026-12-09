@@ -656,8 +656,6 @@
   "unknown vendor %q: one of %s": "proveedor desconocido %q: debe ser uno de %s",
   "unterminated string": "cadena sin terminar",
   "upload the PDF before placing fields on it": "sube el PDF antes de colocar campos en él",
-  "usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>": "uso: prospector agent set \u003corg\u003e \u003cname\u003e \u003cendpoint\u003e \u003cmodel\u003e [\u003ctools-url\u003e [\u003ctool\u003e…]], o prospector agent show \u003corg\u003e",
-  "usage: prospector sso off <org>": "uso: prospector sso off \u003corg\u003e",
   "verify a domain first: requiring single sign-on, or letting people join, applies to addresses at your verified domains": "verifica antes un dominio: exigir el inicio de sesión único, o permitir que la gente se una, se aplica a las direcciones de tus dominios verificados",
   "wait between a minute and a week before falling back": "espera entre un minuto y una semana antes de recurrir a la alternativa",
   "waits are between 0 and 60 days": "las esperas van de 0 a 60 días",

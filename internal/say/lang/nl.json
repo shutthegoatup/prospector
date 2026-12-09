@@ -656,8 +656,6 @@
   "unknown vendor %q: one of %s": "onbekende leverancier %q: een van %s",
   "unterminated string": "niet-afgesloten string",
   "upload the PDF before placing fields on it": "upload de pdf voordat je er velden op plaatst",
-  "usage: prospector agent set <org> <name> <endpoint> <model> [<tools-url> [<tool>…]], or prospector agent show <org>": "gebruik: prospector agent set \u003corg\u003e \u003cname\u003e \u003cendpoint\u003e \u003cmodel\u003e [\u003ctools-url\u003e [\u003ctool\u003e…]], of prospector agent show \u003corg\u003e",
-  "usage: prospector sso off <org>": "gebruik: prospector sso off \u003corg\u003e",
   "verify a domain first: requiring single sign-on, or letting people join, applies to addresses at your verified domains": "verifieer eerst een domein: single sign-on verplichten, of mensen laten aansluiten, geldt voor adressen op je geverifieerde domeinen",
   "wait between a minute and a week before falling back": "wacht tussen een minuut en een week voordat je terugvalt",
   "waits are between 0 and 60 days": "wachttijden zijn tussen 0 en 60 dagen",

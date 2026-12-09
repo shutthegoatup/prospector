@@ -34,6 +34,9 @@ func TestACommandThatNeedsNoDatabaseOpensNone(t *testing.T) {
 		{[]string{"secret-key", "1", "2"}, "accepts at most 1 arg"},
 		{[]string{"user", "add", "you@example.com"}, "requires at least 2 arg"},
 		{[]string{"list"}, "needs an organisation"},
+		{[]string{"user"}, "needs a subcommand"},
+		{[]string{"user", "pasword", "you@example.com"}, `unknown command "pasword"`},
+		{[]string{"key", "ad", "acme", "bot", "read"}, `unknown command "ad"`},
 		{[]string{"list", "-org=acme"}, "unknown shorthand flag"},
 		{[]string{"import", "--org=acme", "--dri=."}, "unknown flag"},
 	} {
