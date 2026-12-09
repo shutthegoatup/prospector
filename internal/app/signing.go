@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log"
 	"net/http"
 
 	"github.com/shutthegoatup/prospector/api/signer"
@@ -8,6 +9,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
+	"github.com/shutthegoatup/prospector/internal/specfilter"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -26,13 +28,17 @@ func (a *App) routeSigning(mux *http.ServeMux) {
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) { signing.SignerFail(w, r, err, apiFail) },
 	})
+	spec, err := signer.Routed()
+	if err != nil {
+		log.Fatalf("the signer's spec: %v", err)
+	}
 	var router signer.ServeMux = mux
 	if watchSigner != nil {
 		router = watchSigner(mux)
 	}
 	signer.HandlerWithOptions(strict, signer.StdHTTPServerOptions{
 		BaseRouter:  router,
-		Middlewares: []signer.MiddlewareFunc{s.Session},
+		Middlewares: []signer.MiddlewareFunc{specfilter.Requests(spec, refuseBadRequest), s.Session},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			request.WriteProblem(w, r, http.StatusBadRequest, say.New(err.Error()))
 		},

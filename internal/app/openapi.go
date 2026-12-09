@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"slices"
@@ -16,6 +17,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/slicesx"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -28,6 +30,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/sales"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/signing"
+	"github.com/shutthegoatup/prospector/internal/specfilter"
 	"github.com/shutthegoatup/prospector/internal/tickets"
 	"github.com/shutthegoatup/prospector/internal/today"
 )
@@ -77,13 +80,15 @@ var _ api.StrictServerInterface = apiServer{}
 // routeAPI puts the spec's operations on the mux, each behind who-is-asking and the
 // scope its operation names.
 func (a *App) routeAPI(mux *http.ServeMux) {
-	spec, err := api.GetSpec()
+	spec, err := api.Routed()
 	if err != nil {
 		log.Fatalf("the API spec: %v", err)
 	}
 	scopes, account, keysOnly, agentOps := map[string][]string{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
+	opOf := map[string]string{}
 	for path, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
+			opOf[method+" "+path] = op.OperationID
 			if s := apidoc.OpScopes(op); len(s) > 0 {
 				scopes[op.OperationID] = s
 				if !sessionAllowed(op) {
@@ -104,7 +109,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 		_, _ = w.Write(doc)
 	})
 
-	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{a.apiScope(scopes), func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, signing.Uploads(answerLimit), answerAfterBody(agentOps), withRequest, a.withSite}, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, signing.Uploads(answerLimit), answerAfterBody(agentOps), withRequest, a.withSite}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			// The agents' operations say it as the routes they came from did.
 			if keysOnly[r.Pattern] {
@@ -120,12 +125,31 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 		router = watchAPI(mux)
 	}
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
-		BaseRouter:  router,
-		Middlewares: []api.MiddlewareFunc{a.apiCaller(account, keysOnly), noEmptyLink},
+		BaseRouter: router,
+		// The last runs first: a request is checked against the spec once its caller is known
+		// and allowed to make it.
+		Middlewares: []api.MiddlewareFunc{specfilter.Requests(spec, func(w http.ResponseWriter, r *http.Request, err error) {
+			// The agents' operations say a body is bad as the routes they came from did.
+			if keysOnly[r.Pattern] && isBodyRefusal(err) {
+				request.WriteProblem(w, r, http.StatusBadRequest, say.Errorf("bad request body: %s", err.Error()))
+				return
+			}
+			refuseBadRequest(w, r, err)
+		}), a.apiScope(scopes, opOf), a.apiCaller(account, keysOnly), noEmptyLink},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			request.WriteProblem(w, r, http.StatusBadRequest, say.New(err.Error()))
 		},
 	})
+}
+
+// refuseBadRequest answers a request the spec refuses.
+func refuseBadRequest(w http.ResponseWriter, r *http.Request, err error) {
+	request.WriteProblem(w, r, http.StatusBadRequest, say.New(err.Error()))
+}
+
+func isBodyRefusal(err error) bool {
+	var re *openapi3filter.RequestError
+	return errors.As(err, &re) && re.RequestBody != nil
 }
 
 // answerAfterBody starts an agent operation's answer clock once its body is in, as
@@ -189,27 +213,30 @@ func (a *App) caller(account, keysOnly map[string]bool, next http.Handler) http.
 
 // apiScope holds an operation to its scope: a key needs it granted; a member has everything
 // but configuring, which needs an owner.
-func (a *App) apiScope(scopes map[string][]string) api.StrictMiddlewareFunc {
-	return func(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc {
-		return func(ctx context.Context, w http.ResponseWriter, r *http.Request, in any) (any, error) {
-			q, need := request.ReqFrom(ctx), scopes[op]
+// It runs before the body is read, so a caller who may not make an operation hears that
+// whatever they sent.
+func (a *App) apiScope(scopes map[string][]string, opOf map[string]string) api.MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			op := opOf[r.Pattern]
+			q, need := request.ReqFrom(r.Context()), scopes[op]
 			switch {
 			// One that names no key scope is for people signed in, never a key.
 			case q.Key != nil && (keyless[op] || len(need) == 0):
 				refuseKeys(w, r, op)
-				return nil, nil
+				return
 			case q.Key != nil && !slices.ContainsFunc(need, q.Key.Has):
 				challenge(w, r, http.StatusForbidden, "insufficient_scope", need[0], say.Errorf("this key lacks the %s scope", strings.Join(need, " or ")))
-				return nil, nil
+				return
 			case q.Key == nil && slices.ContainsFunc(need, identity.OwnersOnly) && !q.Owner():
 				request.WriteProblem(w, r, http.StatusForbidden, say.New("only an owner of this organisation can change that"))
-				return nil, nil
+				return
 			case q.Key == nil && q.Org != nil && !q.Member.Works(opArea[op]):
 				request.WriteProblem(w, r, http.StatusForbidden, areaRefusal(opArea[op]))
-				return nil, nil
+				return
 			}
-			return f(ctx, w, r, in)
-		}
+			next.ServeHTTP(w, r)
+		})
 	}
 }
 

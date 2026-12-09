@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -46,6 +47,70 @@ func sourceFiles(t *testing.T) (names []string) {
 var wrongField = regexp.MustCompile(`cannot unmarshal \w+ into Go (?:struct field|value of type) \S*?\.?([a-z_]+) of type`)
 
 var pathParam = regexp.MustCompile(`\{(?:[a-z_]+)\}`)
+
+// bodySchemas are the JSON bodies the changes take, by method and path as orgRoutes gives them.
+var bodySchemas = sync.OnceValue(func() map[string]*openapi3.Schema {
+	spec, err := api.Spec()
+	if err != nil {
+		panic(err)
+	}
+	out := map[string]*openapi3.Schema{}
+	for path, item := range spec.Paths.Map() {
+		path = strings.Replace(pathParam.ReplaceAllString(path, "{id}"), "/o/{id}/", "/o/{org}/", 1)
+		for method, op := range item.Operations() {
+			if op.RequestBody == nil || op.RequestBody.Value == nil {
+				continue
+			}
+			if media := op.RequestBody.Value.Content.Get("application/json"); media != nil && media.Schema != nil {
+				out[method+" "+path] = media.Schema.Value
+			}
+		}
+	}
+	return out
+})
+
+// fitBody holds a body to what its operation's schema lets through, so it reaches the
+// handler: only the fields the schema names, each of its type, and one with choices one
+// of them. A list of objects is left out unless it must be sent, then sent empty.
+func fitBody(body map[string]any, schema *openapi3.Schema, word string) {
+	if schema == nil || len(schema.Properties) == 0 {
+		return
+	}
+	for name, v := range body {
+		prop := schema.Properties[name]
+		if prop == nil || prop.Value == nil {
+			delete(body, name)
+			continue
+		}
+		p := prop.Value
+		switch _, isBool := v.(bool); {
+		case len(p.Enum) > 0:
+			if !slices.Contains(p.Enum, v) {
+				body[name] = p.Enum[0]
+			}
+		case p.Type.Includes("boolean") && !isBool:
+			body[name] = true
+		case p.Type.Includes("integer") || p.Type.Includes("number"):
+			if _, isNumber := v.(int); !isNumber {
+				body[name] = 1
+			}
+		case p.Type.Includes("string"):
+			if _, isText := v.(string); !isText {
+				body[name] = word
+			}
+		case p.Type.Includes("array") && p.Items != nil && p.Items.Value != nil && p.Items.Value.Type.Includes("object"):
+			if slices.Contains(schema.Required, name) {
+				body[name] = []any{}
+			} else {
+				delete(body, name)
+			}
+		case p.Type.Includes("array"):
+			if _, isList := v.([]string); !isList {
+				body[name] = []string{word}
+			}
+		}
+	}
+}
 
 // orgRoutes reads every read and every change of an organisation's out of the API's
 // spec, so an operation added later is tried without anyone remembering to list it. The
@@ -155,7 +220,6 @@ var stopsShort = map[string]string{
 	"POST /o/{org}/api/v1/me/password":                      "needs the current password",
 	"POST /o/{org}/api/v1/subscriptions":                    "a price's period is a word no other field takes",
 	"PUT /o/{org}/api/v1/agreements/1/document":             "takes a PDF, not JSON",
-	"PUT /o/{org}/api/v1/agreements/1/fields":               "takes a list, not an object",
 }
 
 // problemDetail is what an API refusal says, or the answer as it came when it isn't one.
@@ -283,6 +347,7 @@ func tryRoutesAsAnotherOrganisation(t *testing.T, gets, posts []string) int {
 	numbers, texts, flags, lists := bodyFields(t)
 	for _, route := range posts {
 		method, route, _ := strings.Cut(route, " ")
+		schema := bodySchemas()[method+" "+route]
 		route = strings.ReplaceAll(route, "{id}", "1")
 		heard, answers := false, map[string]bool{}
 		for _, word := range formWords {
@@ -308,6 +373,7 @@ func tryRoutesAsAnotherOrganisation(t *testing.T, gets, posts []string) int {
 						}
 					}
 					body["date"], body["next_date"], body["close_date"] = "2020-01-02", "2020-01-02", "2020-01-02"
+					fitBody(body, schema, word)
 					var code int
 					var said string
 					// A field this form reads as something else (a list, say) is left out and the form tried again.

@@ -210,19 +210,18 @@ func TestAnOperationWithoutAKeyScopeRefusesKeys(t *testing.T) {
 	t.Parallel()
 	a := New(tempStore(t), Config{})
 	ran := false
-	handler := a.apiScope(map[string][]string{})(func(context.Context, http.ResponseWriter, *http.Request, any) (any, error) {
+	handler := a.apiScope(map[string][]string{}, map[string]string{"POST /": "SomethingForPeopleOnly"})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		ran = true
-		return nil, nil
-	}, "SomethingForPeopleOnly")
+	}))
 	var all []string
 	for _, sc := range identity.Scopes {
 		all = append(all, sc.Name)
 	}
-	ctx := context.WithValue(context.Background(), request.ReqKey{}, &request.Req{Key: &store.APIKey{Scopes: strings.Join(all, " ")}})
+	ctx := context.WithValue(t.Context(), request.ReqKey{}, &request.Req{Key: &store.APIKey{Scopes: strings.Join(all, " ")}})
 	w := httptest.NewRecorder()
-	if _, err := handler(ctx, w, httptest.NewRequest(http.MethodPost, "/", nil), nil); err != nil {
-		t.Fatal(err)
-	}
+	r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/", nil)
+	r.Pattern = "POST /"
+	handler.ServeHTTP(w, r)
 	if ran || w.Code != http.StatusForbidden {
 		t.Errorf("a key with every scope on an operation that names none: ran %v, %d", ran, w.Code)
 	}
