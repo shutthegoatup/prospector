@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.1
 info:
   title: Prospector
   contact:
@@ -2014,9 +2014,9 @@ paths:
             schema:
               type: object
               properties:
-                state: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "`open`, `waiting` or `closed`." }
-                owner: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "A member's name, or empty for nobody." }
-                note: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
+                state: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "`open`, `waiting` or `closed`." }
+                owner: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "A member's name, or empty for nobody." }
+                note: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
       responses:
         "200":
           description: The enquiry as it now is.
@@ -5063,8 +5063,7 @@ paths:
               properties:
                 role: { type: string, enum: [member, owner] }
                 areas:
-                  type: array
-                  nullable: true
+                  type: [array, "null"]
                   x-go-type-skip-optional-pointer: false
                   description: Every area they work in; an empty list leaves them reading only.
                   items: { type: string, enum: [sales, support] }
@@ -5566,7 +5565,7 @@ components:
         body: { type: string }
         followup: { type: string }
         flags: { type: string }
-        hold: { type: string, nullable: true, x-go-type: "*string" }
+        hold: { type: [string, "null"], x-go-type: "*string" }
         sources: { type: string }
         phone: { type: string }
     AgentImportPayload:
@@ -5704,8 +5703,8 @@ components:
         page: { type: string }
         via: { type: string }
         spam: { type: boolean }
-        contact_id: { type: integer, format: int64, nullable: true, x-go-type: "*int64" }
-        company_id: { type: integer, format: int64, nullable: true, x-go-type: "*int64" }
+        contact_id: { type: [integer, "null"], format: int64, x-go-type: "*int64" }
+        company_id: { type: [integer, "null"], format: int64, x-go-type: "*int64" }
         created_at: { type: string, format: date-time }
         state: { type: string }
         owner: { type: string }
@@ -5741,8 +5740,8 @@ components:
         stage: { type: string, description: "review, qualified or rejected, for the organisation's own offering." }
         why: { type: string }
         found_by: { type: string }
-        incorporated: { type: boolean, nullable: true, x-go-type: "*bool" }
-        hold: { type: string, nullable: true, x-go-type: "*string" }
+        incorporated: { type: [boolean, "null"], x-go-type: "*bool" }
+        hold: { type: [string, "null"], x-go-type: "*string" }
         found_for: { type: integer, format: int64, description: "The offering it was first found for; 0 for the organisation's own." }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
@@ -5880,21 +5879,21 @@ components:
     SettingsChange:
       type: object
       properties:
-        name: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "The organisation's name; never empty." }
-        color: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Its colour, like `#56c5f4`." }
-        email_after_days: { type: integer, format: int32, nullable: true, x-go-type-skip-optional-pointer: false, description: "Days without a LinkedIn accept before the email is due, up to 60; 0 is the default, 2." }
-        followup_after_days: { type: integer, format: int32, nullable: true, x-go-type-skip-optional-pointer: false, description: "Days without a reply before the follow-up is due, up to 60; 0 is the default, 6." }
-        note_template: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "The connection note. `{first}`, `{company}` and `{org}` are filled in." }
-        pitch: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "The call script's pitch line. `{company}` is filled in." }
-        never_contact: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Domains, email addresses and LinkedIn profiles never to contact, one per line." }
-        look_for: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "What makes a company a fit, one `name: what counts` per line." }
-        agent_guidance: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Sent to every agent when it connects." }
-        enquiry_sites: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Sites whose forms may post enquiries, one address per line, like `https://www.example.com`. Empty takes none." }
-        onboarding_steps: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "What a new customer goes through, one step a line." }
-        currency: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "The three-letter code deals are valued in." }
-        postal_address: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Where the organisation can be written to; 300 characters at most." }
-        incorporated_only: { type: boolean, nullable: true, x-go-type-skip-optional-pointer: false, description: "Email only incorporated companies." }
-        customer_language: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "One Prospector has been translated into." }
+        name: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "The organisation's name; never empty." }
+        color: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Its colour, like `#56c5f4`." }
+        email_after_days: { type: [integer, "null"], format: int32, x-go-type-skip-optional-pointer: false, description: "Days without a LinkedIn accept before the email is due, up to 60; 0 is the default, 2." }
+        followup_after_days: { type: [integer, "null"], format: int32, x-go-type-skip-optional-pointer: false, description: "Days without a reply before the follow-up is due, up to 60; 0 is the default, 6." }
+        note_template: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "The connection note. `{first}`, `{company}` and `{org}` are filled in." }
+        pitch: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "The call script's pitch line. `{company}` is filled in." }
+        never_contact: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Domains, email addresses and LinkedIn profiles never to contact, one per line." }
+        look_for: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "What makes a company a fit, one `name: what counts` per line." }
+        agent_guidance: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Sent to every agent when it connects." }
+        enquiry_sites: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Sites whose forms may post enquiries, one address per line, like `https://www.example.com`. Empty takes none." }
+        onboarding_steps: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "What a new customer goes through, one step a line." }
+        currency: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "The three-letter code deals are valued in." }
+        postal_address: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Where the organisation can be written to; 300 characters at most." }
+        incorporated_only: { type: [boolean, "null"], x-go-type-skip-optional-pointer: false, description: "Email only incorporated companies." }
+        customer_language: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "One Prospector has been translated into." }
 
     Offering:
       type: object
@@ -5927,11 +5926,11 @@ components:
     OfferingChange:
       type: object
       properties:
-        name: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, maxLength: 60 }
-        look_for: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        pitch: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        note_template: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        has_roles: { type: boolean, nullable: true, x-go-type-skip-optional-pointer: false }
+        name: { type: [string, "null"], x-go-type-skip-optional-pointer: false, maxLength: 60 }
+        look_for: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        pitch: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        note_template: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        has_roles: { type: [boolean, "null"], x-go-type-skip-optional-pointer: false }
 
     Role:
       type: object
@@ -5983,24 +5982,24 @@ components:
     ContactChange:
       type: object
       properties:
-        person: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Their name." }
-        title: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        email: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        linkedin: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Their profile's address." }
-        phone: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Setting it also guesses their time zone." }
-        tz: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Their time zone, as an IANA name." }
-        sources: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        call_notes: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        send_to: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        message: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        note: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        subject: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        body: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        followup: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        stage: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "Where their conversation stands on the board." }
-        next_step: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        next_date: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "YYYY-MM-DD, or empty for none." }
-        lost_reason: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
+        person: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Their name." }
+        title: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        email: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        linkedin: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Their profile's address." }
+        phone: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Setting it also guesses their time zone." }
+        tz: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Their time zone, as an IANA name." }
+        sources: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        call_notes: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        send_to: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        message: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        note: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        subject: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        body: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        followup: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        stage: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "Where their conversation stands on the board." }
+        next_step: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        next_date: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "YYYY-MM-DD, or empty for none." }
+        lost_reason: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
 
     CompanyReview:
       type: object
@@ -6524,7 +6523,7 @@ components:
         source_url: { type: string }
         inferred: { type: boolean, description: "Read from a job advert, a third party or an old page." }
         by: { type: string }
-        at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false, description: "When the answer was given; null when unchecked." }
+        at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false, description: "When the answer was given; null when unchecked." }
 
     Fit:
       type: object
@@ -6567,7 +6566,7 @@ components:
         want: { type: integer, description: "About how many companies the person asked for; 0 is no number." }
         created_by: { type: string }
         created_at: { type: string, format: date-time }
-        closed_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        closed_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
 
     TaskRequest:
       type: object
@@ -6578,7 +6577,7 @@ components:
         text: { type: string }
         asked_by: { type: string }
         asked_at: { type: string, format: date-time }
-        done_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        done_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
         done_by: { type: string }
 
     NextCursor:
@@ -6702,7 +6701,7 @@ components:
         fallback_minutes: { type: integer }
         thinking_off: { type: boolean }
         problem: { type: string, description: "What the last check found wrong, if anything." }
-        checked_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        checked_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
         has_key: { type: boolean }
         ready: { type: boolean, description: Whether it has what it needs to be run. }
         state: { $ref: "#/components/schemas/AgentState" }
@@ -6775,7 +6774,7 @@ components:
           items: { type: string }
         created_by: { type: string }
         created_at: { type: string, format: date-time }
-        last_used_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        last_used_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
         builtin: { type: boolean, description: "One of Prospector's own agents' keys, which changes on the agent." }
 
     KeyNew:
@@ -6816,9 +6815,8 @@ components:
         created_by: { type: string }
         created_at: { type: string, format: date-time }
         disabled_at:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           x-go-type-skip-optional-pointer: false
           description: "When sending to it stopped: an owner stopped it, it answered 410 Gone, or it took nothing for three days."
         disabled_why: { type: string, description: "Why sending to it stopped, when it has." }
@@ -6872,7 +6870,7 @@ components:
         last_error: { type: string }
         next_at: { type: string, format: date-time, description: "When it is tried next, while it is pending." }
         created_at: { type: string, format: date-time }
-        delivered_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        delivered_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
 
     WebhookTested:
       type: object
@@ -7015,8 +7013,8 @@ components:
         status: { $ref: "#/components/schemas/RunStatus" }
         stop_asked: { type: boolean }
         started_at: { type: string, format: date-time }
-        ended_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
-        wait_until: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false, description: When a waiting run asks its endpoint again. }
+        ended_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
+        wait_until: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false, description: When a waiting run asks its endpoint again. }
         turns: { type: integer }
         episodes: { type: integer }
         tool_calls: { type: integer }
@@ -7041,7 +7039,7 @@ components:
         ours: { type: boolean, description: "True for a reply sent from here, false for what they said back." }
         text: { type: string }
         by: { type: string, description: "Who sent the reply, or recorded their answer." }
-        sent_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false, description: When a reply of ours left. }
+        sent_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false, description: When a reply of ours left. }
         created_at: { type: string, format: date-time }
 
     OnboardingStart:
@@ -7109,8 +7107,8 @@ components:
     OnboardingStepChange:
       type: object
       properties:
-        done: { type: boolean, nullable: true, x-go-type-skip-optional-pointer: false }
-        due: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "YYYY-MM-DD, or empty for no date." }
+        done: { type: [boolean, "null"], x-go-type-skip-optional-pointer: false }
+        due: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "YYYY-MM-DD, or empty for no date." }
 
     OnboardingInvite:
       type: object
@@ -7140,15 +7138,15 @@ components:
     SubscriptionChange:
       type: object
       properties:
-        name: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        amount: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        per: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        start: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        term_months: { type: integer, nullable: true, x-go-type-skip-optional-pointer: false }
-        then: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        notice_days: { type: integer, nullable: true, x-go-type-skip-optional-pointer: false }
-        notice_on: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "The day notice was given, YYYY-MM-DD; empty to take it back." }
-        ended_on: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "The day it stopped, YYYY-MM-DD; empty to take it back." }
+        name: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        amount: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        per: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        start: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        term_months: { type: [integer, "null"], x-go-type-skip-optional-pointer: false }
+        then: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        notice_days: { type: [integer, "null"], x-go-type-skip-optional-pointer: false }
+        notice_on: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "The day notice was given, YYYY-MM-DD; empty to take it back." }
+        ended_on: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "The day it stopped, YYYY-MM-DD; empty to take it back." }
 
     Subscription:
       type: object
@@ -7216,14 +7214,14 @@ components:
     DealChange:
       type: object
       properties:
-        kind: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        amount: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "As you would write it: `14,000`, `€5,000`; empty for none." }
-        close_date: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        owner: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "A member's name, or empty for nobody." }
-        stage: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
-        next_step: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
-        next_date: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
-        lost_reason: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
+        kind: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        amount: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "As you would write it: `14,000`, `€5,000`; empty for none." }
+        close_date: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        owner: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "A member's name, or empty for nobody." }
+        stage: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
+        next_step: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
+        next_date: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
+        lost_reason: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: Only for a deal after the conversation's own. }
 
     Enquiry:
       type: object
@@ -7276,7 +7274,7 @@ components:
         id: { type: integer, format: int64 }
         address: { type: string }
         reason: { type: string, enum: [unsubscribed, complained, bounced, added], description: "`unsubscribed` when they asked, by a link in a mail; `complained` when they marked one as spam; `added` when a member or key put them here; `bounced` when it is here only because mail to it came back for good. Only `added` and `bounced` can be taken off. A complained address, or one with `bounced_at`, gets no service notices either." }
-        bounced_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false, description: "When mail to it last came back for good, whatever the reason it is here." }
+        bounced_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false, description: "When mail to it last came back for good, whatever the reason it is here." }
         by: { type: string, description: "Who added it: `Postmark` for a bounce or complaint; empty when they unsubscribed themselves." }
         created_at: { type: string, format: date-time }
 
@@ -7298,11 +7296,11 @@ components:
     CampaignChange:
       type: object
       properties:
-        name: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        audience: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        kind: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "`marketing` or `service`; making a draft a service notice takes it to customers." }
-        subject: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        body: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
+        name: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        audience: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        kind: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "`marketing` or `service`; making a draft a service notice takes it to customers." }
+        subject: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        body: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
 
     Campaign:
       type: object
@@ -7320,8 +7318,8 @@ components:
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
         queued_by: { type: string, description: Who sent it; empty for a draft. }
-        queued_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
-        sent_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false, description: When the last of its mails went. }
+        queued_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
+        sent_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false, description: When the last of its mails went. }
         paused: { type: string, description: "Why sending stopped by itself; empty unless it is paused." }
         mail:
           type: object
@@ -7348,7 +7346,7 @@ components:
         name: { type: string }
         status: { type: string, enum: [queued, sending, sent, failed, unknown, skipped, cancelled], description: "`unknown`: the mail server stopped answering while it was being sent, so it may have gone; it is not sent again." }
         reason: { type: string, description: "Why it wasn't sent, or may not have been." }
-        sent_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        sent_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
 
     CampaignKind:
       type: string
@@ -7373,14 +7371,14 @@ components:
             draft until it is sent; sent while it is out for signature; sealing once everyone has
             signed, for the moment it takes to seal; completed once sealed. declined, voided
             (withdrawn) and expired (its time ran out) are where it ended unsigned.
-        sent_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        sent_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
         sent_by: { type: string }
-        expires_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false, description: "Until when it can be signed." }
+        expires_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false, description: "Until when it can be signed." }
         subject: { type: string, description: "The subject its signers' mail went with." }
         message: { type: string, description: "What the sender wrote to its signers." }
         sealed_hash: { type: string, description: "The sealed copy's SHA-256, once completed." }
         seal_problem: { type: string, description: "Why the last try at sealing it failed, while it waits to be sealed; empty otherwise." }
-        completed_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        completed_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
         file_name: { type: string, description: "Empty until a document is uploaded." }
         file_size: { type: integer, format: int64, description: In bytes. }
         file_hash: { type: string, description: "The document's SHA-256, in hex; empty until one is uploaded." }
@@ -7423,15 +7421,15 @@ components:
         agreement_id: { type: integer, format: int64 }
         position: { type: integer, description: "Their place in the order, from 1." }
         role: { type: string, enum: [signer, copy] }
-        contact_id: { type: integer, format: int64, nullable: true, x-go-type-skip-optional-pointer: false }
-        member_id: { type: integer, format: int64, nullable: true, x-go-type-skip-optional-pointer: false, description: "A member's user id." }
+        contact_id: { type: [integer, "null"], format: int64, x-go-type-skip-optional-pointer: false }
+        member_id: { type: [integer, "null"], format: int64, x-go-type-skip-optional-pointer: false, description: "A member's user id." }
         name: { type: string, description: "As they are named now; once sent, as it was sent." }
         email: { type: string, description: "Where it will go; once sent, where it went." }
         status:
           type: string
           enum: ["", waiting, due, signed, declined]
           description: Once sent, where a signer stands; empty for a draft and for someone who gets a copy.
-        signed_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        signed_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
         typed_name: { type: string, description: "The name they typed to sign." }
         signed_via: { type: string, description: "How they showed who they were: an emailed code, or signed in." }
         decline_reason: { type: string }
@@ -7609,9 +7607,9 @@ components:
     MeChange:
       type: object
       properties:
-        caller_name: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        signature: { type: string, nullable: true, x-go-type-skip-optional-pointer: false }
-        language: { type: string, nullable: true, x-go-type-skip-optional-pointer: false, description: "One Prospector has been translated into, or empty to let your browser decide." }
+        caller_name: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        signature: { type: [string, "null"], x-go-type-skip-optional-pointer: false }
+        language: { type: [string, "null"], x-go-type-skip-optional-pointer: false, description: "One Prospector has been translated into, or empty to let your browser decide." }
     Member:
       type: object
       required: [user_id, name, email, role, areas]
@@ -7676,4 +7674,4 @@ components:
         domain: { type: string }
         record: { type: string, description: "The name of the TXT record that verifies it." }
         token: { type: string, description: "The value that record must hold." }
-        verified_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        verified_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }

@@ -214,16 +214,21 @@ func typeOf(ref *openapi3.SchemaRef) string {
 	}
 	var t string
 	switch {
-	case s.Type.Is("array"):
+	case s.Type.Includes("array"):
 		t = typeOf(s.Items) + "[]"
-	case s.Type.Is("object") && len(s.Properties) > 0:
+	case s.Type.Includes("object") && len(s.Properties) > 0:
 		t = "object"
 	case s.Format != "" && s.Format != "int64":
 		t = s.Format
-	case s.Type != nil && len(*s.Type) > 0:
-		t = (*s.Type)[0]
+	case s.Type != nil:
+		for _, one := range *s.Type {
+			if one != openapi3.TypeNull {
+				t = one
+				break
+			}
+		}
 	}
-	if s.Nullable {
+	if s.Type.IncludesNull() {
 		t += "?"
 	}
 	return t

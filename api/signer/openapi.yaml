@@ -1,4 +1,4 @@
-openapi: 3.0.3
+openapi: 3.1.1
 info:
   title: Prospector signing
   version: "1"
@@ -340,7 +340,7 @@ components:
         name: { type: string, description: "The name it was sent to; empty until the code is given." }
         message: { type: string, description: "What the sender wrote; empty until the code is given." }
         pages: { type: integer }
-        expires_at: { type: string, format: date-time, nullable: true, x-go-type-skip-optional-pointer: false }
+        expires_at: { type: [string, "null"], format: date-time, x-go-type-skip-optional-pointer: false }
         signers:
           type: array
           description: Who signs, in their order, and whether they have; empty until the code is given.
