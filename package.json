@@ -14,7 +14,7 @@
     "lint:api": "spectral lint api/openapi.yaml api/signer/openapi.yaml --ruleset api/.spectral.yaml"
   },
   "dependencies": {
-    "@tanstack/react-query": "5.108.5",
+    "@tanstack/react-query": "5.108.7",
     "@tanstack/react-router": "1.171.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
