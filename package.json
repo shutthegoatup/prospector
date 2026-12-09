@@ -45,7 +45,7 @@
     "ajv": "8.20.0",
     "eslint-plugin-formatjs": "8.5.0",
     "jsdom": "31.0.1",
-    "msw": "3.0.9",
+    "msw": "3.0.10",
     "openapi-typescript": "7.13.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
