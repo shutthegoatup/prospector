@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -154,12 +155,21 @@ func TestTheShareOfTracesKeptIsTheSamplersOwn(t *testing.T) {
 		{"parentbased_traceidratio", "a tenth", 1},
 		{"parentbased_traceidratio", "2", 1},
 		{"always_on", "0.1", 1},
+		{" ParentBased_TraceIDRatio ", " 0.5 ", 0.5},
 	} {
 		t.Setenv("OTEL_TRACES_SAMPLER", c.sampler)
 		t.Setenv("OTEL_TRACES_SAMPLER_ARG", c.arg)
 		if got := sampleRatio(); got != c.ratio {
 			t.Errorf("%s %q: %v, want %v", c.sampler, c.arg, got, c.ratio)
 		}
+	}
+	// Tempo reads the ratio only as a float.
+	res, err := describe(t.Context(), "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := res.Set().Value(sampleRatioKey); !ok || v.Type() != attribute.FLOAT64 || v.AsFloat64() != 0.5 {
+		t.Errorf("the resource's %s is %v", sampleRatioKey, v)
 	}
 }
 
