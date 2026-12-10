@@ -32,14 +32,19 @@ func (a *App) sweeps() []sweep {
 			return nil
 		}},
 		{"webhook-prune", "@hourly", func(ctx context.Context) error {
-			return a.s.PruneDeliveries(ctx, time.Now())
+			if err := a.s.PruneDeliveries(ctx, time.Now()); err != nil {
+				log.Printf("webhooks: forgetting old deliveries: %v", err)
+			}
+			return nil
 		}},
 	}
 }
 
 // sweepConfig runs one round at a time and never tries a failed one again: the next
-// round does the same work. A round is kept an hour, to look at.
-var sweepConfig = drover.QueueConfig{MaxAttempts: 1, MaxRunning: 1, Retention: time.Hour}
+// round does the same work. A round that hangs, or whose server went, gives up its place
+// within the time limit or the lease, so one stuck server can't stop the rest. A round is
+// kept an hour, to look at.
+var sweepConfig = drover.QueueConfig{MaxAttempts: 1, MaxRunning: 1, TimeLimit: 5 * time.Minute, Lease: 15 * time.Second, Retention: time.Hour}
 
 // scheduleSweeps declares each sweep's queue and schedule.
 func (a *App) scheduleSweeps(ctx context.Context) error {
@@ -56,7 +61,7 @@ func (a *App) scheduleSweeps(ctx context.Context) error {
 
 // workJobs runs the sweeps fired, and drover's supervisor, until ctx ends.
 func (a *App) workJobs(ctx context.Context) {
-	w := drover.NewWorker(a.jobs, drover.WorkerConfig{ShutdownTimeout: stopWithin / 2, Middleware: []drover.Middleware{traced}})
+	w := drover.NewWorker(a.jobs, drover.WorkerConfig{ShutdownTimeout: stopWithin / 3, StuckTimeout: stopWithin / 6, Middleware: []drover.Middleware{traced}})
 	for _, s := range a.sweeps() {
 		w.Handle(s.queue, func(ctx context.Context, _ *drover.RawJob) error { return s.run(ctx) })
 	}

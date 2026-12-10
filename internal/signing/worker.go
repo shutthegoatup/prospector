@@ -26,9 +26,9 @@ const (
 	sendingLease = 10 * time.Minute
 )
 
-// Worker sends the mail agreements queue, seals those everyone has signed, ends those
-// whose time ran out and tidies spent links, as long as Run runs. Several servers can run
-// one each: every step claims what it does first.
+// Worker sends the mail agreements queue as long as Run runs, and its Upkeep seals those
+// everyone has signed, ends those whose time ran out and tidies spent links. Several
+// servers can run one each: every step claims what it does first.
 type Worker struct {
 	Store *AgreementStore
 	// Mail is this server's own mail server, nil when it has none. Never an organisation's:

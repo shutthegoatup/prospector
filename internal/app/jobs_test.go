@@ -42,7 +42,7 @@ func working(t *testing.T, a *App) {
 
 func settled(t *testing.T, a *App, sent drover.Sent) *drover.RawJob {
 	t.Helper()
-	for range 100 {
+	for range 300 {
 		j, err := a.jobs.GetJob(t.Context(), sent.ID)
 		if err != nil {
 			t.Fatal(err)
@@ -80,8 +80,8 @@ func TestEachSweepHasAScheduleAndAQueueThatRunsOneRoundAtATime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if q.Config.MaxRunning != 1 || q.Config.MaxAttempts != 1 {
-			t.Errorf("%s runs %d at once and tries %d times, want one of each", s.queue, q.Config.MaxRunning, q.Config.MaxAttempts)
+		if q.Config.MaxRunning != 1 || q.Config.MaxAttempts != 1 || q.Config.TimeLimit <= 0 {
+			t.Errorf("%s runs %d at once, tries %d times and is limited to %v, want one of each and a limit", s.queue, q.Config.MaxRunning, q.Config.MaxAttempts, q.Config.TimeLimit)
 		}
 	}
 }
@@ -91,7 +91,7 @@ func TestASweepRunsWhenItsScheduleFires(t *testing.T) {
 	t.Parallel()
 	a, _ := jobsApp(t)
 	working(t, a)
-	for range 150 {
+	for range 300 {
 		page, err := a.jobs.ListJobs(t.Context(), "agreement-upkeep", drover.StateCompleted, drover.ListOptions{})
 		if err != nil {
 			t.Fatal(err)
