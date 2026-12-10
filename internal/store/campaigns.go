@@ -66,8 +66,9 @@ func (c Campaign) Fits() error {
 // CampaignRecipient is one mail of a campaign: whom it is to, and how it went. The rows
 // are made when the campaign is sent, so who it was for is fixed then, and each is
 // claimed just before its mail goes and never sent again: a server stopped mid-send
-// leaves at most that one mail uncertain, and never mails anyone twice. ClaimedAt is
-// still written for a release rolled back to, which reads it; nothing here does.
+// leaves at most that one mail uncertain, and never mails anyone twice. ClaimedAt was
+// the claim's time, for the sweep before campaigns were drover jobs. Nothing writes or
+// reads it, so the next release can drop the column.
 type CampaignRecipient struct {
 	ID         int64  `gorm:"primaryKey" json:"id"`
 	OrgID      int64  `gorm:"index;index:idx_recipients_org_status_sent,priority:1;not null" json:"-"`
@@ -79,6 +80,6 @@ type CampaignRecipient struct {
 	Status    string `gorm:"index:idx_campaign_status,priority:2;index:idx_recipients_status_claimed,priority:1;index:idx_recipients_org_status_sent,priority:2;not null;default:'queued'" json:"status"`
 	// Reason says why one wasn't sent, or why it is unknown whether it went.
 	Reason    string     `gorm:"not null;default:''" json:"reason"`
-	ClaimedAt *time.Time `gorm:"index:idx_recipients_status_claimed,priority:2" json:"-"`
+	ClaimedAt *time.Time `gorm:"<-:false;index:idx_recipients_status_claimed,priority:2" json:"-"`
 	SentAt    *time.Time `gorm:"index:idx_recipients_org_status_sent,priority:3" json:"sent_at"`
 }

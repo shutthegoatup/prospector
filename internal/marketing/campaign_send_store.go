@@ -71,14 +71,13 @@ func (s *OutreachStore) SkipMail(ctx context.Context, org, id int64, reason stri
 // was checked, so an erasure or a cancel that lands first leaves nothing to send.
 func (s *OutreachStore) ClaimMail(ctx context.Context, org, id int64, address string) (bool, error) {
 	res := s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ? and status = ? and address = ?", id, MailQueued, address).
-		Updates(map[string]any{"status": MailSending, "claimed_at": time.Now()})
+		Update("status", MailSending)
 	return res.RowsAffected > 0, res.Error
 }
 
-// SettleMail records how a claimed mail went; one put back in the queue is no longer
-// claimed. A mail given up as unknown meanwhile, by a round that took this one's for
-// cut off, takes how it went, but is never put back: that round may have finished the
-// campaign.
+// SettleMail records how a claimed mail went. A mail given up as unknown meanwhile, by
+// a round that took this one's for cut off, takes how it went, but is never put back:
+// that round may have finished the campaign.
 func (s *OutreachStore) SettleMail(ctx context.Context, org, id int64, status, reason string) error {
 	updates := map[string]any{"status": status, "reason": reason}
 	if status == MailSent {
@@ -86,7 +85,6 @@ func (s *OutreachStore) SettleMail(ctx context.Context, org, id int64, status, r
 	}
 	settling := []string{MailSending, MailUnknown}
 	if status == MailQueued {
-		updates["claimed_at"] = nil
 		settling = []string{MailSending}
 	}
 	return s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ? and status in ?", id, settling).Updates(updates).Error
