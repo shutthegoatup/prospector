@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/shutthegoatup/drover"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/shutthegoatup/prospector/api"
@@ -75,6 +76,8 @@ type App struct {
 	// starts them, so a test's App sends only what it asks for.
 	deliverer *webhooks.Deliverer
 	signer    *signing.Worker
+	// jobs is drover, which fires serve's sweeps; nil runs none.
+	jobs *drover.Client
 
 	// sending counts the mail still on its way out, which stopping waits for.
 	sending sync.WaitGroup
@@ -98,6 +101,8 @@ type Config struct {
 	RateLimit bool
 	// Tracer traces each request; nil traces none.
 	Tracer trace.TracerProvider
+	// Jobs is drover, on the store's database, for serve's background work.
+	Jobs *drover.Client
 
 	// The rest stand in for the real thing in tests; zero is the real thing.
 	// Send and Later stand in for SMTP and for a goroutine.
@@ -128,7 +133,7 @@ func New(s *Store, cfg Config) *App {
 	a := &App{s: s, rates: ratelimit.Guard{On: cfg.RateLimit, Now: cfg.Clock},
 		base: cfg.Base, frontOrg: cfg.FrontOrg, securityContact: cfg.SecurityContact, mail: cfg.Mail, social: cfg.Social,
 		send: cfg.Send, later: cfg.Later, sleep: cfg.Sleep, outbound: cfg.Outbound, txt: cfg.TXT, hookClient: cfg.HookClient,
-		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit, maxBody: cfg.MaxBody, tracer: cfg.Tracer}
+		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit, maxBody: cfg.MaxBody, tracer: cfg.Tracer, jobs: cfg.Jobs}
 	a.auth = &identity.Auth{Store: &s.IdentityStore, SSO: &s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
 		Logins: &a.logins, IdPs: &a.idps, App: a}
 	a.runs = &agents.Runner{Store: &s.AgentStore, Orgs: &s.IdentityStore, App: a}
@@ -615,6 +620,11 @@ func serve(ctx context.Context, a *App, addr string) error {
 	if a.mail != nil && a.base == "" {
 		log.Print("PROSPECTOR_URL isn't set: mail is off, because an emailed link needs the address to point at")
 	}
+	if a.jobs != nil {
+		if err := a.scheduleSweeps(ctx); err != nil {
+			return err
+		}
+	}
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
 		return err
@@ -636,11 +646,13 @@ func (a *App) startWorkers(ctx context.Context) {
 	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.
 	a.loops.Go(func() { a.sender.KeepSending(ctx, marketing.SendEvery) })
-	a.loops.Go(func() { marketing.KeepCheckingMail(ctx, &a.s.OutreachStore, 10*time.Minute) })
 	// Webhooks due go out, here or from another server; one cut short goes again later.
 	a.deliverer.Run(ctx, 5*time.Second)
-	// Agreements' mail goes, and those everyone has signed are sealed, here or elsewhere.
+	// Agreements' mail goes, here or elsewhere.
 	a.signer.Run(ctx, 5*time.Second)
+	if a.jobs != nil {
+		a.workJobs(ctx)
+	}
 }
 
 // stopWithin is how long requests in hand, mail on its way out and background work

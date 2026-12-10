@@ -68,27 +68,24 @@ func (w *Worker) now() time.Time {
 	return time.Now()
 }
 
-// Run keeps agreements moving until ctx ends; Wait waits for it to stop. Mail has its own
-// loop, so sealing and ending agreements never wait behind a mail server taking its time.
+// Run sends agreements' mail every so often until ctx ends; Wait waits for it to stop.
+// Upkeep runs apart, as the server schedules it, so sealing and ending agreements never
+// wait behind a mail server taking its time.
 func (w *Worker) Run(ctx context.Context, every time.Duration) {
-	loop := func(name string, step func(context.Context)) {
-		w.wg.Go(func() {
-			t := time.NewTicker(every)
-			defer t.Stop()
-			for {
-				round, span := tracing.Round(ctx, name)
-				step(round)
-				span.End()
-				select {
-				case <-ctx.Done():
-					return
-				case <-t.C:
-				}
+	w.wg.Go(func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			round, span := tracing.Round(ctx, "agreement mail")
+			w.SendMail(round)
+			span.End()
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
 			}
-		})
-	}
-	loop("agreement upkeep", w.Upkeep)
-	loop("agreement mail", w.SendMail)
+		}
+	})
 }
 
 func (w *Worker) Wait() { w.wg.Wait() }

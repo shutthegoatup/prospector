@@ -48,7 +48,12 @@ func Serve(ctx context.Context, s *Store, addr string, getenv func(string) strin
 	if getenv("PROSPECTOR_FRONT_ORG") != "" {
 		fmt.Fprintf(os.Stderr, "PROSPECTOR_FRONT_ORG is no longer read: the front page's form sends to the %q organisation\n", identity.FrontOrgSlug)
 	}
-	return serve(ctx, New(s, Config{RateLimit: true, Base: base, FrontOrg: identity.FrontOrgSlug, SecurityContact: contact, Social: social, Mail: via, Tracer: tracing.Provider()}), addr)
+	jobs, stopJobs, err := s.OpenJobs(ctx)
+	if err != nil {
+		return fmt.Errorf("the job queue: %w", err)
+	}
+	defer stopJobs()
+	return serve(ctx, New(s, Config{RateLimit: true, Base: base, FrontOrg: identity.FrontOrgSlug, SecurityContact: contact, Social: social, Mail: via, Tracer: tracing.Provider(), Jobs: jobs}), addr)
 }
 
 // Runner is what runs agents and saves their settings.
