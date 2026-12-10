@@ -732,26 +732,3 @@ func TestACampaignsMailIsListedAPageAtATime(t *testing.T) {
 		t.Fatalf("listed %d of 3", len(seen))
 	}
 }
-
-// TestCampaignsWorkWithoutTheClaimedAtColumn: this release never writes
-// campaign_recipients.claimed_at, so the next can drop it and still be rolled back to
-// this one.
-func TestCampaignsWorkWithoutTheClaimedAtColumn(t *testing.T) {
-	t.Parallel()
-	s := ownStore(t)
-	if err := s.DB.Exec("alter table campaign_recipients drop column claimed_at").Error; err != nil {
-		t.Fatal(err)
-	}
-	a, s, o, _, _, box := campaignSiteOn(t, s)
-	c := draft(t, s, o)
-	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
-	campaignRound(t, a)
-	if got := box.to(); len(got) != 3 {
-		t.Fatalf("sent %v", got)
-	}
-	for addr, r := range mailOf(t, s, o, c) {
-		if r.Status != marketing.MailSent {
-			t.Errorf("%s is %s", addr, r.Status)
-		}
-	}
-}

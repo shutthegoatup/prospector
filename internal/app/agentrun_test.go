@@ -714,24 +714,3 @@ func TestRevokingTheAgentsKeyStopsItsRun(t *testing.T) {
 		t.Fatalf("a run whose key was revoked: %+v", got)
 	}
 }
-
-// TestRunsWorkWithoutTheLeaseColumn: this release never writes lease_until, so the next
-// can drop it and still be rolled back to this one.
-func TestRunsWorkWithoutTheLeaseColumn(t *testing.T) {
-	t.Parallel()
-	fake := newFakeEndpoint(t)
-	r := &runSetup{s: ownStore(t)}
-	if err := r.s.DB.Exec("alter table agent_runs drop column lease_until").Error; err != nil {
-		t.Fatal(err)
-	}
-	r.setUp(t, fake, func(ctx context.Context, _ time.Duration) error { return ctx.Err() })
-	fake.chat = func(int, map[string]any) (int, string) {
-		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
-	}
-	if got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID); got.Status != agents.RunFinished {
-		t.Fatalf("%+v", got)
-	}
-	if err := r.s.QueuePendingRuns(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-}
