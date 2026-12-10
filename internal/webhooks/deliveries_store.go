@@ -25,27 +25,49 @@ type Due struct {
 	Live bool
 }
 
-// StartDelivery counts an attempt at a delivery still being tried, and reads what
-// sending it needs; nil once it has been settled.
-func (s *WebhookStore) StartDelivery(ctx context.Context, org, id int64) (*Due, error) {
+// StartDelivery counts an attempt at a delivery still being tried and due by now, and
+// reads what sending it needs. It is nil, with how long until it is due, for one not due
+// yet, as when its job ran early; and nil with no wait once it has been settled, or
+// failed here for its window having closed before it could be tried again.
+func (s *WebhookStore) StartDelivery(ctx context.Context, org, id int64, now time.Time) (*Due, time.Duration, error) {
 	var started []store.WebhookDelivery
-	res := s.InOrg(ctx, org).Model(&started).Clauses(clause.Returning{}).Where("id = ? and status = ?", id, store.DeliveryPending).
+	res := s.InOrg(ctx, org).Model(&started).Clauses(clause.Returning{}).
+		Where("id = ? and status = ? and next_at <= ? and retry_until > ?", id, store.DeliveryPending, now, now).
 		Update("attempts", gorm.Expr("attempts + 1"))
-	if res.Error != nil || len(started) == 0 {
-		return nil, res.Error
+	if res.Error != nil {
+		return nil, 0, res.Error
+	}
+	if len(started) == 0 {
+		return s.notStarted(ctx, org, id, now)
 	}
 	due, err := s.sendable(ctx, started)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return &due[0], nil
+	return &due[0], 0, nil
 }
 
-// DropDelivery fails a delivery still being tried whose attempts ran out without an
-// answer recorded: each was cut short, by a stopped server or a fault of its own.
+// notStarted says why a delivery wasn't started: settled, not due yet, or past its
+// window, which fails it.
+func (s *WebhookStore) notStarted(ctx context.Context, org, id int64, now time.Time) (*Due, time.Duration, error) {
+	var d store.WebhookDelivery
+	res := s.InOrg(ctx, org).Where("id = ? and status = ?", id, store.DeliveryPending).Limit(1).Find(&d)
+	switch {
+	case res.Error != nil || res.RowsAffected == 0:
+		return nil, 0, res.Error
+	case !d.RetryUntil.After(now):
+		return nil, 0, s.InOrg(ctx, org).Model(&store.WebhookDelivery{}).Where("id = ? and status = ?", id, store.DeliveryPending).
+			Updates(map[string]any{"status": store.DeliveryFailed, "last_error": gorm.Expr("coalesce(nullif(last_error, ''), ?)", "its window closed before it could be tried again")}).Error
+	}
+	return nil, d.NextAt.Sub(now), nil
+}
+
+// DropDelivery fails a delivery still being tried whose job ran out of attempts, each
+// cut short by a stopped server or a fault of its own. What the endpoint last answered,
+// if it ever did, is kept as why.
 func (s *WebhookStore) DropDelivery(ctx context.Context, org, id int64) error {
 	return s.InOrg(ctx, org).Model(&store.WebhookDelivery{}).Where("id = ? and status = ?", id, store.DeliveryPending).
-		Updates(map[string]any{"status": store.DeliveryFailed, "last_error": "every attempt was cut short before it was answered"}).Error
+		Updates(map[string]any{"status": store.DeliveryFailed, "last_error": gorm.Expr("coalesce(nullif(last_error, ''), ?)", "every attempt was cut short before it was answered")}).Error
 }
 
 // QueuePendingDeliveries sends a job, in every organisation, for each delivery still

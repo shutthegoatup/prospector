@@ -111,9 +111,14 @@ func (w *Worker) sealFailed(id int64, now time.Time) {
 // SendMail is the job that sends one agreement mail. A mail that couldn't be sent is tried
 // again, later each time, until it has been tried mailTries times.
 func (w *Worker) SendMail(ctx context.Context, j *drover.Job[store.RowJob]) error {
-	m, err := w.Store.StartAgreementMail(ctx, j.Data.Org, j.Data.ID)
-	if err != nil || m == nil {
+	m, wait, err := w.Store.StartAgreementMail(ctx, j.Data.Org, j.Data.ID, w.now())
+	switch {
+	case err != nil:
 		return err
+	case wait > 0:
+		return drover.Snooze(wait)
+	case m == nil:
+		return nil
 	}
 	return w.send(ctx, *m)
 }

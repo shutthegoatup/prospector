@@ -171,9 +171,14 @@ var errUntaken = errors.New("the endpoint didn't take it")
 // Deliver is the job that sends one delivery. Each attempt counts on the delivery, and
 // one that fails is tried again on the delivery's own schedule until its window closes.
 func (d *Deliverer) Deliver(ctx context.Context, j *drover.Job[store.RowJob]) error {
-	due, err := d.Store.StartDelivery(ctx, j.Data.Org, j.Data.ID)
-	if err != nil || due == nil {
+	due, wait, err := d.Store.StartDelivery(ctx, j.Data.Org, j.Data.ID, d.now())
+	switch {
+	case err != nil:
 		return err
+	case wait > 0:
+		return drover.Snooze(wait)
+	case due == nil:
+		return nil
 	}
 	return d.settle(ctx, *due)
 }

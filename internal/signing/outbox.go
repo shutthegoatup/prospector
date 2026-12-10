@@ -39,12 +39,14 @@ func (s *AgreementStore) MailProblems(ctx context.Context, org, id int64) (map[i
 	return out, nil
 }
 
-// StartAgreementMail claims a queued mail for an attempt at sending it, and says what to
-// send; nil when there is nothing to. One already being sent was cut off by the attempt
-// before: a notice is sent again, as a second copy does no harm, but a signer's link is
-// given up (MaybeSent), as the mail server may have taken it.
-func (s *AgreementStore) StartAgreementMail(ctx context.Context, org, id int64) (*store.AgreementMail, error) {
+// StartAgreementMail claims a queued mail due by now for an attempt at sending it, and
+// says what to send; nil when there is nothing to, with how long until it is due for one
+// put off till later, as when its job ran early. One already being sent was cut off by
+// the attempt before: a notice is sent again, as a second copy does no harm, but a
+// signer's link is given up (MaybeSent), as the mail server may have taken it.
+func (s *AgreementStore) StartAgreementMail(ctx context.Context, org, id int64, now time.Time) (*store.AgreementMail, time.Duration, error) {
 	var m store.AgreementMail
+	var wait time.Duration
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		res := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("org_id = ? and id = ?", org, id).Limit(1).Find(&m)
 		if res.Error != nil || res.RowsAffected == 0 {
@@ -52,6 +54,8 @@ func (s *AgreementStore) StartAgreementMail(ctx context.Context, org, id int64) 
 			return res.Error
 		}
 		switch {
+		case m.Status == store.MailQueued && m.NextAt.After(now):
+			wait, m = m.NextAt.Sub(now), store.AgreementMail{}
 		case m.Status == store.MailQueued:
 			m.Status = store.MailSending
 			return tx.Model(&m).Update("status", store.MailSending).Error
@@ -65,9 +69,9 @@ func (s *AgreementStore) StartAgreementMail(ctx context.Context, org, id int64) 
 		return nil
 	})
 	if err != nil || m.ID == 0 {
-		return nil, err
+		return nil, wait, err
 	}
-	return &m, nil
+	return &m, 0, nil
 }
 
 // cutShort is why a mail whose job drover gave up on, every attempt cut off before it

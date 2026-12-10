@@ -180,11 +180,11 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		}},
 		{"AgentNameTaken", false, func(s *Store, org int64) any { return answer(s.AgentNameTaken(t.Context(), org, agent.Name, 0)) }},
 		{"StartDelivery", false, func(s *Store, org int64) any {
-			due, err := s.StartDelivery(t.Context(), org, delivery.ID)
+			due, _, err := s.StartDelivery(t.Context(), org, delivery.ID, time.Now())
 			return err == nil && due != nil
 		}},
 		{"StartAgreementMail", false, func(s *Store, org int64) any {
-			m, err := s.StartAgreementMail(t.Context(), org, mail.ID)
+			m, _, err := s.StartAgreementMail(t.Context(), org, mail.ID, time.Now())
 			return err == nil && m != nil
 		}},
 		{"DropAgreementMail", changes, func(s *Store, org int64) any { return s.DropAgreementMail(t.Context(), org, mail.ID) }},

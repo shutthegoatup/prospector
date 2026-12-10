@@ -415,6 +415,11 @@ func TestTheWorkerTriesMailAgainLater(t *testing.T) {
 	if len(box.to()) != 0 {
 		t.Fatalf("sent before its time: %v", box.to())
 	}
+	// Its job run early, as after a server stopped as it put it off, it waits its time.
+	if err := w.SendMail(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: o.ID, ID: m.ID}}); !errors.As(err, new(*drover.SnoozeError)) || len(box.to()) != 0 {
+		t.Fatalf("run early: %v, sent %v", err, box.to())
+	}
+	now = now.Add(3 * time.Minute)
 	mailDue(t, s, w, 3*time.Minute)
 	if got := box.to(); len(got) != 1 || got[0] != "hannah@larkmoor.example" {
 		t.Fatalf("once its time came: %v", got)
@@ -431,7 +436,9 @@ func TestAMailThatKeepsFailingIsGivenUp(t *testing.T) {
 		t.Fatalf("send: %d %s", code, body)
 	}
 	for i := range 10 {
-		mailDue(t, x.s, x.worker, time.Duration(i)*5*time.Hour)
+		later := time.Duration(i) * 5 * time.Hour
+		x.worker.Now = func() time.Time { return time.Now().Add(later) }
+		mailDue(t, x.s, x.worker, later)
 	}
 	var mails []store.AgreementMail
 	if err := x.s.DB.Where("org_id = ?", x.o.ID).Find(&mails).Error; err != nil || len(mails) == 0 {
