@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -10,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/shutthegoatup/drover"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/agents"
@@ -69,22 +72,23 @@ func newWaitingRunSetup(t *testing.T, fake *fakeEndpoint) *runSetup {
 
 func (r *runSetup) setUp(t *testing.T, fake *fakeEndpoint, sleep func(ctx context.Context, d time.Duration) error) *runSetup {
 	t.Helper()
-	r.s = tempStore(t)
+	if r.s == nil {
+		r.s = tempStore(t)
+	}
 	r.s.Keyring = mustKeys(t, "1:"+mailTestKey)
 	r.o = mustOrg(t, r.s, "alpha")
-	r.a = New(r.s, Config{Sleep: sleep})
+	r.a = New(r.s, Config{Sleep: sleep, Jobs: r.s.jobs})
 	r.a.runs.Client, r.a.runs.Sleep = fake.srv.Client(), sleep
 	r.agent = must(r.a.runs.SaveAgent(context.Background(), r.o.ID, agents.AgentSettingsIn{Name: "Prospector", BaseURL: fake.srv.URL + "/v1", APIKey: agentTestKey,
 		Model: "router/auto", ToolsURL: fake.srv.URL + "/mcp", Tools: []string{searchTool}}, "Ada Lovelace")).ID
 	r.task = must(r.s.CreateTask(t.Context(), r.o.ID, "Yachts", "Yacht builders with a configurator.", "Ada Lovelace"))
 	r.brief = must(r.s.Task(t.Context(), r.o.ID, r.task.ID, time.Now())).Requests[0].ID
-	t.Cleanup(r.a.runs.Wait)
 	return r
 }
 
 func (r *runSetup) finished(t *testing.T, id int64) store.AgentRun {
 	t.Helper()
-	r.a.runs.Wait()
+	runsDue(t, r.a)
 	var run store.AgentRun
 	if err := r.s.DB.First(&run, id).Error; err != nil {
 		t.Fatal(err)
@@ -279,7 +283,7 @@ func TestARunStoppedAsItStartsIsntFailed(t *testing.T) {
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
 	run := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
-		Owner: r.a.runs.Owner(), LeaseUntil: time.Now().Add(time.Minute).UnixMilli(), StartedAt: time.Now()}
+		Owner: "an attempt", StartedAt: time.Now()}
 	r.s.DB.Create(&run)
 	stopping, stop := context.WithCancel(context.Background())
 	stop()
@@ -295,27 +299,151 @@ func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 	fake.chat = func(int, map[string]any) (int, string) {
 		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
 	}
-	lapsed := time.Now().Add(-time.Minute).UnixMilli()
+	// Runs an older release was driving as it stopped, with no job: the pass at start
+	// gives each one, asked twice as at two starts.
 	left := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
-		Owner: "a server that stopped", LeaseUntil: lapsed, StartedAt: time.Now(), Turns: 7}
+		Owner: "a server that stopped", StartedAt: time.Now(), Turns: 7}
 	stopped := left
 	stopped.StopAsked, stopped.TaskID = true, must(r.s.CreateTask(t.Context(), r.o.ID, "Kitchens", "Kitchen makers.", "Ada Lovelace")).ID
 	r.s.DB.Create(&left)
 	r.s.DB.Create(&stopped)
-	held := store.AgentRun{OrgID: r.o.ID, AgentID: r.agent, TaskID: must(r.s.CreateTask(t.Context(), r.o.ID, "Boats", "Boat builders.", "Ada Lovelace")).ID, Status: store.RunWorking,
-		Owner: "a live server", LeaseUntil: time.Now().Add(time.Minute).UnixMilli(), StartedAt: time.Now()}
-	r.s.DB.Create(&held)
-
-	r.a.runs.ResumeLapsed(context.Background(), time.Now())
+	for range 2 {
+		if err := r.s.QueuePendingRuns(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var jobs int64
+	if err := r.s.DB.Raw("select count(*) from drover.job where queue = ?", store.QueueRuns).Scan(&jobs).Error; err != nil || jobs != 2 {
+		t.Fatalf("%d jobs for two runs (%v)", jobs, err)
+	}
 	got := r.finished(t, left.ID)
-	if got.Status != agents.RunFinished || got.Resumes != 1 || got.Owner != r.a.runs.Owner() || got.Turns != 8 {
+	if got.Status != agents.RunFinished || got.Resumes != 1 || got.Owner == "a server that stopped" || got.Turns != 8 {
 		t.Fatalf("a run its server left should be carried on, where it was: %+v", got)
 	}
-	if got := r.finished(t, stopped.ID); got.Status != agents.RunStopped {
+	if got := r.finished(t, stopped.ID); got.Status != agents.RunStopped || got.EndedAt == nil {
 		t.Fatalf("a run a person had stopped shouldn't be carried on: %+v", got)
 	}
-	if got := r.finished(t, held.ID); got.Status != store.RunWorking || got.Owner != "a live server" {
-		t.Fatalf("a run another server holds was taken over: %+v", got)
+}
+
+// A run's job tried again, as after its server crashed mid-run, carries the run on;
+// the attempt before, should it still be going, finds it taken and lets go.
+func TestARunsNextAttemptTakesItOver(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	fake.chat = func(int, map[string]any) (int, string) {
+		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
+	}
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	first := &drover.Job[store.RowJob]{Data: store.RowJob{Org: r.o.ID, ID: run.ID}, Attempt: 1}
+	took := must(r.s.TakeRun(t.Context(), r.o.ID, run.ID, "attempt 1"))
+	if held, err := r.s.HoldsRun(t.Context(), r.o.ID, run.ID, took.Owner); err != nil || !held {
+		t.Fatalf("the attempt that took it doesn't hold it: %v %v", held, err)
+	}
+	second := *first
+	second.Attempt = 2
+	if err := r.a.runs.Run(t.Context(), &second); err != nil {
+		t.Fatal(err)
+	}
+	got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID))
+	if got.Status != agents.RunFinished || got.Resumes != 1 || got.Owner == took.Owner {
+		t.Fatalf("carried on by the next attempt: %+v", got)
+	}
+	if err := r.s.EndRun(t.Context(), r.o.ID, *took, agents.RunFailed, "cut short", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunFinished {
+		t.Fatalf("the attempt before ended a run it no longer held: %+v", got)
+	}
+}
+
+// A run whose every attempt is cut short, as by a server crashing each time, is failed
+// once its job's attempts run out rather than left working for good.
+func TestARunCutShortEveryTimeIsFailed(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	cut := []worked{{store.QueueRuns, func(context.Context, *drover.RawJob) error { panic("cut short") }, 1},
+		{store.QueueRunsDead, store.RowWork(r.a.runs.Abandon), 1}}
+	for i := range 12 {
+		workDue(t, r.s, time.Duration(i+1)*48*time.Hour, cut)
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunFailed || got.EndedAt == nil || got.StopReason == "" {
+		t.Fatalf("after every attempt was cut short: %+v", got)
+	}
+}
+
+// An attempt driving a run that a later attempt takes over, as after its lease lapsed,
+// stops driving it and leaves it to that attempt.
+func TestARunTakenOverWhileDrivenIsLeftToItsNewAttempt(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	r.a.runs.WatchEvery = 20 * time.Millisecond
+	asked, release := make(chan struct{}, 1), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	fake.chat = func(int, map[string]any) (int, string) {
+		asked <- struct{}{}
+		select {
+		case <-release:
+		case <-time.After(10 * time.Second):
+		}
+		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
+	}
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	ran := make(chan error, 1)
+	go func() {
+		ran <- r.a.runs.Run(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: r.o.ID, ID: run.ID}, Attempt: 1})
+	}()
+	<-asked
+	later := must(r.s.TakeRun(t.Context(), r.o.ID, run.ID, "attempt 2"))
+	select {
+	case err := <-ran:
+		if !errors.As(err, new(*drover.SnoozeError)) {
+			t.Fatalf("the attempt taken over should hand its job back for later: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the attempt taken over drove on")
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != store.RunWorking || got.Owner != later.Owner || got.EndedAt != nil {
+		t.Fatalf("left to the attempt that took it: %+v", got)
+	}
+}
+
+// A run stopped before any attempt took it ends at once, not when a place frees up.
+func TestARunStoppedWhileQueuedEndsAtOnce(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	if err := r.a.runs.StopRun(t.Context(), r.o.ID, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunStopped || got.EndedAt == nil {
+		t.Fatalf("stopped while queued: %+v", got)
+	}
+	runsDue(t, r.a)
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunStopped || got.Turns != 0 {
+		t.Fatalf("its job came due: %+v", got)
+	}
+}
+
+// A run a person asked to stop, whose attempts were then all cut short, ends as stopped.
+func TestARunStoppedThenCutShortEndsAsStopped(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	took := must(r.s.TakeRun(t.Context(), r.o.ID, run.ID, "attempt 1"))
+	if _, err := r.s.AskRunStop(t.Context(), r.o.ID, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.a.runs.Abandon(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: r.o.ID, ID: took.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunStopped || got.EndedAt == nil {
+		t.Fatalf("stopped, then cut short: %+v", got)
 	}
 }
 
@@ -481,15 +609,19 @@ func TestAToolNobodyTickedIsntRun(t *testing.T) {
 	}
 }
 
-func TestOneServerDoesntTakeOverARunItIsDriving(t *testing.T) {
+func TestARunAskedForAgainWhileDrivenIsDrivenOnce(t *testing.T) {
 	t.Parallel()
 	fake := newFakeEndpoint(t)
 	r := newRunSetup(t, fake)
 	var once sync.Once
 	fake.chat = func(n int, _ map[string]any) (int, string) {
 		if n == 0 {
-			// A turn long enough for its lease to lapse, as the sweep sees it.
-			once.Do(func() { r.a.runs.ResumeLapsed(context.Background(), time.Now().Add(4*time.Minute)) })
+			// The pass at a start, as another server starts while this one drives it.
+			once.Do(func() {
+				if err := r.s.QueuePendingRuns(context.Background()); err != nil {
+					t.Error(err)
+				}
+			})
 		}
 		if n < 3 {
 			return 200, chatTools(searchTool, `{"query":"yachts"}`)
@@ -553,9 +685,11 @@ func TestARunCarriedOnKeepsItsOwnClaim(t *testing.T) {
 	r.s.DB.Create(&store.RequestClaim{RequestID: r.brief, OrgID: r.o.ID, TaskID: r.task.ID, Holder: fmt.Sprintf("key:%d session:gone", bk.ID),
 		Actor: "agent:prospector", ClaimedAt: now.Add(-5 * time.Minute).UnixMilli(), ExpiresAt: now.Add(10 * time.Minute).UnixMilli()})
 	left := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
-		Owner: "a server that stopped", LeaseUntil: now.Add(-time.Second).UnixMilli(), StartedAt: now}
+		Owner: "a server that stopped", StartedAt: now}
 	r.s.DB.Create(&left)
-	r.a.runs.ResumeLapsed(context.Background(), now)
+	if err := r.s.QueuePendingRuns(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if got := r.finished(t, left.ID); got.Status != agents.RunFinished || got.StopReason != "the request is done" {
 		t.Fatalf("a run carried on should pick up its own request again: %+v", got)
 	}
@@ -652,5 +786,26 @@ func TestRevokingTheAgentsKeyStopsItsRun(t *testing.T) {
 	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunStopped || !strings.Contains(got.StopReason, "revoked") {
 		t.Fatalf("a run whose key was revoked: %+v", got)
+	}
+}
+
+// TestRunsWorkWithoutTheLeaseColumn: this release never writes lease_until, so the next
+// can drop it and still be rolled back to this one.
+func TestRunsWorkWithoutTheLeaseColumn(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := &runSetup{s: ownStore(t)}
+	if err := r.s.DB.Exec("alter table agent_runs drop column lease_until").Error; err != nil {
+		t.Fatal(err)
+	}
+	r.setUp(t, fake, func(ctx context.Context, _ time.Duration) error { return ctx.Err() })
+	fake.chat = func(int, map[string]any) (int, string) {
+		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
+	}
+	if got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID); got.Status != agents.RunFinished {
+		t.Fatalf("%+v", got)
+	}
+	if err := r.s.QueuePendingRuns(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }

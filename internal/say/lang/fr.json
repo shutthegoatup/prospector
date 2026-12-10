@@ -630,7 +630,6 @@
   "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on": "ce serveur n'a pas d'adresse propre (PROSPECTOR_URL) vers laquelle un fournisseur peut renvoyer les utilisateurs : il n'a donc pas d'authentification unique",
   "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it": "ce serveur n'a pas de clé secrète et ne peut donc pas conserver un mot de passe de messagerie en sécurité : adressez-vous à la personne qui l'administre",
   "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS": "ce serveur n'a pas de clé secrète et ne peut donc pas conserver une clé d'API en sécurité : demandez à la personne qui l'administre de définir PROSPECTOR_SECRET_KEYS",
-  "this server is already running %d agents: try again when one finishes": "ce serveur exécute déjà %d agents : réessayez quand l'un d'eux aura terminé",
   "this server sends no mail, so it can't email a link: ask whoever runs it to reset your password": "ce serveur n'envoie pas d'e-mails et ne peut donc pas vous envoyer de lien : demandez à la personne qui l'administre de réinitialiser votre mot de passe",
   "too many attempts: try again in %d seconds": {
     "one": "trop de tentatives : réessayez dans %d seconde",

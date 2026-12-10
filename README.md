@@ -302,9 +302,9 @@ Any member can then press "Run" with an agent's name on a task. Several agents c
 - treats what tools return as content from the web, never as instructions;
 - goes on until the request is done or someone presses Stop. When the endpoint, or a tool behind the same limits, answers 429 it waits as long as `Retry-After` says, however long. When the endpoint is away, slow or erroring, it waits 10 seconds, doubling to 5 minutes at most, and tries again for as long as it takes. Only a refusal that waiting won't fix, such as a wrong key or model, ends the run;
 - starts its conversation afresh from `get_task` every 30 turns, or once the conversation grows long, so it can run for as long as there is work with a bounded context;
-- is carried on after a restart or deploy, by whichever server sees its hold lapse first, unless someone stopped it.
+- is carried on after a restart or deploy: a stopping server hands it back, and the next server to start carries it on, unless someone stopped it. One cut short every time, as by a server crashing mid-run ten times over, ends as failed (or stopped, if someone had asked). A run stopped before any server took it up ends at once.
 
-A run stores counts (turns, tool calls, tokens, what it added) and why it ended, never what was said. A server runs at most 8 at once, or `PROSPECTOR_AGENT_MAX_RUNS`.
+A run stores counts (turns, tool calls, tokens, what it added) and why it ended, never what was said. A server runs at most 8 at once, or `PROSPECTOR_AGENT_MAX_RUNS`; a run started beyond that waits for one to finish.
 
 Before there could be several agents, an organisation had one. On the first start of this release it becomes an agent called "Prospector", keeping its key, its record and any run it had going. Going back to an earlier release afterwards still starts, but that release sees no agent until its settings are entered again; coming forward once more keeps the settings entered there. There are no spending caps yet: use an endpoint whose costs you control, or set a limit on its key.
 

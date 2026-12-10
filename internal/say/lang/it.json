@@ -630,7 +630,6 @@
   "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on": "questo server non ha un indirizzo proprio (PROSPECTOR_URL) a cui un provider possa rimandare le persone, quindi non ha single sign-on",
   "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it": "questo server non ha una chiave segreta, quindi non può conservare in sicurezza una password di posta: chiedi a chi lo gestisce",
   "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS": "questo server non ha una chiave segreta, quindi non può conservare in sicurezza una chiave API: chiedi a chi lo gestisce di impostare PROSPECTOR_SECRET_KEYS",
-  "this server is already running %d agents: try again when one finishes": "questo server sta già eseguendo %d agenti: riprova quando uno termina",
   "this server sends no mail, so it can't email a link: ask whoever runs it to reset your password": "questo server non invia email, quindi non può inviarti un link: chiedi a chi lo gestisce di reimpostare la tua password",
   "too many attempts: try again in %d seconds": {
     "one": "troppi tentativi: riprova tra %d secondo",

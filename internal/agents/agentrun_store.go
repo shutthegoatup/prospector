@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/shutthegoatup/drover"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -23,10 +25,16 @@ func (s *AgentStore) RunsOn(ctx context.Context, org, task, agent int64) (int64,
 	return n, s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("task_id = ? and agent_id = ? and status in ?", task, agent, runGoing).Count(&n).Error
 }
 
-// AddRun fails if the agent already has a run going on the task, which an index keeps.
+// AddRun adds a run and its job, in one transaction. It fails if the agent already has
+// a run going on the task, which an index keeps.
 func (s *AgentStore) AddRun(ctx context.Context, org int64, run store.AgentRun) (*store.AgentRun, error) {
 	run.ID, run.OrgID = 0, org
-	return &run, s.DB.WithContext(ctx).Create(&run).Error
+	return &run, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&run).Error; err != nil {
+			return err
+		}
+		return store.SendJobs(tx, store.RunJob(org, run.ID))
+	})
 }
 
 func (s *AgentStore) RunByID(ctx context.Context, org, id int64) (*store.AgentRun, error) {
@@ -48,49 +56,82 @@ func (s *AgentStore) AskRunStop(ctx context.Context, org, id int64) (going bool,
 	return false, err
 }
 
-// The rest change a run only while the server named as its owner still holds it, each
-// in one statement, so of two servers only one ever drives a run.
+// The rest change a run only while the attempt named as its owner still holds it, each
+// in one statement, so of two attempts at a run's job only the last drives it.
 
-// RenewRun reports false once a person has stopped the run or another server took it.
-func (s *AgentStore) RenewRun(ctx context.Context, org, id int64, owner string, until time.Time) (bool, error) {
-	res := s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and owner = ? and stop_asked = ? and status in ?", id, owner, false, runGoing).
-		Update("lease_until", until.UnixMilli())
-	return res.RowsAffected > 0, res.Error
+// TakeRun makes owner, an attempt at the run's job, the one driving it, and reads it;
+// nil once it has ended or a person has asked it to stop. A run taken from an attempt
+// before is carried on, which it counts.
+func (s *AgentStore) TakeRun(ctx context.Context, org, id int64, owner string) (*store.AgentRun, error) {
+	var took []store.AgentRun
+	res := s.InOrg(ctx, org).Model(&took).Clauses(clause.Returning{}).Where("id = ? and status in ? and stop_asked = ?", id, runGoing, false).
+		Updates(map[string]any{"owner": owner, "status": store.RunWorking, "resumes": gorm.Expr("resumes + case when owner = '' then 0 else 1 end")})
+	if res.Error != nil || len(took) == 0 {
+		return nil, res.Error
+	}
+	return &took[0], nil
 }
 
-// HoldRun renews the lease as RenewRun does, and keeps the run's status and counts.
-func (s *AgentStore) HoldRun(ctx context.Context, org int64, run store.AgentRun, status string, waitUntil *time.Time, until time.Time) (bool, error) {
+// HoldsRun reports false once a person has stopped the run or a later attempt took it.
+func (s *AgentStore) HoldsRun(ctx context.Context, org, id int64, owner string) (bool, error) {
+	var n int64
+	err := s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and owner = ? and stop_asked = ? and status in ?", id, owner, false, runGoing).Count(&n).Error
+	return n > 0, err
+}
+
+// HoldRun keeps the run's status and counts while its owner still holds it.
+func (s *AgentStore) HoldRun(ctx context.Context, org int64, run store.AgentRun, status string, waitUntil *time.Time) (bool, error) {
 	res := s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and owner = ? and stop_asked = ? and status in ?", run.ID, run.Owner, false, runGoing).
-		Updates(map[string]any{"lease_until": until.UnixMilli(), "status": status, "wait_until": waitUntil,
+		Updates(map[string]any{"status": status, "wait_until": waitUntil,
 			"turns": run.Turns, "episodes": run.Episodes, "tool_calls": run.ToolCalls, "added": run.Added,
 			"tokens_in": run.TokensIn, "tokens_out": run.TokensOut, "request_id": run.RequestID})
 	return res.RowsAffected == 1, res.Error
 }
 
 func (s *AgentStore) EndRun(ctx context.Context, org int64, run store.AgentRun, status, reason string, at time.Time) error {
-	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and owner = ?", run.ID, run.Owner).
-		Updates(map[string]any{"status": status, "stop_reason": reason, "ended_at": &at, "lease_until": 0, "wait_until": nil,
+	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and owner = ? and status in ?", run.ID, run.Owner, runGoing).
+		Updates(map[string]any{"status": status, "stop_reason": reason, "ended_at": &at, "wait_until": nil,
 			"turns": run.Turns, "episodes": run.Episodes, "tool_calls": run.ToolCalls, "added": run.Added,
 			"tokens_in": run.TokensIn, "tokens_out": run.TokensOut, "request_id": run.RequestID}).Error
 }
 
-// LapsedRuns are those, in every organisation, whose server stopped renewing them.
-func (s *AgentStore) LapsedRuns(ctx context.Context, now time.Time) ([]store.AgentRun, error) {
-	var lapsed []store.AgentRun
-	return lapsed, s.DB.WithContext(ctx).Where("status in ? and lease_until < ?", runGoing, now.UnixMilli()).Find(&lapsed).Error
+// EndStoppedRun ends a run a person asked to stop that nothing is driving, as one asked
+// while it waited for its job.
+func (s *AgentStore) EndStoppedRun(ctx context.Context, org, id int64, at time.Time) error {
+	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and status in ? and stop_asked = ?", id, runGoing, true).
+		Updates(map[string]any{"status": RunStopped, "stop_reason": "stopped by a person", "ended_at": &at, "wait_until": nil}).Error
 }
 
-// A lapsed run is ended or taken over only if its lease is still the one that lapsed,
-// so of two servers sweeping, one does it.
-func (s *AgentStore) StopLapsedRun(ctx context.Context, org, id, lease int64, at time.Time) error {
-	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and lease_until = ?", id, lease).
-		Updates(map[string]any{"status": RunStopped, "stop_reason": "stopped by a person", "ended_at": &at, "lease_until": 0}).Error
+// EndQueuedStoppedRun ends a run a person asked to stop that no attempt has taken yet,
+// as one waiting for a place on its server.
+func (s *AgentStore) EndQueuedStoppedRun(ctx context.Context, org, id int64, at time.Time) error {
+	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and status in ? and stop_asked = ? and owner = ''", id, runGoing, true).
+		Updates(map[string]any{"status": RunStopped, "stop_reason": "stopped by a person", "ended_at": &at, "wait_until": nil}).Error
 }
 
-func (s *AgentStore) TakeOverRun(ctx context.Context, org, id, lease int64, owner string, until time.Time, resumes int) (bool, error) {
-	res := s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and lease_until = ?", id, lease).
-		Updates(map[string]any{"owner": owner, "lease_until": until.UnixMilli(), "resumes": resumes, "status": store.RunWorking})
-	return res.RowsAffected > 0, res.Error
+// AbandonRun ends a run still going whose job ran out of attempts, each cut short:
+// failed, or stopped if a person had asked.
+func (s *AgentStore) AbandonRun(ctx context.Context, org, id int64, at time.Time) error {
+	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and status in ?", id, runGoing).
+		Updates(map[string]any{
+			"status":      gorm.Expr("case when stop_asked then ? else ? end", RunStopped, RunFailed),
+			"stop_reason": gorm.Expr("case when stop_asked then ? else ? end", "stopped by a person", "every attempt to drive it was cut short"),
+			"ended_at":    &at, "wait_until": nil}).Error
+}
+
+// QueuePendingRuns sends a job, in every organisation, for each run still going: those
+// an older release was driving, and any whose job is gone. One that has its job already
+// is left alone.
+func (s *AgentStore) QueuePendingRuns(ctx context.Context) error {
+	var going []store.AgentRun
+	if err := s.DB.WithContext(ctx).Select("id, org_id").Where("status in ?", runGoing).Find(&going).Error; err != nil {
+		return err
+	}
+	msgs := make([]drover.Message, len(going))
+	for i, run := range going {
+		msgs[i] = store.RunJob(run.OrgID, run.ID)
+	}
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return store.SendJobs(tx, msgs...) })
 }
 
 // DropKeyClaims lets go of the requests a key holds on a task, under any session.

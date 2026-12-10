@@ -15,10 +15,12 @@ type AgentRun struct {
 	Model     string `gorm:"not null"`
 	Status    string `gorm:"index;not null"`
 	StopAsked bool   `gorm:"not null;default:false"`
-	// Owner is the server process driving the run; LeaseUntil (Unix ms) is how long it
-	// may before another takes over, which is how a run outlives a restart.
+	// Owner is the attempt at the run's job driving it, which fences off any attempt
+	// before. LeaseUntil was how long the server driving it held it, before runs were
+	// drover jobs. Never written or read, so a release without it can drop the column;
+	// a release rolled back to sees every run as lapsed and takes it over.
 	Owner      string `gorm:"not null;default:''"`
-	LeaseUntil int64  `gorm:"not null;default:0"`
+	LeaseUntil int64  `gorm:"<-:false;not null;default:0"`
 	StartedAt  time.Time
 	EndedAt    *time.Time
 	WaitUntil  *time.Time
