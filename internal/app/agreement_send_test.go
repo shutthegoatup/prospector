@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -71,18 +70,18 @@ func TestAnAgreementIsSentSignedAndSealedThroughTheAPI(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(body, `"status":"sent"`) {
 		t.Fatalf("sending: %d %s", code, body)
 	}
-	x.worker.Round(context.Background())
+	x.round(t)
 	// The first place is mailed; the member, second, waits for them.
 	if !x.mailed("hannah@larkmoor.example") || !x.mailed("tom@larkmoor.example") || x.mailed("ada@example.com") {
 		t.Fatal("the first place wasn't mailed alone")
 	}
 	x.signAsOutsider(t, "hannah@larkmoor.example", "Hannah Pryce")
-	x.worker.Round(context.Background())
+	x.round(t)
 	if x.mailed("ada@example.com") {
 		t.Fatal("the second place was mailed before the whole first place had signed")
 	}
 	x.signAsOutsider(t, "tom@larkmoor.example", "Tom Ellery")
-	x.worker.Round(context.Background())
+	x.round(t)
 	if body := x.mailTo(t, "ada@example.com").Body; !strings.Contains(body, "/o/alpha/agreements/"+itoa(x.a.ID)+"/sign") {
 		t.Fatalf("a member's mail doesn't link to their signing page: %s", body)
 	}
@@ -96,7 +95,7 @@ func TestAnAgreementIsSentSignedAndSealedThroughTheAPI(t *testing.T) {
 	if code, _ := call(t, x.member, "POST", x.agreementURL("/sign"), "application/json", map[string]any{"typed_name": "Ada Lovelace", "consent": true}); code != http.StatusConflict {
 		t.Fatalf("signing twice: %d", code)
 	}
-	x.worker.Round(context.Background())
+	x.round(t)
 	_, body = call(t, x.member, "GET", x.agreementURL(""), "", nil)
 	if !strings.Contains(body, `"status":"completed"`) {
 		t.Fatalf("after sealing: %s", body)
@@ -203,7 +202,7 @@ func TestAWithdrawnAgreementShowsSoToItsSigners(t *testing.T) {
 	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{}); code != http.StatusOK {
 		t.Fatalf("sending: %d %s", code, body)
 	}
-	x.worker.Round(context.Background())
+	x.round(t)
 	b, _ := x.open(t, x.linkFor(t, "hannah@larkmoor.example"))
 	x.prove(t, b, "hannah@larkmoor.example")
 	code, body := call(t, x.member, "POST", x.agreementURL("/void"), "application/json", map[string]any{"reason": "Terms changed"})
@@ -216,7 +215,7 @@ func TestAWithdrawnAgreementShowsSoToItsSigners(t *testing.T) {
 	if res := asBrowser(t, b, "POST", x.srv+"/s/api/v1/sign", map[string]any{"typed_name": "Hannah Pryce", "consent": true}); res.StatusCode < 400 {
 		t.Fatalf("signed after it was withdrawn: %s", res.Status)
 	}
-	x.worker.Round(context.Background())
+	x.round(t)
 	if m := x.mailTo(t, "hannah@larkmoor.example"); !strings.Contains(m.Subject+m.Body, "ithdrawn") {
 		t.Fatalf("the signer wasn't told it was withdrawn: %+v", m)
 	}

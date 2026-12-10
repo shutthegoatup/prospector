@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,6 +22,9 @@ import (
 )
 
 var server *dbtest.Server
+
+// pools are drover's pool for each test's core, for JobsPool.
+var pools sync.Map
 
 // Main runs a package's tests, from its TestMain, on databases made on
 // PROSPECTOR_TEST_PG's server and migrated as the server migrates at start-up. ready
@@ -45,7 +49,7 @@ func Main(m *testing.M, ready ...func(*store.Core)) {
 			return err
 		}
 		defer closeJobs()
-		if err := store.ReadyJobs(context.Background(), jobs); err != nil {
+		if err := store.ReadyJobs(context.Background(), jobs.Client); err != nil {
 			return err
 		}
 		for _, r := range ready {
@@ -77,9 +81,10 @@ func Core(t testing.TB, purposes ...store.Purpose) *store.Core {
 		t.Fatal(err)
 	}
 	t.Cleanup(closeJobs)
-	if err := store.UseJobs(c.DB, jobs); err != nil {
+	if err := store.UseJobs(c.DB, jobs.Client); err != nil {
 		t.Fatal(err)
 	}
+	pools.Store(c, jobs.pool)
 	// Each test holds its own pool, and Postgres takes only so many connections at once.
 	if db, err := c.DB.DB(); err == nil {
 		db.SetMaxOpenConns(10)
@@ -99,18 +104,30 @@ func open(url string) (*store.Core, error) {
 	return &store.Core{DB: db}, nil
 }
 
+// jobs is drover on a test's database, and the pool it is over.
+type jobs struct {
+	*drover.Client
+	pool *pgxpool.Pool
+}
+
 // openJobs is drover on the database at url, as the server opens it.
-func openJobs(url string) (*drover.Client, func(), error) {
+func openJobs(url string) (jobs, func(), error) {
 	pool, err := pgxpool.New(context.Background(), url)
 	if err != nil {
-		return nil, nil, err
+		return jobs{}, nil, err
 	}
-	jobs, err := drover.New(pool, drover.Config{})
+	c, err := drover.New(pool, drover.Config{})
 	if err != nil {
 		pool.Close()
-		return nil, nil, err
+		return jobs{}, nil, err
 	}
-	return jobs, pool.Close, nil
+	return jobs{c, pool}, pool.Close, nil
+}
+
+// JobsPool is the pool drover reaches a core from Core over, for jobtest.WorkDue.
+func JobsPool(c *store.Core) *pgxpool.Pool {
+	p, _ := pools.Load(c)
+	return p.(*pgxpool.Pool)
 }
 
 func closeCore(c *store.Core) {

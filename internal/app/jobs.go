@@ -71,19 +71,11 @@ type worked struct {
 func (a *App) queues() []worked {
 	return []worked{
 		// Each endpoint waits up to its timeout, so many go at once.
-		{store.QueueWebhooks, rowJob(a.deliverer.Deliver), 20},
-		{store.QueueWebhooksDead, rowJob(a.deliverer.GiveUp), 1},
-	}
-}
-
-// rowJob is a handler of jobs about one row.
-func rowJob(work func(context.Context, *drover.Job[store.RowJob]) error) drover.Handler {
-	return func(ctx context.Context, raw *drover.RawJob) error {
-		j, err := drover.Decode[store.RowJob](raw)
-		if err != nil {
-			return drover.Discard(err)
-		}
-		return work(ctx, j)
+		{store.QueueWebhooks, store.RowWork(a.deliverer.Deliver), 20},
+		{store.QueueWebhooksDead, store.RowWork(a.deliverer.GiveUp), 1},
+		// A few at once, so one organisation's slow mail server holds nobody else's up.
+		{store.QueueMails, store.RowWork(a.signer.SendMail), 4},
+		{store.QueueMailsDead, store.RowWork(a.signer.GiveUpMail), 1},
 	}
 }
 
@@ -93,6 +85,9 @@ func rowJob(work func(context.Context, *drover.Job[store.RowJob]) error) drover.
 func (a *App) carryOver(ctx context.Context) {
 	if err := a.s.QueuePendingDeliveries(ctx); err != nil {
 		log.Printf("jobs: queueing the webhook deliveries waiting: %v", err)
+	}
+	if err := a.s.QueuePendingAgreementMail(ctx); err != nil {
+		log.Printf("jobs: queueing the agreement mail waiting: %v", err)
 	}
 }
 

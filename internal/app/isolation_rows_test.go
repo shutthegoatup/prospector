@@ -59,7 +59,8 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 	note := store.TaskNote{OrgID: first.ID, TaskID: task.ID, CompanyID: 7, Actor: "scout", Kind: "skipped", Text: "not for us"}
 	delivery := store.WebhookDelivery{OrgID: first.ID, EndpointID: 1, EventID: 1, Type: "contact.added", MessageID: "msg_alpha", Status: store.DeliveryPending,
 		NextAt: now, RetryUntil: now.Add(time.Hour), CreatedAt: now}
-	for _, row := range []any{&claim, &queued, &sent, &note, &delivery} {
+	mail := store.AgreementMail{OrgID: first.ID, AgreementID: 1, RecipientID: 1, Kind: store.MailVoided, Status: store.MailQueued, NextAt: now}
+	for _, row := range []any{&claim, &queued, &sent, &note, &delivery, &mail} {
 		if err := s.DB.Create(row).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -182,6 +183,11 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 			due, err := s.StartDelivery(t.Context(), org, delivery.ID)
 			return err == nil && due != nil
 		}},
+		{"StartAgreementMail", false, func(s *Store, org int64) any {
+			m, err := s.StartAgreementMail(t.Context(), org, mail.ID)
+			return err == nil && m != nil
+		}},
+		{"DropAgreementMail", changes, func(s *Store, org int64) any { return s.DropAgreementMail(t.Context(), org, mail.ID) }},
 		{"DropDelivery", changes, func(s *Store, org int64) any { return s.DropDelivery(t.Context(), org, delivery.ID) }},
 		{"SkipMail", changes, func(s *Store, org int64) any { return s.SkipMail(t.Context(), org, queued.ID, "skipped") }},
 		{"ClaimMail", false, func(s *Store, org int64) any { return answer(s.ClaimMail(t.Context(), org, queued.ID, queued.Address)) }},

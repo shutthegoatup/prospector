@@ -18,6 +18,8 @@ import (
 const (
 	QueueWebhooks     = "webhook-deliveries"
 	QueueWebhooksDead = "webhook-deliveries-dead"
+	QueueMails        = "agreement-mail"
+	QueueMailsDead    = "agreement-mail-dead"
 )
 
 // JobQueues are the queues' settings, declared whenever the store is opened.
@@ -29,6 +31,9 @@ var JobQueues = []struct {
 	// attempts are a ceiling past what its window allows.
 	{QueueWebhooksDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
 	{QueueWebhooks, drover.QueueConfig{MaxAttempts: 25, Lease: 30 * time.Second, TimeLimit: 2 * time.Minute, DeadLetter: QueueWebhooksDead}},
+	// A mail gives itself up after its own tries; the attempts are a ceiling past them.
+	{QueueMailsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
+	{QueueMails, drover.QueueConfig{MaxAttempts: 12, Lease: 30 * time.Second, TimeLimit: 5 * time.Minute, DeadLetter: QueueMailsDead}},
 }
 
 // ReadyJobs brings drover's schema up to date and declares the queues.
@@ -92,4 +97,24 @@ func JobID(kind string, id int64) uuid.UUID {
 type RowJob struct {
 	Org int64 `json:"org"`
 	ID  int64 `json:"id"`
+}
+
+// rowJob is the job for one row of a kind, keyed by its id, at a time of its own or now.
+func rowJob(queue, kind string, org, id int64, at time.Time) drover.Message {
+	opts := []drover.SendOption{drover.ID(JobID(kind, id))}
+	if !at.IsZero() {
+		opts = append(opts, drover.At(at))
+	}
+	return drover.Message{Queue: queue, Data: RowJob{Org: org, ID: id}, Options: opts}
+}
+
+// RowWork is a handler of jobs about one row.
+func RowWork(work func(context.Context, *drover.Job[RowJob]) error) drover.Handler {
+	return func(ctx context.Context, raw *drover.RawJob) error {
+		j, err := drover.Decode[RowJob](raw)
+		if err != nil {
+			return drover.Discard(err)
+		}
+		return work(ctx, j)
+	}
 }

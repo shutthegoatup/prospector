@@ -8,9 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/jobtest"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
+	"github.com/shutthegoatup/prospector/internal/storetest"
 )
 
 // An edit to a draft that lands while it is being sent waits for the send, then finds
@@ -187,25 +189,30 @@ func TestOneSlowMailDoesntHoldUpAnother(t *testing.T) {
 			mu.Unlock()
 			return nil
 		}}
-	done := make(chan struct{})
-	go func() { w.SendMail(context.Background()); close(done) }()
-	deadline := time.After(10 * time.Second)
-	for {
-		mu.Lock()
-		betaSent := len(sent) == 1 && strings.HasPrefix(sent[0], "Beta")
-		mu.Unlock()
-		if betaSent {
-			break
+	// Alpha's mail is let go once beta's has gone past it, or after ten seconds.
+	waited := make(chan bool, 1)
+	go func() {
+		defer close(release)
+		deadline := time.After(10 * time.Second)
+		for {
+			mu.Lock()
+			betaSent := len(sent) == 1 && strings.HasPrefix(sent[0], "Beta")
+			mu.Unlock()
+			if betaSent {
+				return
+			}
+			select {
+			case <-deadline:
+				waited <- true
+				return
+			case <-time.After(20 * time.Millisecond):
+			}
 		}
-		select {
-		case <-deadline:
-			close(release)
-			t.Fatal("beta's mail waited behind alpha's")
-		case <-time.After(20 * time.Millisecond):
-		}
+	}()
+	jobtest.WorkDue(t, storetest.JobsPool(alpha.s.Core), 0, jobtest.Queue{Name: store.QueueMails, Work: store.RowWork(w.SendMail), AtOnce: 4})
+	if len(waited) > 0 {
+		t.Fatal("beta's mail waited behind alpha's")
 	}
-	close(release)
-	<-done
 	if len(sent) != 2 {
 		t.Errorf("sent: %v", sent)
 	}

@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/shutthegoatup/drover"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -37,24 +39,75 @@ func (s *AgreementStore) MailProblems(ctx context.Context, org, id int64) (map[i
 	return out, nil
 }
 
-// QueuedAgreementMail is, across organisations, the mail due to go.
-func (s *AgreementStore) QueuedAgreementMail(ctx context.Context, now time.Time) ([]store.AgreementMail, error) {
-	var out []store.AgreementMail
-	return out, s.DB.WithContext(ctx).Where("status = ? and next_at <= ?", store.MailQueued, now).Order("id").Limit(50).Find(&out).Error
+// StartAgreementMail claims a queued mail for an attempt at sending it, and says what to
+// send; nil when there is nothing to. One already being sent was cut off by the attempt
+// before: a notice is sent again, as a second copy does no harm, but a signer's link is
+// given up (MaybeSent), as the mail server may have taken it.
+func (s *AgreementStore) StartAgreementMail(ctx context.Context, org, id int64) (*store.AgreementMail, error) {
+	var m store.AgreementMail
+	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("org_id = ? and id = ?", org, id).Limit(1).Find(&m)
+		if res.Error != nil || res.RowsAffected == 0 {
+			m = store.AgreementMail{}
+			return res.Error
+		}
+		switch {
+		case m.Status == store.MailQueued:
+			m.Status = store.MailSending
+			return tx.Model(&m).Update("status", store.MailSending).Error
+		case m.Status == store.MailSending && m.Kind == store.MailLink:
+			err := tx.Model(&m).Updates(map[string]any{"status": store.MailFailed, "error": MaybeSent.Error(), "tries": gorm.Expr("tries + 1")}).Error
+			m = store.AgreementMail{}
+			return err
+		case m.Status != store.MailSending:
+			m = store.AgreementMail{}
+		}
+		return nil
+	})
+	if err != nil || m.ID == 0 {
+		return nil, err
+	}
+	return &m, nil
 }
 
-// ClaimAgreementMail says whether this server is the one to send m: only one of two at
-// once can move it from queued.
-func (s *AgreementStore) ClaimAgreementMail(ctx context.Context, m store.AgreementMail) bool {
-	res := s.InOrg(ctx, m.OrgID).Model(&store.AgreementMail{}).Where("id = ? and status = ?", m.ID, store.MailQueued).
-		Updates(map[string]any{"status": store.MailSending, "next_at": time.Now()})
-	return res.Error == nil && res.RowsAffected == 1
+// cutShort is why a mail whose job drover gave up on, every attempt cut off before it
+// recorded how it went, isn't sent.
+var cutShort = say.New("every attempt to send it was cut off")
+
+// DropAgreementMail gives up on a mail still to be sent whose attempts ran out without
+// one recording how it went. A signer's link cut off as it was sent may have gone.
+func (s *AgreementStore) DropAgreementMail(ctx context.Context, org, id int64) error {
+	if err := s.InOrg(ctx, org).Model(&store.AgreementMail{}).Where("id = ? and status = ? and kind = ?", id, store.MailSending, store.MailLink).
+		Updates(map[string]any{"status": store.MailFailed, "error": MaybeSent.Error()}).Error; err != nil {
+		return err
+	}
+	return s.InOrg(ctx, org).Model(&store.AgreementMail{}).Where("id = ? and status in ?", id, []string{store.MailQueued, store.MailSending}).
+		Updates(map[string]any{"status": store.MailFailed, "error": cutShort.Error()}).Error
+}
+
+// QueuePendingAgreementMail sends a job, in every organisation, for each mail still to be
+// sent, due when the mail was: those queued before agreement mail went through drover,
+// and any whose job is gone. One that has its job already is left alone.
+func (s *AgreementStore) QueuePendingAgreementMail(ctx context.Context) error {
+	var pending []store.AgreementMail
+	return s.DB.WithContext(ctx).Select("id, org_id, status, next_at").Where("status in ?", []string{store.MailQueued, store.MailSending}).
+		FindInBatches(&pending, 500, func(*gorm.DB, int) error {
+			msgs := make([]drover.Message, len(pending))
+			for i, m := range pending {
+				at := m.NextAt
+				if m.Status == store.MailSending {
+					at = time.Time{}
+				}
+				msgs[i] = store.AgreementMailJob(m.OrgID, m.ID, at)
+			}
+			return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return store.SendJobs(tx, msgs...) })
+		}).Error
 }
 
 // AgreementMailFailed puts a mail back to be tried again at next, or gives up on it.
-func (s *AgreementStore) AgreementMailFailed(ctx context.Context, m store.AgreementMail, status string, next time.Time, why error) {
-	_ = store.Logged(s.InOrg(ctx, m.OrgID).Model(&store.AgreementMail{}).Where("id = ?", m.ID).
-		Updates(map[string]any{"status": status, "tries": m.Tries, "next_at": next, "error": why.Error()}))
+func (s *AgreementStore) AgreementMailFailed(ctx context.Context, m store.AgreementMail, status string, next time.Time, why error) error {
+	return s.InOrg(ctx, m.OrgID).Model(&store.AgreementMail{}).Where("id = ?", m.ID).
+		Updates(map[string]any{"status": status, "tries": m.Tries, "next_at": next, "error": why.Error()}).Error
 }
 
 // MailRecipient is whom a queued mail is about.
@@ -63,20 +116,14 @@ func (s *AgreementStore) MailRecipient(ctx context.Context, m store.AgreementMai
 	return &r, s.InOrg(ctx, m.OrgID).Where("id = ?", m.RecipientID).First(&r).Error
 }
 
-// MaybeSent is why a signer's link mail a stopped server was sending isn't sent again:
+// MaybeSent is why a signer's link mail an attempt cut off was sending isn't sent again:
 // the mail server may have taken it before the record of that was lost, and a second
 // link would go out unrecorded. A member sends it again, on purpose, if it never came.
 var MaybeSent = say.New("the server stopped while sending it, so it may have gone: send the link again if it didn't arrive")
 
-// TidySigning, across organisations, deals with mail a stopped server was sending, and
-// forgets signer sessions and links spent a day ago: they open nothing, and what they
-// did is in the agreement's record. A notice cut off is sent again, as a second copy
-// of one does no harm; a signer's link is left for a member to send again.
+// TidySigning, across organisations, forgets signer sessions and links spent a day ago:
+// they open nothing, and what they did is in the agreement's record.
 func (s *AgreementStore) TidySigning(ctx context.Context, now time.Time) {
-	lapsed := now.Add(-sendingLease)
-	_ = store.Logged(s.DB.WithContext(ctx).Model(&store.AgreementMail{}).Where("status = ? and next_at < ? and kind = ?", store.MailSending, lapsed, store.MailLink).
-		Updates(map[string]any{"status": store.MailFailed, "error": MaybeSent.Error(), "tries": gorm.Expr("tries + 1")}))
-	_ = store.Logged(s.DB.WithContext(ctx).Model(&store.AgreementMail{}).Where("status = ? and next_at < ? and kind <> ?", store.MailSending, lapsed, store.MailLink).Update("status", store.MailQueued))
 	_ = store.Logged(s.DB.WithContext(ctx).Where("expires_at < ?", now.Add(-24*time.Hour)).Delete(&store.SignerSession{}))
 	_ = store.Logged(s.DB.WithContext(ctx).Where("expires_at < ?", now.Add(-24*time.Hour)).Delete(&store.SignerLink{}))
 }

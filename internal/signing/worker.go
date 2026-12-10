@@ -10,25 +10,21 @@ import (
 	"sync"
 	"time"
 
+	"github.com/shutthegoatup/drover"
 	"gorm.io/gorm"
 
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
-	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
-const (
-	// mailTries is how many times a queued mail is tried before it is given up on.
-	mailTries = 8
-	// sendingLease is how long a mail being sent is left to the server sending it.
-	sendingLease = 10 * time.Minute
-)
+// mailTries is how many times a queued mail is tried before it is given up on.
+const mailTries = 8
 
-// Worker sends the mail agreements queue as long as Run runs, and its Upkeep seals those
-// everyone has signed, ends those whose time ran out and tidies spent links. Several
-// servers can run one each: every step claims what it does first.
+// Worker sends the mail agreements queue, as drover hands it their jobs, and its Upkeep
+// seals those everyone has signed, ends those whose time ran out and tidies spent links.
+// Several servers can run one each: every step claims what it does first.
 type Worker struct {
 	Store *AgreementStore
 	// Mail is this server's own mail server, nil when it has none. Never an organisation's:
@@ -40,7 +36,6 @@ type Worker struct {
 	Base string
 	// Now stands in for the clock in tests; nil is the real one.
 	Now func() time.Time
-	wg  sync.WaitGroup
 
 	mu sync.Mutex
 	// sealWait is when an agreement whose sealing failed is tried again, and how many
@@ -53,48 +48,14 @@ type sealTry struct {
 	next   time.Time
 }
 
-const (
-	// sealBackoffMost is the longest a failing seal waits before it is tried again.
-	sealBackoffMost = time.Hour
-	// mailOrgsAtOnce is how many organisations' mail goes at once in a round, each
-	// organisation's one mail after another, so one slow batch holds nobody else's up.
-	mailOrgsAtOnce = 4
-)
+// sealBackoffMost is the longest a failing seal waits before it is tried again.
+const sealBackoffMost = time.Hour
 
 func (w *Worker) now() time.Time {
 	if w.Now != nil {
 		return w.Now()
 	}
 	return time.Now()
-}
-
-// Run sends agreements' mail every so often until ctx ends; Wait waits for it to stop.
-// Upkeep runs apart, as the server schedules it, so sealing and ending agreements never
-// wait behind a mail server taking its time.
-func (w *Worker) Run(ctx context.Context, every time.Duration) {
-	w.wg.Go(func() {
-		t := time.NewTicker(every)
-		defer t.Stop()
-		for {
-			round, span := tracing.Round(ctx, "agreement mail")
-			w.SendMail(round)
-			span.End()
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
-		}
-	})
-}
-
-func (w *Worker) Wait() { w.wg.Wait() }
-
-// Round is one go of both, upkeep first, so the copies a seal queues go in the same round:
-// safe beside another server doing the same.
-func (w *Worker) Round(ctx context.Context) {
-	w.Upkeep(ctx)
-	w.SendMail(ctx)
 }
 
 // Upkeep tidies spent links, ends agreements whose time ran out and seals those everyone
@@ -147,36 +108,19 @@ func (w *Worker) sealFailed(id int64, now time.Time) {
 	w.sealWait[id] = t
 }
 
-// SendMail sends the agreement mail that is due: each organisation's in turn, a few
-// organisations at once.
-func (w *Worker) SendMail(ctx context.Context) {
-	queued, err := w.Store.QueuedAgreementMail(ctx, w.now())
-	if err != nil {
-		log.Printf("agreement mail due: %v", err)
+// SendMail is the job that sends one agreement mail. A mail that couldn't be sent is tried
+// again, later each time, until it has been tried mailTries times.
+func (w *Worker) SendMail(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	m, err := w.Store.StartAgreementMail(ctx, j.Data.Org, j.Data.ID)
+	if err != nil || m == nil {
+		return err
 	}
-	byOrg := map[int64][]store.AgreementMail{}
-	var orgs []int64
-	for _, m := range queued {
-		if _, ok := byOrg[m.OrgID]; !ok {
-			orgs = append(orgs, m.OrgID)
-		}
-		byOrg[m.OrgID] = append(byOrg[m.OrgID], m)
-	}
-	slots := make(chan struct{}, mailOrgsAtOnce)
-	var wg sync.WaitGroup
-	for _, org := range orgs {
-		slots <- struct{}{}
-		wg.Go(func() {
-			defer func() { <-slots }()
-			for _, m := range byOrg[org] {
-				if ctx.Err() != nil {
-					return
-				}
-				w.send(ctx, m)
-			}
-		})
-	}
-	wg.Wait()
+	return w.send(ctx, *m)
+}
+
+// GiveUpMail gives up on a mail whose job drover gave up on.
+func (w *Worker) GiveUpMail(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	return w.Store.DropAgreementMail(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID)
 }
 
 // seal seals an agreement everyone has signed. Whatever goes wrong, a panic in the PDF
@@ -200,12 +144,13 @@ var errNoMailToSend = errors.New("nothing to send any more")
 
 var errNoServer = say.New("this server's own mail server, or its public address, has gone")
 
-// send claims a queued mail, writes it and sends it. What has to follow it (a link's
-// event in the record) is recorded once the mail server has taken it.
-func (w *Worker) send(ctx context.Context, m store.AgreementMail) {
-	if !w.Store.ClaimAgreementMail(ctx, m) {
-		return
-	}
+// errUnsent is what an attempt that didn't send its mail records on its job; why is
+// the mail's own error.
+var errUnsent = errors.New("the mail wasn't sent")
+
+// send writes a claimed mail and sends it. What has to follow it (a link's event in the
+// record) is recorded once the mail server has taken it.
+func (w *Worker) send(ctx context.Context, m store.AgreementMail) error {
 	err := func() (err error) {
 		defer func() {
 			if p := recover(); p != nil {
@@ -215,17 +160,28 @@ func (w *Worker) send(ctx context.Context, m store.AgreementMail) {
 		return w.writeAndSend(ctx, m)
 	}()
 	if err == nil {
-		return
+		return nil
 	}
 	m.Tries++
-	status, next := store.MailQueued, w.now().Add(time.Duration(1<<min(m.Tries, 8))*time.Minute)
+	now := w.now()
+	status, next := store.MailQueued, now.Add(time.Duration(1<<min(m.Tries, 8))*time.Minute)
 	if m.Tries >= mailTries || errors.Is(err, errNoMailToSend) {
 		status = store.MailFailed
 	}
-	w.Store.AgreementMailFailed(context.WithoutCancel(ctx), m, status, next, err)
 	if !errors.Is(err, errNoMailToSend) {
 		log.Printf("agreement %d's mail %d: %v", m.AgreementID, m.ID, err)
 	}
+	if err := w.Store.AgreementMailFailed(context.WithoutCancel(ctx), m, status, next, err); err != nil {
+		return err
+	}
+	switch {
+	case ctx.Err() != nil:
+		// Cut off by a stop: the job goes back, to be sent again.
+		return context.Cause(ctx)
+	case status == store.MailQueued:
+		return drover.RetryAfter(next.Sub(now), errUnsent)
+	}
+	return nil
 }
 
 func (w *Worker) writeAndSend(ctx context.Context, m store.AgreementMail) error {
