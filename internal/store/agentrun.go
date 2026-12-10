@@ -17,10 +17,10 @@ type AgentRun struct {
 	StopAsked bool   `gorm:"not null;default:false"`
 	// Owner is the attempt at the run's job driving it, which fences off any attempt
 	// before. LeaseUntil was how long the server driving it held it, before runs were
-	// drover jobs; nothing reads it, and a release rolled back to takes over the runs
-	// it finds lapsed.
+	// drover jobs. Never written or read, so a release without it can drop the column;
+	// a release rolled back to sees every run as lapsed and takes it over.
 	Owner      string `gorm:"not null;default:''"`
-	LeaseUntil int64  `gorm:"not null;default:0"`
+	LeaseUntil int64  `gorm:"<-:false;not null;default:0"`
 	StartedAt  time.Time
 	EndedAt    *time.Time
 	WaitUntil  *time.Time

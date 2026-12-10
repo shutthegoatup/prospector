@@ -71,7 +71,9 @@ func newWaitingRunSetup(t *testing.T, fake *fakeEndpoint) *runSetup {
 
 func (r *runSetup) setUp(t *testing.T, fake *fakeEndpoint, sleep func(ctx context.Context, d time.Duration) error) *runSetup {
 	t.Helper()
-	r.s = tempStore(t)
+	if r.s == nil {
+		r.s = tempStore(t)
+	}
 	r.s.Keyring = mustKeys(t, "1:"+mailTestKey)
 	r.o = mustOrg(t, r.s, "alpha")
 	r.a = New(r.s, Config{Sleep: sleep, Jobs: r.s.jobs})
@@ -299,7 +301,7 @@ func TestARunCarriesOnAfterItsServerStops(t *testing.T) {
 	// Runs an older release was driving as it stopped, with no job: the pass at start
 	// gives each one, asked twice as at two starts.
 	left := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
-		Owner: "a server that stopped", LeaseUntil: time.Now().Add(-time.Minute).UnixMilli(), StartedAt: time.Now(), Turns: 7}
+		Owner: "a server that stopped", StartedAt: time.Now(), Turns: 7}
 	stopped := left
 	stopped.StopAsked, stopped.TaskID = true, must(r.s.CreateTask(t.Context(), r.o.ID, "Kitchens", "Kitchen makers.", "Ada Lovelace")).ID
 	r.s.DB.Create(&left)
@@ -609,7 +611,7 @@ func TestARunCarriedOnKeepsItsOwnClaim(t *testing.T) {
 	r.s.DB.Create(&store.RequestClaim{RequestID: r.brief, OrgID: r.o.ID, TaskID: r.task.ID, Holder: fmt.Sprintf("key:%d session:gone", bk.ID),
 		Actor: "agent:prospector", ClaimedAt: now.Add(-5 * time.Minute).UnixMilli(), ExpiresAt: now.Add(10 * time.Minute).UnixMilli()})
 	left := store.AgentRun{OrgID: r.o.ID, TaskID: r.task.ID, AgentID: r.agent, StartedBy: "Ada Lovelace", Model: "router/auto", Status: store.RunWorking,
-		Owner: "a server that stopped", LeaseUntil: now.Add(-time.Second).UnixMilli(), StartedAt: now}
+		Owner: "a server that stopped", StartedAt: now}
 	r.s.DB.Create(&left)
 	if err := r.s.QueuePendingRuns(t.Context()); err != nil {
 		t.Fatal(err)
@@ -710,5 +712,26 @@ func TestRevokingTheAgentsKeyStopsItsRun(t *testing.T) {
 	got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID)
 	if got.Status != agents.RunStopped || !strings.Contains(got.StopReason, "revoked") {
 		t.Fatalf("a run whose key was revoked: %+v", got)
+	}
+}
+
+// TestRunsWorkWithoutTheLeaseColumn: this release never writes lease_until, so the next
+// can drop it and still be rolled back to this one.
+func TestRunsWorkWithoutTheLeaseColumn(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := &runSetup{s: ownStore(t)}
+	if err := r.s.DB.Exec("alter table agent_runs drop column lease_until").Error; err != nil {
+		t.Fatal(err)
+	}
+	r.setUp(t, fake, func(ctx context.Context, _ time.Duration) error { return ctx.Err() })
+	fake.chat = func(int, map[string]any) (int, string) {
+		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
+	}
+	if got := r.finished(t, must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace")).ID); got.Status != agents.RunFinished {
+		t.Fatalf("%+v", got)
+	}
+	if err := r.s.QueuePendingRuns(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 }
