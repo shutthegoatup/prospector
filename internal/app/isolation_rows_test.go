@@ -195,11 +195,12 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		{"SkipMail", changes, func(s *Store, org int64) any { return s.SkipMail(t.Context(), org, queued.ID, "skipped") }},
 		{"ClaimMail", false, func(s *Store, org int64) any { return answer(s.ClaimMail(t.Context(), org, queued.ID, queued.Address)) }},
 		{"SettleMail", changes, func(s *Store, org int64) any {
-			return s.SettleMail(t.Context(), org, sent.ID, marketing.MailUnknown, "unknown")
+			return s.SettleMail(t.Context(), org, cutOff.ID, marketing.MailUnknown, "unknown")
 		}},
 		{"CampaignWent", changes, func(s *Store, org int64) any { return s.CampaignWent(t.Context(), org, campaign.ID) }},
 		{"GiveUpCutOffMail", changes, func(s *Store, org int64) any { return s.GiveUpCutOffMail(t.Context(), org, cut.ID) }},
 		{"PauseCampaign", changes, func(s *Store, org int64) any { return s.PauseCampaign(t.Context(), org, campaign.ID, "paused") }},
+		{"PauseFaultedCampaign", changes, func(s *Store, org int64) any { return s.PauseFaultedCampaign(t.Context(), org, campaign.ID, "faulted") }},
 		{"FinishIfDone", changes, func(s *Store, org int64) any { return s.FinishIfDone(t.Context(), org, campaign.ID) }},
 		{"AgentNamed", false, func(s *Store, org int64) any { return answer(s.AgentNamed(t.Context(), org, agent.Name)) != nil }},
 		{"AgentKey", changes, func(s *Store, org int64) any {

@@ -75,13 +75,28 @@ func (s *OutreachStore) ClaimMail(ctx context.Context, org, id int64, address st
 	return res.RowsAffected > 0, res.Error
 }
 
-// SettleMail records how a claimed mail went.
+// SettleMail records how a claimed mail went. A mail given up as unknown meanwhile, by
+// a round that took this one's for cut off, takes how it went, but is never put back:
+// that round may have finished the campaign.
 func (s *OutreachStore) SettleMail(ctx context.Context, org, id int64, status, reason string) error {
 	updates := map[string]any{"status": status, "reason": reason}
 	if status == MailSent {
 		updates["sent_at"] = time.Now()
 	}
-	return s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ?", id).Updates(updates).Error
+	settling := []string{MailSending, MailUnknown}
+	if status == MailQueued {
+		settling = []string{MailSending}
+	}
+	return s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ? and status in ?", id, settling).Updates(updates).Error
+}
+
+// PauseFaultedCampaign pauses a campaign being sent whose job drover gave up on, unless
+// it has another job to finish, as one resumed since has.
+func (s *OutreachStore) PauseFaultedCampaign(ctx context.Context, org, id int64, why string) error {
+	return s.InOrg(ctx, org).Model(&store.Campaign{}).
+		Where("id = ? and status = ? and not exists (select 1 from drover.job where queue = ? and key = ? and finished_at is null)",
+			id, CampaignSending, store.QueueCampaigns, store.CampaignJobKey(id)).
+		Updates(map[string]any{"status": CampaignPaused, "paused": why}).Error
 }
 
 // CampaignWent records a mail that went, which ends any run of failures.

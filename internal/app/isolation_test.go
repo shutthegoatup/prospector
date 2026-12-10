@@ -458,7 +458,7 @@ var saysNothingBack = map[string]bool{
 	"HoldsRun": true, "HoldRun": true, "EndRun": true, "EndStoppedRun": true, "TakeRun": true, "AbandonRun": true,
 	"DropKeyClaims": true, "KeyRevoked": true, "RequestDone": true,
 	"MailSentSince": true, "NextQueued": true, "SkipMail": true, "ClaimMail": true, "SettleMail": true,
-	"CampaignWent": true, "CampaignFailed": true, "PauseCampaign": true, "FinishIfDone": true,
+	"CampaignWent": true, "CampaignFailed": true, "PauseCampaign": true, "PauseFaultedCampaign": true, "FinishIfDone": true,
 	"AgentNamed": true, "SaveAgentRow": true, "OnTask": true, "TaskBriefsFor": true, "HistoryCount": true, "CustomerCompanies": true,
 	"AroundEnquiries": true, "ResearchList": true, "StartReply": true, "SettleReply": true, "MailFailed": true, "CustomerSetStep": true, "RedeemCustomerLink": true,
 	// Each works from what it is handed: settings, rows already read, a vendor, or a page

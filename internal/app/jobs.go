@@ -83,7 +83,8 @@ func (a *App) queues() []worked {
 		// A few at once, so one organisation's slow mail server holds nobody else's up.
 		{store.QueueMails, store.RowWork(a.signer.SendMail), 4},
 		{store.QueueMailsDead, store.RowWork(a.signer.GiveUpMail), 1},
-		{store.QueueCampaigns, store.RowWork(a.sender.SendCampaignMail), 4},
+		// One round at a time on a server, as the daily cap is counted at a round's start.
+		{store.QueueCampaigns, store.RowWork(a.sender.SendCampaignMail), 1},
 		{store.QueueCampaignsDead, store.RowWork(a.sender.PauseFaultedCampaign), 1},
 		{store.QueueRuns, store.RowWork(a.runs.Run), agents.MaxRunning},
 		{store.QueueRunsDead, store.RowWork(a.runs.Abandon), 1},

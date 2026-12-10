@@ -101,16 +101,18 @@ func (s *Sender) SendCampaignMail(ctx context.Context, j *drover.Job[store.RowJo
 	if _, gone := errors.AsType[store.NotFound](err); gone {
 		return nil
 	}
-	if err != nil {
-		return err
+	// A database that fails a round is tried again next round, as sendSome's own
+	// failures are, so only rounds cut short (a crash, a panic) spend the job's attempts.
+	if !logged(err) {
+		return drover.Snooze(SendEvery)
 	}
-	if err := s.Campaigns.GiveUpCutOffMail(ctx, c.OrgID, c.ID); err != nil {
-		return err
+	if !logged(s.Campaigns.GiveUpCutOffMail(ctx, c.OrgID, c.ID)) {
+		return drover.Snooze(SendEvery)
 	}
 	if c.Status == CampaignSending {
 		s.sendSome(ctx, *c, time.Now())
-		if c, err = s.Campaigns.Campaign(context.WithoutCancel(ctx), c.OrgID, c.ID); err != nil {
-			return err
+		if c, err = s.Campaigns.Campaign(context.WithoutCancel(ctx), c.OrgID, c.ID); !logged(err) {
+			return drover.Snooze(SendEvery)
 		}
 	}
 	switch {
@@ -122,10 +124,11 @@ func (s *Sender) SendCampaignMail(ctx context.Context, j *drover.Job[store.RowJo
 	return drover.Snooze(SendEvery)
 }
 
-// PauseFaultedCampaign pauses a campaign whose job drover gave up on, its rounds failing
-// outright, for someone to look at; resuming it starts another.
+// PauseFaultedCampaign pauses a campaign whose job drover gave up on, its rounds cut
+// short every time, for someone to look at; resuming it starts another. One resumed
+// meanwhile has that other job already, and is left going.
 func (s *Sender) PauseFaultedCampaign(ctx context.Context, j *drover.Job[store.RowJob]) error {
-	return s.Campaigns.PauseCampaign(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID, "sending it kept failing on the server; resume it to try again")
+	return s.Campaigns.PauseFaultedCampaign(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID, "sending it kept failing on the server; resume it to try again")
 }
 
 // logged is whether the store's call went through, logging it when it didn't.
