@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -39,11 +40,17 @@ func (s *AgreementStore) MailProblems(ctx context.Context, org, id int64) (map[i
 	return out, nil
 }
 
+// sendingFor is how long a mail claimed for sending is left to whoever claimed it: an
+// attempt drover has since given up on, or a release before drover, may still be
+// talking to the mail server until mailer.SendLimit cuts it off.
+const sendingFor = 2 * mailer.SendLimit
+
 // StartAgreementMail claims a queued mail due by now for an attempt at sending it, and
-// says what to send; nil when there is nothing to, with how long until it is due for one
-// put off till later, as when its job ran early. One already being sent was cut off by
-// the attempt before: a notice is sent again, as a second copy does no harm, but a
-// signer's link is given up (MaybeSent), as the mail server may have taken it.
+// says what to send; nil when there is nothing to, with how long to wait for one put off
+// till later, as when its job ran early, or one claimed by another attempt that may
+// still be sending it. One claimed longer ago than that was cut off: a notice is sent
+// again, as a second copy does no harm, but a signer's link is given up (MaybeSent), as
+// the mail server may have taken it.
 func (s *AgreementStore) StartAgreementMail(ctx context.Context, org, id int64, now time.Time) (*store.AgreementMail, time.Duration, error) {
 	var m store.AgreementMail
 	var wait time.Duration
@@ -56,15 +63,22 @@ func (s *AgreementStore) StartAgreementMail(ctx context.Context, org, id int64, 
 		switch {
 		case m.Status == store.MailQueued && m.NextAt.After(now):
 			wait, m = m.NextAt.Sub(now), store.AgreementMail{}
+		case m.Status == store.MailSending && m.NextAt.Add(sendingFor).After(now):
+			wait, m = m.NextAt.Add(sendingFor).Sub(now), store.AgreementMail{}
 		case m.Status == store.MailQueued:
-			m.Status = store.MailSending
-			return tx.Model(&m).Update("status", store.MailSending).Error
+			// NextAt is when it was claimed while it is being sent, as a release before
+			// drover read it.
+			m.Status, m.NextAt = store.MailSending, now
+			return tx.Model(&m).Updates(map[string]any{"status": store.MailSending, "next_at": now}).Error
 		case m.Status == store.MailSending && m.Kind == store.MailLink:
 			err := tx.Model(&m).Updates(map[string]any{"status": store.MailFailed, "error": MaybeSent.Error(), "tries": gorm.Expr("tries + 1")}).Error
 			m = store.AgreementMail{}
 			return err
 		case m.Status != store.MailSending:
 			m = store.AgreementMail{}
+		default:
+			m.NextAt = now
+			return tx.Model(&m).Update("next_at", now).Error
 		}
 		return nil
 	})
@@ -91,7 +105,8 @@ func (s *AgreementStore) DropAgreementMail(ctx context.Context, org, id int64) e
 
 // QueuePendingAgreementMail sends a job, in every organisation, for each mail still to be
 // sent, due when the mail was: those queued before agreement mail went through drover,
-// and any whose job is gone. One that has its job already is left alone.
+// and any whose job has finished or gone without settling it. One with a job still to
+// finish is left alone.
 func (s *AgreementStore) QueuePendingAgreementMail(ctx context.Context) error {
 	var pending []store.AgreementMail
 	return s.DB.WithContext(ctx).Select("id, org_id, status, next_at").Where("status in ?", []string{store.MailQueued, store.MailSending}).
@@ -100,7 +115,7 @@ func (s *AgreementStore) QueuePendingAgreementMail(ctx context.Context) error {
 			for i, m := range pending {
 				at := m.NextAt
 				if m.Status == store.MailSending {
-					at = time.Time{}
+					at = m.NextAt.Add(sendingFor)
 				}
 				msgs[i] = store.AgreementMailJob(m.OrgID, m.ID, at)
 			}
@@ -108,10 +123,13 @@ func (s *AgreementStore) QueuePendingAgreementMail(ctx context.Context) error {
 		}).Error
 }
 
-// AgreementMailFailed puts a mail back to be tried again at next, or gives up on it.
-func (s *AgreementStore) AgreementMailFailed(ctx context.Context, m store.AgreementMail, status string, next time.Time, why error) error {
-	return s.InOrg(ctx, m.OrgID).Model(&store.AgreementMail{}).Where("id = ?", m.ID).
-		Updates(map[string]any{"status": status, "tries": m.Tries, "next_at": next, "error": why.Error()}).Error
+// AgreementMailFailed puts a mail being sent back to be tried again at next, or gives up
+// on it, and says whether it was still being sent: one settled meanwhile, by a later
+// attempt or by giving up on it, is left as it is.
+func (s *AgreementStore) AgreementMailFailed(ctx context.Context, m store.AgreementMail, status string, next time.Time, why error) (bool, error) {
+	res := s.InOrg(ctx, m.OrgID).Model(&store.AgreementMail{}).Where("id = ? and status = ?", m.ID, store.MailSending).
+		Updates(map[string]any{"status": status, "tries": m.Tries, "next_at": next, "error": why.Error()})
+	return res.RowsAffected > 0, res.Error
 }
 
 // MailRecipient is whom a queued mail is about.

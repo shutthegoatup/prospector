@@ -113,8 +113,8 @@ type AgreementMail struct {
 	Kind        string `gorm:"not null;default:''"`
 	Status      string `gorm:"index;not null;default:'queued'"`
 	Tries       int    `gorm:"not null;default:0"`
-	// NextAt is when a mail put off is tried again. Only a release rolled back to reads
-	// it; drover holds the job until then.
+	// NextAt is when a mail put off is tried again, or, while it is being sent, when it
+	// was claimed.
 	NextAt    time.Time `gorm:"not null"`
 	Error     string    `gorm:"not null;default:''"`
 	CreatedAt time.Time
@@ -177,8 +177,14 @@ func QueueAgreementMail(tx *gorm.DB, a Agreement, r AgreementRecipient, kind str
 }
 
 // AgreementMailJob is the job that sends one agreement mail, at a time of its own or now.
+// A mail has one job at a time: asked for again while that is unfinished, it is a
+// duplicate; once it has finished, without settling the mail, the mail gets another.
 func AgreementMailJob(org, id int64, at time.Time) drover.Message {
-	return rowJob(QueueMails, "agreement-mail", org, id, at)
+	opts := []drover.SendOption{drover.UniqueWhileUnfinished("agreement-mail:" + strconv.FormatInt(id, 10))}
+	if !at.IsZero() {
+		opts = append(opts, drover.At(at))
+	}
+	return drover.Message{Queue: QueueMails, Data: RowJob{Org: org, ID: id}, Options: opts}
 }
 
 // TellMailed queues a mail of a kind to every signer already sent the agreement.
