@@ -82,6 +82,9 @@ func (a *App) queues() []worked {
 		// A few at once, so one organisation's slow mail server holds nobody else's up.
 		{store.QueueMails, store.RowWork(a.signer.SendMail), 4},
 		{store.QueueMailsDead, store.RowWork(a.signer.GiveUpMail), 1},
+		// One round at a time on a server, as the daily cap is counted at a round's start.
+		{store.QueueCampaigns, store.RowWork(a.sender.SendCampaignMail), 1},
+		{store.QueueCampaignsDead, store.RowWork(a.sender.PauseFaultedCampaign), 1},
 	}
 }
 
@@ -95,6 +98,9 @@ func (a *App) carryOver(ctx context.Context) {
 	}
 	if err := a.s.QueuePendingAgreementMail(ctx); err != nil {
 		log.Printf("jobs: queueing the agreement mail waiting: %v", err)
+	}
+	if err := a.s.QueuePendingCampaigns(ctx); err != nil {
+		log.Printf("jobs: queueing the campaigns being sent: %v", err)
 	}
 }
 

@@ -54,13 +54,19 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 	if err := s.DB.Create(&campaign).Error; err != nil {
 		t.Fatal(err)
 	}
+	// A campaign of its own, so FinishIfDone still finds the first with nothing on its way.
+	cut := store.Campaign{OrgID: first.ID, Name: "Summer", Status: marketing.CampaignSending}
+	if err := s.DB.Create(&cut).Error; err != nil {
+		t.Fatal(err)
+	}
+	cutOff := store.CampaignRecipient{OrgID: first.ID, CampaignID: cut.ID, Address: "cal@alpha.example", Status: marketing.MailSending}
 	queued := store.CampaignRecipient{OrgID: first.ID, CampaignID: campaign.ID, Address: "ann@alpha.example", Status: marketing.MailQueued}
 	sent := store.CampaignRecipient{OrgID: first.ID, CampaignID: campaign.ID, Address: "bob@alpha.example", Status: marketing.MailSent, SentAt: &now}
 	note := store.TaskNote{OrgID: first.ID, TaskID: task.ID, CompanyID: 7, Actor: "scout", Kind: "skipped", Text: "not for us"}
 	delivery := store.WebhookDelivery{OrgID: first.ID, EndpointID: 1, EventID: 1, Type: "contact.added", MessageID: "msg_alpha", Status: store.DeliveryPending,
 		NextAt: now, RetryUntil: now.Add(time.Hour), CreatedAt: now}
 	mail := store.AgreementMail{OrgID: first.ID, AgreementID: 1, RecipientID: 1, Kind: store.MailVoided, Status: store.MailQueued, NextAt: now}
-	for _, row := range []any{&claim, &queued, &sent, &note, &delivery, &mail} {
+	for _, row := range []any{&claim, &queued, &sent, &cutOff, &note, &delivery, &mail} {
 		if err := s.DB.Create(row).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -192,10 +198,12 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		{"SkipMail", changes, func(s *Store, org int64) any { return s.SkipMail(t.Context(), org, queued.ID, "skipped") }},
 		{"ClaimMail", false, func(s *Store, org int64) any { return answer(s.ClaimMail(t.Context(), org, queued.ID, queued.Address)) }},
 		{"SettleMail", changes, func(s *Store, org int64) any {
-			return s.SettleMail(t.Context(), org, sent.ID, marketing.MailUnknown, "unknown")
+			return s.SettleMail(t.Context(), org, cutOff.ID, marketing.MailUnknown, "unknown")
 		}},
 		{"CampaignWent", changes, func(s *Store, org int64) any { return s.CampaignWent(t.Context(), org, campaign.ID) }},
+		{"GiveUpCutOffMail", changes, func(s *Store, org int64) any { return s.GiveUpCutOffMail(t.Context(), org, cut.ID) }},
 		{"PauseCampaign", changes, func(s *Store, org int64) any { return s.PauseCampaign(t.Context(), org, campaign.ID, "paused") }},
+		{"PauseFaultedCampaign", changes, func(s *Store, org int64) any { return s.PauseFaultedCampaign(t.Context(), org, campaign.ID, "faulted") }},
 		{"FinishIfDone", changes, func(s *Store, org int64) any { return s.FinishIfDone(t.Context(), org, campaign.ID) }},
 		{"AgentNamed", false, func(s *Store, org int64) any { return answer(s.AgentNamed(t.Context(), org, agent.Name)) != nil }},
 		{"AgentKey", changes, func(s *Store, org int64) any {

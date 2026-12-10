@@ -50,7 +50,7 @@ var acrossOrganisations = map[string]bool{
 	"SaveSSO": true,
 	// The server's own sweeps, over every organisation; what they find is then handled
 	// by methods that take its organisation.
-	"LapsedRuns": true, "CampaignsSending": true, "FreeStaleMail": true, "Users": true,
+	"LapsedRuns": true, "QueuePendingCampaigns": true, "Users": true,
 	// The search indexes, built at start-up for everyone's rows.
 	"IndexSearch": true,
 	// A signer has only the token in their link or cookie; the session it finds names
@@ -413,7 +413,7 @@ var saysNothingBack = map[string]bool{
 	// Settle a delivery StartDelivery handed out; webhook_delivery_test.go sends and settles them.
 	"DeliveryTaken": true, "RetryDelivery": true, "CancelDelivery": true, "GiveUpDelivery": true,
 	// Need a delivery or agreement mail still being tried; TestRunsAndMailsStayInTheirOrganisation tries them.
-	"StartDelivery": true, "DropDelivery": true, "StartAgreementMail": true, "DropAgreementMail": true,
+	"StartDelivery": true, "DropDelivery": true, "StartAgreementMail": true, "DropAgreementMail": true, "GiveUpCutOffMail": true,
 	"Mark": true, "MarkAs": true, "Claim": true, "Withheld": true, "Update": true,
 	// Needs a task read for it; TestAnotherOrganisationCantClaimThroughATaskItWasHanded tries it.
 	"ClaimNext": true,
@@ -458,7 +458,7 @@ var saysNothingBack = map[string]bool{
 	"RenewRun": true, "HoldRun": true, "EndRun": true, "StopLapsedRun": true, "TakeOverRun": true,
 	"DropKeyClaims": true, "KeyRevoked": true, "RequestDone": true,
 	"MailSentSince": true, "NextQueued": true, "SkipMail": true, "ClaimMail": true, "SettleMail": true,
-	"CampaignWent": true, "CampaignFailed": true, "PauseCampaign": true, "FinishIfDone": true,
+	"CampaignWent": true, "CampaignFailed": true, "PauseCampaign": true, "PauseFaultedCampaign": true, "FinishIfDone": true,
 	"AgentNamed": true, "SaveAgentRow": true, "OnTask": true, "TaskBriefsFor": true, "HistoryCount": true, "CustomerCompanies": true,
 	"AroundEnquiries": true, "ResearchList": true, "StartReply": true, "SettleReply": true, "MailFailed": true, "CustomerSetStep": true, "RedeemCustomerLink": true,
 	// Each works from what it is handed: settings, rows already read, a vendor, or a page

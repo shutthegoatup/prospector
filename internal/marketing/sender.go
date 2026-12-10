@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/drover"
 	"gorm.io/gorm"
 
 	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
-	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 const (
@@ -22,8 +22,6 @@ const (
 	// often a round runs: about ninety a minute, a pace a mail server takes kindly.
 	sendEach  = 30
 	SendEvery = 20 * time.Second
-	// ClaimStale is when a mail claimed and never settled is given up as unknown.
-	ClaimStale = 10 * time.Minute
 	// FailuresToPause is how many sends in a row may fail to reach the mail server
 	// before the campaign waits for someone to look.
 	FailuresToPause = 3
@@ -38,8 +36,8 @@ var (
 	errCampaignSubmission = say.New("a campaign goes through a mail server you sign in to, with a username and password, on port 587, 465 or 2525; not straight to a recipient's server on port 25")
 )
 
-// Sender sends the campaigns being sent, a round at a time, through each
-// organisation's own mail server.
+// Sender sends the campaigns being sent, a round at a time as drover hands it their
+// jobs, through each organisation's own mail server.
 type Sender struct {
 	Campaigns *OutreachStore
 	Contacts  *crm.CRMStore
@@ -48,8 +46,6 @@ type Sender struct {
 	// whether a link to it can be handed to someone else to follow.
 	Base     string
 	Linkable bool
-	// Sleep stands in for waiting in tests; nil is the clock.
-	Sleep func(ctx context.Context, d time.Duration) error
 }
 
 // MailServer is the organisation's own mail server, or nil. Never the server's
@@ -96,43 +92,43 @@ func (s *Sender) Sendable(ctx context.Context, o *store.Org) error {
 	return nil
 }
 
-// KeepSending runs a round of every campaign being sent, as long as the server runs.
-func (s *Sender) KeepSending(ctx context.Context, every time.Duration) {
-	for {
-		round, span := tracing.Round(ctx, "campaign mail")
-		s.Round(round, time.Now())
-		span.End()
-		if s.pause(ctx, every) != nil {
-			return
-		}
-	}
-}
-
-// Round gives up on mails claimed too long ago, then sends up to sendEach of each
-// campaign that is going. It is safe beside another server doing the same.
-func (s *Sender) Round(ctx context.Context, now time.Time) {
-	logged(s.Campaigns.FreeStaleMail(ctx, now.Add(-ClaimStale)))
-	going, err := s.Campaigns.CampaignsSending(ctx)
-	if !logged(err) {
-		return
-	}
-	for _, c := range going {
-		s.sendSome(ctx, c, now)
-	}
-}
-
-func (s *Sender) pause(ctx context.Context, d time.Duration) error {
-	if s.Sleep != nil {
-		return s.Sleep(ctx, d)
-	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
+// SendCampaignMail is a campaign's job: a round of its mail, up to sendEach, then again
+// SendEvery later, for as long as it is being sent or paused. It ends once the campaign
+// is sent or cancelled. A round first gives up on mail the round before was cut off
+// while sending, so no one is mailed twice.
+func (s *Sender) SendCampaignMail(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	c, err := s.Campaigns.Campaign(ctx, j.Data.Org, j.Data.ID)
+	if _, gone := errors.AsType[store.NotFound](err); gone {
 		return nil
 	}
+	// A database that fails a round is tried again next round, as sendSome's own
+	// failures are, so only rounds cut short (a crash, a panic) spend the job's attempts.
+	if !logged(err) {
+		return drover.Snooze(SendEvery)
+	}
+	if !logged(s.Campaigns.GiveUpCutOffMail(ctx, c.OrgID, c.ID)) {
+		return drover.Snooze(SendEvery)
+	}
+	if c.Status == CampaignSending {
+		s.sendSome(ctx, *c, time.Now())
+		if c, err = s.Campaigns.Campaign(context.WithoutCancel(ctx), c.OrgID, c.ID); !logged(err) {
+			return drover.Snooze(SendEvery)
+		}
+	}
+	switch {
+	case c.Status != CampaignSending && c.Status != CampaignPaused:
+		return nil
+	case ctx.Err() != nil:
+		return context.Cause(ctx)
+	}
+	return drover.Snooze(SendEvery)
+}
+
+// PauseFaultedCampaign pauses a campaign whose job drover gave up on, its rounds cut
+// short every time, for someone to look at; resuming it starts another. One resumed
+// meanwhile has that other job already, and is left going.
+func (s *Sender) PauseFaultedCampaign(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	return s.Campaigns.PauseFaultedCampaign(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID, "sending it kept failing on the server; resume it to try again")
 }
 
 // logged is whether the store's call went through, logging it when it didn't.
