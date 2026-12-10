@@ -245,9 +245,10 @@ func TestAMailServerThatIsDownPausesACampaignWithoutLosingAnyone(t *testing.T) {
 	if code, body := call(t, member, "POST", list+"/"+itoa(c.ID)+"/resume", "application/json", map[string]any{}); code != http.StatusOK {
 		t.Fatalf("resuming: %d %s", code, body)
 	}
-	// Its job went on while it was paused, so resuming it adds none.
-	if n := campaignJobs(t, s); n != 1 {
-		t.Fatalf("%d jobs after resuming", n)
+	// Its job went on while it was paused, so resuming it added none, finished or not.
+	var ever int64
+	if err := s.DB.Raw("select count(*) from drover.job where queue = ?", store.QueueCampaigns).Scan(&ever).Error; err != nil || ever != 1 {
+		t.Fatalf("%d jobs after resuming (%v)", ever, err)
 	}
 	campaignRound(t, a)
 	if got := box.to(); len(got) != 3 {
@@ -301,6 +302,10 @@ func TestCampaignsSentBeforeDroverGoOn(t *testing.T) {
 	a, s, o, _, _, box := campaignSite(t)
 	c := draft(t, s, o)
 	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
+	paused := must(s.AddCampaign(t.Context(), o.ID, marketing.CampaignIn{Name: "Autumn", Subject: "Autumn", Body: "Soon."}, "Ada Lovelace"))
+	if err := s.DB.Model(paused).Updates(map[string]any{"status": marketing.CampaignPaused, "paused": "by hand"}).Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := s.DB.Exec("delete from drover.job").Error; err != nil {
 		t.Fatal(err)
 	}
@@ -309,15 +314,70 @@ func TestCampaignsSentBeforeDroverGoOn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if n := campaignJobs(t, s); n != 1 {
-		t.Fatalf("%d jobs for one campaign", n)
+	if n := campaignJobs(t, s); n != 2 {
+		t.Fatalf("%d jobs for two campaigns", n)
 	}
 	campaignRound(t, a)
 	if got := box.to(); len(got) != 3 {
 		t.Fatalf("sent %v", got)
 	}
-	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignSent || campaignJobs(t, s) != 0 {
-		t.Fatalf("once sent: %+v, %d jobs", now, campaignJobs(t, s))
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignSent || campaignJobs(t, s) != 1 {
+		t.Fatalf("once sent: %+v, %d jobs (the paused one's left)", now, campaignJobs(t, s))
+	}
+}
+
+// TestARoundTakenForCutOffDoesntUndoAnother: a round whose mail a later round gave up
+// as unknown (its lease lost, say, while it was still sending) can say how it went,
+// but can't put it back in the queue of a campaign that may have finished meanwhile.
+func TestARoundTakenForCutOffDoesntUndoAnother(t *testing.T) {
+	t.Parallel()
+	_, s, o, _, _, _ := campaignSite(t)
+	c := draft(t, s, o)
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
+	r := mailOf(t, s, o, c)["hannah@larkmoor.example"]
+	if !must(s.ClaimMail(t.Context(), o.ID, r.ID, r.Address)) {
+		t.Fatal("not claimed")
+	}
+	if err := s.GiveUpCutOffMail(t.Context(), o.ID, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SettleMail(t.Context(), o.ID, r.ID, marketing.MailQueued, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := mailOf(t, s, o, c)["hannah@larkmoor.example"]; got.Status != marketing.MailUnknown {
+		t.Fatalf("put back after it was given up: %s", got.Status)
+	}
+	if err := s.SettleMail(t.Context(), o.ID, r.ID, marketing.MailSent, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := mailOf(t, s, o, c)["hannah@larkmoor.example"]; got.Status != marketing.MailSent {
+		t.Fatalf("sent after it was given up: %s", got.Status)
+	}
+}
+
+// TestACampaignResumedBeforeItsDeadJobIsHandledIsLeftGoing: drover gave up on its job
+// while it was paused, and it was resumed, with a job of its own, before the dead job
+// was handled; handling it leaves the campaign going.
+func TestACampaignResumedBeforeItsDeadJobIsHandledIsLeftGoing(t *testing.T) {
+	t.Parallel()
+	a, s, o, _, _, _ := campaignSite(t)
+	c := draft(t, s, o)
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
+	dead := &drover.Job[store.RowJob]{Data: store.RowJob{Org: o.ID, ID: c.ID}}
+	if err := a.sender.PauseFaultedCampaign(t.Context(), dead); err != nil {
+		t.Fatal(err)
+	}
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignSending {
+		t.Fatalf("paused though it has a job: %+v", now)
+	}
+	if err := s.DB.Exec("delete from drover.job").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := a.sender.PauseFaultedCampaign(t.Context(), dead); err != nil {
+		t.Fatal(err)
+	}
+	if now := must(s.Campaign(t.Context(), o.ID, c.ID)); now.Status != marketing.CampaignPaused {
+		t.Fatalf("with no job left: %+v", now)
 	}
 }
 
@@ -414,8 +474,8 @@ func TestACancelledCampaignSendsNoMore(t *testing.T) {
 		t.Fatalf("cancelling: %d %s", code, body)
 	}
 	campaignRound(t, a)
-	if len(box.to()) != 0 {
-		t.Error("a cancelled campaign sent mail")
+	if len(box.to()) != 0 || campaignJobs(t, s) != 0 {
+		t.Errorf("a cancelled campaign sent %v, its job left %d", box.to(), campaignJobs(t, s))
 	}
 	if code, _ := call(t, member, "POST", list+"/"+itoa(c.ID)+"/resume", "application/json", map[string]any{}); code == http.StatusOK {
 		t.Error("a cancelled campaign was resumed")

@@ -48,8 +48,11 @@ const (
 // is resumed, it is a duplicate.
 func CampaignJob(org, id int64) drover.Message {
 	return drover.Message{Queue: QueueCampaigns, Data: RowJob{Org: org, ID: id},
-		Options: []drover.SendOption{drover.UniqueWhileUnfinished("campaign:" + strconv.FormatInt(id, 10))}}
+		Options: []drover.SendOption{drover.UniqueWhileUnfinished(CampaignJobKey(id))}}
 }
+
+// CampaignJobKey is what a campaign's job is unique by while it is unfinished.
+func CampaignJobKey(id int64) string { return "campaign:" + strconv.FormatInt(id, 10) }
 
 // Fits is whether a campaign's kind and audience go together: a service notice is for
 // current customers only, or it is marketing by another name.

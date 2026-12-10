@@ -38,13 +38,14 @@ var leavesNoHistory = map[string]string{
 	"MailFailed":   "a bounce or complaint is kept on the suppression list and the mail it came back from",
 	"AddRun":       "an agent's run is shown with its agent; what it does is logged as it does it",
 	"CampaignWent": queue, "CampaignFailed": queue, "SettleMail": queue, "ClaimMail": queue, "SkipMail": queue, "FinishIfDone": queue,
-	"PauseCampaign":      "the server pauses a campaign whose mail keeps failing, and the campaign says why",
-	"StartReply":         "a reply waiting to go; SettleReply logs it once sent",
-	"SettleReply":        "one that failed to send is forgotten, as if never written",
-	"Spend":              "a vendor's monthly count of lookups",
-	"RedeemCustomerLink": "a customer signing in from their link",
-	"SaveOrg":            "only tests call it; ChangeSettings is how settings change, and it logs",
-	"ReplaceContacts":    asWas, "Restore": asWas, "ImportLegacy": asWas,
+	"PauseCampaign":        "the server pauses a campaign whose mail keeps failing, and the campaign says why",
+	"PauseFaultedCampaign": "the server pauses a campaign whose job kept being cut short, and the campaign says why",
+	"StartReply":           "a reply waiting to go; SettleReply logs it once sent",
+	"SettleReply":          "one that failed to send is forgotten, as if never written",
+	"Spend":                "a vendor's monthly count of lookups",
+	"RedeemCustomerLink":   "a customer signing in from their link",
+	"SaveOrg":              "only tests call it; ChangeSettings is how settings change, and it logs",
+	"ReplaceContacts":      asWas, "Restore": asWas, "ImportLegacy": asWas,
 }
 
 const (
