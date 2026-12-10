@@ -455,7 +455,7 @@ var saysNothingBack = map[string]bool{
 	// These look for a run, a mail or a domain in a state the rows made above aren't in,
 	// or one held by a server they name: TestRunsAndMailsStayInTheirOrganisation tries them.
 	"SSODomain": true, "VerifySSODomain": true, "RemoveSSODomain": true, "AgentNameTaken": true, "CompanyNotes": true, "TaskOpen": true, "RunsOn": true, "AgentRunsGoing": true, "AskRunStop": true,
-	"HoldsRun": true, "HoldRun": true, "EndRun": true, "EndStoppedRun": true, "TakeRun": true, "AbandonRun": true,
+	"HoldsRun": true, "HoldRun": true, "EndRun": true, "EndStoppedRun": true, "EndQueuedStoppedRun": true, "TakeRun": true, "AbandonRun": true,
 	"DropKeyClaims": true, "KeyRevoked": true, "RequestDone": true,
 	"MailSentSince": true, "NextQueued": true, "SkipMail": true, "ClaimMail": true, "SettleMail": true,
 	"CampaignWent": true, "CampaignFailed": true, "PauseCampaign": true, "PauseFaultedCampaign": true, "FinishIfDone": true,

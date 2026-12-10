@@ -89,7 +89,7 @@ func (s *AgentStore) HoldRun(ctx context.Context, org int64, run store.AgentRun,
 }
 
 func (s *AgentStore) EndRun(ctx context.Context, org int64, run store.AgentRun, status, reason string, at time.Time) error {
-	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and owner = ?", run.ID, run.Owner).
+	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and owner = ? and status in ?", run.ID, run.Owner, runGoing).
 		Updates(map[string]any{"status": status, "stop_reason": reason, "ended_at": &at, "wait_until": nil,
 			"turns": run.Turns, "episodes": run.Episodes, "tool_calls": run.ToolCalls, "added": run.Added,
 			"tokens_in": run.TokensIn, "tokens_out": run.TokensOut, "request_id": run.RequestID}).Error
@@ -102,10 +102,21 @@ func (s *AgentStore) EndStoppedRun(ctx context.Context, org, id int64, at time.T
 		Updates(map[string]any{"status": RunStopped, "stop_reason": "stopped by a person", "ended_at": &at, "wait_until": nil}).Error
 }
 
-// AbandonRun fails a run still going whose job ran out of attempts, each cut short.
+// EndQueuedStoppedRun ends a run a person asked to stop that no attempt has taken yet,
+// as one waiting for a place on its server.
+func (s *AgentStore) EndQueuedStoppedRun(ctx context.Context, org, id int64, at time.Time) error {
+	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and status in ? and stop_asked = ? and owner = ''", id, runGoing, true).
+		Updates(map[string]any{"status": RunStopped, "stop_reason": "stopped by a person", "ended_at": &at, "wait_until": nil}).Error
+}
+
+// AbandonRun ends a run still going whose job ran out of attempts, each cut short:
+// failed, or stopped if a person had asked.
 func (s *AgentStore) AbandonRun(ctx context.Context, org, id int64, at time.Time) error {
 	return s.InOrg(ctx, org).Model(&store.AgentRun{}).Where("id = ? and status in ?", id, runGoing).
-		Updates(map[string]any{"status": RunFailed, "stop_reason": "every attempt to drive it was cut short", "ended_at": &at, "wait_until": nil}).Error
+		Updates(map[string]any{
+			"status":      gorm.Expr("case when stop_asked then ? else ? end", RunStopped, RunFailed),
+			"stop_reason": gorm.Expr("case when stop_asked then ? else ? end", "stopped by a person", "every attempt to drive it was cut short"),
+			"ended_at":    &at, "wait_until": nil}).Error
 }
 
 // QueuePendingRuns sends a job, in every organisation, for each run still going: those
