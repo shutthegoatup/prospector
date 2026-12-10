@@ -64,8 +64,14 @@ func (p *postbox) to() []string {
 // server, a postal address, an https address, and three people in conversation.
 func campaignSite(t *testing.T) (*App, *Store, *store.Org, string, *http.Client, *postbox) {
 	t.Helper()
+	return campaignSiteOn(t, tempStore(t))
+}
+
+// campaignSiteOn is campaignSite on a store of the test's own.
+func campaignSiteOn(t *testing.T, s *Store) (*App, *Store, *store.Org, string, *http.Client, *postbox) {
+	t.Helper()
 	box := &postbox{}
-	app, s, srv, member, _ := mailApp(t, func(c *Config) { c.Send = box.send })
+	app, s, srv, member, _ := mailAppOn(t, s, func(c *Config) { c.Send = box.send })
 	o := must(s.OrgBySlug(t.Context(), "alpha"))
 	o.Settings.PostalAddress = "Alpha Ltd\n1 Example Street\nLeith EH6 1AA"
 	if err := s.SaveOrg(t.Context(), o); err != nil {
@@ -724,5 +730,28 @@ func TestACampaignsMailIsListedAPageAtATime(t *testing.T) {
 	}
 	if len(seen) != 3 {
 		t.Fatalf("listed %d of 3", len(seen))
+	}
+}
+
+// TestCampaignsWorkWithoutTheClaimedAtColumn: this release never writes
+// campaign_recipients.claimed_at, so the next can drop it and still be rolled back to
+// this one.
+func TestCampaignsWorkWithoutTheClaimedAtColumn(t *testing.T) {
+	t.Parallel()
+	s := ownStore(t)
+	if err := s.DB.Exec("alter table campaign_recipients drop column claimed_at").Error; err != nil {
+		t.Fatal(err)
+	}
+	a, s, o, _, _, box := campaignSiteOn(t, s)
+	c := draft(t, s, o)
+	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
+	campaignRound(t, a)
+	if got := box.to(); len(got) != 3 {
+		t.Fatalf("sent %v", got)
+	}
+	for addr, r := range mailOf(t, s, o, c) {
+		if r.Status != marketing.MailSent {
+			t.Errorf("%s is %s", addr, r.Status)
+		}
 	}
 }

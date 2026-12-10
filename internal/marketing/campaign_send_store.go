@@ -71,18 +71,15 @@ func (s *OutreachStore) SkipMail(ctx context.Context, org, id int64, reason stri
 // was checked, so an erasure or a cancel that lands first leaves nothing to send.
 func (s *OutreachStore) ClaimMail(ctx context.Context, org, id int64, address string) (bool, error) {
 	res := s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ? and status = ? and address = ?", id, MailQueued, address).
-		Updates(map[string]any{"status": MailSending, "claimed_at": time.Now()})
+		Update("status", MailSending)
 	return res.RowsAffected > 0, res.Error
 }
 
-// SettleMail records how a claimed mail went; one put back in the queue is no longer claimed.
+// SettleMail records how a claimed mail went.
 func (s *OutreachStore) SettleMail(ctx context.Context, org, id int64, status, reason string) error {
 	updates := map[string]any{"status": status, "reason": reason}
 	if status == MailSent {
 		updates["sent_at"] = time.Now()
-	}
-	if status == MailQueued {
-		updates["claimed_at"] = nil
 	}
 	return s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("id = ?", id).Updates(updates).Error
 }

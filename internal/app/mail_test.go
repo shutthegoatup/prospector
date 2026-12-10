@@ -93,7 +93,12 @@ func mailSite(t *testing.T, configure func(*Config)) (*Store, *httptest.Server, 
 // mailApp is mailSite with the App it serves.
 func mailApp(t *testing.T, configure func(*Config)) (*App, *Store, *httptest.Server, *http.Client, *outbox) {
 	t.Helper()
-	s := tempStore(t)
+	return mailAppOn(t, tempStore(t), configure)
+}
+
+// mailAppOn is mailApp on a store of the test's own.
+func mailAppOn(t *testing.T, s *Store, configure func(*Config)) (*App, *Store, *httptest.Server, *http.Client, *outbox) {
+	t.Helper()
 	s.Keyring = mustKeys(t, "1:"+mailTestKey)
 	o := mustOrg(t, s, "alpha")
 	u := must(s.CreateUser(t.Context(), "ada@example.com", "Ada Lovelace", "correct horse battery"))
