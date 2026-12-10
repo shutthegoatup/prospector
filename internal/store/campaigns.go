@@ -67,8 +67,8 @@ func (c Campaign) Fits() error {
 // are made when the campaign is sent, so who it was for is fixed then, and each is
 // claimed just before its mail goes and never sent again: a server stopped mid-send
 // leaves at most that one mail uncertain, and never mails anyone twice. ClaimedAt was
-// when, for the sweep before campaigns were drover jobs. Never written or read, so a
-// release without it can drop the column.
+// the claim's time, for the sweep before campaigns were drover jobs. Nothing writes or
+// reads it, so the next release can drop the column.
 type CampaignRecipient struct {
 	ID         int64  `gorm:"primaryKey" json:"id"`
 	OrgID      int64  `gorm:"index;index:idx_recipients_org_status_sent,priority:1;not null" json:"-"`
