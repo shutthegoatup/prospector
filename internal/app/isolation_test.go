@@ -59,8 +59,8 @@ var acrossOrganisations = map[string]bool{
 	"SignerDeclines": true, "SignerDocument": true, "SigningView": true, "LinkOrg": true,
 	// The signing loop's sweeps over every organisation, and what it does with the rows
 	// they found, which name their organisation.
-	"ExpireAgreements": true, "AgreementsSealing": true, "QueuedAgreementMail": true, "TidySigning": true,
-	"ClaimAgreementMail": true, "AgreementMailFailed": true, "MailRecipient": true, "NoteSealProblem": true,
+	"ExpireAgreements": true, "AgreementsSealing": true, "QueuePendingAgreementMail": true, "TidySigning": true,
+	"AgreementMailFailed": true, "MailRecipient": true, "NoteSealProblem": true,
 	"WriteAgreementMail": true, "AgreementMailSent": true,
 }
 
@@ -412,8 +412,8 @@ var saysNothingBack = map[string]bool{
 	"AddWebhook": true, "ChangeWebhook": true, "RotateWebhookSecret": true, "DeleteWebhook": true,
 	// Settle a delivery StartDelivery handed out; webhook_delivery_test.go sends and settles them.
 	"DeliveryTaken": true, "RetryDelivery": true, "CancelDelivery": true, "GiveUpDelivery": true,
-	// Need a delivery still being tried; TestRunsAndMailsStayInTheirOrganisation tries them.
-	"StartDelivery": true, "DropDelivery": true,
+	// Need a delivery or agreement mail still being tried; TestRunsAndMailsStayInTheirOrganisation tries them.
+	"StartDelivery": true, "DropDelivery": true, "StartAgreementMail": true, "DropAgreementMail": true,
 	"Mark": true, "MarkAs": true, "Claim": true, "Withheld": true, "Update": true,
 	// Needs a task read for it; TestAnotherOrganisationCantClaimThroughATaskItWasHanded tries it.
 	"ClaimNext": true,

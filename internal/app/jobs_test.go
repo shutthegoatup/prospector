@@ -65,7 +65,7 @@ func TestEachSweepHasAScheduleAndAQueueThatRunsOneRoundAtATime(t *testing.T) {
 	for _, s := range schedules {
 		got = append(got, s.Name+" "+s.Queue+" "+s.Cron)
 	}
-	want := []string{"agreement-upkeep agreement-upkeep */5 * * * * *", "mail-domains mail-domains */10 * * * *", "webhook-prune webhook-prune @hourly"}
+	want := []string{"agreement-upkeep agreement-upkeep */5 * * * * *", "carry-over carry-over */15 * * * *", "mail-domains mail-domains */10 * * * *", "webhook-prune webhook-prune @hourly"}
 	if !slices.Equal(got, want) {
 		t.Errorf("schedules %q, want %q", got, want)
 	}

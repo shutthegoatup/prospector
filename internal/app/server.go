@@ -648,8 +648,6 @@ func (a *App) startWorkers(ctx context.Context) {
 	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.
 	a.loops.Go(func() { a.sender.KeepSending(ctx, marketing.SendEvery) })
-	// Agreements' mail goes, here or elsewhere.
-	a.signer.Run(ctx, 5*time.Second)
 	if a.jobs != nil {
 		a.workJobs(ctx)
 	}
@@ -682,7 +680,6 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 		a.loops.Wait()
 		a.runs.Wait()
 		a.sending.Wait()
-		a.signer.Wait()
 		close(finished)
 	}()
 	select {

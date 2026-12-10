@@ -285,7 +285,7 @@ func TestADeliveryCutShortEveryTimeIsGivenUp(t *testing.T) {
 	rcv := newHookReceiver(t)
 	_, _, d := hooked(t, s, o, rcv, "contact.added")
 	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	cut := []worked{{store.QueueWebhooks, func(context.Context, *drover.RawJob) error { panic("cut short") }, 1}, {store.QueueWebhooksDead, rowJob(d.GiveUp), 1}}
+	cut := []worked{{store.QueueWebhooks, func(context.Context, *drover.RawJob) error { panic("cut short") }, 1}, {store.QueueWebhooksDead, store.RowWork(d.GiveUp), 1}}
 	// Each retry waits longer, an hour at most, so each round is a couple of days on.
 	for i := range 30 {
 		workDue(t, s, time.Duration(i+1)*48*time.Hour, cut)

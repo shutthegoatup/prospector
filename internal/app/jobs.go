@@ -32,6 +32,12 @@ func (a *App) sweeps() []sweep {
 			a.signer.Upkeep(ctx)
 			return nil
 		}},
+		// Rows left without a job to finish them (queued by a release still draining, or
+		// whose job gave up and couldn't settle them) get one; see carryOver.
+		{"carry-over", "*/15 * * * *", func(ctx context.Context) error {
+			a.carryOver(ctx)
+			return nil
+		}},
 		{"webhook-prune", "@hourly", func(ctx context.Context) error {
 			if err := a.s.PruneDeliveries(ctx, time.Now()); err != nil {
 				log.Printf("webhooks: forgetting old deliveries: %v", err)
@@ -71,28 +77,24 @@ type worked struct {
 func (a *App) queues() []worked {
 	return []worked{
 		// Each endpoint waits up to its timeout, so many go at once.
-		{store.QueueWebhooks, rowJob(a.deliverer.Deliver), 20},
-		{store.QueueWebhooksDead, rowJob(a.deliverer.GiveUp), 1},
-	}
-}
-
-// rowJob is a handler of jobs about one row.
-func rowJob(work func(context.Context, *drover.Job[store.RowJob]) error) drover.Handler {
-	return func(ctx context.Context, raw *drover.RawJob) error {
-		j, err := drover.Decode[store.RowJob](raw)
-		if err != nil {
-			return drover.Discard(err)
-		}
-		return work(ctx, j)
+		{store.QueueWebhooks, store.RowWork(a.deliverer.Deliver), 20},
+		{store.QueueWebhooksDead, store.RowWork(a.deliverer.GiveUp), 1},
+		// A few at once, so one organisation's slow mail server holds nobody else's up.
+		{store.QueueMails, store.RowWork(a.signer.SendMail), 4},
+		{store.QueueMailsDead, store.RowWork(a.signer.GiveUpMail), 1},
 	}
 }
 
 // carryOver sends a job for each row still waiting on one: those an older release
-// queued before it went through drover, which kept no job. A row that has its job
-// already is left alone, so this is safe at every start.
+// queued before it went through drover, which kept no job, and those whose job finished
+// without settling them. A row that has its job already is left alone, so this is safe
+// at every start and every round.
 func (a *App) carryOver(ctx context.Context) {
 	if err := a.s.QueuePendingDeliveries(ctx); err != nil {
 		log.Printf("jobs: queueing the webhook deliveries waiting: %v", err)
+	}
+	if err := a.s.QueuePendingAgreementMail(ctx); err != nil {
+		log.Printf("jobs: queueing the agreement mail waiting: %v", err)
 	}
 }
 

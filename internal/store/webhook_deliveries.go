@@ -69,9 +69,5 @@ func queueWebhooks(tx *gorm.DB, e *Event) error {
 
 // DeliveryJob is the job that sends one delivery, at a time of its own or now.
 func DeliveryJob(org, id int64, at time.Time) drover.Message {
-	opts := []drover.SendOption{drover.ID(JobID("webhook-delivery", id))}
-	if !at.IsZero() {
-		opts = append(opts, drover.At(at))
-	}
-	return drover.Message{Queue: QueueWebhooks, Data: RowJob{Org: org, ID: id}, Options: opts}
+	return rowJob(QueueWebhooks, "webhook-delivery", org, id, at)
 }

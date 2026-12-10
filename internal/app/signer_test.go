@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/shutthegoatup/drover"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/identity"
@@ -55,8 +58,15 @@ func newSigningSite(t *testing.T) *signingSite {
 	ada := must(s.UserByEmail(t.Context(), "ada@example.com"))
 	a = must(s.SendAgreement(t.Context(), o, a.ID, signing.SendIn{}, ada, "Ada Lovelace"))
 	x := &signingSite{app: app, s: s, o: o, srv: srv, member: member, box: box, a: a, worker: app.signer}
-	x.worker.Round(context.Background())
+	x.round(t)
 	return x
+}
+
+// round is the signing worker's upkeep, then the mail due now sent.
+func (x *signingSite) round(t *testing.T) {
+	t.Helper()
+	x.worker.Upkeep(t.Context())
+	mailDue(t, x.s, x.worker, 0)
 }
 
 var signerLinkIn = regexp.MustCompile(`/s/([A-Za-z0-9_-]{20,})`)
@@ -183,7 +193,7 @@ func TestASentAgreementIsSignedSealedAndSentThroughItsLinks(t *testing.T) {
 		t.Fatalf("with both signed: %s", got)
 	}
 	// The worker seals it and mails everyone the copy in one round.
-	x.worker.Round(context.Background())
+	x.round(t)
 	done := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID))
 	if done.Status != store.AgreementCompleted || done.SealedHash == "" {
 		t.Fatalf("after the worker's round: %+v", done)
@@ -334,7 +344,7 @@ func TestADeclineReachesTheSender(t *testing.T) {
 	if got := jsonOf(t, res)["state"]; got != "declined" {
 		t.Fatalf("after declining: %v", got)
 	}
-	x.worker.Round(context.Background())
+	x.round(t)
 	m := x.mailTo(t, "ada@example.com")
 	if !strings.HasPrefix(m.Subject, "Declined: ") || !strings.Contains(m.Body, "> Not this quarter.") {
 		t.Fatalf("the sender's mail: %+v", m)
@@ -374,7 +384,7 @@ func TestAWithdrawnOrExpiredAgreementCantBeSigned(t *testing.T) {
 	if res := asBrowser(t, c, "POST", y.srv+"/s/api/v1/sign", map[string]any{"typed_name": "Hannah Pryce", "consent": true}); res.StatusCode != http.StatusGone {
 		t.Fatalf("signing once withdrawn: %s", res.Status)
 	}
-	y.worker.Round(context.Background())
+	y.round(t)
 	if m := y.mailTo(t, "hannah@larkmoor.example"); !strings.HasPrefix(m.Subject, "Withdrawn: ") {
 		t.Fatalf("those sent it hear: %+v", m)
 	}
@@ -392,8 +402,8 @@ func TestTheWorkerTriesMailAgainLater(t *testing.T) {
 	now := time.Now()
 	w := app.signer
 	w.Now = func() time.Time { return now }
-	box.answer = func(string) error { return errors.New("451 try later") }
-	w.Round(context.Background())
+	box.answer = func(string) error { return fmt.Errorf("%w: 451 try later", mailer.ErrUnsent) }
+	mailDue(t, s, w, 0)
 	var m store.AgreementMail
 	if err := s.DB.Where("org_id = ? and recipient_id = ?", o.ID, r.ID).First(&m).Error; err != nil {
 		t.Fatal(err)
@@ -402,14 +412,139 @@ func TestTheWorkerTriesMailAgainLater(t *testing.T) {
 		t.Fatalf("after a refusal: %+v", m)
 	}
 	box.answer = nil
-	w.Round(context.Background())
+	mailDue(t, s, w, 0)
 	if len(box.to()) != 0 {
 		t.Fatalf("sent before its time: %v", box.to())
 	}
-	now = now.Add(time.Hour)
-	w.Round(context.Background())
+	// Its job run early, as after a server stopped as it put it off, it waits its time.
+	if err := w.SendMail(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: o.ID, ID: m.ID}}); !errors.As(err, new(*drover.SnoozeError)) || len(box.to()) != 0 {
+		t.Fatalf("run early: %v, sent %v", err, box.to())
+	}
+	now = now.Add(3 * time.Minute)
+	mailDue(t, s, w, 3*time.Minute)
 	if got := box.to(); len(got) != 1 || got[0] != "hannah@larkmoor.example" {
 		t.Fatalf("once its time came: %v", got)
+	}
+}
+
+// TestAMailThatKeepsFailingIsGivenUp: refused every time, a mail is given up after its
+// tries, each further off, and the agreement says why.
+func TestAMailThatKeepsFailingIsGivenUp(t *testing.T) {
+	t.Parallel()
+	x := draftSite(t)
+	x.box.answer = func(string) error { return fmt.Errorf("%w: 451 try later", mailer.ErrUnsent) }
+	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{"days": 10}); code != http.StatusOK {
+		t.Fatalf("send: %d %s", code, body)
+	}
+	for i := range 10 {
+		later := time.Duration(i) * 5 * time.Hour
+		x.worker.Now = func() time.Time { return time.Now().Add(later) }
+		mailDue(t, x.s, x.worker, later)
+	}
+	var mails []store.AgreementMail
+	if err := x.s.DB.Where("org_id = ?", x.o.ID).Find(&mails).Error; err != nil || len(mails) == 0 {
+		t.Fatal(err, len(mails))
+	}
+	for _, m := range mails {
+		if m.Status != store.MailFailed || m.Tries != 8 || !strings.Contains(m.Error, "451") {
+			t.Fatalf("after failing every time: %+v", m)
+		}
+	}
+	if len(x.box.to()) != 0 {
+		t.Fatalf("sent: %v", x.box.to())
+	}
+}
+
+// TestAMailWhoseAttemptsAreAllCutOffIsGivenUp: attempts that never get as far as
+// recording how they went run out; the mail is given up, and a signer's link cut off as
+// it went is marked as one that may have gone.
+func TestAMailWhoseAttemptsAreAllCutOffIsGivenUp(t *testing.T) {
+	t.Parallel()
+	x := draftSite(t)
+	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{"days": 10}); code != http.StatusOK {
+		t.Fatalf("send: %d %s", code, body)
+	}
+	var link store.AgreementMail
+	if err := x.s.DB.Where("org_id = ? and kind = ?", x.o.ID, store.MailLink).First(&link).Error; err != nil {
+		t.Fatal(err)
+	}
+	cut := []worked{{store.QueueMails, func(context.Context, *drover.RawJob) error { panic("cut off") }, 1},
+		{store.QueueMailsDead, store.RowWork(x.worker.GiveUpMail), 1}}
+	for i := range 20 {
+		workDue(t, x.s, time.Duration(i+1)*48*time.Hour, cut)
+	}
+	if err := x.s.DB.First(&link, link.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if link.Status != store.MailFailed || link.Error == "" || len(x.box.to()) != 0 {
+		t.Fatalf("after every attempt was cut off: %+v", link)
+	}
+	// One cut off mid-send is given up as maybe sent, never sent again.
+	if err := x.s.DB.Model(&link).Updates(map[string]any{"status": store.MailSending, "error": ""}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := x.worker.GiveUpMail(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: x.o.ID, ID: link.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.s.DB.First(&link, link.ID).Error; err != nil || link.Status != store.MailFailed || link.Error != signing.MaybeSent.Error() {
+		t.Fatalf("given up mid-send: %+v %v", link, err)
+	}
+}
+
+// TestMailQueuedBeforeDroverIsSent: mail an older release queued, or was sending when it
+// stopped, has no job; the pass at start gives each one, and each goes as it would have:
+// a queued mail, and a notice cut off mid-send, are sent; a link cut off isn't.
+func TestMailQueuedBeforeDroverIsSent(t *testing.T) {
+	t.Parallel()
+	x := draftSite(t)
+	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{"days": 10}); code != http.StatusOK {
+		t.Fatalf("send: %d %s", code, body)
+	}
+	if err := x.s.DB.Exec("delete from drover.job").Error; err != nil {
+		t.Fatal(err)
+	}
+	var queued []store.AgreementMail
+	if err := x.s.DB.Where("org_id = ?", x.o.ID).Order("id").Find(&queued).Error; err != nil || len(queued) == 0 {
+		t.Fatal(err, len(queued))
+	}
+	// Claimed before that release stopped, long enough ago that nothing is still sending them.
+	claimed := time.Now().Add(-time.Hour)
+	cutLink := store.AgreementMail{OrgID: x.o.ID, AgreementID: x.a.ID, RecipientID: queued[0].RecipientID, Kind: store.MailLink, Status: store.MailSending, NextAt: claimed}
+	cutNotice := store.AgreementMail{OrgID: x.o.ID, AgreementID: x.a.ID, RecipientID: queued[0].RecipientID, Kind: store.MailVoided, Status: store.MailSending, NextAt: claimed}
+	for _, m := range []*store.AgreementMail{&cutLink, &cutNotice} {
+		if err := x.s.DB.Create(m).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := x.s.QueuePendingAgreementMail(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	x.round(t)
+	read := func(m store.AgreementMail) store.AgreementMail {
+		if err := x.s.DB.First(&m, m.ID).Error; err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	for _, m := range queued {
+		if got := read(m); got.Status != store.MailSent {
+			t.Fatalf("queued before: %+v", got)
+		}
+	}
+	if got := read(cutNotice); got.Status != store.MailSent {
+		t.Fatalf("a notice cut off: %+v", got)
+	}
+	if got := read(cutLink); got.Status != store.MailFailed || got.Error != signing.MaybeSent.Error() {
+		t.Fatalf("a link cut off: %+v", got)
+	}
+	// Asked again, as at the next start, nothing goes twice.
+	sent := len(x.box.to())
+	if err := x.s.QueuePendingAgreementMail(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	x.round(t)
+	if len(x.box.to()) != sent {
+		t.Fatalf("%d mails after asking again, %d before", len(x.box.to()), sent)
 	}
 }
 
@@ -429,7 +564,7 @@ func TestSealingIsTriedAgainUntilItWorks(t *testing.T) {
 	if err := x.s.DB.Model(&store.AgreementFile{}).Where("agreement_id = ?", x.a.ID).Update("data", []byte("not a pdf")).Error; err != nil {
 		t.Fatal(err)
 	}
-	x.worker.Round(context.Background())
+	x.round(t)
 	held := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID))
 	if held.Status != store.AgreementSealing || held.SealProblem == "" {
 		t.Fatalf("a seal that failed: %+v", held)
@@ -438,12 +573,12 @@ func TestSealingIsTriedAgainUntilItWorks(t *testing.T) {
 		t.Fatal(err)
 	}
 	// It isn't tried again at once: a minute on, it is.
-	x.worker.Round(context.Background())
+	x.round(t)
 	if again := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID)); again.Status != store.AgreementSealing {
 		t.Fatalf("tried again straight away: %+v", again)
 	}
 	x.worker.Now = func() time.Time { return time.Now().Add(2 * time.Minute) }
-	x.worker.Round(context.Background())
+	x.round(t)
 	if done := must(x.s.Agreement(t.Context(), x.o.ID, x.a.ID)); done.Status != store.AgreementCompleted || done.SealProblem != "" {
 		t.Fatalf("tried again: %+v", done)
 	}
@@ -464,20 +599,25 @@ func TestALinkCutOffWhileSendingIsntSentTwice(t *testing.T) {
 	if err := x.s.DB.Create(&notice).Error; err != nil {
 		t.Fatal(err)
 	}
-	lapsed := time.Now().Add(-time.Hour)
 	if err := x.s.DB.Model(&store.AgreementMail{}).Where("id in ?", []int64{link.ID, notice.ID}).
-		Updates(map[string]any{"status": store.MailSending, "next_at": lapsed}).Error; err != nil {
+		Updates(map[string]any{"status": store.MailSending, "next_at": time.Now().Add(-time.Hour)}).Error; err != nil {
 		t.Fatal(err)
 	}
-	x.s.TidySigning(t.Context(), time.Now())
+	sent := len(x.box.to())
+	// drover hands each job over again, as it does once a lease runs out.
+	for _, m := range []store.AgreementMail{link, notice} {
+		if err := x.worker.SendMail(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: x.o.ID, ID: m.ID}}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := x.s.DB.First(&link, link.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := x.s.DB.First(&notice, notice.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if link.Status != store.MailFailed || link.Error != signing.MaybeSent.Error() || notice.Status != store.MailQueued {
-		t.Fatalf("after a stop mid-send: link %s %q, notice %s", link.Status, link.Error, notice.Status)
+	if link.Status != store.MailFailed || link.Error != signing.MaybeSent.Error() || notice.Status != store.MailSent || len(x.box.to()) != sent+1 {
+		t.Fatalf("after a stop mid-send: link %s %q, notice %s, %d sent", link.Status, link.Error, notice.Status, len(x.box.to())-sent)
 	}
 	problems := must(x.s.MailProblems(t.Context(), x.o.ID, x.a.ID))
 	if problems[link.RecipientID] == nil {
@@ -508,5 +648,89 @@ func TestASignersPageIsInTheirOrganisationsLanguage(t *testing.T) {
 	body, _ = io.ReadAll(en.Body)
 	if !strings.Contains(string(body), `<html lang="en-GB">`) {
 		t.Fatalf("a browser asking for English: %.200s", body)
+	}
+}
+
+// A signer's link whose send fails once the mail server may have taken it is never sent
+// again: it is given up as maybe sent, for a member to send again.
+func TestALinkThatMayHaveGoneIsntSentAgain(t *testing.T) {
+	t.Parallel()
+	x := draftSite(t)
+	x.box.answer = func(string) error { return errors.New("the connection dropped as the message went") }
+	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{"days": 10}); code != http.StatusOK {
+		t.Fatalf("send: %d %s", code, body)
+	}
+	for i := range 3 {
+		mailDue(t, x.s, x.worker, time.Duration(i)*time.Hour)
+	}
+	var link store.AgreementMail
+	if err := x.s.DB.Where("org_id = ? and kind = ?", x.o.ID, store.MailLink).First(&link).Error; err != nil {
+		t.Fatal(err)
+	}
+	if link.Status != store.MailFailed || link.Error != signing.MaybeSent.Error() || link.Tries != 1 {
+		t.Fatalf("a link that may have gone: %+v", link)
+	}
+}
+
+// A mail claimed by an attempt that may still be sending it, as one drover gave up on or
+// a release before drover, waits for that attempt rather than treating it as cut off;
+// and a late failure from that attempt doesn't undo what came of the mail meanwhile.
+func TestAMailBeingSentElsewhereIsLeftToIt(t *testing.T) {
+	t.Parallel()
+	x := draftSite(t)
+	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{"days": 10}); code != http.StatusOK {
+		t.Fatalf("send: %d %s", code, body)
+	}
+	var link store.AgreementMail
+	if err := x.s.DB.Where("org_id = ? and kind = ?", x.o.ID, store.MailLink).First(&link).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := x.s.DB.Model(&link).Updates(map[string]any{"status": store.MailSending, "next_at": time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+	job := &drover.Job[store.RowJob]{Data: store.RowJob{Org: x.o.ID, ID: link.ID}}
+	if err := x.worker.SendMail(t.Context(), job); !errors.As(err, new(*drover.SnoozeError)) || len(x.box.to()) != 0 {
+		t.Fatalf("claimed a moment ago: %v, sent %v", err, x.box.to())
+	}
+	if err := x.s.DB.First(&link, link.ID).Error; err != nil || link.Status != store.MailSending {
+		t.Fatalf("claimed a moment ago, it should be left sending: %+v %v", link, err)
+	}
+	// Settled meanwhile (here given up on), a late failure from the first attempt leaves it so.
+	if err := x.worker.GiveUpMail(t.Context(), job); err != nil {
+		t.Fatal(err)
+	}
+	link.Tries++
+	if still, err := x.s.AgreementMailFailed(t.Context(), link, store.MailQueued, time.Now(), errors.New("late")); err != nil || still {
+		t.Fatalf("a late failure: %v %v", still, err)
+	}
+	if err := x.s.DB.First(&link, link.ID).Error; err != nil || link.Status != store.MailFailed || link.Error != signing.MaybeSent.Error() {
+		t.Fatalf("after a late failure: %+v %v", link, err)
+	}
+}
+
+// A mail left waiting with its job finished, as when giving it up failed, gets a job
+// again from the next carry-over round, and goes.
+func TestAMailWhoseJobFinishedWithoutItIsPickedUpAgain(t *testing.T) {
+	t.Parallel()
+	x := draftSite(t)
+	if code, body := call(t, x.member, "POST", x.agreementURL("/send"), "application/json", map[string]any{"days": 10}); code != http.StatusOK {
+		t.Fatalf("send: %d %s", code, body)
+	}
+	x.round(t)
+	sent := len(x.box.to())
+	var notice store.AgreementMail
+	if err := x.s.DB.Where("org_id = ? and status = ?", x.o.ID, store.MailSent).First(&notice).Error; err != nil {
+		t.Fatal(err)
+	}
+	// As if its job had finished and left it waiting.
+	if err := x.s.DB.Model(&notice).Updates(map[string]any{"status": store.MailQueued, "next_at": time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := x.s.QueuePendingAgreementMail(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	x.round(t)
+	if err := x.s.DB.First(&notice, notice.ID).Error; err != nil || notice.Status != store.MailSent || len(x.box.to()) != sent+1 {
+		t.Fatalf("picked up again: %+v, %d sent", notice, len(x.box.to())-sent)
 	}
 }
