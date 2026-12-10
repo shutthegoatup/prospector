@@ -172,6 +172,7 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 			return err == nil && took != nil
 		}},
 		{"EndStoppedRun", changes, func(s *Store, org int64) any { return s.EndStoppedRun(t.Context(), org, run.ID, now) }},
+		{"EndQueuedStoppedRun", changes, func(s *Store, org int64) any { return s.EndQueuedStoppedRun(t.Context(), org, run.ID, now) }},
 		{"EndRun", changes, func(s *Store, org int64) any { return s.EndRun(t.Context(), org, *run, agents.RunFailed, "ended", now) }},
 		{"AbandonRun", changes, func(s *Store, org int64) any { return s.AbandonRun(t.Context(), org, run.ID, now) }},
 		{"DropKeyClaims", changes, func(s *Store, org int64) any { return s.DropKeyClaims(t.Context(), org, task.ID, key.ID) }},
@@ -286,6 +287,13 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		"EndStoppedRun": func(s *Store) error {
 			_, err := s.AskRunStop(t.Context(), first.ID, run.ID)
 			return err
+		},
+		// Only a run stopped before any attempt took it is ended here.
+		"EndQueuedStoppedRun": func(s *Store) error {
+			if _, err := s.AskRunStop(t.Context(), first.ID, run.ID); err != nil {
+				return err
+			}
+			return s.DB.Model(&store.AgentRun{}).Where("id = ?", run.ID).Update("owner", "").Error
 		},
 		// Only a sealed agreement has a sealed copy to download.
 		"SealedDocument": func(s *Store) error { return s.KeepSealed(t.Context(), first, *signed, sealedCopy) },

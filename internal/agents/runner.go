@@ -64,7 +64,9 @@ type Runner struct {
 	Client, PageClient *http.Client
 	// Sleep stands in for waiting in tests; nil is the clock.
 	Sleep func(ctx context.Context, d time.Duration) error
-	runs  agentRuns
+	// WatchEvery stands in for watchEvery in tests.
+	WatchEvery time.Duration
+	runs       agentRuns
 }
 
 // RunnerApp is what the runner asks of the app.
@@ -79,11 +81,15 @@ type RunnerApp interface {
 // short at once rather than at the next check.
 type agentRuns struct {
 	mu     sync.Mutex
-	cancel map[int64]context.CancelFunc
+	cancel map[int64]*driving
 	// serving ends as the server begins to stop, which hands its runs back at once
 	// rather than after the grace drover gives its other jobs; nil outside serve.
 	serving context.Context
 }
+
+// driving cuts short one attempt at a run; an attempt after it on the same server has
+// its own.
+type driving struct{ cancel context.CancelFunc }
 
 // Begin ties the runs this server drives to ctx, which ends when the server stops.
 func (r *Runner) Begin(ctx context.Context) {
@@ -149,11 +155,15 @@ func (r *Runner) StopRun(ctx context.Context, org, id int64) error {
 	if going, err := r.Store.AskRunStop(ctx, org, id); err != nil || !going {
 		return err
 	}
+	// One still waiting for a place has nothing to cut short: it ends now.
+	if err := r.Store.EndQueuedStoppedRun(ctx, org, id, time.Now()); err != nil {
+		return err
+	}
 	r.runs.mu.Lock()
-	cancel := r.runs.cancel[id]
+	driving := r.runs.cancel[id]
 	r.runs.mu.Unlock()
-	if cancel != nil {
-		cancel()
+	if driving != nil {
+		driving.cancel()
 	}
 	return nil
 }
@@ -161,6 +171,10 @@ func (r *Runner) StopRun(ctx context.Context, org, id int64) error {
 // watchEvery is how often a run being driven checks that a person hasn't stopped it on
 // another server, nor a later attempt at its job taken it over.
 const watchEvery = time.Minute
+
+// faulted is how long a run's job waits after the database failed it, which costs no
+// attempt: only attempts cut short count against a run that may last for days.
+const faulted = time.Minute
 
 // takenOver is how long the job of a run another attempt took over waits before seeing
 // whether that attempt still drives it.
@@ -172,21 +186,25 @@ const takenOver = 3 * time.Minute
 func (r *Runner) Run(ctx context.Context, j *drover.Job[store.RowJob]) error {
 	owner := fmt.Sprintf("%s/%d", j.ID, j.Attempt)
 	run, err := r.Store.TakeRun(ctx, j.Data.Org, j.Data.ID, owner)
-	if err != nil {
-		return err
+	if !noted(err) {
+		return drover.Snooze(faulted)
 	}
 	if run == nil {
 		// Ended already, or stopped while it waited for its job.
-		return r.Store.EndStoppedRun(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID, time.Now())
+		if !noted(r.Store.EndStoppedRun(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID, time.Now())) {
+			return drover.Snooze(faulted)
+		}
+		return nil
 	}
-	driving, cancel := context.WithCancel(ctx)
-	driving, span := tracing.Round(driving, "agent run")
+	drive, cancel := context.WithCancel(ctx)
+	drive, span := tracing.Round(drive, "agent run")
 	defer span.End()
+	mine := &driving{cancel: cancel}
 	r.runs.mu.Lock()
 	if r.runs.cancel == nil {
-		r.runs.cancel = map[int64]context.CancelFunc{}
+		r.runs.cancel = map[int64]*driving{}
 	}
-	r.runs.cancel[run.ID] = cancel
+	r.runs.cancel[run.ID] = mine
 	serving := r.runs.serving
 	r.runs.mu.Unlock()
 	if serving != nil {
@@ -195,19 +213,25 @@ func (r *Runner) Run(ctx context.Context, j *drover.Job[store.RowJob]) error {
 	watched := make(chan struct{})
 	go func() {
 		defer close(watched)
-		r.watch(driving, cancel, run)
+		r.watch(drive, cancel, run)
 	}()
 	defer func() {
 		cancel()
 		<-watched
 		r.runs.mu.Lock()
-		delete(r.runs.cancel, run.ID)
+		if r.runs.cancel[run.ID] == mine {
+			delete(r.runs.cancel, run.ID)
+		}
 		r.runs.mu.Unlock()
 	}()
-	status, reason := r.Drive(driving, run)
+	status, reason := r.Drive(drive, run)
 	switch {
 	case status != "":
-		return r.Store.EndRun(context.WithoutCancel(ctx), run.OrgID, *run, status, reason, time.Now())
+		if !noted(r.Store.EndRun(context.WithoutCancel(ctx), run.OrgID, *run, status, reason, time.Now())) {
+			// Still this attempt's, the next takes it up again and ends it as it finds it.
+			return drover.Snooze(faulted)
+		}
+		return nil
 	case ctx.Err() != nil:
 		// This attempt lost its job, or drover is stopping: the run goes on later.
 		return context.Cause(ctx)
@@ -221,7 +245,11 @@ func (r *Runner) Run(ctx context.Context, j *drover.Job[store.RowJob]) error {
 
 // watch cuts a run short once its attempt no longer holds it.
 func (r *Runner) watch(ctx context.Context, cancel context.CancelFunc, run *store.AgentRun) {
-	tick := time.NewTicker(watchEvery)
+	every := r.WatchEvery
+	if every == 0 {
+		every = watchEvery
+	}
+	tick := time.NewTicker(every)
 	defer tick.Stop()
 	for {
 		select {

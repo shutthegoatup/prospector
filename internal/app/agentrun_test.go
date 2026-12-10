@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -336,17 +337,17 @@ func TestARunsNextAttemptTakesItOver(t *testing.T) {
 	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
 	first := &drover.Job[store.RowJob]{Data: store.RowJob{Org: r.o.ID, ID: run.ID}, Attempt: 1}
 	took := must(r.s.TakeRun(t.Context(), r.o.ID, run.ID, "attempt 1"))
+	if held, err := r.s.HoldsRun(t.Context(), r.o.ID, run.ID, took.Owner); err != nil || !held {
+		t.Fatalf("the attempt that took it doesn't hold it: %v %v", held, err)
+	}
 	second := *first
 	second.Attempt = 2
 	if err := r.a.runs.Run(t.Context(), &second); err != nil {
 		t.Fatal(err)
 	}
 	got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID))
-	if got.Status != agents.RunFinished || got.Resumes != 1 {
+	if got.Status != agents.RunFinished || got.Resumes != 1 || got.Owner == took.Owner {
 		t.Fatalf("carried on by the next attempt: %+v", got)
-	}
-	if held, err := r.s.HoldsRun(t.Context(), r.o.ID, run.ID, took.Owner); err != nil || held {
-		t.Fatalf("the attempt before still holds it: %v %v", held, err)
 	}
 	if err := r.s.EndRun(t.Context(), r.o.ID, *took, agents.RunFailed, "cut short", time.Now()); err != nil {
 		t.Fatal(err)
@@ -365,11 +366,84 @@ func TestARunCutShortEveryTimeIsFailed(t *testing.T) {
 	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
 	cut := []worked{{store.QueueRuns, func(context.Context, *drover.RawJob) error { panic("cut short") }, 1},
 		{store.QueueRunsDead, store.RowWork(r.a.runs.Abandon), 1}}
-	for i := range 10 {
+	for i := range 12 {
 		workDue(t, r.s, time.Duration(i+1)*48*time.Hour, cut)
 	}
 	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunFailed || got.EndedAt == nil || got.StopReason == "" {
 		t.Fatalf("after every attempt was cut short: %+v", got)
+	}
+}
+
+// An attempt driving a run that a later attempt takes over, as after its lease lapsed,
+// stops driving it and leaves it to that attempt.
+func TestARunTakenOverWhileDrivenIsLeftToItsNewAttempt(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	r.a.runs.WatchEvery = 20 * time.Millisecond
+	asked, release := make(chan struct{}, 1), make(chan struct{})
+	t.Cleanup(func() { close(release) })
+	fake.chat = func(int, map[string]any) (int, string) {
+		asked <- struct{}{}
+		select {
+		case <-release:
+		case <-time.After(10 * time.Second):
+		}
+		return 200, chatTools("finish_request", fmt.Sprintf(`{"request":%d}`, r.brief))
+	}
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	ran := make(chan error, 1)
+	go func() {
+		ran <- r.a.runs.Run(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: r.o.ID, ID: run.ID}, Attempt: 1})
+	}()
+	<-asked
+	later := must(r.s.TakeRun(t.Context(), r.o.ID, run.ID, "attempt 2"))
+	select {
+	case err := <-ran:
+		if !errors.As(err, new(*drover.SnoozeError)) {
+			t.Fatalf("the attempt taken over should hand its job back for later: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the attempt taken over drove on")
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != store.RunWorking || got.Owner != later.Owner || got.EndedAt != nil {
+		t.Fatalf("left to the attempt that took it: %+v", got)
+	}
+}
+
+// A run stopped before any attempt took it ends at once, not when a place frees up.
+func TestARunStoppedWhileQueuedEndsAtOnce(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	if err := r.a.runs.StopRun(t.Context(), r.o.ID, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunStopped || got.EndedAt == nil {
+		t.Fatalf("stopped while queued: %+v", got)
+	}
+	runsDue(t, r.a)
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunStopped || got.Turns != 0 {
+		t.Fatalf("its job came due: %+v", got)
+	}
+}
+
+// A run a person asked to stop, whose attempts were then all cut short, ends as stopped.
+func TestARunStoppedThenCutShortEndsAsStopped(t *testing.T) {
+	t.Parallel()
+	fake := newFakeEndpoint(t)
+	r := newRunSetup(t, fake)
+	run := must(r.a.runs.StartRun(t.Context(), r.o.ID, r.task.ID, r.agent, "Ada Lovelace"))
+	took := must(r.s.TakeRun(t.Context(), r.o.ID, run.ID, "attempt 1"))
+	if _, err := r.s.AskRunStop(t.Context(), r.o.ID, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.a.runs.Abandon(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: r.o.ID, ID: took.ID}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(r.s.RunByID(t.Context(), r.o.ID, run.ID)); got.Status != agents.RunStopped || got.EndedAt == nil {
+		t.Fatalf("stopped, then cut short: %+v", got)
 	}
 }
 
