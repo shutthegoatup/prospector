@@ -47,9 +47,10 @@ var JobQueues = []struct {
 	{QueueCampaignsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
 	{QueueCampaigns, drover.QueueConfig{MaxAttempts: 10, RetryDelayMax: 5 * time.Minute, Lease: 30 * time.Second, TimeLimit: 5 * time.Minute, DeadLetter: QueueCampaignsDead}},
 	// A run goes on for as long as it has work, so its attempts have no time limit; one
-	// a stopping server lets go of costs none, and only those cut short count.
+	// a stopping server lets go of, or the database fails, costs none, and only those cut
+	// short (a crash, a panic, a lease lost) count, over the run's life.
 	{QueueRunsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
-	{QueueRuns, drover.QueueConfig{MaxAttempts: 5, Lease: 30 * time.Second, DeadLetter: QueueRunsDead}},
+	{QueueRuns, drover.QueueConfig{MaxAttempts: 10, Lease: 2 * time.Minute, DeadLetter: QueueRunsDead}},
 }
 
 // ReadyJobs brings drover's schema up to date and declares the queues.
