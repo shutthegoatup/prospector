@@ -12,8 +12,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/shutthegoatup/drover"
 
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/crm"
@@ -54,6 +55,8 @@ type Store struct {
 	sales.DealStore
 	sales.SubscriptionStore
 	onboarding.OnboardingStore
+	// pooled is how the store connected, for drover's pool to connect the same way.
+	pooled *pgxpool.Config
 }
 
 func newStore(c *store.Core) *Store {
@@ -98,10 +101,11 @@ func connectTraced(dsn string, tp trace.TracerProvider) (*Store, error) {
 	if !strings.HasPrefix(dsn, "postgres://") && !strings.HasPrefix(dsn, "postgresql://") {
 		return nil, errors.New("set DATABASE_URL to a postgres:// URL")
 	}
-	cfg, err := pgx.ParseConfig(dsn)
+	pooled, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
 	}
+	cfg := pooled.ConnConfig
 	if tp != nil {
 		cfg.Tracer = tracing.Postgres(tp)
 	}
@@ -118,7 +122,26 @@ func connectTraced(dsn string, tp trace.TracerProvider) (*Store, error) {
 	pool.SetMaxOpenConns(20)
 	pool.SetMaxIdleConns(20)
 	pool.SetConnMaxIdleTime(5 * time.Minute)
-	return newStore(&store.Core{DB: db}), nil
+	s := newStore(&store.Core{DB: db})
+	s.pooled = pooled
+	return s, nil
+}
+
+// OpenJobs is drover on the store's database, in a schema of its own brought up to
+// date, over a pgx pool of its own, which stop shuts.
+func (s *Store) OpenJobs(ctx context.Context) (jobs *drover.Client, stop func(), err error) {
+	pool, err := pgxpool.NewWithConfig(ctx, s.pooled.Copy())
+	if err != nil {
+		return nil, nil, err
+	}
+	if jobs, err = drover.New(pool, drover.Config{}); err == nil {
+		err = jobs.Migrate(ctx)
+	}
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	return jobs, pool.Close, nil
 }
 
 // oneNameWhateverItsCapitals backs ensureCompany's look-up with an index. Companies

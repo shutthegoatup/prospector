@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -50,7 +49,7 @@ func TestOldDeliveriesAreForgotten(t *testing.T) {
 	s := tempStore(t)
 	o := mustOrg(t, s, "alpha")
 	rcv := newHookReceiver(t)
-	e, _, d := hooked(t, s, o, rcv, "contact.added")
+	e, _, _ := hooked(t, s, o, rcv, "contact.added")
 	for _, name := range []string{"Ada Brook", "Kit Moreau", "Sol Nakamura"} {
 		must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: name, Company: name + " Ltd"}, "Ada Lovelace"))
 	}
@@ -58,7 +57,9 @@ func TestOldDeliveriesAreForgotten(t *testing.T) {
 	old := time.Now().Add(-31 * 24 * time.Hour)
 	s.DB.Model(&rows[0]).Updates(map[string]any{"status": store.DeliveryDelivered, "created_at": old})
 	s.DB.Model(&rows[1]).Updates(map[string]any{"created_at": old})
-	d.Round(context.Background())
+	if err := s.PruneDeliveries(t.Context(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	left := deliveriesOf(t, s, o.ID)
 	if len(left) != 2 || left[0].ID != rows[1].ID {
 		t.Fatalf("after forgetting: %+v", left)

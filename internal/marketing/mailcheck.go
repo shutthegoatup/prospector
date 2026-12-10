@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/prospector/internal/store"
-	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
 type MailAnswer int
@@ -59,18 +58,3 @@ func answerOf(takes bool) MailAnswer {
 }
 
 // A domain that takes mail rarely stops; one that doesn't may be set up next week.
-
-// KeepCheckingMail asks about the domains of addresses already here, a few each
-// round, so people and imports get the same check agents do without waiting on DNS.
-func KeepCheckingMail(ctx context.Context, s *OutreachStore, every time.Duration) {
-	for {
-		round, span := tracing.Round(ctx, "mail domains")
-		s.CheckSomeMail(round, 100)
-		span.End()
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(every):
-		}
-	}
-}

@@ -44,7 +44,7 @@ var acrossOrganisations = map[string]bool{
 	// Whether a domain takes mail is the same for everyone who writes to it.
 	"TakesMail": true, "NoMailDomains": true, "CheckSomeMail": true, "CheckMailDomains": true,
 	// What the server does as it starts.
-	"ResealAtStart": true, "FrontFormOff": true,
+	"ResealAtStart": true, "FrontFormOff": true, "OpenJobs": true,
 	// These take a row that already names its organisation, which their callers read with it.
 	"SaveSSO": true,
 	// The server's own sweeps, over every organisation; what they find is then handled
