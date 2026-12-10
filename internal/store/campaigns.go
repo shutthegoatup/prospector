@@ -1,7 +1,10 @@
 package store
 
 import (
+	"strconv"
 	"time"
+
+	"github.com/shutthegoatup/drover"
 
 	"github.com/shutthegoatup/prospector/internal/say"
 )
@@ -40,6 +43,14 @@ const (
 	KindService       = "service"
 )
 
+// CampaignJob is the job that sends a campaign, a round at a time, until it is sent or
+// cancelled. A campaign has one at a time: asked for again while it has one, as when it
+// is resumed, it is a duplicate.
+func CampaignJob(org, id int64) drover.Message {
+	return drover.Message{Queue: QueueCampaigns, Data: RowJob{Org: org, ID: id},
+		Options: []drover.SendOption{drover.UniqueWhileUnfinished("campaign:" + strconv.FormatInt(id, 10))}}
+}
+
 // Fits is whether a campaign's kind and audience go together: a service notice is for
 // current customers only, or it is marketing by another name.
 func (c Campaign) Fits() error {
@@ -52,7 +63,8 @@ func (c Campaign) Fits() error {
 // CampaignRecipient is one mail of a campaign: whom it is to, and how it went. The rows
 // are made when the campaign is sent, so who it was for is fixed then, and each is
 // claimed just before its mail goes and never sent again: a server stopped mid-send
-// leaves at most that one mail uncertain, and never mails anyone twice.
+// leaves at most that one mail uncertain, and never mails anyone twice. ClaimedAt is
+// still written for a release rolled back to, which reads it; nothing here does.
 type CampaignRecipient struct {
 	ID         int64  `gorm:"primaryKey" json:"id"`
 	OrgID      int64  `gorm:"index;index:idx_recipients_org_status_sent,priority:1;not null" json:"-"`

@@ -139,7 +139,7 @@ func New(s *Store, cfg Config) *App {
 		Logins: &a.logins, IdPs: &a.idps, App: a}
 	a.runs = &agents.Runner{Store: &s.AgentStore, Orgs: &s.IdentityStore, App: a}
 	a.sender = &marketing.Sender{Campaigns: &s.OutreachStore, Contacts: &s.CRMStore, Send: a.Deliver,
-		Base: a.base, Linkable: a.secureBase() != nil, Sleep: a.sleep}
+		Base: a.base, Linkable: a.secureBase() != nil}
 	a.customers = onboarding.CustomerPages{Store: &s.CustomerStore, App: a, Base: a.base, Render: a.customerRender}
 	a.enrichment = &research.Enrichment{Research: &s.ResearchStore, Client: a.vendorClient, VendorBase: a.vendorBase}
 	a.today = today.TodayAPI{Contacts: &s.CRMStore, Tasks: &s.ResearchStore, MailChecks: &s.OutreachStore, Deals: &s.DealStore,
@@ -646,8 +646,6 @@ func (a *App) startWorkers(ctx context.Context) {
 	runs.Begin(ctx)
 	// Runs a stopped server left going are carried on, here or by another server.
 	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
-	// Campaigns being sent go on being sent, here or by another server.
-	a.loops.Go(func() { a.sender.KeepSending(ctx, marketing.SendEvery) })
 	if a.jobs != nil {
 		a.workJobs(ctx)
 	}

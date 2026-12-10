@@ -2,14 +2,12 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/paging"
@@ -87,7 +85,7 @@ func TestPostmarkBouncesAndComplaintsStopEveryCampaign(t *testing.T) {
 
 	c := draft(t, s, o)
 	must(s.SendCampaign(t.Context(), o, c.ID, "Ada Lovelace"))
-	a.sender.Round(context.Background(), time.Now())
+	campaignRound(t, a)
 	if len(box.to()) != 3 {
 		t.Fatalf("the campaign went to %v", box.to())
 	}

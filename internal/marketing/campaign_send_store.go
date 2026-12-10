@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/drover"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -13,17 +14,27 @@ import (
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-// FreeStaleMail gives up, in every organisation, on mails claimed before a time: their
-// server stopped while sending them, so whether they went isn't known.
-func (s *OutreachStore) FreeStaleMail(ctx context.Context, before time.Time) error {
-	return s.DB.WithContext(ctx).Model(&store.CampaignRecipient{}).Where("status = ? and claimed_at < ?", MailSending, before).
+// GiveUpCutOffMail gives up on a campaign's mails claimed by a round that was cut off
+// before it settled them, as when its server stopped: whether they went isn't known. A
+// campaign's rounds run one at a time, so a round finds no mail claimed but these.
+func (s *OutreachStore) GiveUpCutOffMail(ctx context.Context, org, campaign int64) error {
+	return s.InOrg(ctx, org).Model(&store.CampaignRecipient{}).Where("campaign_id = ? and status = ?", campaign, MailSending).
 		Updates(map[string]any{"status": MailUnknown, "reason": "the server stopped while it was being sent"}).Error
 }
 
-// CampaignsSending is every organisation's campaigns being sent.
-func (s *OutreachStore) CampaignsSending(ctx context.Context) ([]store.Campaign, error) {
+// QueuePendingCampaigns sends a job, in every organisation, for each campaign being sent
+// or paused: those sent before campaigns went through drover, and any whose job is
+// gone. One that has its job already is left alone.
+func (s *OutreachStore) QueuePendingCampaigns(ctx context.Context) error {
 	var going []store.Campaign
-	return going, s.DB.WithContext(ctx).Where("status = ?", CampaignSending).Order("id").Find(&going).Error
+	if err := s.DB.WithContext(ctx).Select("id, org_id").Where("status in ?", []string{CampaignSending, CampaignPaused}).Find(&going).Error; err != nil {
+		return err
+	}
+	msgs := make([]drover.Message, len(going))
+	for i, c := range going {
+		msgs[i] = store.CampaignJob(c.OrgID, c.ID)
+	}
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return store.SendJobs(tx, msgs...) })
 }
 
 func (s *OutreachStore) MailGate(ctx context.Context, o *store.Org) (*MailGate, error) {
@@ -164,6 +175,9 @@ func (s *OutreachStore) SendCampaign(ctx context.Context, o *store.Org, id int64
 		if err := s.Log(tx, o.ID, 0, nil, actor, store.ActCampaignSend, &c.Name); err != nil {
 			return err
 		}
+		if err := store.SendJobs(tx, store.CampaignJob(o.ID, id)); err != nil {
+			return err
+		}
 		return tx.Where("org_id = ? and id = ?", o.ID, id).First(&c).Error
 	})
 	return &c, err
@@ -214,7 +228,11 @@ func (s *OutreachStore) ResumeCampaign(ctx context.Context, org, id int64, actor
 		if res.RowsAffected == 0 {
 			return say.Errorf("only a paused campaign can be resumed, and this one is %s", c.Status)
 		}
-		return s.Log(tx, org, 0, nil, actor, store.ActCampaignResume, &c.Name)
+		if err := s.Log(tx, org, 0, nil, actor, store.ActCampaignResume, &c.Name); err != nil {
+			return err
+		}
+		// Its job goes on while it is paused; one that gave up is replaced.
+		return store.SendJobs(tx, store.CampaignJob(org, id))
 	})
 	if err != nil {
 		return nil, err

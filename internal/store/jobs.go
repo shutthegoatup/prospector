@@ -16,10 +16,12 @@ import (
 // The queues of what the server does in the background, each worked through drover. A
 // queue's dead letters are the jobs it gave up on, which settle their rows as failed.
 const (
-	QueueWebhooks     = "webhook-deliveries"
-	QueueWebhooksDead = "webhook-deliveries-dead"
-	QueueMails        = "agreement-mail"
-	QueueMailsDead    = "agreement-mail-dead"
+	QueueWebhooks      = "webhook-deliveries"
+	QueueWebhooksDead  = "webhook-deliveries-dead"
+	QueueMails         = "agreement-mail"
+	QueueMailsDead     = "agreement-mail-dead"
+	QueueCampaigns     = "campaign-mail"
+	QueueCampaignsDead = "campaign-mail-dead"
 )
 
 // JobQueues are the queues' settings, declared whenever the store is opened.
@@ -37,6 +39,10 @@ var JobQueues = []struct {
 	// fail outright back off to six hours, so a lasting fault takes days to run out.
 	{QueueMailsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
 	{QueueMails, drover.QueueConfig{MaxAttempts: 20, RetryDelayMax: 6 * time.Hour, Lease: 30 * time.Second, TimeLimit: 5 * time.Minute, DeadLetter: QueueMailsDead}},
+	// A campaign's job sends it a round at a time for as long as it is sent; only a
+	// round that fails outright counts against it.
+	{QueueCampaignsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
+	{QueueCampaigns, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second, TimeLimit: 5 * time.Minute, DeadLetter: QueueCampaignsDead}},
 }
 
 // ReadyJobs brings drover's schema up to date and declares the queues.
