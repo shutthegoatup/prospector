@@ -72,11 +72,12 @@ type App struct {
 	customers  onboarding.CustomerPages
 	enrichment *research.Enrichment
 	today      today.TodayAPI
-	// deliverer sends the webhooks due, and signer agreements' mail and seals; serve
-	// starts them, so a test's App sends only what it asks for.
+	// deliverer sends webhooks, as drover hands it their jobs, and signer agreements'
+	// mail and seals; serve starts them, so a test's App sends only what it asks for.
 	deliverer *webhooks.Deliverer
 	signer    *signing.Worker
-	// jobs is drover, which fires serve's sweeps; nil runs none.
+	// jobs is drover, which fires serve's sweeps and hands out its queues' jobs; nil
+	// works none.
 	jobs *drover.Client
 
 	// sending counts the mail still on its way out, which stopping waits for.
@@ -624,6 +625,7 @@ func serve(ctx context.Context, a *App, addr string) error {
 		if err := a.scheduleSweeps(ctx); err != nil {
 			return err
 		}
+		a.carryOver(ctx)
 	}
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", addr)
 	if err != nil {
@@ -646,8 +648,6 @@ func (a *App) startWorkers(ctx context.Context) {
 	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
 	// Campaigns being sent go on being sent, here or by another server.
 	a.loops.Go(func() { a.sender.KeepSending(ctx, marketing.SendEvery) })
-	// Webhooks due go out, here or from another server; one cut short goes again later.
-	a.deliverer.Run(ctx, 5*time.Second)
 	// Agreements' mail goes, here or elsewhere.
 	a.signer.Run(ctx, 5*time.Second)
 	if a.jobs != nil {
@@ -682,7 +682,6 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 		a.loops.Wait()
 		a.runs.Wait()
 		a.sending.Wait()
-		a.deliverer.Wait()
 		a.signer.Wait()
 		close(finished)
 	}()

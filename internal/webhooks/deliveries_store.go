@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/shutthegoatup/drover"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -24,30 +25,42 @@ type Due struct {
 	Live bool
 }
 
-// ClaimDue claims up to n deliveries whose time has come, across every organisation,
-// for lease: another server leaves them alone meanwhile, and one that stops before it
-// settles them has them sent again after it.
-func (s *WebhookStore) ClaimDue(ctx context.Context, now time.Time, lease time.Duration, n int) ([]Due, error) {
-	var claimed []store.WebhookDelivery
-	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
-			Where("status = ? and next_at <= ?", store.DeliveryPending, now).Order("next_at").Limit(n).Find(&claimed).Error; err != nil {
-			return err
-		}
-		if len(claimed) == 0 {
-			return nil
-		}
-		ids := make([]int64, len(claimed))
-		for i, d := range claimed {
-			ids[i] = d.ID
-		}
-		return tx.Model(&store.WebhookDelivery{}).Where("id in ?", ids).
-			Updates(map[string]any{"next_at": now.Add(lease), "attempts": gorm.Expr("attempts + 1")}).Error
-	})
-	if err != nil || len(claimed) == 0 {
+// StartDelivery counts an attempt at a delivery still being tried, and reads what
+// sending it needs; nil once it has been settled.
+func (s *WebhookStore) StartDelivery(ctx context.Context, org, id int64) (*Due, error) {
+	var started []store.WebhookDelivery
+	res := s.InOrg(ctx, org).Model(&started).Clauses(clause.Returning{}).Where("id = ? and status = ?", id, store.DeliveryPending).
+		Update("attempts", gorm.Expr("attempts + 1"))
+	if res.Error != nil || len(started) == 0 {
+		return nil, res.Error
+	}
+	due, err := s.sendable(ctx, started)
+	if err != nil {
 		return nil, err
 	}
-	return s.sendable(ctx, claimed)
+	return &due[0], nil
+}
+
+// DropDelivery fails a delivery still being tried whose attempts ran out without an
+// answer recorded: each was cut short, by a stopped server or a fault of its own.
+func (s *WebhookStore) DropDelivery(ctx context.Context, org, id int64) error {
+	return s.InOrg(ctx, org).Model(&store.WebhookDelivery{}).Where("id = ? and status = ?", id, store.DeliveryPending).
+		Updates(map[string]any{"status": store.DeliveryFailed, "last_error": "every attempt was cut short before it was answered"}).Error
+}
+
+// QueuePendingDeliveries sends a job, in every organisation, for each delivery still
+// being tried, at the time it was due: those queued before deliveries went through
+// drover, and any whose job is gone. One that has its job already is left alone.
+func (s *WebhookStore) QueuePendingDeliveries(ctx context.Context) error {
+	var pending []store.WebhookDelivery
+	return s.DB.WithContext(ctx).Select("id, org_id, next_at").Where("status = ?", store.DeliveryPending).
+		FindInBatches(&pending, 500, func(tx *gorm.DB, _ int) error {
+			msgs := make([]drover.Message, len(pending))
+			for i, d := range pending {
+				msgs[i] = store.DeliveryJob(d.OrgID, d.ID, d.NextAt)
+			}
+			return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return store.SendJobs(tx, msgs...) })
+		}).Error
 }
 
 // sendable is what sending each claimed delivery needs, read a kind at a time rather
@@ -99,7 +112,6 @@ func (s *WebhookStore) sendable(ctx context.Context, claimed []store.WebhookDeli
 	}
 	out := make([]Due, 0, len(claimed))
 	for _, d := range claimed {
-		d.Attempts++
 		due := Due{WebhookDelivery: d, Endpoint: endpointOf[[2]int64{d.OrgID, d.EndpointID}], Event: eventOf[[2]int64{d.OrgID, d.EventID}], Slug: slugOf[d.OrgID]}
 		for _, k := range keys {
 			if k.OrgID == d.OrgID && k.EndpointID == d.EndpointID {

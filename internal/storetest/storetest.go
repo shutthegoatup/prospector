@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/shutthegoatup/drover"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -38,6 +40,14 @@ func Main(m *testing.M, ready ...func(*store.Core)) {
 		if err := migrations.Up(context.Background(), db, migrations.Numbered); err != nil {
 			return err
 		}
+		jobs, closeJobs, err := openJobs(url)
+		if err != nil {
+			return err
+		}
+		defer closeJobs()
+		if err := store.ReadyJobs(context.Background(), jobs); err != nil {
+			return err
+		}
 		for _, r := range ready {
 			r(c)
 		}
@@ -57,8 +67,17 @@ func Main(m *testing.M, ready ...func(*store.Core)) {
 // do the other jobs in purposes, closed and given back when the test ends.
 func Core(t testing.TB, purposes ...store.Purpose) *store.Core {
 	t.Helper()
-	c, err := open(server.Borrow(t))
+	url := server.Borrow(t)
+	c, err := open(url)
 	if err != nil {
+		t.Fatal(err)
+	}
+	jobs, closeJobs, err := openJobs(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeJobs)
+	if err := store.UseJobs(c.DB, jobs); err != nil {
 		t.Fatal(err)
 	}
 	// Each test holds its own pool, and Postgres takes only so many connections at once.
@@ -78,6 +97,20 @@ func open(url string) (*store.Core, error) {
 		return nil, err
 	}
 	return &store.Core{DB: db}, nil
+}
+
+// openJobs is drover on the database at url, as the server opens it.
+func openJobs(url string) (*drover.Client, func(), error) {
+	pool, err := pgxpool.New(context.Background(), url)
+	if err != nil {
+		return nil, nil, err
+	}
+	jobs, err := drover.New(pool, drover.Config{})
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	return jobs, pool.Close, nil
 }
 
 func closeCore(c *store.Core) {

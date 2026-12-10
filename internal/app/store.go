@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"strings"
 	"time"
@@ -57,6 +58,9 @@ type Store struct {
 	onboarding.OnboardingStore
 	// pooled is how the store connected, for drover's pool to connect the same way.
 	pooled *pgxpool.Config
+	// jobs is drover on the store's database, over jobsPool, a pool of its own.
+	jobs     *drover.Client
+	jobsPool *pgxpool.Pool
 }
 
 func newStore(c *store.Core) *Store {
@@ -88,6 +92,9 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 	}
 	if err := s.migrate(ctx); err != nil {
 		return nil, err
+	}
+	if err := s.openJobs(ctx, true); err != nil {
+		return nil, fmt.Errorf("the job queue: %w", err)
 	}
 	return s, nil
 }
@@ -127,21 +134,27 @@ func connectTraced(dsn string, tp trace.TracerProvider) (*Store, error) {
 	return s, nil
 }
 
-// OpenJobs is drover on the store's database, in a schema of its own brought up to
-// date, over a pgx pool of its own, which stop shuts.
-func (s *Store) OpenJobs(ctx context.Context) (jobs *drover.Client, stop func(), err error) {
+// openJobs is drover on the store's database, in a schema of its own, over a pgx pool
+// of its own, which every transaction of the store sends its jobs through. With ready
+// it brings drover's schema up to date and declares the queues first.
+func (s *Store) openJobs(ctx context.Context, ready bool) error {
 	pool, err := pgxpool.NewWithConfig(ctx, s.pooled.Copy())
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	if jobs, err = drover.New(pool, drover.Config{}); err == nil {
-		err = jobs.Migrate(ctx)
+	jobs, err := drover.New(pool, drover.Config{})
+	if err == nil && ready {
+		err = store.ReadyJobs(ctx, jobs)
+	}
+	if err == nil {
+		err = store.UseJobs(s.DB, jobs)
 	}
 	if err != nil {
 		pool.Close()
-		return nil, nil, err
+		return err
 	}
-	return jobs, pool.Close, nil
+	s.jobs, s.jobsPool = jobs, pool
+	return nil
 }
 
 // oneNameWhateverItsCapitals backs ensureCompany's look-up with an index. Companies

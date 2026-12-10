@@ -26,7 +26,7 @@ const (
 
 // leavesNoHistory are the methods that change an organisation's rows without an event.
 var leavesNoHistory = map[string]string{
-	"DeliveryTaken": deliveries, "RetryDelivery": deliveries, "CancelDelivery": deliveries,
+	"DeliveryTaken": deliveries, "RetryDelivery": deliveries, "CancelDelivery": deliveries, "StartDelivery": deliveries, "DropDelivery": deliveries,
 	"SaveVoice": "a member's own preferences", "SetAreas": "a member's own preferences",
 	"ChangeAgreement": drafting, "PutAgreementFields": drafting, "PutAgreementFile": drafting, "AddRecipient": drafting, "ChangeRecipient": drafting,
 	"RemoveRecipient": drafting, "ChangeCampaign": drafting,
@@ -57,7 +57,7 @@ const (
 var untried = map[string]string{
 	"AskRunStop": notInState, "Claim": notInState, "ClaimNext": notInState, "DropKeyClaims": notInState, "EndRun": notInState,
 	"HoldRun": notInState, "RenewRun": notInState, "StopLapsedRun": notInState, "TakeOverRun": notInState,
-	"KeepSealed": notInState,
+	"KeepSealed": notInState, "StartDelivery": notInState, "DropDelivery": notInState,
 	"AddWebhook": logsByHand, "ChangeWebhook": logsByHand, "DropBounceHook": logsByHand,
 	"AddCampaign": logsByHand, "AddMember": logsByHand, "AddRole": logsByHand, "AddSubscription": logsByHand,
 	"AgentAddContact": logsByHand, "AgentAddFact": logsByHand, "AgentAddRole": logsByHand, "AgentNote": logsByHand,

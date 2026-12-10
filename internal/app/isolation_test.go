@@ -27,8 +27,9 @@ import (
 // organisations, and looking one up to begin with. Every other exported method of
 // the store has to take its organisation after its ctx, and is tried below as another one.
 var acrossOrganisations = map[string]bool{
-	// The deliverer's sweep for what is due, in every organisation.
-	"ClaimDue": true, "PruneDeliveries": true,
+	// Every organisation's deliveries still being tried, given jobs at start; and the old
+	// ones forgotten.
+	"QueuePendingDeliveries": true, "PruneDeliveries": true,
 	"CreateUser": true, "InviteUser": true, "SetPassword": true, "ChangePassword": true, "UserByEmail": true,
 	"Login": true, "NewSession": true, "AddProof": true, "SessionFor": true, "SessionUser": true, "Logout": true,
 	"ResetToken": true, "InviteToken": true, "PasswordTokenUser": true, "RedeemPasswordToken": true,
@@ -44,7 +45,7 @@ var acrossOrganisations = map[string]bool{
 	// Whether a domain takes mail is the same for everyone who writes to it.
 	"TakesMail": true, "NoMailDomains": true, "CheckSomeMail": true, "CheckMailDomains": true,
 	// What the server does as it starts.
-	"ResealAtStart": true, "FrontFormOff": true, "OpenJobs": true,
+	"ResealAtStart": true, "FrontFormOff": true,
 	// These take a row that already names its organisation, which their callers read with it.
 	"SaveSSO": true,
 	// The server's own sweeps, over every organisation; what they find is then handled
@@ -409,8 +410,10 @@ var saysNothingBack = map[string]bool{
 	"Receive": true,
 	// Need a key and an https address the fuzzing's words aren't; TestAWebhookStaysInItsOrganisation tries them.
 	"AddWebhook": true, "ChangeWebhook": true, "RotateWebhookSecret": true, "DeleteWebhook": true,
-	// Settle a delivery ClaimDue handed out; webhook_delivery_test.go sends and settles them.
+	// Settle a delivery StartDelivery handed out; webhook_delivery_test.go sends and settles them.
 	"DeliveryTaken": true, "RetryDelivery": true, "CancelDelivery": true, "GiveUpDelivery": true,
+	// Need a delivery still being tried; TestRunsAndMailsStayInTheirOrganisation tries them.
+	"StartDelivery": true, "DropDelivery": true,
 	"Mark": true, "MarkAs": true, "Claim": true, "Withheld": true, "Update": true,
 	// Needs a task read for it; TestAnotherOrganisationCantClaimThroughATaskItWasHanded tries it.
 	"ClaimNext": true,

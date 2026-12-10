@@ -7,6 +7,7 @@ import (
 
 	"github.com/shutthegoatup/drover"
 
+	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
@@ -59,11 +60,51 @@ func (a *App) scheduleSweeps(ctx context.Context) error {
 	return nil
 }
 
-// workJobs runs the sweeps fired, and drover's supervisor, until ctx ends.
+// worked is one of the store's queues (store.JobQueues) as this server works it: its
+// handler, and how many of its jobs it runs at once.
+type worked struct {
+	name   string
+	work   drover.Handler
+	atOnce int
+}
+
+func (a *App) queues() []worked {
+	return []worked{
+		// Each endpoint waits up to its timeout, so many go at once.
+		{store.QueueWebhooks, rowJob(a.deliverer.Deliver), 20},
+		{store.QueueWebhooksDead, rowJob(a.deliverer.GiveUp), 1},
+	}
+}
+
+// rowJob is a handler of jobs about one row.
+func rowJob(work func(context.Context, *drover.Job[store.RowJob]) error) drover.Handler {
+	return func(ctx context.Context, raw *drover.RawJob) error {
+		j, err := drover.Decode[store.RowJob](raw)
+		if err != nil {
+			return drover.Discard(err)
+		}
+		return work(ctx, j)
+	}
+}
+
+// carryOver sends a job for each row still waiting on one: those an older release
+// queued before it went through drover, which kept no job. A row that has its job
+// already is left alone, so this is safe at every start.
+func (a *App) carryOver(ctx context.Context) {
+	if err := a.s.QueuePendingDeliveries(ctx); err != nil {
+		log.Printf("jobs: queueing the webhook deliveries waiting: %v", err)
+	}
+}
+
+// workJobs runs the sweeps fired and the queues' jobs, and drover's supervisor, until
+// ctx ends.
 func (a *App) workJobs(ctx context.Context) {
 	w := drover.NewWorker(a.jobs, drover.WorkerConfig{ShutdownTimeout: stopWithin / 3, StuckTimeout: stopWithin / 6, Middleware: []drover.Middleware{traced}})
 	for _, s := range a.sweeps() {
 		w.Handle(s.queue, func(ctx context.Context, _ *drover.RawJob) error { return s.run(ctx) })
+	}
+	for _, q := range a.queues() {
+		w.Handle(q.name, q.work, drover.Concurrency(q.atOnce))
 	}
 	a.loops.Go(func() {
 		if err := w.Run(ctx); err != nil {

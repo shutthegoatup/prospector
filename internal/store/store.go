@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"strings"
 	"time"
@@ -273,6 +274,9 @@ func (s *Core) LogAs(tx *gorm.DB, org, contact int64, company *int64, who Actor,
 // Record writes an event put together by hand, for a caller that needs its id or has no
 // store to log through, and queues it for the webhooks as LogAs does.
 func Record(tx *gorm.DB, e *Event) error {
+	if _, in := tx.Statement.ConnPool.(*sql.Tx); !in {
+		return tx.Transaction(func(tx *gorm.DB) error { return Record(tx, e) })
+	}
 	if err := tx.Create(e).Error; err != nil {
 		return err
 	}
