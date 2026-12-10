@@ -3,6 +3,7 @@ package signing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/mail"
 	"strconv"
@@ -153,6 +154,10 @@ var errNoServer = say.New("this server's own mail server, or its public address,
 // the mail's own error.
 var errUnsent = errors.New("the mail wasn't sent")
 
+// errMaybeGone is a send that failed after the mail server may have taken the mail, or
+// one that went but whose going couldn't be recorded.
+var errMaybeGone = errors.New("it may have gone")
+
 // send writes a claimed mail and sends it. What has to follow it (a link's event in the
 // record) is recorded once the mail server has taken it.
 func (w *Worker) send(ctx context.Context, m store.AgreementMail) error {
@@ -176,12 +181,17 @@ func (w *Worker) send(ctx context.Context, m store.AgreementMail) error {
 	if !errors.Is(err, errNoMailToSend) {
 		log.Printf("agreement %d's mail %d: %v", m.AgreementID, m.ID, err)
 	}
-	if err := w.Store.AgreementMailFailed(context.WithoutCancel(ctx), m, status, next, err); err != nil {
+	why := err
+	if m.Kind == store.MailLink && errors.Is(err, errMaybeGone) {
+		// Never a signer's link twice: one that may have gone is left for a member to send again.
+		status, why = store.MailFailed, MaybeSent
+	}
+	if still, err := w.Store.AgreementMailFailed(context.WithoutCancel(ctx), m, status, next, why); err != nil || !still {
 		return err
 	}
 	switch {
 	case ctx.Err() != nil:
-		// Cut off by a stop: the job goes back, to be sent again.
+		// Cut off (a stop, a lost lease, the time limit): the job goes back, or is tried again.
 		return context.Cause(ctx)
 	case status == store.MailQueued:
 		return drover.RetryAfter(next.Sub(now), errUnsent)
@@ -217,10 +227,16 @@ func (w *Worker) writeAndSend(ctx context.Context, m store.AgreementMail) error 
 		return err
 	}
 	if err := w.Send(ctx, *w.Mail, msg); err != nil {
-		return err
+		if errors.Is(err, mailer.ErrUnsent) || errors.Is(err, mailer.ErrRefusedRecipient) {
+			return err
+		}
+		return fmt.Errorf("%w: %w", errMaybeGone, err)
 	}
 	// Gone, it is recorded even on a server that is stopping, or it would go again.
-	return w.Store.AgreementMailSent(context.WithoutCancel(ctx), o, ag, r, m, kind, event)
+	if err := w.Store.AgreementMailSent(context.WithoutCancel(ctx), o, ag, r, m, kind, event); err != nil {
+		return fmt.Errorf("%w: it went, but recording it failed: %w", errMaybeGone, err)
+	}
+	return nil
 }
 
 // mailLanguage is what a recipient reads: a member's own language, or else, as for
