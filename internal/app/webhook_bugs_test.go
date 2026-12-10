@@ -2,11 +2,14 @@ package app
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/shutthegoatup/drover"
 
 	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -24,14 +27,14 @@ func TestAKeyThatCantBeLookedUpIsntTakenAsRevoked(t *testing.T) {
 	if err := s.DB.Exec("alter table api_keys rename to api_keys_away").Error; err != nil {
 		t.Fatal(err)
 	}
-	d.Round(context.Background())
+	deliverDue(t, s, d, 0)
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryPending || len(rcv.got) != 0 {
 		t.Fatalf("with the keys unreadable: %+v, %d sent", got, len(rcv.got))
 	}
 }
 
-// TestStoppingIsntAFailedAttempt: a send cut short by the server stopping leaves the
-// delivery to its lease, not put off as a failure.
+// TestStoppingIsntAFailedAttempt: a send cut short by the server stopping records no
+// failure on the delivery, and hands its job back to drover as stopped, to go again.
 func TestStoppingIsntAFailedAttempt(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
@@ -48,15 +51,16 @@ func TestStoppingIsntAFailedAttempt(t *testing.T) {
 	t.Cleanup(func() { close(done) })
 	_, _, d := hooked(t, s, o, slow, "contact.added")
 	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	ctx, stop := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancelCause(t.Context())
 	go func() {
 		<-arrived
-		stop()
+		stop(drover.ErrShutdown)
 	}()
-	d.Round(ctx)
+	queued := deliveriesOf(t, s, o.ID)[0]
+	err := d.Deliver(ctx, &drover.Job[store.RowJob]{Data: store.RowJob{Org: o.ID, ID: queued.ID}})
 	got := deliveriesOf(t, s, o.ID)[0]
-	if got.Status != store.DeliveryPending || got.LastError != "" || got.NextAt.After(time.Now().Add(3*time.Minute)) {
-		t.Fatalf("after stopping mid-send: %+v", got)
+	if !errors.Is(err, drover.ErrShutdown) || got.Status != store.DeliveryPending || got.LastError != "" || got.NextAt.After(time.Now()) {
+		t.Fatalf("after stopping mid-send: %v, %+v", err, got)
 	}
 }
 

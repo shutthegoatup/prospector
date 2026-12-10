@@ -95,7 +95,8 @@ func Start(migrate func(url string) error) (s *Server, stop func(), err error) {
 // emptying is the SQL that empties a copy: deleting, which is far quicker than
 // truncating tables this small, with foreign keys unchecked so the order doesn't
 // matter, and ids counting from 1 again. Which migrations ran stays, as it would in a
-// real database.
+// real database, and so do drover's queues; its jobs, schedules and supervisors go,
+// or a job keyed to a row's id would outlive the row and stand in for the next one's.
 func emptying(template string) (string, error) {
 	db, err := sql.Open("pgx", template)
 	if err != nil {
@@ -104,7 +105,8 @@ func emptying(template string) (string, error) {
 	defer func() { _ = db.Close() }()
 	var stmt string
 	return stmt, db.QueryRowContext(context.Background(), `select 'set session_replication_role = replica; '
-		|| (select string_agg('delete from ' || quote_ident(tablename), '; ') from pg_tables where schemaname = current_schema() and tablename <> 'goose_db_version')
+		|| (select string_agg('delete from ' || quote_ident(schemaname) || '.' || quote_ident(tablename), '; ') from pg_tables
+			where (schemaname = current_schema() and tablename <> 'goose_db_version') or (schemaname = 'drover' and tablename not in ('queue', 'migration')))
 		|| coalesce('; ' || (select string_agg('alter sequence ' || quote_ident(sequencename) || ' restart', '; ') from pg_sequences where schemaname = current_schema() and sequencename <> 'goose_db_version_id_seq'), '')`).
 		Scan(&stmt)
 }

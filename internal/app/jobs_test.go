@@ -12,17 +12,11 @@ import (
 	"github.com/shutthegoatup/prospector/internal/webhooks"
 )
 
-// jobsApp is an app with drover on a database of the test's own, since drover's schema
-// isn't emptied between the tests that borrow one.
+// jobsApp is an app whose sweeps are scheduled on drover.
 func jobsApp(t *testing.T) (*App, *Store) {
 	t.Helper()
-	s := ownStore(t)
-	jobs, stop, err := s.OpenJobs(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stop)
-	a := New(s, Config{Jobs: jobs})
+	s := tempStore(t)
+	a := New(s, Config{Jobs: s.jobs})
 	if err := a.scheduleSweeps(t.Context()); err != nil {
 		t.Fatal(err)
 	}

@@ -10,29 +10,26 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"math/rand/v2"
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/shutthegoatup/prospector/internal/tracing"
+	"github.com/shutthegoatup/drover"
+
+	"github.com/shutthegoatup/prospector/internal/store"
 )
 
 // backoff is how long after each failed attempt the next is made, as Standard Webhooks
 // suggests; the last repeats until the delivery's window closes.
 var backoff = []time.Duration{5 * time.Second, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 5 * time.Hour, 10 * time.Hour}
 
-const (
-	// lease is how long a claimed delivery is left alone: past any one attempt's timeout.
-	lease   = 2 * time.Minute
-	timeout = 15 * time.Second
-	batch   = 20
-)
+// timeout bounds one attempt's wait for the endpoint.
+const timeout = 15 * time.Second
 
-// Deliverer sends what is due, as long as Run runs.
+// Deliverer sends each delivery as drover hands it the job, and gives up on those
+// drover gave up on.
 type Deliverer struct {
 	Store *WebhookStore
 	// Client reaches the endpoints; internal/egress keeps it off this host and private networks.
@@ -42,7 +39,6 @@ type Deliverer struct {
 	// Now and Jitter stand in for the clock and chance in tests; nil is the real ones.
 	Now    func() time.Time
 	Jitter func() float64
-	wg     sync.WaitGroup
 }
 
 func (d *Deliverer) now() time.Time {
@@ -168,7 +164,32 @@ func (d *Deliverer) next(n int, at time.Time, asked time.Duration) time.Time {
 	return at.Add(max(wait, asked))
 }
 
-// settle records what came of one attempt.
+// errUntaken is what a failed attempt records on its job; what went wrong is the
+// delivery's last_error.
+var errUntaken = errors.New("the endpoint didn't take it")
+
+// Deliver is the job that sends one delivery. Each attempt counts on the delivery, and
+// one that fails is tried again on the delivery's own schedule until its window closes.
+func (d *Deliverer) Deliver(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	due, wait, err := d.Store.StartDelivery(ctx, j.Data.Org, j.Data.ID, d.now())
+	switch {
+	case err != nil:
+		return err
+	case wait > 0:
+		return drover.Snooze(wait)
+	case due == nil:
+		return nil
+	}
+	return d.settle(ctx, *due)
+}
+
+// GiveUp settles a delivery whose job drover gave up on, after attempts that never
+// recorded an answer, as failed.
+func (d *Deliverer) GiveUp(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	return d.Store.DropDelivery(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID)
+}
+
+// settle records what came of one attempt, and says when the next is.
 func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	if !due.Live {
 		return d.Store.CancelDelivery(ctx, due.OrgID, due.ID, "its endpoint was stopped or removed, its key revoked, or its event erased")
@@ -179,7 +200,8 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	}
 	code, why, asked := d.send(ctx, due, body)
 	if ctx.Err() != nil {
-		return nil //nolint:nilerr // Stopping is no failure of the delivery: its lease sends it again.
+		// Stopping, or no longer this attempt's: the job goes back to be sent again.
+		return context.Cause(ctx)
 	}
 	// Asked, the answer is recorded even on a server that is stopping, or it would be sent again.
 	sent := context.WithoutCancel(ctx)
@@ -191,56 +213,13 @@ func (d *Deliverer) settle(ctx context.Context, due Due) error {
 	}
 	at := d.now()
 	if next := d.next(due.Attempts, at, asked); next.Before(due.RetryUntil) {
-		return d.Store.RetryDelivery(sent, due.OrgID, due.ID, code, why, next)
+		if err := d.Store.RetryDelivery(sent, due.OrgID, due.ID, code, why, next); err != nil {
+			return err
+		}
+		return drover.RetryAfter(next.Sub(at), errUntaken)
 	}
 	return d.Store.GiveUpDelivery(sent, due.OrgID, due.ID, due.EndpointID, code, why, unanswered+strconv.Itoa(code), at)
 }
-
-// Round sends what is due now, a batch at a time, and says how many it settled.
-func (d *Deliverer) Round(ctx context.Context) int {
-	settled := 0
-	for ctx.Err() == nil {
-		due, err := d.Store.ClaimDue(ctx, d.now(), lease, batch)
-		if err != nil {
-			log.Printf("webhooks: %v", err)
-			return settled
-		}
-		var wg sync.WaitGroup
-		for _, one := range due {
-			wg.Go(func() {
-				if err := d.settle(ctx, one); err != nil {
-					log.Printf("webhooks: delivery %d: %v", one.ID, err)
-				}
-			})
-		}
-		wg.Wait()
-		settled += len(due)
-		if len(due) < batch {
-			return settled
-		}
-	}
-	return settled
-}
-
-// Run sends what is due every so often until ctx ends; Wait waits for it to stop.
-func (d *Deliverer) Run(ctx context.Context, every time.Duration) {
-	d.wg.Go(func() {
-		t := time.NewTicker(every)
-		defer t.Stop()
-		for {
-			round, span := tracing.Round(ctx, "webhook deliveries")
-			d.Round(round)
-			span.End()
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
-		}
-	})
-}
-
-func (d *Deliverer) Wait() { d.wg.Wait() }
 
 // Tested is what came of a test sent to an endpoint.
 type Tested struct {

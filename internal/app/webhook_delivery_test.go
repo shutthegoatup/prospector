@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,9 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/shutthegoatup/drover"
+	"gorm.io/gorm"
 
 	"github.com/shutthegoatup/prospector/internal/crm"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -76,8 +80,9 @@ func TestAnEventGoesToItsEndpointSigned(t *testing.T) {
 	if len(queued) != 1 || queued[0].Type != "contact.added" || queued[0].Status != store.DeliveryPending || !strings.HasPrefix(queued[0].MessageID, "msg_") {
 		t.Fatalf("queued: %+v", queued)
 	}
-	if n := d.Round(context.Background()); n != 1 || len(rcv.got) != 1 {
-		t.Fatalf("settled %d, received %d", n, len(rcv.got))
+	deliverDue(t, s, d, 0)
+	if len(rcv.got) != 1 {
+		t.Fatalf("received %d", len(rcv.got))
 	}
 	req, body := rcv.got[0], rcv.bodies[0]
 	id, ts := req.Header.Get("webhook-id"), req.Header.Get("webhook-timestamp")
@@ -106,8 +111,25 @@ func TestAnEventGoesToItsEndpointSigned(t *testing.T) {
 	if now := deliveriesOf(t, s, o.ID)[0]; now.Status != store.DeliveryDelivered || now.LastCode != http.StatusNoContent || now.DeliveredAt == nil {
 		t.Fatalf("settled as %+v", now)
 	}
-	if d.Round(context.Background()) != 0 || len(rcv.got) != 1 {
-		t.Fatal("sent again once taken")
+	// Its job run again, as when a lease runs out after it was sent, sends nothing.
+	if err := d.Deliver(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: o.ID, ID: deliveriesOf(t, s, o.ID)[0].ID}}); err != nil || len(rcv.got) != 1 {
+		t.Fatalf("run again once taken: %v, %d sent", err, len(rcv.got))
+	}
+}
+
+// TestADeliveryLeftPastItsWindowIsFailed: one still waiting once its window has closed,
+// as when its job was lost for days, is failed when its job comes, not sent.
+func TestADeliveryLeftPastItsWindowIsFailed(t *testing.T) {
+	t.Parallel()
+	s := tempStore(t)
+	o := mustOrg(t, s, "alpha")
+	rcv := newHookReceiver(t)
+	_, _, d := hooked(t, s, o, rcv, "contact.added")
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	d.Now = func() time.Time { return time.Now().Add(pastAnyWindow) }
+	deliverDue(t, s, d, pastAnyWindow)
+	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed || got.LastError == "" || len(rcv.got) != 0 {
+		t.Fatalf("past its window: %+v, %d sent", got, len(rcv.got))
 	}
 }
 
@@ -152,17 +174,40 @@ func TestAFailingEndpointIsTriedAgainThenStopped(t *testing.T) {
 	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
 	now := time.Now()
 	d.Now = func() time.Time { return now }
-	d.Round(context.Background())
+	deliverDue(t, s, d, 0)
 	got := deliveriesOf(t, s, o.ID)[0]
 	if got.Status != store.DeliveryPending || got.Attempts != 1 || got.LastCode != 500 || !got.NextAt.After(now) {
 		t.Fatalf("after one failure: %+v", got)
 	}
-	if d.Round(context.Background()) != 0 {
+	deliverDue(t, s, d, 0)
+	if len(rcv.got) != 1 {
 		t.Fatal("tried again before its time")
+	}
+	// Asked for again, as at a start, it keeps the job it has.
+	if err := s.QueuePendingDeliveries(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var jobs int64
+	if err := s.DB.Raw("select count(*) from drover.job where queue = ?", store.QueueWebhooks).Scan(&jobs).Error; err != nil || jobs != 1 {
+		t.Fatalf("%d jobs after asking again (%v)", jobs, err)
+	}
+	// Its job run early, as after a server stopped as it settled, it waits its time.
+	now = now.Add(time.Second)
+	if err := d.Deliver(t.Context(), &drover.Job[store.RowJob]{Data: store.RowJob{Org: o.ID, ID: got.ID}}); !errors.As(err, new(*drover.SnoozeError)) {
+		t.Fatalf("run early: %v", err)
+	}
+	if again := deliveriesOf(t, s, o.ID)[0]; again.Attempts != 1 || len(rcv.got) != 1 {
+		t.Fatalf("run early: %+v, %d sent", again, len(rcv.got))
+	}
+	// The next is due five seconds on, a tenth either way.
+	now = now.Add(5 * time.Second)
+	deliverDue(t, s, d, 6*time.Second)
+	if got := deliveriesOf(t, s, o.ID)[0]; got.Attempts != 2 || len(rcv.got) != 2 {
+		t.Fatalf("after its first retry was due: %+v, %d sent", got, len(rcv.got))
 	}
 	// Three days on, the last try fails too, and the endpoint is stopped.
 	now = got.RetryUntil.Add(-time.Minute)
-	d.Round(context.Background())
+	deliverDue(t, s, d, pastAnyWindow)
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed {
 		t.Fatalf("after its window: %+v", got)
 	}
@@ -176,6 +221,124 @@ func TestAFailingEndpointIsTriedAgainThenStopped(t *testing.T) {
 	}
 }
 
+// TestADeliveryIsSentOnlyWithItsEvent: the job that sends a delivery goes in the
+// transaction that records its event, in a savepoint of it as well, and not if that
+// is rolled back; an event recorded with no transaction open gets one of its own.
+func TestADeliveryIsSentOnlyWithItsEvent(t *testing.T) {
+	t.Parallel()
+	s := tempStore(t)
+	o := mustOrg(t, s, "alpha")
+	rcv := newHookReceiver(t)
+	_, _, d := hooked(t, s, o, rcv, "contact.added")
+	added := func() *store.Event {
+		return &store.Event{OrgID: o.ID, User: "Ada Lovelace", Action: store.ActAddPerson.String(), At: time.Now()}
+	}
+	rolledBack := errors.New("rolled back")
+	if err := s.DB.Transaction(func(tx *gorm.DB) error {
+		if err := store.Record(tx, added()); err != nil {
+			return err
+		}
+		return rolledBack
+	}); !errors.Is(err, rolledBack) {
+		t.Fatal(err)
+	}
+	if err := s.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Transaction(func(tx *gorm.DB) error { return store.Record(tx, added()) }); err != nil {
+			return err
+		}
+		// A savepoint rolled back takes its job with it, and the rest still commits.
+		if err := tx.Transaction(func(tx *gorm.DB) error {
+			if err := store.Record(tx, added()); err != nil {
+				return err
+			}
+			return rolledBack
+		}); !errors.Is(err, rolledBack) {
+			return err
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Record(s.DB.WithContext(t.Context()), added()); err != nil {
+		t.Fatal(err)
+	}
+	depth := must(s.jobs.Depth(t.Context(), store.QueueWebhooks))
+	if got := deliveriesOf(t, s, o.ID); len(got) != 2 || depth.Available != 2 {
+		t.Fatalf("%d deliveries and %d jobs, want the two committed", len(got), depth.Available)
+	}
+	deliverDue(t, s, d, 0)
+	if len(rcv.got) != 2 {
+		t.Fatalf("%d sent", len(rcv.got))
+	}
+}
+
+// pastAnyWindow is later than any delivery is tried for.
+const pastAnyWindow = store.DeliveryWindow + time.Hour
+
+// TestADeliveryCutShortEveryTimeIsGivenUp: attempts that never get as far as an
+// answer, as when the server stops mid-send each time, run out, and the delivery is
+// failed rather than left waiting for good.
+func TestADeliveryCutShortEveryTimeIsGivenUp(t *testing.T) {
+	t.Parallel()
+	s := tempStore(t)
+	o := mustOrg(t, s, "alpha")
+	rcv := newHookReceiver(t)
+	_, _, d := hooked(t, s, o, rcv, "contact.added")
+	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	cut := []worked{{store.QueueWebhooks, func(context.Context, *drover.RawJob) error { panic("cut short") }, 1}, {store.QueueWebhooksDead, rowJob(d.GiveUp), 1}}
+	// Each retry waits longer, an hour at most, so each round is a couple of days on.
+	for i := range 30 {
+		workDue(t, s, time.Duration(i+1)*48*time.Hour, cut)
+	}
+	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed || got.LastError == "" || len(rcv.got) != 0 {
+		t.Fatalf("after its attempts ran out: %+v", got)
+	}
+}
+
+// TestDeliveriesQueuedBeforeDroverAreSent: a delivery an older release queued has no
+// job; the pass at start gives it one, due when the delivery was, and it goes then.
+func TestDeliveriesQueuedBeforeDroverAreSent(t *testing.T) {
+	t.Parallel()
+	s := tempStore(t)
+	o := mustOrg(t, s, "alpha")
+	rcv := newHookReceiver(t)
+	e, _, d := hooked(t, s, o, rcv, "contact.added")
+	c := must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
+	var event store.Event
+	if err := s.DB.Where("org_id = ? and contact_id = ?", o.ID, c.ID).First(&event).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Exec("delete from drover.job").Error; err != nil {
+		t.Fatal(err)
+	}
+	// Two as the older release left them: one due now, one put off after a failure.
+	later := time.Now().Add(time.Hour)
+	for i, next := range []time.Time{time.Now(), later} {
+		row := store.WebhookDelivery{OrgID: o.ID, EndpointID: e.ID, EventID: event.ID, Type: "contact.added", MessageID: "msg_old" + itoa(int64(i)),
+			Status: store.DeliveryPending, NextAt: next, RetryUntil: time.Now().Add(store.DeliveryWindow), Attempts: i, CreatedAt: time.Now()}
+		if err := s.DB.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.QueuePendingDeliveries(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	deliverDue(t, s, d, 0)
+	if len(rcv.got) != 2 {
+		t.Fatalf("%d sent of the two due now", len(rcv.got))
+	}
+	d.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
+	deliverDue(t, s, d, 2*time.Hour)
+	for _, got := range deliveriesOf(t, s, o.ID) {
+		if got.Status != store.DeliveryDelivered {
+			t.Fatalf("not sent once due: %+v", got)
+		}
+	}
+	if len(rcv.got) != 3 {
+		t.Fatalf("%d sent in all, want each delivery once", len(rcv.got))
+	}
+}
+
 func TestAnEndpointThatIsGoneIsStoppedAtOnce(t *testing.T) {
 	t.Parallel()
 	s := tempStore(t)
@@ -184,7 +347,7 @@ func TestAnEndpointThatIsGoneIsStoppedAtOnce(t *testing.T) {
 	e, _, d := hooked(t, s, o, rcv, "contact.added")
 	rcv.status = http.StatusGone
 	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	d.Round(context.Background())
+	deliverDue(t, s, d, 0)
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryFailed || got.LastCode != http.StatusGone {
 		t.Fatalf("%+v", got)
 	}
@@ -204,7 +367,7 @@ func TestADeliveryThatMayNoLongerGoIsCancelled(t *testing.T) {
 	if err := s.RevokeKey(t.Context(), o.ID, e.KeyID, "test"); err != nil {
 		t.Fatal(err)
 	}
-	d.Round(context.Background())
+	deliverDue(t, s, d, 0)
 	if got := deliveriesOf(t, s, o.ID)[0]; got.Status != store.DeliveryCancelled || len(rcv.got) != 0 {
 		t.Fatalf("%+v, %d sent", got, len(rcv.got))
 	}
@@ -219,7 +382,7 @@ func TestANewSecretSignsBesideTheOld(t *testing.T) {
 	e, _, d := hooked(t, s, o, rcv, "contact.added")
 	must(s.RotateWebhookSecret(t.Context(), o.ID, e.ID, "Ada Lovelace"))
 	must(s.QuickAddPerson(t.Context(), o, crm.QuickAdd{Name: "Hannah Pryce", Company: "Larkmoor Yachts"}, "Ada Lovelace"))
-	d.Round(context.Background())
+	deliverDue(t, s, d, 0)
 	if sigs := strings.Fields(rcv.got[0].Header.Get("webhook-signature")); len(sigs) != 2 {
 		t.Fatalf("signatures: %v", sigs)
 	}

@@ -80,6 +80,10 @@ func ready(t *testing.T, s *Store, err error) *Store {
 		t.Fatal(err)
 	}
 	limitConnections(s)
+	// The template was migrated with drover's schema and queues, which each copy carries.
+	if err := s.openJobs(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
 	if s.Keyring, err = ParseKeys("1:" + testKey); err != nil {
 		t.Fatal(err)
 	}
@@ -97,6 +101,9 @@ func limitConnections(s *Store) {
 var testKey = strings.Repeat("0a", 32)
 
 func closeStore(s *Store) {
+	if s.jobsPool != nil {
+		s.jobsPool.Close()
+	}
 	if db, err := s.DB.DB(); err == nil {
 		db.Close()
 	}
