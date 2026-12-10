@@ -179,7 +179,7 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		}},
 		{"AgentNameTaken", false, func(s *Store, org int64) any { return answer(s.AgentNameTaken(t.Context(), org, agent.Name, 0)) }},
 		{"StartDelivery", false, func(s *Store, org int64) any {
-			due, err := s.StartDelivery(t.Context(), org, delivery.ID)
+			due, _, err := s.StartDelivery(t.Context(), org, delivery.ID, time.Now())
 			return err == nil && due != nil
 		}},
 		{"DropDelivery", changes, func(s *Store, org int64) any { return s.DropDelivery(t.Context(), org, delivery.ID) }},

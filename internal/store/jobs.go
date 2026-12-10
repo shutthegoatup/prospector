@@ -28,7 +28,9 @@ var JobQueues = []struct {
 	// Its own schedule of retries is the delivery's, given with each failure; the
 	// attempts are a ceiling past what its window allows.
 	{QueueWebhooksDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
-	{QueueWebhooks, drover.QueueConfig{MaxAttempts: 25, Lease: 30 * time.Second, TimeLimit: 2 * time.Minute, DeadLetter: QueueWebhooksDead}},
+	// A delivery's own retries count too; attempts that fail outright back off to six
+	// hours, so it takes longer than its window to give up on them.
+	{QueueWebhooks, drover.QueueConfig{MaxAttempts: 25, RetryDelayMax: 6 * time.Hour, Lease: 30 * time.Second, TimeLimit: 2 * time.Minute, DeadLetter: QueueWebhooksDead}},
 }
 
 // ReadyJobs brings drover's schema up to date and declares the queues.
