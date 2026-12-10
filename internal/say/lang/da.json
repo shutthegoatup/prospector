@@ -630,7 +630,6 @@
   "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on": "denne server har ingen egen adresse (PROSPECTOR_URL), som en udbyder kan sende folk tilbage til, så den har ingen single sign-on",
   "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it": "denne server har ingen hemmelig nøgle, så den kan ikke opbevare en mailadgangskode sikkert: spørg den, der driver den",
   "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS": "denne server har ingen hemmelig nøgle, så den kan ikke opbevare en API-nøgle sikkert: bed den, der driver den, om at sætte PROSPECTOR_SECRET_KEYS",
-  "this server is already running %d agents: try again when one finishes": "denne server kører allerede %d agenter: prøv igen, når en er færdig",
   "this server sends no mail, so it can't email a link: ask whoever runs it to reset your password": "denne server sender ikke mail, så den kan ikke sende et link: bed den, der driver den, om at nulstille din adgangskode",
   "too many attempts: try again in %d seconds": {
     "one": "for mange forsøg: prøv igen om %d sekund",

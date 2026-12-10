@@ -642,10 +642,7 @@ func serve(ctx context.Context, a *App, addr string) error {
 
 // startWorkers sets serve's background work going until ctx ends; serveUntil waits for it.
 func (a *App) startWorkers(ctx context.Context) {
-	runs := a.runs
-	runs.Begin(ctx)
-	// Runs a stopped server left going are carried on, here or by another server.
-	a.loops.Go(func() { runs.KeepRunsGoing(ctx, 30*time.Second) })
+	a.runs.Begin(ctx)
 	if a.jobs != nil {
 		a.workJobs(ctx)
 	}
@@ -676,7 +673,6 @@ func (a *App) serveUntil(asked context.Context, ln net.Listener, within time.Dur
 	finished := make(chan struct{})
 	go func() {
 		a.loops.Wait()
-		a.runs.Wait()
 		a.sending.Wait()
 		close(finished)
 	}()

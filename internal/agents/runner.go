@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/shutthegoatup/drover"
 
 	"github.com/shutthegoatup/prospector/internal/cleantext"
 	"github.com/shutthegoatup/prospector/internal/identity"
@@ -35,7 +36,6 @@ const (
 )
 
 var (
-	runLease = 3 * time.Minute
 	// An episode is a fresh conversation, begun from the task: so a run can go on for
 	// as long as it has work, with a bounded context and nothing lost between.
 	EpisodeTurns  = 30
@@ -52,8 +52,9 @@ const (
 // reaches a person.
 var ownTools = []string{"get_task", "search", "get_company", "add_company", "add_fact", "add_role", "add_contact", "task_note", "finish_request"}
 
-// Runner drives this server's agent runs: it starts them, carries on those a stopped
-// server left going, and stops them when asked.
+// Runner drives agent runs, each its own drover job: it starts them, and stops them
+// when asked. A run outlives its server: the job is handed back as it stops, and the
+// next attempt carries it on.
 type Runner struct {
 	Store *AgentStore
 	Orgs  *identity.IdentityStore
@@ -74,23 +75,21 @@ type RunnerApp interface {
 	DropMCPServers()
 }
 
+// agentRuns are the runs this server is driving, so a person stopping one here cuts it
+// short at once rather than at the next check.
 type agentRuns struct {
-	// ctx ends when the server is stopping, which ends its runs; nil before serve.
-	ctx    context.Context
 	mu     sync.Mutex
 	cancel map[int64]context.CancelFunc
-	wg     sync.WaitGroup
-	owner  string
+	// serving ends as the server begins to stop, which hands its runs back at once
+	// rather than after the grace drover gives its other jobs; nil outside serve.
+	serving context.Context
 }
 
-// Owner names this server on the runs it drives.
-func (r *Runner) Owner() string {
+// Begin ties the runs this server drives to ctx, which ends when the server stops.
+func (r *Runner) Begin(ctx context.Context) {
 	r.runs.mu.Lock()
-	defer r.runs.mu.Unlock()
-	if r.runs.owner == "" {
-		r.runs.owner = store.RandomToken(8)
-	}
-	return r.runs.owner
+	r.runs.serving = ctx
+	r.runs.mu.Unlock()
 }
 
 func (r *Runner) pause(ctx context.Context, d time.Duration) error {
@@ -115,14 +114,9 @@ func runCap(setting string) int {
 	return 8
 }
 
-// StartRun sets the organisation's agent going on a task.
+// StartRun sets the organisation's agent going on a task. A server driving as many as
+// it may starts it once one of those ends.
 func (r *Runner) StartRun(ctx context.Context, org, task, agent int64, by string) (*store.AgentRun, error) {
-	return r.startRun(ctx, org, task, agent, by, 0)
-}
-
-// startRun starts an agent on a task. A run handing over passes its own id, as the
-// place it is about to give up counts for the run it starts.
-func (r *Runner) startRun(ctx context.Context, org, task, agent int64, by string, replacing int64) (*store.AgentRun, error) {
 	cfg, err := r.Store.AgentByID(ctx, org, agent)
 	if err != nil {
 		return nil, err
@@ -139,18 +133,8 @@ func (r *Runner) startRun(ctx context.Context, org, task, agent int64, by string
 	} else if going > 0 {
 		return nil, already
 	}
-	r.runs.mu.Lock()
-	busy := len(r.runs.cancel)
-	if _, ok := r.runs.cancel[replacing]; ok {
-		busy--
-	}
-	r.runs.mu.Unlock()
-	if busy >= MaxRunning {
-		return nil, say.Errorf("this server is already running %d agents: try again when one finishes", busy)
-	}
-	now := time.Now()
 	run, err := r.Store.AddRun(ctx, org, store.AgentRun{TaskID: task, AgentID: cfg.ID, AgentName: cfg.Name, StartedBy: by, Model: cfg.Model, Status: store.RunWorking,
-		Owner: r.Owner(), LeaseUntil: now.Add(runLease).UnixMilli(), StartedAt: now})
+		StartedAt: time.Now()})
 	if err != nil {
 		// Another start of this agent won the race to this task.
 		if going, err := r.Store.RunsOn(ctx, org, task, cfg.ID); noted(err) && going > 0 {
@@ -158,7 +142,6 @@ func (r *Runner) startRun(ctx context.Context, org, task, agent int64, by string
 		}
 		return nil, err
 	}
-	r.Launch(*run)
 	return run, nil
 }
 
@@ -175,135 +158,100 @@ func (r *Runner) StopRun(ctx context.Context, org, id int64) error {
 	return nil
 }
 
-// Launch drives the run until it ends or the server stops. A run on a stopping server
-// is left working, for another server to take over when its lease lapses.
-func (r *Runner) Launch(run store.AgentRun) {
+// watchEvery is how often a run being driven checks that a person hasn't stopped it on
+// another server, nor a later attempt at its job taken it over.
+const watchEvery = time.Minute
+
+// takenOver is how long the job of a run another attempt took over waits before seeing
+// whether that attempt still drives it.
+const takenOver = 3 * time.Minute
+
+// Run is the job that drives an agent run until it ends. It takes the run over from any
+// attempt before, and is cut short if a person stops it or a later attempt takes it.
+// One its server stops goes back, still working, for the next attempt to carry on.
+func (r *Runner) Run(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	owner := fmt.Sprintf("%s/%d", j.ID, j.Attempt)
+	run, err := r.Store.TakeRun(ctx, j.Data.Org, j.Data.ID, owner)
+	if err != nil {
+		return err
+	}
+	if run == nil {
+		// Ended already, or stopped while it waited for its job.
+		return r.Store.EndStoppedRun(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID, time.Now())
+	}
+	driving, cancel := context.WithCancel(ctx)
+	driving, span := tracing.Round(driving, "agent run")
+	defer span.End()
 	r.runs.mu.Lock()
-	base := r.runs.ctx
-	if base == nil {
-		base = context.Background() //nolint:forbidigo // no server began, so the run is all there is, as in a test
-	}
-	if base.Err() != nil {
-		r.runs.mu.Unlock()
-		return
-	}
-	ctx, cancel := context.WithCancel(base)
-	ctx, span := tracing.Round(ctx, "agent run")
 	if r.runs.cancel == nil {
 		r.runs.cancel = map[int64]context.CancelFunc{}
 	}
 	r.runs.cancel[run.ID] = cancel
-	r.runs.wg.Add(2)
+	serving := r.runs.serving
 	r.runs.mu.Unlock()
-	// The lease is renewed for as long as the run is driven, however long a turn takes,
-	// and the run is cut short if a person stops it or another server holds it.
+	if serving != nil {
+		defer context.AfterFunc(serving, cancel)()
+	}
+	watched := make(chan struct{})
 	go func() {
-		defer r.runs.wg.Done()
-		tick := time.NewTicker(runLease / 3)
-		defer tick.Stop()
-		for {
-			select {
-			case <-ctx.Done():
+		defer close(watched)
+		r.watch(driving, cancel, run)
+	}()
+	defer func() {
+		cancel()
+		<-watched
+		r.runs.mu.Lock()
+		delete(r.runs.cancel, run.ID)
+		r.runs.mu.Unlock()
+	}()
+	status, reason := r.Drive(driving, run)
+	switch {
+	case status != "":
+		return r.Store.EndRun(context.WithoutCancel(ctx), run.OrgID, *run, status, reason, time.Now())
+	case ctx.Err() != nil:
+		// This attempt lost its job, or drover is stopping: the run goes on later.
+		return context.Cause(ctx)
+	case serving != nil && serving.Err() != nil:
+		// The server is stopping: the job goes straight back, costing no attempt.
+		return drover.Snooze(0)
+	}
+	// Another attempt took the run: should it stop driving it, this one picks it up.
+	return drover.Snooze(takenOver)
+}
+
+// watch cuts a run short once its attempt no longer holds it.
+func (r *Runner) watch(ctx context.Context, cancel context.CancelFunc, run *store.AgentRun) {
+	tick := time.NewTicker(watchEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+			if held, err := r.Store.HoldsRun(context.WithoutCancel(ctx), run.OrgID, run.ID, run.Owner); err == nil && !held {
+				cancel()
 				return
-			case <-tick.C:
-				if held, err := r.Store.RenewRun(context.WithoutCancel(ctx), run.OrgID, run.ID, run.Owner, time.Now().Add(runLease)); err == nil && !held {
-					cancel()
-					return
-				}
 			}
 		}
-	}()
-	go func() {
-		defer r.runs.wg.Done()
-		defer span.End()
-		defer func() {
-			cancel()
-			r.runs.mu.Lock()
-			delete(r.runs.cancel, run.ID)
-			r.runs.mu.Unlock()
-		}()
-		status, reason := r.Drive(ctx, &run)
-		if status == "" {
-			return
-		}
-		noted(r.Store.EndRun(context.WithoutCancel(ctx), run.OrgID, run, status, reason, time.Now()))
-	}()
-}
-
-// Begin ties the runs this server drives to ctx, which ends when the server stops.
-func (r *Runner) Begin(ctx context.Context) {
-	r.runs.mu.Lock()
-	r.runs.ctx = ctx
-	r.runs.mu.Unlock()
-}
-
-// Wait waits for the runs this server drives to let go.
-func (r *Runner) Wait() { r.runs.wg.Wait() }
-
-// Running is how many runs this server is driving.
-func (r *Runner) Running() int {
-	r.runs.mu.Lock()
-	defer r.runs.mu.Unlock()
-	return len(r.runs.cancel)
-}
-
-// KeepRunsGoing takes over runs whose server stopped without ending them, as every
-// deploy does, unless a person stopped them. One statement claims each, so of two
-// servers only one carries a run on.
-func (r *Runner) KeepRunsGoing(ctx context.Context, every time.Duration) {
-	for {
-		round, span := tracing.Round(ctx, "lapsed agent runs")
-		r.ResumeLapsed(round, time.Now())
-		span.End()
-		if r.pause(ctx, every) != nil {
-			return
-		}
 	}
 }
 
-func (r *Runner) ResumeLapsed(ctx context.Context, now time.Time) {
-	lapsed, err := r.Store.LapsedRuns(ctx, now)
-	noted(err)
-	for _, run := range lapsed {
-		if ctx.Err() != nil {
-			return
-		}
-		r.runs.mu.Lock()
-		_, mine := r.runs.cancel[run.ID]
-		busy := len(r.runs.cancel)
-		r.runs.mu.Unlock()
-		// One this server is driving already isn't lapsed, only slow to renew.
-		if mine {
-			continue
-		}
-		if run.StopAsked {
-			noted(r.Store.StopLapsedRun(ctx, run.OrgID, run.ID, run.LeaseUntil, now))
-			continue
-		}
-		if busy >= MaxRunning {
-			continue
-		}
-		owner := r.Owner()
-		if took, err := r.Store.TakeOverRun(ctx, run.OrgID, run.ID, run.LeaseUntil, owner, now.Add(runLease), run.Resumes+1); err != nil || !took {
-			continue
-		}
-		run.Owner, run.LeaseUntil, run.Resumes, run.Status = owner, now.Add(runLease).UnixMilli(), run.Resumes+1, store.RunWorking
-		log.Printf("agent run %d: carried on after its server stopped", run.ID)
-		r.Launch(run)
-	}
+// Abandon fails a run whose job drover gave up on, every attempt at it cut short.
+func (r *Runner) Abandon(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	return r.Store.AbandonRun(context.WithoutCancel(ctx), j.Data.Org, j.Data.ID, time.Now())
 }
 
-// hold renews the run's lease and reports whether it should go on: not if a person
-// stopped it, nor if another server has taken it over.
+// hold records the run's progress and reports whether it should go on: not if a person
+// stopped it, nor if a later attempt has taken it over.
 func (r *Runner) hold(ctx context.Context, run *store.AgentRun, status string, waitUntil *time.Time) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	return r.Store.HoldRun(context.WithoutCancel(ctx), run.OrgID, *run, status, waitUntil, time.Now().Add(runLease))
+	return r.Store.HoldRun(context.WithoutCancel(ctx), run.OrgID, *run, status, waitUntil)
 }
 
 // Drive works the run until its request is done, a person stops it, or it can't go
-// on. An empty status means the run is no longer this server's to end.
+// on. An empty status means the run is no longer this attempt's to end.
 // Its ctx ends when the run is stopped, so what the run records of itself is written
 // under keep, which a stop doesn't cut short.
 func (r *Runner) Drive(ctx context.Context, run *store.AgentRun) (string, string) {
@@ -490,8 +438,8 @@ func toolsPassing(err error) bool {
 		strings.Contains(msg, "Bad Gateway") || strings.Contains(msg, "Gateway Timeout")
 }
 
-// ended says how a run that couldn't go on ends: stopped if a person asked or the
-// server is going away, nobody's if another server took it over, else failed.
+// ended says how a run that couldn't go on ends: stopped if a person asked, nobody's if
+// its server is going away or a later attempt took it over, else failed.
 func (r *Runner) ended(ctx context.Context, run *store.AgentRun, err error) (string, string) {
 	var now store.AgentRun
 	if got, err := r.Store.RunByID(context.WithoutCancel(ctx), run.OrgID, run.ID); noted(err) {
@@ -511,7 +459,7 @@ func (r *Runner) ended(ctx context.Context, run *store.AgentRun, err error) (str
 }
 
 // wait sits out an endpoint's limit, however long, holding the run all the while and
-// giving up only if a person stops it or another server takes it over.
+// giving up only if a person stops it or a later attempt takes it over.
 func (r *Runner) wait(ctx context.Context, run *store.AgentRun, until time.Time) error {
 	// As long as the endpoint says, even a few seconds, but never not at all.
 	if time.Until(until) < time.Second {
@@ -520,7 +468,7 @@ func (r *Runner) wait(ctx context.Context, run *store.AgentRun, until time.Time)
 	if goOn, err := r.hold(ctx, run, store.RunWaiting, &until); err != nil || !goOn {
 		return errors.Join(err, say.New("stopped while waiting"))
 	}
-	// The lease goes on being renewed meanwhile; a Stop cancels ctx.
+	// A Stop, or a later attempt taking the run, cancels ctx meanwhile.
 	return r.pause(ctx, time.Until(until))
 }
 
@@ -544,7 +492,7 @@ func (r *Runner) handOver(ctx context.Context, run *store.AgentRun, c *store.Age
 	if err := r.Store.DropKeyClaims(context.WithoutCancel(ctx), run.OrgID, run.TaskID, bk.ID); err != nil {
 		return "", false
 	}
-	if _, err := r.startRun(ctx, run.OrgID, run.TaskID, next.ID, c.Name+" (fallback)", run.ID); err != nil {
+	if _, err := r.StartRun(ctx, run.OrgID, run.TaskID, next.ID, c.Name+" (fallback)"); err != nil {
 		log.Printf("agent run %d: its fallback, agent %d, didn't start: %v", run.ID, next.ID, err)
 		return "", false
 	}

@@ -1,10 +1,14 @@
 package app
 
 import (
+	"context"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/shutthegoatup/drover"
+
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/jobtest"
 	"github.com/shutthegoatup/prospector/internal/marketing"
 	"github.com/shutthegoatup/prospector/internal/signing"
@@ -38,6 +42,32 @@ func campaignRound(t *testing.T, a *App) {
 	later := time.Duration(rounds.Add(1)) * marketing.SendEvery
 	workDue(t, a.s, later, []worked{{store.QueueCampaigns, store.RowWork(a.sender.SendCampaignMail), 4},
 		{store.QueueCampaignsDead, store.RowWork(a.sender.PauseFaultedCampaign), 1}})
+}
+
+// runsDue drives a's agent runs until none is left to drive.
+func runsDue(t *testing.T, a *App) {
+	t.Helper()
+	workDue(t, a.s, 0, []worked{{store.QueueRuns, store.RowWork(a.runs.Run), agents.MaxRunning}, {store.QueueRunsDead, store.RowWork(a.runs.Abandon), 1}})
+}
+
+// driveRunsMeanwhile drives a's agent runs as they start, for the rest of the test, as
+// a server does.
+func driveRunsMeanwhile(t *testing.T, a *App) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	w := drover.NewWorker(a.s.jobs, drover.WorkerConfig{PollInterval: 5 * time.Millisecond, PollIntervalMax: 20 * time.Millisecond})
+	w.Handle(store.QueueRuns, store.RowWork(a.runs.Run), drover.Concurrency(agents.MaxRunning))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if err := w.Run(ctx); err != nil && ctx.Err() == nil {
+			t.Error(err)
+		}
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
 }
 
 // mailDue sends the agreement mail due by later, through w.

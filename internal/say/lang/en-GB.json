@@ -803,7 +803,6 @@
   "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on": "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on",
   "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it": "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it",
   "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS": "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS",
-  "this server is already running %d agents: try again when one finishes": "this server is already running %d agents: try again when one finishes",
   "this server sends no mail, so it can't email a link: ask whoever runs it to reset your password": "this server sends no mail, so it can't email a link: ask whoever runs it to reset your password",
   "this server's own mail server, or its public address, has gone": "this server's own mail server, or its public address, has gone",
   "tick to agree to sign electronically first": "tick to agree to sign electronically first",

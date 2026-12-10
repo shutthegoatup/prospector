@@ -57,7 +57,7 @@ const (
 // The list should only shrink.
 var untried = map[string]string{
 	"AskRunStop": notInState, "Claim": notInState, "ClaimNext": notInState, "DropKeyClaims": notInState, "EndRun": notInState,
-	"HoldRun": notInState, "RenewRun": notInState, "StopLapsedRun": notInState, "TakeOverRun": notInState,
+	"HoldRun": notInState, "TakeRun": notInState, "EndStoppedRun": notInState, "AbandonRun": notInState,
 	"KeepSealed": notInState, "StartDelivery": notInState, "DropDelivery": notInState, "StartAgreementMail": notInState, "DropAgreementMail": notInState,
 	"AddWebhook": logsByHand, "ChangeWebhook": logsByHand, "DropBounceHook": logsByHand,
 	"AddCampaign": logsByHand, "AddMember": logsByHand, "AddRole": logsByHand, "AddSubscription": logsByHand,

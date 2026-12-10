@@ -619,7 +619,6 @@
   "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on": "このサーバーには、プロバイダーがユーザーを戻す先となる自身のアドレス（PROSPECTOR_URL）がないため、シングルサインオンは使えません",
   "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it": "このサーバーには秘密鍵がないため、メールのパスワードを安全に保管できません。運用者にお問い合わせください",
   "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS": "このサーバーには秘密鍵がないため、APIキーを安全に保管できません。運用者にPROSPECTOR_SECRET_KEYSの設定を依頼してください",
-  "this server is already running %d agents: try again when one finishes": "このサーバーではすでに%d個のエージェントが実行中です。どれかが終わってからもう一度お試しください",
   "this server sends no mail, so it can't email a link: ask whoever runs it to reset your password": "このサーバーはメールを送信しないため、リンクをメールで送れません。運用者にパスワードのリセットを依頼してください",
   "too many attempts: try again in %d seconds": {
     "other": "試行回数が多すぎます。%d秒後にもう一度お試しください"

@@ -22,6 +22,8 @@ const (
 	QueueMailsDead     = "agreement-mail-dead"
 	QueueCampaigns     = "campaign-mail"
 	QueueCampaignsDead = "campaign-mail-dead"
+	QueueRuns          = "agent-runs"
+	QueueRunsDead      = "agent-runs-dead"
 )
 
 // JobQueues are the queues' settings, declared whenever the store is opened.
@@ -43,6 +45,10 @@ var JobQueues = []struct {
 	// round that fails outright counts against it.
 	{QueueCampaignsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
 	{QueueCampaigns, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second, TimeLimit: 5 * time.Minute, DeadLetter: QueueCampaignsDead}},
+	// A run goes on for as long as it has work, so its attempts have no time limit; one
+	// a stopping server lets go of costs none, and only those cut short count.
+	{QueueRunsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
+	{QueueRuns, drover.QueueConfig{MaxAttempts: 5, Lease: 30 * time.Second, DeadLetter: QueueRunsDead}},
 }
 
 // ReadyJobs brings drover's schema up to date and declares the queues.
@@ -100,6 +106,13 @@ func JobID(kind string, id int64) uuid.UUID {
 	u[6] = u[6]&0x0f | 0x80 // version 8, made to its own rule
 	u[8] = u[8]&0x3f | 0x80 // RFC 9562's variant
 	return u
+}
+
+// RunJob is the job that drives an agent run. A run has one job at a time, and gets
+// another if one finished while it was still going.
+func RunJob(org, id int64) drover.Message {
+	return drover.Message{Queue: QueueRuns, Data: RowJob{Org: org, ID: id},
+		Options: []drover.SendOption{drover.UniqueWhileUnfinished("agent-run:" + strconv.FormatInt(id, 10))}}
 }
 
 // RowJob is the payload of a job about one row: its organisation and its id.

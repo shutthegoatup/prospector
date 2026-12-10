@@ -117,6 +117,7 @@ func agentSite(t *testing.T, fake *fakeEndpoint) (*Store, *httptest.Server, *htt
 	t.Helper()
 	a, s, srv, ada, _ := mailApp(t, nil)
 	a.runs.Client = fake.srv.Client()
+	driveRunsMeanwhile(t, a)
 	return s, srv, ada
 }
 

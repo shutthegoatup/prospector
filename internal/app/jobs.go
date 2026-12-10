@@ -7,6 +7,7 @@ import (
 
 	"github.com/shutthegoatup/drover"
 
+	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
@@ -84,6 +85,8 @@ func (a *App) queues() []worked {
 		{store.QueueMailsDead, store.RowWork(a.signer.GiveUpMail), 1},
 		{store.QueueCampaigns, store.RowWork(a.sender.SendCampaignMail), 4},
 		{store.QueueCampaignsDead, store.RowWork(a.sender.PauseFaultedCampaign), 1},
+		{store.QueueRuns, store.RowWork(a.runs.Run), agents.MaxRunning},
+		{store.QueueRunsDead, store.RowWork(a.runs.Abandon), 1},
 	}
 }
 
@@ -100,6 +103,9 @@ func (a *App) carryOver(ctx context.Context) {
 	}
 	if err := a.s.QueuePendingCampaigns(ctx); err != nil {
 		log.Printf("jobs: queueing the campaigns being sent: %v", err)
+	}
+	if err := a.s.QueuePendingRuns(ctx); err != nil {
+		log.Printf("jobs: queueing the agent runs going: %v", err)
 	}
 }
 

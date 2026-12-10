@@ -36,8 +36,7 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 	if err := s.DB.Create(&agent).Error; err != nil {
 		t.Fatal(err)
 	}
-	lease := now.Add(-time.Minute).UnixMilli()
-	run := must(s.AddRun(t.Context(), first.ID, store.AgentRun{TaskID: task.ID, AgentID: agent.ID, Status: store.RunWorking, Owner: "server-a", LeaseUntil: lease, StartedAt: now}))
+	run := must(s.AddRun(t.Context(), first.ID, store.AgentRun{TaskID: task.ID, AgentID: agent.ID, Status: store.RunWorking, Owner: "server-a", StartedAt: now}))
 	_, key, err := s.CreateKey(t.Context(), first.ID, "scout's key", []string{"read"}, "Owner One")
 	if err != nil {
 		t.Fatal(err)
@@ -166,17 +165,15 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		}},
 		{"CampaignFailed", nil, func(s *Store, org int64) any { return answer(s.CampaignFailed(t.Context(), org, campaign.ID)) }},
 		{"AskRunStop", nil, func(s *Store, org int64) any { return answer(s.AskRunStop(t.Context(), org, run.ID)) }},
-		{"RenewRun", false, func(s *Store, org int64) any {
-			return answer(s.RenewRun(t.Context(), org, run.ID, run.Owner, now.Add(time.Hour)))
+		{"HoldsRun", false, func(s *Store, org int64) any { return answer(s.HoldsRun(t.Context(), org, run.ID, run.Owner)) }},
+		{"HoldRun", false, func(s *Store, org int64) any { return answer(s.HoldRun(t.Context(), org, *run, store.RunWaiting, nil)) }},
+		{"TakeRun", false, func(s *Store, org int64) any {
+			took, err := s.TakeRun(t.Context(), org, run.ID, run.Owner)
+			return err == nil && took != nil
 		}},
-		{"HoldRun", false, func(s *Store, org int64) any {
-			return answer(s.HoldRun(t.Context(), org, *run, store.RunWaiting, nil, now.Add(time.Hour)))
-		}},
-		{"TakeOverRun", false, func(s *Store, org int64) any {
-			return answer(s.TakeOverRun(t.Context(), org, run.ID, lease, "server-b", now.Add(time.Hour), 1))
-		}},
+		{"EndStoppedRun", changes, func(s *Store, org int64) any { return s.EndStoppedRun(t.Context(), org, run.ID, now) }},
 		{"EndRun", changes, func(s *Store, org int64) any { return s.EndRun(t.Context(), org, *run, agents.RunFailed, "ended", now) }},
-		{"StopLapsedRun", changes, func(s *Store, org int64) any { return s.StopLapsedRun(t.Context(), org, run.ID, lease, now) }},
+		{"AbandonRun", changes, func(s *Store, org int64) any { return s.AbandonRun(t.Context(), org, run.ID, now) }},
 		{"DropKeyClaims", changes, func(s *Store, org int64) any { return s.DropKeyClaims(t.Context(), org, task.ID, key.ID) }},
 		{"VerifySSODomain", changes, func(s *Store, org int64) any { return s.VerifySSODomain(t.Context(), org, domain.ID, now, "Owner One") }},
 		{"RemoveSSODomain", changes, func(s *Store, org int64) any { return s.RemoveSSODomain(t.Context(), org, domain.Domain, "Owner One") }},
@@ -283,6 +280,11 @@ func TestRunsAndMailsStayInTheirOrganisation(t *testing.T) {
 		// The first organisation's mail to Ann failed once, so there is a problem to tell.
 		"MailProblems": func(s *Store) error {
 			return s.DB.Model(&store.AgreementMail{}).Where("agreement_id = ?", out.ID).Updates(map[string]any{"tries": 1, "error": "refused"}).Error
+		},
+		// Only a run a person asked to stop is ended as stopped.
+		"EndStoppedRun": func(s *Store) error {
+			_, err := s.AskRunStop(t.Context(), first.ID, run.ID)
+			return err
 		},
 		// Only a sealed agreement has a sealed copy to download.
 		"SealedDocument": func(s *Store) error { return s.KeepSealed(t.Context(), first, *signed, sealedCopy) },

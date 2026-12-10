@@ -146,13 +146,15 @@ func TestStoppingEndsTheRunsAndRoundsAndWaitsForThem(t *testing.T) {
 	if err := r.s.DB.First(&got, run.ID).Error; err != nil {
 		t.Fatal(err)
 	}
-	if got.Status != store.RunWorking || got.EndedAt != nil || got.Owner != r.a.runs.Owner() {
+	if got.Status != store.RunWorking || got.EndedAt != nil {
 		t.Fatalf("a run its server stopped should be left for another to carry on: %+v", got)
 	}
-
-	r.a.runs.Launch(got)
-	if r.a.runs.Running() != 0 {
-		t.Fatal("a stopping server started a run")
+	var job struct {
+		State    string
+		Failures int
+	}
+	if err := r.s.DB.Raw("select state, failures from drover.job where queue = ?", store.QueueRuns).Scan(&job).Error; err != nil || job.State != "available" || job.Failures != 0 {
+		t.Fatalf("its job should be back, costing nothing: %+v %v", job, err)
 	}
 }
 
