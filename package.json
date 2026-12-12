@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@formatjs/cli": "6.23.2",
+    "@formatjs/cli": "6.23.4",
     "@formatjs/icu-messageformat-parser": "3.5.23",
     "@playwright/test": "1.65.2",
     "@stoplight/spectral-cli": "6.17.1",
