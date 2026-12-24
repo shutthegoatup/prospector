@@ -152,22 +152,19 @@ func (b *Billing) RefreshUnpaid(ctx context.Context, org int64, customer string)
 // PaidOutOfBand records that org paid invoice outside Stripe, by cash, cheque or
 // transfer, under reference, and tells Stripe, which stops asking for it. The record's
 // id keys telling Stripe, so recording it again asks the same.
-func (b *Billing) PaidOutOfBand(ctx context.Context, org int64, invoice, reference, by string) error {
+func (b *Billing) PaidOutOfBand(ctx context.Context, org int64, invoice, reference, actor string) error {
 	a, err := b.Store.SeatAccount(ctx, org)
 	if err != nil {
 		return err
 	}
-	if a.StripeCustomer == "" {
-		return store.NoSuch("this organisation has no billing")
-	}
-	owed, err := b.owes(ctx, a.StripeCustomer, invoice)
+	owed, err := b.Owed(ctx, org)
 	if err != nil {
 		return err
 	}
-	if !owed {
+	if !slices.ContainsFunc(owed, func(inv stripe.Invoice) bool { return inv.ID == invoice }) {
 		return store.NoSuch("%s isn't an invoice this organisation still owes", invoice)
 	}
-	rec, err := b.Store.SeatPayment(ctx, org, invoice, reference, by)
+	rec, err := b.Store.SeatPayment(ctx, org, invoice, reference, actor)
 	if err != nil {
 		return err
 	}
@@ -178,28 +175,30 @@ func (b *Billing) PaidOutOfBand(ctx context.Context, org int64, invoice, referen
 	return b.RefreshUnpaid(ctx, org, a.StripeCustomer)
 }
 
-// owes is whether invoice is one customer still owes, so an invoice of someone else's
-// can't be marked paid.
-func (b *Billing) owes(ctx context.Context, customer, invoice string) (bool, error) {
+// Owed is every invoice org's customer still owes, open or uncollectible, oldest due
+// first; none for an organisation that has never had billing.
+func (b *Billing) Owed(ctx context.Context, org int64) ([]stripe.Invoice, error) {
+	a, err := b.Store.SeatAccount(ctx, org)
+	if err != nil || a.StripeCustomer == "" {
+		return nil, err
+	}
+	var owed []stripe.Invoice
 	for _, status := range []stripe.InvoiceStatus{stripe.InvoiceOpen, stripe.InvoiceUncollectible} {
 		after := ""
 		for {
-			page, more, err := b.Stripe.Invoices(ctx, stripe.InvoiceParams{CustomerID: customer, Status: status, After: after, Limit: 100})
+			page, more, err := b.Stripe.Invoices(ctx, stripe.InvoiceParams{CustomerID: a.StripeCustomer, Status: status, After: after, Limit: 100})
 			if err != nil {
-				return false, fromStripe(err)
+				return nil, fromStripe(err)
 			}
-			for _, inv := range page {
-				if inv.ID == invoice {
-					return true, nil
-				}
-			}
+			owed = append(owed, page...)
 			if !more || len(page) == 0 {
 				break
 			}
 			after = page[len(page)-1].ID
 		}
 	}
-	return false, nil
+	slices.SortFunc(owed, func(x, y stripe.Invoice) int { return x.Due.Compare(y.Due) })
+	return owed, nil
 }
 
 func (b *Billing) CardPage(ctx context.Context, org *store.Org, owner *store.User) (string, error) {

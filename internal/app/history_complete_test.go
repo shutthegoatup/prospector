@@ -51,14 +51,10 @@ var leavesNoHistory = map[string]string{
 	"KeepSeatCard":         stripes,
 	"RefuseSeatAttempt":    "records that Stripe refused a try at paying for seats, which changed nothing",
 	"KeepUnpaidSince":      stripes,
-	"SetSeatTerms":         hostsTerms,
-	"WaiveSeatTerms":       hostsTerms,
-	"SeatPayment":          hostsTerms,
 	"ReplaceContacts":      asWas, "Restore": asWas, "ImportLegacy": asWas,
 }
 
 const (
-	hostsTerms = "the host's own terms with an organisation, and its record of being paid, set from the CLI: not something done in the organisation"
 	notInState = "needs a run or a claim in a state the seeded rows aren't in; their own tests show what happens"
 	deliveries = "a webhook delivery's own bookkeeping, listed by GET /webhooks/{id}/deliveries; GiveUp logs when it stops the endpoint"
 	logsByHand = "logs, as read by hand; the fuzzing's words don't make a call it accepts"
@@ -80,7 +76,9 @@ var untried = map[string]string{
 	"SaveEnricher": logsByHand, "SetDealFields": logsByHand, "SetEnquiryFields": logsByHand, "SetKeyScopes": logsByHand,
 	"SetOnboardingStep": logsByHand, "SetRole": logsByHand, "StartDeal": logsByHand, "Unsuppress": logsByHand,
 	"SendCampaign": logsByHand, "CancelCampaign": logsByHand,
-	"StartSeats": "needs a try SeatAttempt began and the subscription Stripe made for it; TestASixthMemberWaitsForTheSeatsToBePaidFor sees it logged",
+	"SetSeatTerms":  "the fuzzing's days are refused; TestAnOperatorSetsTermsGrantsWaiversAndRecordsPayments sees it logged",
+	"EndSeatWaiver": "needs a waiver in force; TestAnOperatorSetsTermsGrantsWaiversAndRecordsPayments sees it logged",
+	"StartSeats":    "needs a try SeatAttempt began and the subscription Stripe made for it; TestASixthMemberWaitsForTheSeatsToBePaidFor sees it logged",
 }
 
 // changesByName is what a method that changes things is named for, so one the fuzzing

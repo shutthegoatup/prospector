@@ -604,17 +604,17 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 	}
 
 	// The host's own terms for it.
-	if err := s.SetSeatTerms(t.Context(), o.ID, new(90), new(120)); err != nil {
+	if err := s.SetSeatTerms(t.Context(), o.ID, new(90), new(120), "test"); err != nil {
 		t.Fatal(err)
 	}
 	works("on ninety days' terms")
-	if err := s.SetSeatTerms(t.Context(), o.ID, nil, nil); err != nil {
+	if err := s.SetSeatTerms(t.Context(), o.ID, nil, nil, "test"); err != nil {
 		t.Fatal(err)
 	}
 	stage("locked")
 
 	// A waiver, until it ends.
-	if err := s.WaiveSeatTerms(t.Context(), o.ID, entitlement.BlockChanges|entitlement.BlockPlan, time.Now().Add(day), "Ada at the host", "renewal agreed"); err != nil {
+	if _, err := s.WaiveSeatTerms(t.Context(), o.ID, entitlement.BlockChanges|entitlement.BlockPlan, time.Now().Add(day), "Ada at the host", "renewal agreed"); err != nil {
 		t.Fatal(err)
 	}
 	works("under a waiver")

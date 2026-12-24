@@ -2993,6 +2993,157 @@ export interface paths {
         patch: operations["changeMember"];
         trace?: never;
     };
+    "/api/v1/operator/orgs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every organisation, and where it stands
+         * @description Every organisation on the server in the order they were made, each with its standing
+         *     for paying for its seats as it is worked out now, its terms and the waivers in force.
+         *     What is owed is as Stripe last said, not asked of it again.
+         */
+        get: operations["listOperatorOrgs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/orgs/{id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give an organisation its own terms
+         * @description How many days after the oldest invoice still owed fell due the organisation can only
+         *     be read, and can't be opened. `0` is never, so both `0` holds it to nothing. Recorded
+         *     in the organisation's history with who set them.
+         */
+        put: operations["setOperatorTerms"];
+        post?: never;
+        /**
+         * Put an organisation back on the server's terms
+         * @description The default terms again, recorded in the organisation's history.
+         */
+        delete: operations["clearOperatorTerms"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/orgs/{id}/waivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep an organisation clear of its terms until a day
+         * @description As while a renewal is agreed. `changes` keeps it changeable, `plan` keeps it
+         *     openable; both is all of it. Granted by whoever is signed in, recorded in the
+         *     organisation's history.
+         */
+        post: operations["grantOperatorWaiver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/orgs/{id}/waivers/{waiver}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+                waiver: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a waiver before its day
+         * @description The waiver stops lifting anything now, recorded with who ended it.
+         */
+        delete: operations["endOperatorWaiver"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/orgs/{id}/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What an organisation still owes
+         * @description Every invoice its Stripe customer hasn't paid, open or uncollectible, asked of Stripe
+         *     now, oldest due first. A server that doesn't charge answers 404.
+         */
+        get: operations["listOperatorInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operator/orgs/{id}/invoices/{invoice}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+                invoice: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record an invoice as paid outside Stripe
+         * @description By cash, cheque or transfer: kept with its reference and who recorded it, Stripe told
+         *     it was paid out of band, and what is owed asked again, so what being behind held back
+         *     lifts. Recording the same invoice again asks Stripe the same. An invoice the
+         *     organisation doesn't owe is a 404; a server that doesn't charge answers 404.
+         */
+        post: operations["recordOperatorPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/o/{org}/api/v1/seats": {
         parameters: {
             query?: never;
@@ -3367,6 +3518,63 @@ export interface components {
             unpaid_since?: string;
             subscription?: components["schemas"]["SeatSubscription"];
         };
+        OperatorOrg: {
+            /** Format: int64 */
+            id: number;
+            slug: string;
+            name: string;
+            members: number;
+            /** @description The members free of charge. */
+            free: number;
+            /** @description Whether Stripe has a card to charge, as it last said. */
+            has_card: boolean;
+            /** @description Whether it has a Stripe customer. */
+            has_billing: boolean;
+            /** @description Whether it has a subscription Stripe still bills. */
+            paying: boolean;
+            /**
+             * Format: date-time
+             * @description When the oldest invoice it still owes fell due, as Stripe last said.
+             */
+            unpaid_since?: string;
+            standing: components["schemas"]["SeatStanding"];
+            terms: components["schemas"]["SeatTerms"];
+            /** @description Those in force, ending soonest first. */
+            waivers: components["schemas"]["SeatWaiver"][];
+        };
+        /** @description Days after the oldest invoice still owed fell due; `0` is never. */
+        SeatTerms: {
+            /** @description Whether these are the server's, not its own. */
+            default: boolean;
+            read_only_days: number;
+            locked_days: number;
+        };
+        SeatWaiver: {
+            /** Format: int64 */
+            id: number;
+            lifts: ("changes" | "plan")[];
+            /** Format: date-time */
+            until: string;
+            granted_by: string;
+            reason: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        OwedInvoice: {
+            id: string;
+            /** @enum {string} */
+            status: "open" | "uncollectible";
+            /**
+             * Format: int64
+             * @description In the currency's smallest unit.
+             */
+            amount: number;
+            currency: string;
+            /** Format: date-time */
+            due?: string;
+            /** @description Stripe's page to pay it. */
+            hosted_url?: string;
+        };
         /**
          * @description Where the organisation stands, worked out on each request from its terms, when it
          *     fell behind on paying, the host's waivers and whether its subscription is one
@@ -3389,9 +3597,9 @@ export interface components {
         /** @description The subscription as Stripe last said, which Stripe owns. */
         SeatSubscription: {
             /**
-             * @description Stripe's own. `active`, `trialing` and `past_due` (a failed payment Stripe is
-             *     trying again) pay for seats; `incomplete` waits on its first invoice; the rest
-             *     don't, and `canceled` and `incomplete_expired` have ended.
+             * @description Stripe's own. `active`, `trialing`, `past_due`, `unpaid` and `incomplete` are
+             *     still billed, and what is owed on them is held to the organisation's terms; the
+             *     rest aren't, and `canceled` and `incomplete_expired` have ended.
              * @enum {string}
              */
             status: "trialing" | "active" | "past_due" | "unpaid" | "incomplete" | "incomplete_expired" | "canceled" | "paused";
@@ -5590,6 +5798,8 @@ export interface components {
             role: "member" | "owner";
         };
         Nav: {
+            /** @description Whether the person asking runs this server (PROSPECTOR_OPERATORS), so the app shows them the operator page. */
+            operator?: boolean;
             /** @description Who is asking; absent for an API key. */
             user?: {
                 name: string;
@@ -5843,6 +6053,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description The organisation's id. */
+        orgID: number;
         /** @description The organisation's slug. */
         org: string;
         id: number;
@@ -11601,6 +11813,254 @@ export interface operations {
             409: components["responses"]["Conflict"];
             429: components["responses"]["Throttled"];
             500: components["responses"]["ServerError"];
+        };
+    };
+    listOperatorOrgs: {
+        parameters: {
+            query?: {
+                /** @description How many to return. 50 if left out; 200 at most. */
+                limit?: components["parameters"]["limit"];
+                /** @description The `next_cursor` of the previous page, to carry on from where it ended. Leave it out to start. It is only good for the list that gave it out, with the same filters. */
+                cursor?: components["parameters"]["cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OperatorOrg"][];
+                        next_cursor?: components["schemas"]["NextCursor"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    setOperatorTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    read_only_days: number;
+                    locked_days: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Set; where it stands now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOrg"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    clearOperatorTerms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back on the default; where it stands now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOrg"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    grantOperatorWaiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lifts: ("changes" | "plan")[];
+                    /**
+                     * Format: date-time
+                     * @description When it stops lifting anything; after now.
+                     */
+                    until: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Granted; where it stands now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOrg"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    endOperatorWaiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+                waiver: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended; where it stands now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOrg"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    listOperatorInvoices: {
+        parameters: {
+            query?: {
+                /** @description How many to return. 50 if left out; 200 at most. */
+                limit?: components["parameters"]["limit"];
+                /** @description The `next_cursor` of the previous page, to carry on from where it ended. Leave it out to start. It is only good for the list that gave it out, with the same filters. */
+                cursor?: components["parameters"]["cursor"];
+            };
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest due first. */
+            200: {
+                headers: {
+                    Link: components["headers"]["Link"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OwedInvoice"][];
+                        next_cursor?: components["schemas"]["NextCursor"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+            502: components["responses"]["StripeFailed"];
+        };
+    };
+    recordOperatorPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's id. */
+                id: components["parameters"]["orgID"];
+                invoice: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The transfer's or cheque's reference. */
+                    reference: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Recorded; where it stands now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorOrg"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+            502: components["responses"]["StripeFailed"];
         };
     };
     getSeats: {

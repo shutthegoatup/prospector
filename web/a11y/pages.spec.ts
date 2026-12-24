@@ -94,6 +94,20 @@ test.describe("signed in", () => {
     await tab.goto("/o/nowhere/today");
     await accessible(tab);
   });
+
+  // The member signed in runs the server too (PROSPECTOR_OPERATORS in serve.ts).
+  test("running the server", async ({ page: tab }) => {
+    await tab.goto("/operator");
+    await expect(tab.getByRole("region", { name: new RegExp(`^${org.name}`) })).toBeVisible();
+    await accessible(tab);
+  });
+
+  test("running the server, when it can't load", async ({ page: tab }) => {
+    await tab.route("**/api/v1/operator/**", throttled);
+    await tab.goto("/operator");
+    await expect(tab.getByRole("alert").first()).toBeVisible();
+    await accessible(tab);
+  });
 });
 
 test.describe("signed out", () => {

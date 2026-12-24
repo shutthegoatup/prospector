@@ -52,6 +52,7 @@ type App struct {
 	idps      identity.IdPCache
 
 	// How it is set up, from Config.
+	operators                       Operators
 	base, frontOrg, securityContact string
 	mail                            *mailer.Server
 	social                          []identity.SocialWay
@@ -109,6 +110,8 @@ type Config struct {
 	Jobs *drover.Client
 	// Seats charges for members past the free ones through Stripe; nil charges nothing.
 	Seats *seats.Config
+	// Operators are the addresses of whoever runs the server; see Operators.
+	Operators Operators
 
 	// The rest stand in for the real thing in tests; zero is the real thing.
 	// Send and Later stand in for SMTP and for a goroutine.
@@ -142,6 +145,7 @@ func New(s *Store, cfg Config) *App {
 		base: cfg.Base, frontOrg: cfg.FrontOrg, securityContact: cfg.SecurityContact, mail: cfg.Mail, social: cfg.Social,
 		send: cfg.Send, later: cfg.Later, sleep: cfg.Sleep, outbound: cfg.Outbound, txt: cfg.TXT, hookClient: cfg.HookClient,
 		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit, maxBody: cfg.MaxBody, tracer: cfg.Tracer, jobs: cfg.Jobs}
+	a.operators = cfg.Operators
 	if cfg.Seats != nil {
 		s.Charged = true
 		a.seats = seats.New(*cfg.Seats, &s.SeatStore, a.base)
@@ -568,6 +572,8 @@ func (a *App) signInRoutes(mux *http.ServeMux) {
 	})
 	// Where a new member lands until they have chosen a password; everyone else changes
 	// theirs in Settings.
+	// The operator page's calls are each refused to anyone else; the page itself is the shell.
+	mux.HandleFunc("GET /operator", a.member(a.shell))
 	mux.HandleFunc("GET /password", a.member(func(w http.ResponseWriter, r *http.Request) {
 		if !reqOf(r).User.MustChangePassword {
 			http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -614,6 +620,10 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	if len(q.Orgs) > 0 {
 		m, _ := a.s.Membership(r.Context(), q.Orgs[0].ID, q.User.ID)
 		http.Redirect(w, r, "/o/"+q.Orgs[0].Slug+"/"+identity.Landing(m), http.StatusSeeOther)
+		return
+	}
+	if a.operators.Operator(q) {
+		http.Redirect(w, r, "/operator", http.StatusSeeOther)
 		return
 	}
 	// A session an organisation's provider began, whose day has run out, opens nothing.

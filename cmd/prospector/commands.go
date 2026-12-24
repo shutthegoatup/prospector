@@ -521,13 +521,29 @@ func seatsCommand() *cobra.Command {
 		if block == 0 {
 			return fmt.Errorf("--lifts is all or lock, not %q", *lifts)
 		}
-		return s.WaiveSeatTerms(ctx, o.ID, block, until, *by, strings.Join(args[2:], " "))
+		w, err := s.WaiveSeatTerms(ctx, o.ID, block, until, *by, strings.Join(args[2:], " "))
+		if err == nil {
+			fmt.Println("waiver", w.ID, "lifts", *lifts, "until", args[1])
+		}
+		return err
 	})
 	return group("seats", "An organisation's terms for paying for its seats",
 		&cobra.Command{Use: "terms <org> <days to read-only> <days to locked> | terms <org> default", Args: cobra.RangeArgs(2, 3),
 			Short: "Set how long past an unpaid invoice an organisation can only be read, and can't be opened (0 is never)",
 			RunE:  withStore(seatTerms)},
 		waive,
+		&cobra.Command{Use: "unwaive <org> <waiver>", Args: cobra.ExactArgs(2), Short: "End a waiver before its day",
+			RunE: withStore(func(ctx context.Context, s *app.Store, args []string) error {
+				o, err := s.OrgBySlug(ctx, args[0])
+				if err != nil {
+					return fmt.Errorf("no organisation %q", args[0])
+				}
+				id, err := strconv.ParseInt(args[1], 10, 64)
+				if err != nil {
+					return fmt.Errorf("%q isn't a waiver's number", args[1])
+				}
+				return s.EndSeatWaiver(ctx, o.ID, id, "cli")
+			})},
 		&cobra.Command{Use: "paid <org> <invoice> <reference>…", Args: cobra.MinimumNArgs(3),
 			Short: "Record an invoice as paid outside Stripe, by cash, cheque or transfer, and tell Stripe",
 			RunE:  withStore(seatsPaid)},
@@ -543,7 +559,7 @@ func seatTerms(ctx context.Context, s *app.Store, args []string) error {
 		if args[1] != "default" {
 			return fmt.Errorf("give the days to read-only and to locked, or default")
 		}
-		return s.SetSeatTerms(ctx, o.ID, nil, nil)
+		return s.SetSeatTerms(ctx, o.ID, nil, nil, "cli")
 	}
 	var days [2]int
 	for i, a := range args[1:] {
@@ -551,7 +567,7 @@ func seatTerms(ctx context.Context, s *app.Store, args []string) error {
 			return fmt.Errorf("%q isn't a number of days", a)
 		}
 	}
-	return s.SetSeatTerms(ctx, o.ID, &days[0], &days[1])
+	return s.SetSeatTerms(ctx, o.ID, &days[0], &days[1], "cli")
 }
 
 func seatsPaid(ctx context.Context, s *app.Store, args []string) error {

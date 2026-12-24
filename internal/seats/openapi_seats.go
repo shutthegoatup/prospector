@@ -97,18 +97,7 @@ func (s SeatsAPI) seats(ctx context.Context, fresh bool) (api.Seats, error) {
 		return api.Seats{}, err
 	}
 	out.HasBilling, out.HasCard, out.Paying, out.UnpaidSince = a.StripeCustomer != "", a.HasCard, Live(a), a.UnpaidSince
-	out.Standing.Stage = st.Stage
-	for _, b := range []struct {
-		block entitlement.Block
-		name  api.SeatStandingBlocks
-	}{{entitlement.BlockChanges, api.Changes}, {entitlement.BlockPlan, api.Plan}} {
-		if st.Blocks(b.block) {
-			out.Standing.Blocks = append(out.Standing.Blocks, b.name)
-		}
-	}
-	if !st.Next.IsZero() {
-		out.Standing.Next = &st.Next
-	}
+	out.Standing = StandingOut(st)
 	if a.StripeSubscription == "" {
 		return out, nil
 	}
@@ -121,4 +110,47 @@ func (s SeatsAPI) seats(ctx context.Context, fresh bool) (api.Seats, error) {
 		log.Printf("seats: org %d: the first invoice's page: %v", org, err)
 	}
 	return out, nil
+}
+
+// StandingOut is st as the API says it.
+func StandingOut(st entitlement.Standing) api.SeatStanding {
+	out := api.SeatStanding{Stage: st.Stage, Blocks: []api.SeatStandingBlocks{}}
+	for _, name := range blockOrder {
+		if st.Blocks(blockNamed[name]) {
+			out.Blocks = append(out.Blocks, api.SeatStandingBlocks(name))
+		}
+	}
+	if !st.Next.IsZero() {
+		out.Next = &st.Next
+	}
+	return out
+}
+
+var blockOrder = []string{"changes", "plan"}
+
+// blockNamed is each block the API names.
+var blockNamed = map[string]entitlement.Block{"changes": entitlement.BlockChanges, "plan": entitlement.BlockPlan}
+
+// BlockNames are the names of what b blocks, or lifts, in a fixed order.
+func BlockNames(b entitlement.Block) []string {
+	var names []string
+	for _, name := range blockOrder {
+		if b&blockNamed[name] != 0 {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// BlockOf is the block the names say, and false if one isn't a block.
+func BlockOf(names []string) (entitlement.Block, bool) {
+	var b entitlement.Block
+	for _, name := range names {
+		n, ok := blockNamed[name]
+		if !ok {
+			return 0, false
+		}
+		b |= n
+	}
+	return b, true
 }

@@ -47,6 +47,10 @@ func (s *IdentityStore) newUser(ctx context.Context, email, name, password strin
 		return nil, err
 	}
 	u := &store.User{Email: email, Name: strings.TrimSpace(name), PasswordHash: string(hash), MustChangePassword: mustChange}
+	// Only the host's CLI makes an account outright, which vouches for the address.
+	if !mustChange {
+		u.EmailProvedAt = new(time.Now())
+	}
 	return u, s.DB.WithContext(ctx).Create(u).Error
 }
 
@@ -62,7 +66,18 @@ func (s *IdentityStore) SetPassword(ctx context.Context, email, password string)
 	if err != nil {
 		return say.Errorf("no user %s", email)
 	}
-	return s.savePassword(ctx, u.ID, string(hash), "")
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := s.savePasswordIn(tx, u.ID, string(hash), ""); err != nil {
+			return err
+		}
+		return proveEmail(tx, u.ID)
+	})
+}
+
+// proveEmail records that whoever has the account also has its address, keeping the
+// first time it was shown.
+func proveEmail(tx *gorm.DB, user int64) error {
+	return tx.Model(&store.User{}).Where("id = ? and email_proved_at is null", user).Update("email_proved_at", time.Now()).Error
 }
 
 // ChangePassword is a signed-in user changing their own; keepToken is the session doing it.

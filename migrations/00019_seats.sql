@@ -36,7 +36,9 @@ CREATE TABLE IF NOT EXISTS seat_waivers (
     until timestamp with time zone NOT NULL,
     granted_by text DEFAULT ''::text NOT NULL,
     reason text DEFAULT ''::text NOT NULL,
-    created_at timestamp with time zone
+    created_at timestamp with time zone,
+    ended_at timestamp with time zone,
+    ended_by text DEFAULT ''::text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_seat_waivers_org_id ON seat_waivers USING btree (org_id);
 

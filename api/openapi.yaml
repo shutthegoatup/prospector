@@ -81,6 +81,8 @@ tags:
     description: Data vendors the organisation pays, under its own keys, to find an email, phone or profile its research couldn't.
   - name: account
     description: Signing in and out, and your own password. Account-wide rather than an organisation's, and for a browser only; an API key is refused.
+  - name: operator
+    description: For whoever runs the server, the addresses PROSPECTOR_OPERATORS lists, signed in; never a key, and never for owning an organisation. Each organisation's standing for paying for its seats, its terms, waivers, and invoices paid outside Stripe.
   - name: seats
     description: What the organisation pays for its members past the free ones, through Stripe. Not the subscriptions its customers are on.
   - name: settings
@@ -5237,6 +5239,243 @@ paths:
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
 
+  /api/v1/operator/orgs:
+    get:
+      operationId: listOperatorOrgs
+      tags: [operator]
+      summary: Every organisation, and where it stands
+      description: |
+        Every organisation on the server in the order they were made, each with its standing
+        for paying for its seats as it is worked out now, its terms and the waivers in force.
+        What is owed is as Stripe last said, not asked of it again.
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: Oldest first.
+          headers:
+            Link: { $ref: "#/components/headers/Link" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/OperatorOrg" }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/terms:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+    put:
+      operationId: setOperatorTerms
+      tags: [operator]
+      summary: Give an organisation its own terms
+      description: |
+        How many days after the oldest invoice still owed fell due the organisation can only
+        be read, and can't be opened. `0` is never, so both `0` holds it to nothing. Recorded
+        in the organisation's history with who set them.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [read_only_days, locked_days]
+              properties:
+                read_only_days: { type: integer, minimum: 0, maximum: 3650 }
+                locked_days: { type: integer, minimum: 0, maximum: 3650 }
+      responses:
+        "200":
+          description: Set; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+    delete:
+      operationId: clearOperatorTerms
+      tags: [operator]
+      summary: Put an organisation back on the server's terms
+      description: The default terms again, recorded in the organisation's history.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Back on the default; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/waivers:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+    post:
+      operationId: grantOperatorWaiver
+      tags: [operator]
+      summary: Keep an organisation clear of its terms until a day
+      description: |
+        As while a renewal is agreed. `changes` keeps it changeable, `plan` keeps it
+        openable; both is all of it. Granted by whoever is signed in, recorded in the
+        organisation's history.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lifts, until, reason]
+              properties:
+                lifts:
+                  type: array
+                  minItems: 1
+                  items: { type: string, enum: [changes, plan] }
+                until: { type: string, format: date-time, description: "When it stops lifting anything; after now." }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "201":
+          description: Granted; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/waivers/{waiver}:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+      - name: waiver
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      operationId: endOperatorWaiver
+      tags: [operator]
+      summary: End a waiver before its day
+      description: The waiver stops lifting anything now, recorded with who ended it.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Ended; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/invoices:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+    get:
+      operationId: listOperatorInvoices
+      tags: [operator]
+      summary: What an organisation still owes
+      description: |
+        Every invoice its Stripe customer hasn't paid, open or uncollectible, asked of Stripe
+        now, oldest due first. A server that doesn't charge answers 404.
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: Oldest due first.
+          headers:
+            Link: { $ref: "#/components/headers/Link" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/OwedInvoice" }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
+  /api/v1/operator/orgs/{id}/invoices/{invoice}/paid:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+      - name: invoice
+        in: path
+        required: true
+        schema: { type: string, pattern: "^in_[A-Za-z0-9]+$", maxLength: 255 }
+    post:
+      operationId: recordOperatorPayment
+      tags: [operator]
+      summary: Record an invoice as paid outside Stripe
+      description: |
+        By cash, cheque or transfer: kept with its reference and who recorded it, Stripe told
+        it was paid out of band, and what is owed asked again, so what being behind held back
+        lifts. Recording the same invoice again asks Stripe the same. An invoice the
+        organisation doesn't owe is a 404; a server that doesn't charge answers 404.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference]
+              properties:
+                reference: { type: string, minLength: 1, maxLength: 200, description: "The transfer's or cheque's reference." }
+      responses:
+        "200":
+          description: Recorded; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
   /o/{org}/api/v1/seats:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -5714,6 +5953,12 @@ components:
       description: An API key, `pk_…`, made on the organisation's Agents page.
 
   parameters:
+    orgID:
+      name: id
+      in: path
+      required: true
+      description: The organisation's id.
+      schema: { type: integer, format: int64 }
     org:
       name: org
       in: path
@@ -5865,6 +6110,55 @@ components:
         standing: { $ref: "#/components/schemas/SeatStanding" }
         unpaid_since: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the oldest invoice still owed fell due, as Stripe last said; absent when nothing is owed." }
         subscription: { $ref: "#/components/schemas/SeatSubscription", x-go-type-skip-optional-pointer: false }
+    OperatorOrg:
+      type: object
+      required: [id, slug, name, members, free, has_card, has_billing, paying, standing, terms, waivers]
+      properties:
+        id: { type: integer, format: int64 }
+        slug: { type: string }
+        name: { type: string }
+        members: { type: integer }
+        free: { type: integer, description: "The members free of charge." }
+        has_card: { type: boolean, description: "Whether Stripe has a card to charge, as it last said." }
+        has_billing: { type: boolean, description: "Whether it has a Stripe customer." }
+        paying: { type: boolean, description: "Whether it has a subscription Stripe still bills." }
+        unpaid_since: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the oldest invoice it still owes fell due, as Stripe last said." }
+        standing: { $ref: "#/components/schemas/SeatStanding" }
+        terms: { $ref: "#/components/schemas/SeatTerms" }
+        waivers:
+          type: array
+          description: Those in force, ending soonest first.
+          items: { $ref: "#/components/schemas/SeatWaiver" }
+    SeatTerms:
+      type: object
+      description: Days after the oldest invoice still owed fell due; `0` is never.
+      required: [default, read_only_days, locked_days]
+      properties:
+        default: { type: boolean, description: "Whether these are the server's, not its own." }
+        read_only_days: { type: integer }
+        locked_days: { type: integer }
+    SeatWaiver:
+      type: object
+      required: [id, lifts, until, granted_by, reason, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        lifts:
+          type: array
+          items: { type: string, enum: [changes, plan] }
+        until: { type: string, format: date-time }
+        granted_by: { type: string }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+    OwedInvoice:
+      type: object
+      required: [id, status, amount, currency]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [open, uncollectible] }
+        amount: { type: integer, format: int64, description: "In the currency's smallest unit." }
+        currency: { type: string }
+        due: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+        hosted_url: { type: string, description: "Stripe's page to pay it." }
     SeatStanding:
       type: object
       description: |
@@ -5892,9 +6186,9 @@ components:
           type: string
           enum: [trialing, active, past_due, unpaid, incomplete, incomplete_expired, canceled, paused]
           description: |
-            Stripe's own. `active`, `trialing` and `past_due` (a failed payment Stripe is
-            trying again) pay for seats; `incomplete` waits on its first invoice; the rest
-            don't, and `canceled` and `incomplete_expired` have ended.
+            Stripe's own. `active`, `trialing`, `past_due`, `unpaid` and `incomplete` are
+            still billed, and what is owed on them is held to the organisation's terms; the
+            rest aren't, and `canceled` and `incomplete_expired` have ended.
         quantity: { type: integer, description: "The members it charges for, the free ones among them." }
         period_end: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the period paid for ends." }
         cancel_at_period_end: { type: boolean }
@@ -7930,6 +8224,7 @@ components:
       type: object
       required: [org, orgs, areas, sales, support, owner, work, counts]
       properties:
+        operator: { type: boolean, description: "Whether the person asking runs this server (PROSPECTOR_OPERATORS), so the app shows them the operator page." }
         user:
           type: object
           description: "Who is asking; absent for an API key."

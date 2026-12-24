@@ -2,8 +2,9 @@ package seats
 
 import (
 	"context"
-	"errors"
 	"math"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shutthegoatup/billing/entitlement"
@@ -11,7 +12,9 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/request"
+	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
@@ -122,7 +125,7 @@ func FactsIn(tx *gorm.DB, org int64, now time.Time) (Facts, error) {
 	if f.Account, err = accountIn(tx, org); err != nil {
 		return f, err
 	}
-	return f, tx.Where("org_id = ? and until > ?", org, now).Find(&f.Waivers).Error
+	return f, inForce(tx, now).Where("org_id = ?", org).Order("until").Find(&f.Waivers).Error
 }
 
 // CheckAccess is nil when org may do what access is, and otherwise the standing's
@@ -145,28 +148,85 @@ func (s *SeatStore) SeatStanding(ctx context.Context, org int64) (entitlement.St
 	return f.Standing(now), err
 }
 
-// SetSeatTerms sets org's own terms, or with both nil the server's default again. A lock
-// before read-only would open again what read-only shuts, so it is refused.
-func (s *SeatStore) SetSeatTerms(ctx context.Context, org int64, readOnly, locked *int) error {
+var (
+	errFewerThanNone = say.New("days can't be fewer than none")
+	errLockFirst     = say.New("locking has to come after read-only, or never")
+	errWaiverPast    = say.New("a waiver has to end after now")
+	errWaiverLifts   = say.New("a waiver has to lift changes, the lock, or both")
+)
+
+// SetSeatTerms sets org's own terms, or with both nil the server's default again, for
+// actor. A lock before read-only would open again what read-only shuts, so it is refused.
+func (s *SeatStore) SetSeatTerms(ctx context.Context, org int64, readOnly, locked *int, actor string) error {
 	for _, d := range []*int{readOnly, locked} {
 		if d != nil && *d < 0 {
-			return errors.New("days can't be fewer than none")
+			return errFewerThanNone
 		}
 	}
 	if readOnly != nil && locked != nil && *readOnly > 0 && *locked > 0 && *locked <= *readOnly {
-		return errors.New("locking has to come after read-only, or never")
+		return errLockFirst
 	}
-	return s.DB.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "org_id"}},
-		DoUpdates: clause.AssignmentColumns([]string{"read_only_days", "locked_days", "updated_at"})}).
-		Create(&store.SeatAccount{OrgID: org, ReadOnlyDays: readOnly, LockedDays: locked, UpdatedAt: time.Now()}).Error
+	said := "default"
+	if readOnly != nil || locked != nil {
+		said = days(readOnly, ReadOnlyDays) + " " + days(locked, LockedDays)
+	}
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "org_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{"read_only_days", "locked_days", "updated_at"})}).
+			Create(&store.SeatAccount{OrgID: org, ReadOnlyDays: readOnly, LockedDays: locked, UpdatedAt: time.Now()}).Error
+		if err != nil {
+			return err
+		}
+		return s.Log(tx, org, 0, nil, actor, store.ActSeatsTerms, &said)
+	})
 }
 
-// WaiveSeatTerms lifts lifts of org's terms until until.
-func (s *SeatStore) WaiveSeatTerms(ctx context.Context, org int64, lifts entitlement.Block, until time.Time, by, reason string) error {
-	if !until.After(time.Now()) {
-		return errors.New("a waiver has to end after now")
+func days(d *int, otherwise int) string {
+	if d == nil {
+		return strconv.Itoa(otherwise)
 	}
-	return s.DB.WithContext(ctx).Create(&store.SeatWaiver{OrgID: org, Lifts: int(lifts), Until: until, GrantedBy: by, Reason: reason, CreatedAt: time.Now()}).Error
+	return strconv.Itoa(*d)
+}
+
+// WaiveSeatTerms lifts lifts of org's terms until until, granted by actor.
+func (s *SeatStore) WaiveSeatTerms(ctx context.Context, org int64, lifts entitlement.Block, until time.Time, actor, reason string) (store.SeatWaiver, error) {
+	w := store.SeatWaiver{OrgID: org, Lifts: int(lifts), Until: until, GrantedBy: actor, Reason: strings.TrimSpace(reason), CreatedAt: time.Now()}
+	if !until.After(w.CreatedAt) {
+		return w, errWaiverPast
+	}
+	if lifts&(entitlement.BlockChanges|entitlement.BlockPlan) == 0 {
+		return w, errWaiverLifts
+	}
+	return w, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&w).Error; err != nil {
+			return err
+		}
+		said := until.UTC().Format(time.DateOnly) + ": " + w.Reason
+		return s.Log(tx, org, 0, nil, actor, store.ActSeatsWaive, &said)
+	})
+}
+
+// EndSeatWaiver ends org's waiver now, before its day, for actor.
+func (s *SeatStore) EndSeatWaiver(ctx context.Context, org, waiver int64, actor string) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		now := time.Now()
+		ended := inForce(tx.Model(&store.SeatWaiver{}), now).Where("org_id = ? and id = ?", org, waiver).
+			Updates(map[string]any{"ended_at": now, "ended_by": actor})
+		if ended.Error != nil {
+			return ended.Error
+		}
+		if ended.RowsAffected != 1 {
+			return store.NoSuch("no such waiver of this organisation's in force")
+		}
+		said := strconv.FormatInt(waiver, 10)
+		return s.Log(tx, org, 0, nil, actor, store.ActSeatsUnwaive, &said)
+	})
+}
+
+// inForce narrows q to the waivers lifting anything at now: before their day, and not
+// ended early.
+func inForce(q *gorm.DB, now time.Time) *gorm.DB {
+	return q.Where("until > ? and ended_at is null", now)
 }
 
 // KeepUnpaidSince records when the oldest invoice org's customer still owes fell due, a
@@ -181,9 +241,12 @@ func (s *SeatStore) KeepUnpaidSince(ctx context.Context, org int64, customer str
 }
 
 // SeatPayment is the record of org's invoice paid outside Stripe: the one already made for
-// it, so recording it again is the same request, or a new one.
-func (s *SeatStore) SeatPayment(ctx context.Context, org int64, invoice, reference, by string) (store.SeatPayment, error) {
-	p := store.SeatPayment{OrgID: org, StripeInvoice: invoice, Reference: reference, RecordedBy: by, CreatedAt: time.Now()}
+// it, so recording it again is the same request, or a new one, recorded by actor.
+func (s *SeatStore) SeatPayment(ctx context.Context, org int64, invoice, reference, actor string) (store.SeatPayment, error) {
+	p := store.SeatPayment{OrgID: org, StripeInvoice: invoice, Reference: strings.TrimSpace(reference), RecordedBy: actor, CreatedAt: time.Now()}
+	if p.Reference == "" {
+		return p, errNoReference
+	}
 	err := s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var had store.SeatPayment
 		if err := tx.Where("stripe_invoice = ?", invoice).Limit(1).Find(&had).Error; err != nil {
@@ -196,7 +259,49 @@ func (s *SeatStore) SeatPayment(ctx context.Context, org int64, invoice, referen
 			p = had
 			return nil
 		}
-		return tx.Create(&p).Error
+		if err := tx.Create(&p).Error; err != nil {
+			return err
+		}
+		said := invoice + ": " + p.Reference
+		return s.Log(tx, org, 0, nil, actor, store.ActSeatsPaid, &said)
 	})
 	return p, err
+}
+
+var errNoReference = say.New("say how it was paid: a transfer's or cheque's reference")
+
+// OrgFacts is an organisation with the facts its standing is worked out from.
+type OrgFacts struct {
+	Org store.Org
+	Facts
+}
+
+// EveryOrg is a page of every organisation on the server, in id order, with its facts at
+// now, for whoever runs the server.
+func (s *SeatStore) EveryOrg(ctx context.Context, page paging.Page, now time.Time) ([]OrgFacts, string, error) {
+	db := s.DB.WithContext(ctx)
+	orgs, next, err := paging.ByID(db.Model(&store.Org{}), page, false, func(o store.Org) int64 { return o.ID })
+	if err != nil {
+		return nil, "", err
+	}
+	out := make([]OrgFacts, len(orgs))
+	for i, o := range orgs {
+		out[i].Org = o
+		if out[i].Facts, err = FactsIn(db, o.ID, now); err != nil {
+			return nil, "", err
+		}
+	}
+	return out, next, nil
+}
+
+// OrgFactsOf is org with its facts at now.
+func (s *SeatStore) OrgFactsOf(ctx context.Context, org int64, now time.Time) (OrgFacts, error) {
+	db := s.DB.WithContext(ctx)
+	var o OrgFacts
+	if err := db.First(&o.Org, org).Error; err != nil {
+		return o, err
+	}
+	var err error
+	o.Facts, err = FactsIn(db, org, now)
+	return o, err
 }

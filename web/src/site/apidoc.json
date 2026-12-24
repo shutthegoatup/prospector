@@ -19456,6 +19456,827 @@
    ]
   },
   {
+   "name": "operator",
+   "about": [
+    {
+     "text": "For whoever runs the server, the addresses PROSPECTOR_OPERATORS lists, signed in; never a key, and never for owning an organisation. Each organisation's standing for paying for its seats, its terms, waivers, and invoices paid outside Stripe."
+    }
+   ],
+   "ops": [
+    {
+     "anchor": "op-listOperatorOrgs",
+     "method": "GET",
+     "tone": "is-green",
+     "path": "/api/v1/operator/orgs",
+     "summary": "Every organisation, and where it stands",
+     "about": [
+      {
+       "text": "Every organisation on the server in the order they were made, each with its standing for paying for its seats as it is worked out now, its terms and the waivers in force. What is owed is as Stripe last said, not asked of it again."
+      }
+     ],
+     "params": [
+      {
+       "name": "limit",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "How many to return. 50 if left out; 200 at most."
+        }
+       ]
+      },
+      {
+       "name": "cursor",
+       "type": {
+        "name": "string"
+       },
+       "about": [
+        {
+         "text": "The "
+        },
+        {
+         "text": "next_cursor",
+         "code": true
+        },
+        {
+         "text": " of the previous page, to carry on from where it ended. Leave it out to start. It is only good for the list that gave it out, with the same filters."
+        }
+       ]
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Oldest first.",
+       "type": {
+        "name": "object"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl https://prospector.invalid/api/v1/operator/orgs \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-listOperatorInvoices",
+     "method": "GET",
+     "tone": "is-green",
+     "path": "/api/v1/operator/orgs/{id}/invoices",
+     "summary": "What an organisation still owes",
+     "about": [
+      {
+       "text": "Every invoice its Stripe customer hasn't paid, open or uncollectible, asked of Stripe now, oldest due first. A server that doesn't charge answers 404."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      },
+      {
+       "name": "limit",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "How many to return. 50 if left out; 200 at most."
+        }
+       ]
+      },
+      {
+       "name": "cursor",
+       "type": {
+        "name": "string"
+       },
+       "about": [
+        {
+         "text": "The "
+        },
+        {
+         "text": "next_cursor",
+         "code": true
+        },
+        {
+         "text": " of the previous page, to carry on from where it ended. Leave it out to start. It is only good for the list that gave it out, with the same filters."
+        }
+       ]
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Oldest due first.",
+       "type": {
+        "name": "object"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl https://prospector.invalid/api/v1/operator/orgs/{id}/invoices \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-recordOperatorPayment",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/api/v1/operator/orgs/{id}/invoices/{invoice}/paid",
+     "summary": "Record an invoice as paid outside Stripe",
+     "about": [
+      {
+       "text": "By cash, cheque or transfer: kept with its reference and who recorded it, Stripe told it was paid out of band, and what is owed asked again, so what being behind held back lifts. Recording the same invoice again asks Stripe the same. An invoice the organisation doesn't owe is a 404; a server that doesn't charge answers 404."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      },
+      {
+       "name": "invoice",
+       "type": {
+        "name": "string"
+       },
+       "about": [],
+       "required": true
+      }
+     ],
+     "body": {
+      "fields": [
+       {
+        "name": "reference",
+        "type": {
+         "name": "string"
+        },
+        "about": [
+         {
+          "text": "The transfer's or cheque's reference."
+         }
+        ],
+        "required": true
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "200",
+       "about": "Recorded; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/api/v1/operator/orgs/{id}/invoices/{invoice}/paid \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"reference\": \"…\"}'"
+    },
+    {
+     "anchor": "op-setOperatorTerms",
+     "method": "PUT",
+     "tone": "is-violet",
+     "path": "/api/v1/operator/orgs/{id}/terms",
+     "summary": "Give an organisation its own terms",
+     "about": [
+      {
+       "text": "How many days after the oldest invoice still owed fell due the organisation can only be read, and can't be opened. "
+      },
+      {
+       "text": "0",
+       "code": true
+      },
+      {
+       "text": " is never, so both "
+      },
+      {
+       "text": "0",
+       "code": true
+      },
+      {
+       "text": " holds it to nothing. Recorded in the organisation's history with who set them."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      }
+     ],
+     "body": {
+      "fields": [
+       {
+        "name": "locked_days",
+        "type": {
+         "name": "integer"
+        },
+        "about": [],
+        "required": true
+       },
+       {
+        "name": "read_only_days",
+        "type": {
+         "name": "integer"
+        },
+        "about": [],
+        "required": true
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "200",
+       "about": "Set; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X PUT https://prospector.invalid/api/v1/operator/orgs/{id}/terms \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"locked_days\": 1, \"read_only_days\": 1}'"
+    },
+    {
+     "anchor": "op-clearOperatorTerms",
+     "method": "DELETE",
+     "tone": "is-coral",
+     "path": "/api/v1/operator/orgs/{id}/terms",
+     "summary": "Put an organisation back on the server's terms",
+     "about": [
+      {
+       "text": "The default terms again, recorded in the organisation's history."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Back on the default; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X DELETE https://prospector.invalid/api/v1/operator/orgs/{id}/terms \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-grantOperatorWaiver",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/api/v1/operator/orgs/{id}/waivers",
+     "summary": "Keep an organisation clear of its terms until a day",
+     "about": [
+      {
+       "text": "As while a renewal is agreed. "
+      },
+      {
+       "text": "changes",
+       "code": true
+      },
+      {
+       "text": " keeps it changeable, "
+      },
+      {
+       "text": "plan",
+       "code": true
+      },
+      {
+       "text": " keeps it openable; both is all of it. Granted by whoever is signed in, recorded in the organisation's history."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      }
+     ],
+     "body": {
+      "fields": [
+       {
+        "name": "lifts",
+        "type": {
+         "name": "string[]"
+        },
+        "about": [],
+        "required": true
+       },
+       {
+        "name": "reason",
+        "type": {
+         "name": "string"
+        },
+        "about": [],
+        "required": true
+       },
+       {
+        "name": "until",
+        "type": {
+         "name": "date-time"
+        },
+        "about": [
+         {
+          "text": "When it stops lifting anything; after now."
+         }
+        ],
+        "required": true
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "201",
+       "about": "Granted; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/api/v1/operator/orgs/{id}/waivers \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"lifts\": [], \"reason\": \"…\", \"until\": \"…\"}'"
+    },
+    {
+     "anchor": "op-endOperatorWaiver",
+     "method": "DELETE",
+     "tone": "is-coral",
+     "path": "/api/v1/operator/orgs/{id}/waivers/{waiver}",
+     "summary": "End a waiver before its day",
+     "about": [
+      {
+       "text": "The waiver stops lifting anything now, recorded with who ended it."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      },
+      {
+       "name": "waiver",
+       "type": {
+        "name": "integer"
+       },
+       "about": [],
+       "required": true
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Ended; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X DELETE https://prospector.invalid/api/v1/operator/orgs/{id}/waivers/{waiver} \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    }
+   ]
+  },
+  {
    "name": "seats",
    "about": [
     {
@@ -29781,6 +30602,17 @@
      "required": true
     },
     {
+     "name": "operator",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether the person asking runs this server (PROSPECTOR_OPERATORS), so the app shows them the operator page."
+      }
+     ]
+    },
+    {
      "name": "role",
      "type": {
       "name": "string"
@@ -30783,6 +31615,151 @@
    ]
   },
   {
+   "anchor": "schema-OperatorOrg",
+   "name": "OperatorOrg",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "free",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The members free of charge."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "has_billing",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether it has a Stripe customer."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "has_card",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether Stripe has a card to charge, as it last said."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "members",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "name",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "paying",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether it has a subscription Stripe still bills."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "slug",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "standing",
+     "type": {
+      "name": "SeatStanding",
+      "link": "#schema-SeatStanding"
+     },
+     "about": [
+      {
+       "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. Only an organisation past its free seats is held to it."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "terms",
+     "type": {
+      "name": "SeatTerms",
+      "link": "#schema-SeatTerms"
+     },
+     "about": [
+      {
+       "text": "Days after the oldest invoice still owed fell due; "
+      },
+      {
+       "text": "0",
+       "code": true
+      },
+      {
+       "text": " is never."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "waivers",
+     "type": {
+      "name": "SeatWaiver[]",
+      "link": "#schema-SeatWaiver"
+     },
+     "about": [
+      {
+       "text": "Those in force, ending soonest first."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "unpaid_since",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [
+      {
+       "text": "When the oldest invoice it still owes fell due, as Stripe last said."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "anchor": "schema-OrgSummary",
    "name": "OrgSummary",
    "about": [],
@@ -30907,6 +31884,68 @@
       }
      ],
      "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-OwedInvoice",
+   "name": "OwedInvoice",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "amount",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "In the currency's smallest unit."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "currency",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "status",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "due",
+     "type": {
+      "name": "date-time"
+     },
+     "about": []
+    },
+    {
+     "name": "hosted_url",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "Stripe's page to pay it."
+      }
+     ]
     }
    ]
   },
@@ -32643,21 +33682,28 @@
        "code": true
       },
       {
-       "text": " and "
+       "text": ", "
       },
       {
        "text": "past_due",
        "code": true
       },
       {
-       "text": " (a failed payment Stripe is trying again) pay for seats; "
+       "text": ", "
+      },
+      {
+       "text": "unpaid",
+       "code": true
+      },
+      {
+       "text": " and "
       },
       {
        "text": "incomplete",
        "code": true
       },
       {
-       "text": " waits on its first invoice; the rest don't, and "
+       "text": " are still billed, and what is owed on them is held to the organisation's terms; the rest aren't, and "
       },
       {
        "text": "canceled",
@@ -32697,6 +33743,109 @@
        "text": "When the period paid for ends."
       }
      ]
+    }
+   ]
+  },
+  {
+   "anchor": "schema-SeatTerms",
+   "name": "SeatTerms",
+   "about": [
+    {
+     "text": "Days after the oldest invoice still owed fell due; "
+    },
+    {
+     "text": "0",
+     "code": true
+    },
+    {
+     "text": " is never."
+    }
+   ],
+   "enum": [],
+   "fields": [
+    {
+     "name": "default",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether these are the server's, not its own."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "locked_days",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "read_only_days",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-SeatWaiver",
+   "name": "SeatWaiver",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "created_at",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "granted_by",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "lifts",
+     "type": {
+      "name": "string[]"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "reason",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "until",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [],
+     "required": true
     }
    ]
   },

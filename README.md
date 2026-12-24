@@ -124,6 +124,7 @@ prospector serve                                          # http://127.0.0.1:876
 | `PROSPECTOR_SECRET_KEYS` | The server's secret keys, newest first: `2:<64 hex>,1:<64 hex>`. Needed for an organisation's single sign-on and for a mail server of its own (see [Secret keys](#secret-keys)) |
 | `PROSPECTOR_GOOGLE_CLIENT_ID`, `PROSPECTOR_GOOGLE_CLIENT_SECRET` | Offer "Continue with Google" on the sign-in page. The same pair exists for `MICROSOFT` and `LINKEDIN`. Each needs `PROSPECTOR_URL` (see [Signing in](#signing-in)) |
 | `PROSPECTOR_SECURITY_CONTACT` | Where to report a security problem with this server, as a `mailto:`, `https://` or `tel:` address. It is served as the `Contact` of `/.well-known/security.txt`, which isn't served without it |
+| `PROSPECTOR_OPERATORS` | The addresses of whoever runs the server, separated by commas, who get the **Running this server** page (see [Charging for seats](#charging-for-seats)) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_SEAT_PRICE` | Charge for members past an organisation's first five, through Stripe. Set all three or none; without them there is no limit and no billing. See [Charging for seats](#charging-for-seats) |
 | `TZ` | The time zone "today" is counted in |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_TRACES_EXPORTER` | Turn on OpenTelemetry tracing of `serve`: requests, their database queries and calls to other services, sent over OTLP to that endpoint (or `console`). The other standard `OTEL_` variables apply (`OTEL_SERVICE_NAME`, `OTEL_TRACES_SAMPLER`, headers). Off when neither is set. Spans are named by route; tokens in paths, query strings, callers' addresses and the values bound to queries are never recorded, and no trace context is sent to other services |
@@ -244,11 +245,21 @@ Then an organisation with five members can't take a sixth until it pays: adding 
 
 Getting paid and access are separate. Stripe collects: it invoices, retries a card and chases what is overdue. What an organisation may do while behind is up to its terms, run from when its oldest invoice still owed fell due (which Prospector asks Stripe for on each invoice and subscription event, and when an owner opens Settings). By default, an organisation is warned after 14 days, can only be read after 30 (every change through the API, Settings or an agent is refused with a `402` of reason `standing`) and is locked after 60 (reads are refused too). Throughout, owners can still pay, take members out, export the organisation, export or erase a person, suppress an address, stop a run or a campaign, and revoke a key. It lifts as soon as what is owed is paid, or the organisation is back to five members. Only an organisation past its free seats is held to any of this; one that has never subscribed owes nothing, keeps working, and is asked to start paying before anyone else joins. One whose subscription Stripe no longer bills (cancelled, paused, or its first invoice expired) can only be read past its five free members until it starts paying again. Members are never taken out. A subscription is the organisation's alone, whichever of its owners started it.
 
-Whoever runs the server sets an organisation's own terms and records what it paid outside Stripe:
+Whoever runs the server does this on the **Running this server** page (`/operator`), linked from the sidebar and where an operator who belongs to no organisation lands. It lists every organisation with where it stands, its members, since when it owes, whether there is a card, its terms and its waivers, and from it an operator can:
 
-- `prospector seats terms <org> <days to read-only> <days to locked>` gives it its own terms, such as `90 120` for sixty-day invoices; `0` is never, so `0 0` holds it to nothing; `prospector seats terms <org> default` puts it back on the default.
-- `prospector seats waive <org> <until YYYY-MM-DD> <reason…>` keeps it clear of its terms until that day, as while a renewal is agreed (`--lifts lock` keeps it readable but not changeable; `--by` says who granted it).
-- `prospector seats paid <org> <invoice id> <reference…>`, run with the same `STRIPE_` variables, records an invoice paid by cash, cheque or transfer, tells Stripe it was paid out of band, and lifts what being behind on it held back.
+- give an organisation its own terms, such as `90` and `120` days for sixty-day invoices (`0` is never, so `0` and `0` holds it to nothing), or put it back on the default;
+- grant a waiver that keeps it clear of its terms until a day, as while a renewal is agreed, lifting everything or only the lock, and end one early;
+- ask Stripe what it still owes, and record an invoice paid by cash, cheque or transfer with its reference: Prospector keeps the record, tells Stripe it was paid out of band, and lifts what being behind on it held back.
+
+Each is recorded in the organisation's history with the operator's address, and the same is in the API under `/api/v1/operator/`.
+
+Operators are the addresses in `PROSPECTOR_OPERATORS`, separated by commas (`ops@host.example,kim@host.example`); one that isn't a plain address stops the server at start. Being one has nothing to do with owning an organisation. An operator signs in as anyone does, to an account whose address has been proved: by using a link mailed to it (a password reset, or the invitation to choose a password), or by the host making the account or setting its password from the CLI (`prospector user add`, `prospector user password`). An account an organisation's owner made with a first password they saw doesn't count until its address is proved, so listing an address no one has an account for yet can't hand the server to whoever makes one first. A key, or a sign-in through one organisation's single sign-on, is never an operator.
+
+The same can be done from the CLI, with the same variables as the server where Stripe is asked:
+
+- `prospector seats terms <org> <days to read-only> <days to locked>`, or `prospector seats terms <org> default`;
+- `prospector seats waive <org> <until YYYY-MM-DD> <reason…>` (`--lifts lock` keeps it readable but not changeable; `--by` says who granted it), and `prospector seats unwaive <org> <waiver>`;
+- `prospector seats paid <org> <invoice id> <reference…>`.
 
 ## Agents: MCP and REST
 

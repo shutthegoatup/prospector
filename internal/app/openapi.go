@@ -88,7 +88,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 		log.Fatalf("the API spec: %v", err)
 	}
 	scopes, account, keysOnly, agentOps := map[string][]string{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
-	opOf := map[string]string{}
+	opOf, operatorOps := map[string]string{}, map[string]bool{}
 	for path, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
 			opOf[method+" "+path] = op.OperationID
@@ -100,6 +100,9 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 			}
 			if slices.Contains(op.Tags, "account") {
 				account[method+" "+path] = true
+			}
+			if slices.Contains(op.Tags, "operator") {
+				operatorOps[op.OperationID] = true
 			}
 		}
 	}
@@ -138,7 +141,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 				return
 			}
 			refuseBadRequest(w, r, err)
-		}), a.apiScope(scopes, opOf), a.apiCaller(account, keysOnly), noEmptyLink},
+		}), a.apiScope(scopes, opOf, operatorOps), a.apiCaller(account, keysOnly), noEmptyLink},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			request.WriteProblem(w, r, http.StatusBadRequest, say.New(err.Error()))
 		},
@@ -218,7 +221,7 @@ func (a *App) caller(account, keysOnly map[string]bool, next http.Handler) http.
 // but configuring, which needs an owner.
 // It runs before the body is read, so a caller who may not make an operation hears that
 // whatever they sent.
-func (a *App) apiScope(scopes map[string][]string, opOf map[string]string) api.MiddlewareFunc {
+func (a *App) apiScope(scopes map[string][]string, opOf map[string]string, operatorOps map[string]bool) api.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			op := opOf[r.Pattern]
@@ -227,6 +230,10 @@ func (a *App) apiScope(scopes map[string][]string, opOf map[string]string) api.M
 			// One that names no key scope is for people signed in, never a key.
 			case q.Key != nil && (keyless[op] || len(need) == 0):
 				refuseKeys(w, r, op)
+				return
+			// Running the server is the host's say alone, whatever anyone owns.
+			case operatorOps[op] && !a.operators.Operator(q):
+				request.WriteProblem(w, r, http.StatusForbidden, say.New("only whoever runs this server can do that"))
 				return
 			case q.Key != nil && !slices.ContainsFunc(need, q.Key.Has):
 				challenge(w, r, http.StatusForbidden, "insufficient_scope", need[0], say.Errorf("this key lacks the %s scope", strings.Join(need, " or ")))

@@ -59,6 +59,9 @@ type SeatWaiver struct {
 	GrantedBy string    `gorm:"not null;default:''"`
 	Reason    string    `gorm:"not null;default:''"`
 	CreatedAt time.Time
+	// EndedAt is when it was ended before Until, by EndedBy.
+	EndedAt *time.Time
+	EndedBy string `gorm:"not null;default:''"`
 }
 
 // SeatPayment is an invoice paid outside Stripe, as recorded here. Its id keys telling
