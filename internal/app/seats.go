@@ -55,20 +55,31 @@ var readTools = map[string]bool{"guidance": true, "search": true, "get_company":
 func (a *App) seatStandingCalls(org int64) mcp.Middleware {
 	return func(next mcp.MethodHandler) mcp.MethodHandler {
 		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-			if p, ok := req.GetParams().(*mcp.CallToolParamsRaw); ok {
+			switch p := req.GetParams().(type) {
+			case *mcp.CallToolParamsRaw:
 				access := entitlement.Write
 				if readTools[p.Name] {
 					access = entitlement.Read
 				}
 				if err := a.s.CheckAccess(ctx, org, access); err != nil {
-					var text say.Sayer = request.StandingText(err)
-					if _, ok := errors.AsType[*entitlement.Denial](err); !ok {
-						_, text = telling("tool "+p.Name, err, statusOf(err))
-					}
-					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: text.Error()}}}, nil
+					return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: standingSaid("tool "+p.Name, err).Error()}}}, nil
+				}
+			case *mcp.GetPromptParams:
+				// A prompt carries the organisation's data, a task's brief, so it is a read.
+				if err := a.s.CheckAccess(ctx, org, entitlement.Read); err != nil {
+					return nil, errors.New(standingSaid("prompt "+p.Name, err).Error())
 				}
 			}
 			return next(ctx, method, req)
 		}
 	}
+}
+
+// standingSaid is what an agent is told of a refusal from CheckAccess.
+func standingSaid(what string, err error) say.Sayer {
+	if _, ok := errors.AsType[*entitlement.Denial](err); ok {
+		return request.StandingText(err)
+	}
+	_, text := telling(what, err, statusOf(err))
+	return text
 }

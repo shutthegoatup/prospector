@@ -29,11 +29,10 @@ func (h Hook) Verify(r *http.Request, body []byte) (int64, error) {
 	if !e.IsSubscription() && !aboutCustomer(e.Type) && !aboutInvoice(e.Type) {
 		return 0, nil
 	}
-	customer, err := e.CustomerID()
-	if err != nil {
-		return 0, hooks.ErrMalformed
+	if customer, err := e.CustomerID(); err == nil {
+		return h.Billing.Store.OrgOfCustomer(r.Context(), customer)
 	}
-	return h.Billing.Store.OrgOfCustomer(r.Context(), customer)
+	return 0, nil
 }
 
 // aboutCustomer is an event that can change whether the customer has a card: the

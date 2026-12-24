@@ -55,7 +55,7 @@ func TestTheTermsRunFromWhenAnInvoiceFellDue(t *testing.T) {
 		{"never subscribed", store.SeatAccount{}, 9, 90 * day, entitlement.StageActive, nil},
 		{"nothing owed", store.SeatAccount{StripeSubscription: "sub_1", Status: "active"}, 7, 90 * day, entitlement.StageActive, nil},
 		{"longer terms", withTerms(live, 90, 120), 7, 61 * day, StageGrace, nil},
-		{"terms off", withTerms(live, 0, 0), 7, 400 * day, StageGrace, nil},
+		{"terms off", withTerms(live, 0, 0), 7, 400 * day, entitlement.StageActive, nil},
 		{"no plan", store.SeatAccount{StripeSubscription: "sub_1", Status: "canceled"}, 7, 0, StageNoPlan, nil},
 	} {
 		st := at(c.a, c.members, c.after, c.ws...)
@@ -68,6 +68,9 @@ func TestTheTermsRunFromWhenAnInvoiceFellDue(t *testing.T) {
 	}
 	if st := at(live, 7, 60*day); st.Allows(entitlement.Read) {
 		t.Errorf("locked allows reads: %+v", st)
+	}
+	if len(Terms(withTerms(live, 0, 0))) != 0 {
+		t.Errorf("terms off have stages: %+v", Terms(withTerms(live, 0, 0)))
 	}
 	if st := at(withTerms(live, 0, 0), 7, 400*day); !st.Allows(entitlement.Write) {
 		t.Errorf("terms off block: %+v", st)

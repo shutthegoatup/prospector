@@ -34,7 +34,8 @@ const (
 
 // Terms is the organisation's policy for being behind on paying: the server's default
 // unless the host set its own, where a stage given zero days never comes. The grace
-// stage, which blocks nothing, comes only before the first that blocks.
+// stage, which blocks nothing, comes only before the first that blocks, so terms of
+// zero and zero have no stages at all.
 func Terms(a store.SeatAccount) entitlement.Policy {
 	readOnly, locked := ReadOnlyDays, LockedDays
 	if a.ReadOnlyDays != nil {
@@ -44,7 +45,7 @@ func Terms(a store.SeatAccount) entitlement.Policy {
 		locked = *a.LockedDays
 	}
 	var p entitlement.Policy
-	if first := min(nonZero(readOnly), nonZero(locked)); GraceDays < first {
+	if first := min(nonZero(readOnly), nonZero(locked)); first < math.MaxInt && GraceDays < first {
 		p = append(p, entitlement.Stage{Name: StageGrace, After: GraceDays * day})
 	}
 	if readOnly > 0 {

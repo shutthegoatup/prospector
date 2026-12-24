@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -381,6 +382,13 @@ func TestStripesEventsKeepTheSubscriptionAsStripeHasIt(t *testing.T) {
 	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusCreated {
 		t.Fatalf("a sixth member while unpaid at Stripe but within the terms: %d %s", code, body)
 	}
+	// The same Stripe account may bill for more than this server: another customer's
+	// invoice is taken and left alone.
+	otherBody, otherSig := signed(map[string]any{"id": "evt_other", "type": "invoice.paid", "created": time.Now().Unix(),
+		"data": map[string]any{"object": map[string]any{"id": "in_other", "object": "invoice", "customer": "cus_other"}}})
+	if code := post(otherBody, otherSig); code != http.StatusNoContent {
+		t.Fatalf("an invoice of a customer not this server's: %d", code)
+	}
 	if code := post(body, strings.Replace(signature, "v1=", "v1=00", 1)); code != http.StatusUnauthorized {
 		t.Fatalf("an event Stripe didn't sign: %d", code)
 	}
@@ -584,6 +592,9 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 	if res, err := agent.CallTool(t.Context(), &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "Larkmoor"}}); err != nil || !res.IsError {
 		t.Fatalf("an agent's search sixty days behind: %v %+v", err, res)
 	}
+	if _, err := agent.GetPrompt(t.Context(), &mcp.GetPromptParams{Name: "work_task", Arguments: map[string]string{"id": "1"}}); err == nil || !strings.Contains(err.Error(), "too far behind") {
+		t.Fatalf("an agent's prompt sixty days behind: %v", err)
+	}
 	stage("locked")
 	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/export", "application/json", struct{}{}); code != http.StatusOK {
 		t.Fatalf("taking the organisation's data out sixty days behind: %d %s", code, body)
@@ -779,5 +790,23 @@ func TestEveryCallALockedOrganisationIsRefusedDeclaresNotEntitled(t *testing.T) 
 				t.Errorf("%s is listed as open but isn't an operation", name)
 			}
 		}
+	}
+}
+
+func TestAnAttemptRefusesAMoveItsTableDoesntDeclare(t *testing.T) {
+	t.Parallel()
+	s, o, _, _, _ := chargingServer(t, newFakeStripe(t))
+	at, err := s.SeatAttempt(t.Context(), o.ID, 7)
+	if err != nil || at.State != string(seats.Pending) {
+		t.Fatalf("a new attempt: %+v %v", at, err)
+	}
+	if err := s.RefuseSeatAttempt(t.Context(), o.ID, at.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RefuseSeatAttempt(t.Context(), o.ID, at.ID); !errors.Is(err, seats.ErrNoSuchMove) {
+		t.Fatalf("refusing a refused attempt again: %v", err)
+	}
+	if next, err := s.SeatAttempt(t.Context(), o.ID, 7); err != nil || next.ID == at.ID {
+		t.Fatalf("the try after a refusal: %+v %v", next, err)
 	}
 }
