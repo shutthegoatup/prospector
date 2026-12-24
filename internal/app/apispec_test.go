@@ -223,8 +223,13 @@ func againstSpec(op *openapi3.Operation, problem *openapi3.Schema, status int, h
 	if ct := h.Get("Content-Type"); ct != "application/problem+json" {
 		return fmt.Sprintf("an error as %q, not a Problem", ct)
 	}
-	if declared.Value.Content.Get("application/problem+json") == nil {
+	as := declared.Value.Content.Get("application/problem+json")
+	if as == nil {
 		return "declared without a Problem"
+	}
+	// A refusal that paying would lift is the billing library's, with members of its own.
+	if as.Schema != nil && as.Schema.Value != nil {
+		problem = as.Schema.Value
 	}
 	var v any
 	if err := json.Unmarshal(body, &v); err != nil {

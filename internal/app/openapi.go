@@ -29,6 +29,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/sales"
 	"github.com/shutthegoatup/prospector/internal/say"
+	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/specfilter"
 	"github.com/shutthegoatup/prospector/internal/tickets"
@@ -53,6 +54,7 @@ type apiServer struct {
 	agents.AgentsAPI
 	identity.IdentityAPI
 	today.TodayAPI
+	seats.SeatsAPI
 }
 
 // newAPIServer hands each product's operations the part of the store they use.
@@ -72,6 +74,7 @@ func newAPIServer(a *App) apiServer {
 		People: &a.s.CRMStore, Onboarding: &a.s.OnboardingStore,
 		IdentityAPI: identity.IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
 		TodayAPI:    a.today,
+		Seats:       &a.s.SeatStore, Billing: a.seats,
 	}
 }
 

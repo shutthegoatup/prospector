@@ -2953,7 +2953,8 @@ export interface paths {
          * @description Someone new gets an account and is emailed a link to choose their password, through
          *     the organisation's mail server or else the site's; with neither, their first password
          *     is in the message, once. Someone already in changes to the role sent. For a member,
-         *     only an owner.
+         *     only an owner. Someone new past the free seats of an organisation that doesn't pay
+         *     for more is refused with a 402, whose `upgrade_url` is where an owner starts paying.
          */
         post: operations["addMember"];
         delete?: never;
@@ -2990,6 +2991,107 @@ export interface paths {
          *     them reading only; an owner has every area. For a member, only an owner.
          */
         patch: operations["changeMember"];
+        trace?: never;
+    };
+    "/o/{org}/api/v1/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What the organisation pays for its members
+         * @description The first five members are free, and each past them is a seat at the price on the
+         *     front page, charged through Stripe to a card on file. A server that doesn't charge,
+         *     as one with no Stripe keys doesn't, says `charged: false` and takes any number.
+         */
+        get: operations["getSeats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/o/{org}/api/v1/seats/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start paying for seats
+         * @description Subscribes the organisation to the seat price for every member it has, charged to
+         *     the card on file (`openSeatsCard`). While every member is free there is nothing to
+         *     charge yet, and it starts with no card. Past that the first invoice is charged at
+         *     once: with no card Stripe refuses (502), and a card that declines or asks to be
+         *     confirmed leaves it waiting on that invoice, whose page is `pay_url`. Only a
+         *     signed-in owner: no key can, whatever its scopes.
+         */
+        post: operations["startSeats"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/o/{org}/api/v1/seats/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a card on file
+         * @description A Stripe page for the card the organisation's seats are charged to, which sends the
+         *     owner back to Settings once it is taken. Only a signed-in owner.
+         */
+        post: operations["openSeatsCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/o/{org}/api/v1/seats/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manage billing
+         * @description Stripe's page for the organisation's invoices, its card and cancelling. Only a
+         *     signed-in owner, once there is a card or a subscription.
+         */
+        post: operations["openSeatsBilling"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/o/{org}/api/v1/mail-server": {
@@ -3213,6 +3315,70 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description A refusal that paying would lift, as RFC 9457 lays it out, the same in every
+         *     product of ours. Its `detail` is in the language the request is answered in.
+         */
+        NotEntitled: {
+            /** @enum {string} */
+            type: "https://shutthegoatup.com/problems/not-entitled";
+            title: string;
+            /** @enum {integer} */
+            status: 402;
+            detail?: string;
+            /**
+             * @description `limit` here: one more would pass what the plan allows.
+             * @enum {string}
+             */
+            reason: "feature" | "limit" | "standing";
+            /** @description The limit passed: `members`. */
+            feature?: string;
+            required?: string;
+            /** @description The free seats. */
+            limit?: number;
+            /** @description The members there are. */
+            used?: number;
+            stage?: string;
+            /** @description The page where an owner starts paying. */
+            upgrade_url?: string;
+        };
+        Seats: {
+            /** @description Whether this server charges for seats. False takes any number of members, and the rest says nothing. */
+            charged: boolean;
+            /** @description The members now. */
+            members: number;
+            /** @description How many members are free. */
+            free: number;
+            /** @description Whether a subscription pays for members past the free ones, so more can join. */
+            paying: boolean;
+            /** @description Whether there is a Stripe customer, so billing can be managed. */
+            has_billing: boolean;
+            subscription?: components["schemas"]["SeatSubscription"];
+        };
+        /** @description The subscription as Stripe last said, which Stripe owns. */
+        SeatSubscription: {
+            /**
+             * @description Stripe's own. `active`, `trialing` and `past_due` (a failed payment Stripe is
+             *     trying again) pay for seats; `incomplete` waits on its first invoice; the rest
+             *     don't, and `canceled` and `incomplete_expired` have ended.
+             * @enum {string}
+             */
+            status: "trialing" | "active" | "past_due" | "unpaid" | "incomplete" | "incomplete_expired" | "canceled" | "paused";
+            /** @description The members it charges for, the free ones among them. */
+            quantity: number;
+            /**
+             * Format: date-time
+             * @description When the period paid for ends.
+             */
+            period_end?: string;
+            cancel_at_period_end: boolean;
+            /** @description For `incomplete`, and only to an owner: the page to pay its first invoice. */
+            pay_url?: string;
+        };
+        StripePage: {
+            /** @description A Stripe page to send the owner to, which works once. */
+            url: string;
+        };
         /** @description One contact as the old tracker's outreach files held them. */
         AgentImportDraft: {
             key: string;
@@ -5612,6 +5778,28 @@ export interface components {
         };
         /** @description The mail server didn't take the message; `detail` says what was kept. */
         NotSent: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Paying would allow it: the organisation's free seats are taken and it doesn't pay
+         *     for more. Not about who is asking, which is a 403. `upgrade_url` is where an owner
+         *     starts paying.
+         */
+        NotEntitled: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["NotEntitled"];
+            };
+        };
+        /** @description Stripe didn't do it; `detail` says whether to try again. */
+        StripeFailed: {
             headers: {
                 [name: string]: unknown;
             };
@@ -11166,6 +11354,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            402: components["responses"]["NotEntitled"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
@@ -11243,6 +11432,127 @@ export interface operations {
             409: components["responses"]["Conflict"];
             429: components["responses"]["Throttled"];
             500: components["responses"]["ServerError"];
+        };
+    };
+    getSeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The members, the free seats and the subscription, if there is one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seats"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    startSeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started; what it stands at now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seats"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+            502: components["responses"]["StripeFailed"];
+        };
+    };
+    openSeatsCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the owner. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StripePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+            502: components["responses"]["StripeFailed"];
+        };
+    };
+    openSeatsBilling: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Where to send the owner. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StripePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+            502: components["responses"]["StripeFailed"];
         };
     };
     getMailServer: {

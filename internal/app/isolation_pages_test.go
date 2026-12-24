@@ -235,6 +235,9 @@ var stopsShort = map[string]string{
 	"POST /o/{org}/api/v1/me/password":                      "needs the current password",
 	"POST /o/{org}/api/v1/subscriptions":                    "a price's period is a word no other field takes",
 	"PUT /o/{org}/api/v1/agreements/1/document":             "takes a PDF, not JSON",
+	"POST /o/{org}/api/v1/seats/subscription":               "needs a server that charges for seats, through Stripe; seats_test.go plays it through",
+	"POST /o/{org}/api/v1/seats/card":                       "needs a server that charges for seats, through Stripe; seats_test.go plays it through",
+	"POST /o/{org}/api/v1/seats/billing":                    "needs a server that charges for seats, through Stripe; seats_test.go plays it through",
 }
 
 // problemDetail is what an API refusal says, or the answer as it came when it isn't one.

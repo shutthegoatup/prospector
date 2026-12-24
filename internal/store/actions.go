@@ -54,6 +54,7 @@ var (
 	ActMemberJoin   = named("member:join")
 	ActMemberRole   = named("member:role")
 	ActMemberRemove = named("member:remove")
+	ActSeatsStart   = named("seats:start")
 	ActSettings     = named("settings:change")
 	ActSSO          = named("sso:change")
 	ActSSOAddDomain = named("sso:add-domain")

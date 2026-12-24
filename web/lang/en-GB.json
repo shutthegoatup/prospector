@@ -375,6 +375,10 @@
     "defaultMessage": "Send to {n, plural, one {# person} other {# people}}",
     "description": "Button sending a draft campaign to everyone it would go to"
   },
+  "2Ykzf6": {
+    "defaultMessage": "Past the free members, the first invoice is charged as you start, so add a card first.",
+    "description": "In the Seats section, under the buttons to add a card and start paying"
+  },
   "2ZkiXy": {
     "defaultMessage": "Agreements",
     "description": "Small heading over a company's agreements"
@@ -855,6 +859,10 @@
     "defaultMessage": "Declined",
     "description": "Where an agreement stands: a signer declined to sign it"
   },
+  "7zrGxE": {
+    "defaultMessage": "Not paying for seats, so up to {free, plural, one {# member} other {# members}} can join.",
+    "description": "In the Seats section, before the organisation pays. {free} is how many members are free"
+  },
   "8+qEML": {
     "defaultMessage": "Every qualified company has a contact",
     "description": "Heading on the research page when no qualified company lacks a contact"
@@ -1118,6 +1126,10 @@
   "BQ+Tmb": {
     "defaultMessage": "Then",
     "description": "Label of what happens when a subscription's term ends"
+  },
+  "BTVb1D": {
+    "defaultMessage": "{members, plural, one {# member} other {# members}} now.",
+    "description": "In the Seats section: how many members the organisation has"
   },
   "Bco8ow": {
     "defaultMessage": "Events",
@@ -1439,6 +1451,10 @@
     "defaultMessage": "added",
     "description": "What the keyboard shortcut a does in the LinkedIn queue: marks the person as added"
   },
+  "FZDKHV": {
+    "defaultMessage": "Pay the first invoice",
+    "description": "Link to Stripe's page to pay the seats' first invoice"
+  },
   "FZDrq9": {
     "defaultMessage": "Call",
     "description": "Top of a card on the Today page: a call to make"
@@ -1675,6 +1691,10 @@
     "defaultMessage": "Create task",
     "description": "Button to create a new task"
   },
+  "IdVKQM": {
+    "defaultMessage": "Ends on {date}, as asked. After then, members can join only up to the free ones.",
+    "description": "In the Seats section: the subscription was cancelled and ends that day"
+  },
   "IfOV3n": {
     "defaultMessage": "Say what the {kind, select, text {text field} other {tick box}} on page {page} is for.",
     "description": "In the list of what an agreement needs before it can be sent. {page} is a page number"
@@ -1899,6 +1919,10 @@
     "defaultMessage": "No search open.",
     "description": "On the research page when no search is open"
   },
+  "L7/3yh": {
+    "defaultMessage": "Renews on {date}.",
+    "description": "In the Seats section: when the paid period renews. {date} is the day"
+  },
   "LARsVT": {
     "defaultMessage": "Saved ✓",
     "description": "After an endpoint's events are saved"
@@ -2022,6 +2046,10 @@
   "MclTMJ": {
     "defaultMessage": "Sign in",
     "description": "Title of the sign-in page, and its button"
+  },
+  "Me76TB": {
+    "defaultMessage": "Waiting on the first invoice: no one else can join until it is paid.",
+    "description": "In the Seats section, when the subscription has started but its first invoice isn't paid"
   },
   "Mkbdfc": {
     "defaultMessage": "Paste this into an agent connected to this organisation. Clients that show prompts as commands also have it as {command}.",
@@ -2430,6 +2458,10 @@
   "R6X9sc": {
     "defaultMessage": "Make {email} an owner of {org}? They can change settings, keys and the team, export and erase.",
     "description": "Asked before making a member an owner. {email} is theirs, {org} the organisation's name"
+  },
+  "RAVDHH": {
+    "defaultMessage": "Manage billing",
+    "description": "Button: opens Stripe's page of invoices, the card and cancelling"
   },
   "RHiXhj": {
     "defaultMessage": "Onboarding is support work, so here you read it.",
@@ -3171,6 +3203,10 @@
     "defaultMessage": "Write once to everyone in conversation or at a current customer, never to cold prospects. It goes through your own mail server with your postal address and a one-click unsubscribe, and nobody is mailed twice. A service notice, such as a price change, reaches customers who unsubscribed from marketing. With Postmark, an address that bounces or calls a mail spam gets no more.",
     "description": "Text of the front page's card about campaigns. Postmark is the name of a mail service"
   },
+  "Zub1kU": {
+    "defaultMessage": "Add or change the card",
+    "description": "Button: opens Stripe's page to change the card the seats are charged to"
+  },
   "ZwQYoh": {
     "defaultMessage": "Signed by everyone",
     "description": "Heading once an agreement is signed by everyone and sealed"
@@ -3738,6 +3774,10 @@
   "gd4kEc": {
     "defaultMessage": "← Previous",
     "description": "Button to the previous page of agents' activity"
+  },
+  "gg+RkT": {
+    "defaultMessage": "Seats",
+    "description": "Heading of the settings section about paying for members past the free ones"
   },
   "ggJSEV": {
     "defaultMessage": "{page} · Prospector",
@@ -4379,6 +4419,14 @@
     "defaultMessage": "Connect Postmark",
     "description": "Button making the address Postmark reports bounces and spam complaints to"
   },
+  "op4CZM": {
+    "defaultMessage": "Stripe couldn't take the last payment and is trying again. Change the card if it has expired.",
+    "description": "In the Seats section, when a renewal's payment failed and Stripe is retrying it"
+  },
+  "opltMH": {
+    "defaultMessage": "The seats aren't paid for, so no one else can join. Pay what is owed under Manage billing.",
+    "description": "In the Seats section, when Stripe stopped trying to take a payment, or paused the subscription"
+  },
   "or6Zzo": {
     "defaultMessage": "Password",
     "description": "Label of the mail server's password"
@@ -4638,6 +4686,10 @@
   "sAXDZu": {
     "defaultMessage": "Company",
     "description": "What a screen reader calls a company's page while it loads"
+  },
+  "sAd9bT": {
+    "defaultMessage": "The first {free, plural, one {# member is} other {# members are}} free; each one after is a paid seat, charged by Stripe to a card on file.",
+    "description": "Under the Seats heading. {free} is how many members are free"
   },
   "sFgaZZ": {
     "defaultMessage": "Alpha Ltd 1 Example Street Leith EH6 1AA",
@@ -5015,6 +5067,10 @@
     "defaultMessage": "the customer",
     "description": "Who did something, when it was the customer themselves"
   },
+  "w5bCii": {
+    "defaultMessage": "Start paying for seats",
+    "description": "Button: subscribes the organisation to paid seats through Stripe"
+  },
   "w6pRqA": {
     "defaultMessage": "e.g. send recap",
     "description": "Placeholder of a deal's next step field: an example step"
@@ -5022,6 +5078,10 @@
   "wBVcnU": {
     "defaultMessage": "meeting",
     "description": "A person's stage: a meeting is arranged"
+  },
+  "wHuyCZ": {
+    "defaultMessage": "Add a card",
+    "description": "Button: opens Stripe's page to put a card on file for the seats"
   },
   "wIq9T8": {
     "defaultMessage": "Leave this empty",
@@ -5278,6 +5338,10 @@
   "z23zX3": {
     "defaultMessage": "{n} going now",
     "description": "Count of a campaign's mails going out now, in the line under its name"
+  },
+  "z4UhgM": {
+    "defaultMessage": "Paying for {quantity, plural, one {# member} other {# members}}, the free ones among them.",
+    "description": "In the Seats section, while the organisation pays. {quantity} is how many members Stripe charges for"
   },
   "z5Md+V": {
     "defaultMessage": "No document yet",

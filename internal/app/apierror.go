@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/shutthegoatup/billing/entitlement"
 	"gorm.io/gorm"
 
 	"github.com/shutthegoatup/prospector/internal/identity"
@@ -129,6 +130,8 @@ func statusOf(err error) int {
 	switch {
 	case errors.As(err, &no):
 		return http.StatusForbidden
+	case errors.As(err, new(*entitlement.Denial)):
+		return http.StatusPaymentRequired
 	// Another server that couldn't be reached is the caller's to sort out, such as an
 	// issuer they typed: not ours, even when the network is what said no.
 	case errors.As(err, &theirs) && !fromDatabase(err):
@@ -150,6 +153,10 @@ func statusOf(err error) int {
 // apiFail answers an API caller with what went wrong. A failure of the server's own is
 // logged and not described: its text can carry internals.
 func apiFail(w http.ResponseWriter, r *http.Request, err error) {
+	if d, ok := errors.AsType[*entitlement.Denial](err); ok {
+		request.WriteDenial(w, r, d)
+		return
+	}
 	if t, ok := errors.AsType[request.Typed](err); ok {
 		if t.Retry > 0 {
 			w.Header().Set("Retry-After", strconv.Itoa(t.Retry))

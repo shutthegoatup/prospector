@@ -20,6 +20,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/privacy"
 	"github.com/shutthegoatup/prospector/internal/say"
+	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
@@ -189,6 +190,12 @@ func memberCommand() *cobra.Command {
 				if err != nil {
 					return fmt.Errorf("no user %q", args[1])
 				}
+				// Held to the free seats as the server holds its owners.
+				charging, err := seats.ConfigFrom(os.Getenv)
+				if err != nil {
+					return err
+				}
+				s.Charged = charging != nil
 				return s.AddMember(ctx, o.ID, u.ID, arg(args, 2, "owner"), u.Name, "cli")
 			})})
 }

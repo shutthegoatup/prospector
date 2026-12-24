@@ -27,6 +27,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/prospecting"
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/sales"
+	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
@@ -56,6 +57,7 @@ type Store struct {
 	sales.DealStore
 	sales.SubscriptionStore
 	onboarding.OnboardingStore
+	seats.SeatStore
 	// pooled is how the store connected, for drover's pool to connect the same way.
 	pooled *pgxpool.Config
 	// jobs is drover on the store's database, over jobsPool, a pool of its own.
@@ -76,13 +78,15 @@ func newStore(c *store.Core) *Store {
 	s.WebhookStore = webhooks.WebhookStore{Core: c}
 	s.ReceiptStore = hooks.ReceiptStore{Core: c}
 	s.PrivacyStore = privacy.PrivacyStore{Core: c, Identity: &s.IdentityStore, CRM: &s.CRMStore}
+	s.SeatStore = seats.SeatStore{Core: c}
+	s.IdentityStore.Seats, s.SSOStore.Seats = &s.SeatStore, &s.SeatStore
 	s.ResearchStore = research.ResearchStore{Core: c, Prospecting: &s.ProspectingStore, CRM: &s.CRMStore, Identity: &s.IdentityStore, Outreach: &s.OutreachStore}
 	return s
 }
 
 var models = []any{&store.User{}, &store.Org{}, &store.Membership{}, &store.Session{}, &store.APIKey{},
 	&store.Company{}, &store.Fact{}, &store.Contact{}, &store.Event{}, &store.Erasure{}, &store.Identity{}, &store.SSOConnection{}, &store.SSODomain{}, &store.Enquiry{}, &store.EnquiryMessage{}, &store.Suppression{}, &store.UnsubscribeLink{}, &store.Campaign{}, &store.CampaignRecipient{}, &store.Agreement{}, &store.AgreementFile{}, &store.AgreementRecipient{}, &store.AgreementField{}, &store.AgreementEvent{}, &store.SealKey{}, &store.Suggestion{},
-	&store.Task{}, &store.TaskRequest{}, &store.TaskNote{}, &store.RequestClaim{}, &store.PasswordToken{}, &store.OrgMail{}, &store.Agent{}, &store.AgentRun{}, &store.Deal{}, &store.Subscription{}, &store.Onboarding{}, &store.OnboardingStep{}, &store.CustomerGrant{}, &store.CustomerLink{}, &store.CustomerSession{}, &store.MailDomain{}, &store.Enricher{}, &store.EnrichUsage{}, &store.Offering{}, &store.Verdict{}, &store.Role{}, &store.WebhookEndpoint{}, &store.WebhookDelivery{}, &store.HookReceipt{}, &store.HookKey{}, &store.EndpointKey{}, &store.OutreachClaim{}, &store.AgreementSealed{}, &store.SignerLink{}, &store.SignerSession{}, &store.AgreementMail{}}
+	&store.Task{}, &store.TaskRequest{}, &store.TaskNote{}, &store.RequestClaim{}, &store.PasswordToken{}, &store.OrgMail{}, &store.Agent{}, &store.AgentRun{}, &store.Deal{}, &store.Subscription{}, &store.Onboarding{}, &store.OnboardingStep{}, &store.CustomerGrant{}, &store.CustomerLink{}, &store.CustomerSession{}, &store.MailDomain{}, &store.Enricher{}, &store.EnrichUsage{}, &store.Offering{}, &store.Verdict{}, &store.Role{}, &store.WebhookEndpoint{}, &store.WebhookDelivery{}, &store.HookReceipt{}, &store.HookKey{}, &store.EndpointKey{}, &store.OutreachClaim{}, &store.AgreementSealed{}, &store.SignerLink{}, &store.SignerSession{}, &store.AgreementMail{}, &store.SeatAccount{}, &store.SeatAttempt{}}
 
 // Open takes a postgres:// URL and brings its schema up to date.
 func Open(ctx context.Context, dsn string) (*Store, error) {

@@ -4,6 +4,7 @@ import { defineMessage, defineMessages, FormattedMessage, useIntl } from "react-
 import type { components } from "@/api";
 import { $api, bodiless } from "@/client";
 import { SecretBox } from "@/components/app/copy";
+import { Seats } from "@/components/app/seats";
 import { ActionButton, Eyebrow, Failed, Meta, PageHead, Pill, Section, useRefresh } from "@/components/app";
 import { Bar, Placeholders, Text } from "@/components/app/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -741,6 +742,7 @@ function Rest({ orgName, me, settings }: { orgName: string; me?: Me; settings?: 
       {owner && <SingleSignOn />}
       {me && <Team me={me} orgName={orgName || say(m.thisOrganisation)} />}
       {owner && <YourData />}
+      {owner && <Seats />}
     </>
   );
 }

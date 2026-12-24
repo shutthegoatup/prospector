@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/shutthegoatup/billing/entitlement"
+
 	"github.com/shutthegoatup/prospector/api"
 
 	"github.com/shutthegoatup/prospector/internal/say"
@@ -106,4 +108,18 @@ func RefuseAs(w http.ResponseWriter, r *http.Request, status int, text string) {
 // only Bearer can stand in for the checks that guard a signed-in browser.
 func HasKey(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
+}
+
+// WriteDenial answers with a refusal that paying would lift, as package entitlement
+// writes one, worded in r's language and pointing an owner at where to pay.
+func WriteDenial(w http.ResponseWriter, r *http.Request, d *entitlement.Denial) {
+	lang := speaking(w, r)
+	out := *d
+	if d.Reason == entitlement.ReasonLimit && d.Limit != nil {
+		out.Detail = say.Errorf("this organisation's %d free seats are taken: an owner can start paying for more seats in Settings", *d.Limit).In(lang)
+	}
+	if q, _ := r.Context().Value(ReqKey{}).(*Req); out.UpgradeURL == "" && q != nil && q.Org != nil {
+		out.UpgradeURL = q.Base() + "settings"
+	}
+	out.ServeHTTP(w, r)
 }

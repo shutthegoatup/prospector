@@ -10,6 +10,10 @@
   "%[1]s has sent you %[2]s to sign.\n\nOpen it here:\n%[3]s\n\nTo sign, you'll be asked for a code we email to this address, and to type your name. The link works until %[4]s.\n\nIf this wasn't meant for you, you can ignore it.\n": "%[1]s has sent you %[2]s to sign.\n\nOpen it here:\n%[3]s\n\nTo sign, you'll be asked for a code we email to this address, and to type your name. The link works until %[4]s.\n\nIf this wasn't meant for you, you can ignore it.\n",
   "%[1]s has withdrawn %[2]s. There is nothing for you to sign, and the link you were sent no longer opens it.\n": "%[1]s has withdrawn %[2]s. There is nothing for you to sign, and the link you were sent no longer opens it.\n",
   "%[1]s is waiting for your signature on %[2]s.\n\nSign it in Prospector:\n%[3]s\n\nIt can be signed until %[4]s.\n": "%[1]s is waiting for your signature on %[2]s.\n\nSign it in Prospector:\n%[3]s\n\nIt can be signed until %[4]s.\n",
+  "%[2]s has no seat for you yet: its %[1]d free seats are taken. Ask one of its owners to start paying for more in Settings.": {
+    "one": "%[2]s has no seat for you yet: its %[1]d free seat is taken. Ask one of its owners to start paying for more in Settings.",
+    "other": "%[2]s has no seat for you yet: its %[1]d free seats are taken. Ask one of its owners to start paying for more in Settings."
+  },
   "%d %s %d": "%d %s %d",
   "%d %s %s": "%d %s %s",
   "%d changes": {
@@ -210,6 +214,9 @@
   "Something about a person was changed.": "Something about a person was changed.",
   "Something was done with a person: emailed, connected, replied, a meeting…": "Something was done with a person: emailed, connected, replied, a meeting…",
   "Something went wrong": "Something went wrong",
+  "Stripe couldn't be reached just now: try again in a moment": "Stripe couldn't be reached just now: try again in a moment",
+  "Stripe refused that": "Stripe refused that",
+  "Stripe refused that: %s": "Stripe refused that: %s",
   "Subject: %s · added %s%s": "Subject: %s · added %s%s",
   "Sun": "Sun",
   "Switchboard: ask for %s": "Switchboard: ask for %s",
@@ -672,6 +679,7 @@
   "started an agreement": "started an agreement",
   "started an onboarding": "started an onboarding",
   "started another deal": "started another deal",
+  "started paying for seats": "started paying for seats",
   "starting agents on the task needs the agents:run scope as well": "starting agents on the task needs the agents:run scope as well",
   "step is call, accepted, email, followup, linkedin or next": "step is call, accepted, email, followup, linkedin or next",
   "stopped by %s": "stopped by %s",
@@ -729,6 +737,7 @@
   "that subscription has ended: record a new one when they come back": "that subscription has ended: record a new one when they come back",
   "that suggestion was already accepted by %s": "that suggestion was already accepted by %s",
   "that suggestion was already dismissed by %s": "that suggestion was already dismissed by %s",
+  "that try at paying for seats isn't this organisation's": "that try at paying for seats isn't this organisation's",
   "that was marked as spam, so there is nobody to answer": "that was marked as spam, so there is nobody to answer",
   "that was marked as spam, so there is nobody to talk to": "that was marked as spam, so there is nobody to talk to",
   "that was marked as spam, so there is nothing to answer": "that was marked as spam, so there is nothing to answer",
@@ -798,8 +807,15 @@
   "this key belongs to one of Prospector's own agents, which change on the agent itself": "this key belongs to one of Prospector's own agents, which change on the agent itself",
   "this key lacks the %s scope": "this key lacks the %s scope",
   "this link has expired or has been used: ask for a new one": "this link has expired or has been used: ask for a new one",
+  "this organisation already pays for its seats: change the card or cancel under Manage billing": "this organisation already pays for its seats: change the card or cancel under Manage billing",
+  "this organisation has no billing yet: add a card or start paying for seats first": "this organisation has no billing yet: add a card or start paying for seats first",
+  "this organisation's %d free seats are taken: an owner can start paying for more seats in Settings": {
+    "one": "this organisation's %d free seat is taken: an owner can start paying for more seats in Settings",
+    "other": "this organisation's %d free seats are taken: an owner can start paying for more seats in Settings"
+  },
   "this person was erased on request and can't be added again": "this person was erased on request and can't be added again",
   "this server can't open the kept client secret, so single sign-on isn't working here: type the secret again before requiring it or letting people join": "this server can't open the kept client secret, so single sign-on isn't working here: type the secret again before requiring it or letting people join",
+  "this server doesn't charge for seats": "this server doesn't charge for seats",
   "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on": "this server has no address of its own (PROSPECTOR_URL) for a provider to send people back to, so it has no single sign-on",
   "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it": "this server has no secret key, so it can't keep a mail password safely: ask whoever runs it",
   "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS": "this server has no secret key, so it can't keep an API key safely: ask whoever runs it to set PROSPECTOR_SECRET_KEYS",

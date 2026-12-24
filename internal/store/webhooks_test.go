@@ -16,7 +16,7 @@ const (
 // the other, so a new one has to be thought about.
 var notPublished = map[string]string{
 	ActExport.String(): exportsNever, ActExportOrg.String(): exportsNever, ActErase.String(): exportsNever, ActImport.String(): stillToCome,
-	ActMemberAdd.String(): aboutUs, ActMemberJoin.String(): aboutUs, ActMemberRole.String(): aboutUs, ActMemberRemove.String(): aboutUs,
+	ActMemberAdd.String(): aboutUs, ActMemberJoin.String(): aboutUs, ActMemberRole.String(): aboutUs, ActMemberRemove.String(): aboutUs, ActSeatsStart.String(): aboutUs,
 	ActSettings.String(): aboutUs, ActSSO.String(): aboutUs, ActSSOAddDomain.String(): aboutUs, ActSSOVerify.String(): aboutUs,
 	ActSSORemove.String(): aboutUs, ActKeyNew.String(): aboutUs, ActKeyScopes.String(): aboutUs, ActKeyRevoke.String(): aboutUs,
 	ActAgentNew.String(): aboutUs, ActAgentChange.String(): aboutUs, ActAgentRemove.String(): aboutUs, ActWebhookNew.String(): aboutUs,

@@ -18286,6 +18286,401 @@
    ]
   },
   {
+   "name": "seats",
+   "about": [
+    {
+     "text": "What the organisation pays for its members past the free ones, through Stripe. Not the subscriptions its customers are on."
+    }
+   ],
+   "ops": [
+    {
+     "anchor": "op-getSeats",
+     "method": "GET",
+     "tone": "is-green",
+     "path": "/o/{org}/api/v1/seats",
+     "summary": "What the organisation pays for its members",
+     "about": [
+      {
+       "text": "The first five members are free, and each past them is a seat at the price on the front page, charged through Stripe to a card on file. A server that doesn't charge, as one with no Stripe keys doesn't, says "
+      },
+      {
+       "text": "charged: false",
+       "code": true
+      },
+      {
+       "text": " and takes any number."
+      }
+     ],
+     "scope": "read",
+     "params": [],
+     "responses": [
+      {
+       "code": "200",
+       "about": "The members, the free seats and the subscription, if there is one.",
+       "type": {
+        "name": "Seats",
+        "link": "#schema-Seats"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl https://prospector.invalid/o/your-org/api/v1/seats \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-openSeatsBilling",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/seats/billing",
+     "summary": "Manage billing",
+     "about": [
+      {
+       "text": "Stripe's page for the organisation's invoices, its card and cancelling. Only a signed-in owner, once there is a card or a subscription."
+      }
+     ],
+     "scope": "team:write",
+     "owner_only": true,
+     "params": [],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Where to send the owner.",
+       "type": {
+        "name": "StripePage",
+        "link": "#schema-StripePage"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "409",
+       "bad": true,
+       "about": "It clashes with what is already here; asking again won't help until one of the two changes.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/seats/billing \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-openSeatsCard",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/seats/card",
+     "summary": "Put a card on file",
+     "about": [
+      {
+       "text": "A Stripe page for the card the organisation's seats are charged to, which sends the owner back to Settings once it is taken. Only a signed-in owner."
+      }
+     ],
+     "scope": "team:write",
+     "owner_only": true,
+     "params": [],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Where to send the owner.",
+       "type": {
+        "name": "StripePage",
+        "link": "#schema-StripePage"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/seats/card \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-startSeats",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/seats/subscription",
+     "summary": "Start paying for seats",
+     "about": [
+      {
+       "text": "Subscribes the organisation to the seat price for every member it has, charged to the card on file ("
+      },
+      {
+       "text": "openSeatsCard",
+       "code": true
+      },
+      {
+       "text": "). While every member is free there is nothing to charge yet, and it starts with no card. Past that the first invoice is charged at once: with no card Stripe refuses (502), and a card that declines or asks to be confirmed leaves it waiting on that invoice, whose page is "
+      },
+      {
+       "text": "pay_url",
+       "code": true
+      },
+      {
+       "text": ". Only a signed-in owner: no key can, whatever its scopes."
+      }
+     ],
+     "scope": "team:write",
+     "owner_only": true,
+     "params": [],
+     "responses": [
+      {
+       "code": "201",
+       "about": "Started; what it stands at now.",
+       "type": {
+        "name": "Seats",
+        "link": "#schema-Seats"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "409",
+       "bad": true,
+       "about": "It clashes with what is already here; asking again won't help until one of the two changes.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/seats/subscription \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    }
+   ]
+  },
+  {
    "name": "settings",
    "about": [
     {
@@ -19443,7 +19838,14 @@
      "summary": "Add someone to the team",
      "about": [
       {
-       "text": "Someone new gets an account and is emailed a link to choose their password, through the organisation's mail server or else the site's; with neither, their first password is in the message, once. Someone already in changes to the role sent. For a member, only an owner."
+       "text": "Someone new gets an account and is emailed a link to choose their password, through the organisation's mail server or else the site's; with neither, their first password is in the message, once. Someone already in changes to the role sent. For a member, only an owner. Someone new past the free seats of an organisation that doesn't pay for more is refused with a 402, whose "
+      },
+      {
+       "text": "upgrade_url",
+       "code": true
+      },
+      {
+       "text": " is where an owner starts paying."
       }
      ],
      "scope": "team:write",
@@ -19504,6 +19906,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it: the organisation's free seats are taken and it doesn't pay for more. Not about who is asking, which is a 403. `upgrade_url` is where an owner starts paying.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -28127,6 +28538,137 @@
    "fields": []
   },
   {
+   "anchor": "schema-NotEntitled",
+   "name": "NotEntitled",
+   "about": [
+    {
+     "text": "A refusal that paying would lift, as RFC 9457 lays it out, the same in every product of ours. Its "
+    },
+    {
+     "text": "detail",
+     "code": true
+    },
+    {
+     "text": " is in the language the request is answered in."
+    }
+   ],
+   "enum": [],
+   "fields": [
+    {
+     "name": "reason",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "limit",
+       "code": true
+      },
+      {
+       "text": " here: one more would pass what the plan allows."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "status",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "title",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "type",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "detail",
+     "type": {
+      "name": "string"
+     },
+     "about": []
+    },
+    {
+     "name": "feature",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "The limit passed: "
+      },
+      {
+       "text": "members",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "name": "limit",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The free seats."
+      }
+     ]
+    },
+    {
+     "name": "required",
+     "type": {
+      "name": "string"
+     },
+     "about": []
+    },
+    {
+     "name": "stage",
+     "type": {
+      "name": "string"
+     },
+     "about": []
+    },
+    {
+     "name": "upgrade_url",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "The page where an owner starts paying."
+      }
+     ]
+    },
+    {
+     "name": "used",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The members there are."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "anchor": "schema-Note",
    "name": "Note",
    "about": [],
@@ -30582,6 +31124,201 @@
    ]
   },
   {
+   "anchor": "schema-SeatSubscription",
+   "name": "SeatSubscription",
+   "about": [
+    {
+     "text": "The subscription as Stripe last said, which Stripe owns."
+    }
+   ],
+   "enum": [],
+   "fields": [
+    {
+     "name": "cancel_at_period_end",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "quantity",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The members it charges for, the free ones among them."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "status",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "Stripe's own. "
+      },
+      {
+       "text": "active",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "trialing",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "past_due",
+       "code": true
+      },
+      {
+       "text": " (a failed payment Stripe is trying again) pay for seats; "
+      },
+      {
+       "text": "incomplete",
+       "code": true
+      },
+      {
+       "text": " waits on its first invoice; the rest don't, and "
+      },
+      {
+       "text": "canceled",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "incomplete_expired",
+       "code": true
+      },
+      {
+       "text": " have ended."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "pay_url",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "For "
+      },
+      {
+       "text": "incomplete",
+       "code": true
+      },
+      {
+       "text": ", and only to an owner: the page to pay its first invoice."
+      }
+     ]
+    },
+    {
+     "name": "period_end",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [
+      {
+       "text": "When the period paid for ends."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "anchor": "schema-Seats",
+   "name": "Seats",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "charged",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether this server charges for seats. False takes any number of members, and the rest says nothing."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "free",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "How many members are free."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "has_billing",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether there is a Stripe customer, so billing can be managed."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "members",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The members now."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "paying",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether a subscription pays for members past the free ones, so more can join."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "subscription",
+     "type": {
+      "name": "SeatSubscription",
+      "link": "#schema-SeatSubscription"
+     },
+     "about": [
+      {
+       "text": "The subscription as Stripe last said, which Stripe owns."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "anchor": "schema-Session",
    "name": "Session",
    "about": [],
@@ -31431,6 +32168,26 @@
       },
       {
        "text": " for where to land."
+      }
+     ],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-StripePage",
+   "name": "StripePage",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "url",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "A Stripe page to send the owner to, which works once."
       }
      ],
      "required": true

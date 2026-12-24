@@ -22,6 +22,7 @@ const (
 	queue    = "the sending queue: each recipient's row is its record"
 	claims   = "who is working a company for the next few minutes, which lapses by itself; what they did there is marked"
 	asWas    = "puts rows back as they were, their history with them"
+	stripes  = "a copy of what Stripe keeps, the history of which is Stripe's; StartSeats logs paying for seats"
 )
 
 // leavesNoHistory are the methods that change an organisation's rows without an event.
@@ -45,6 +46,9 @@ var leavesNoHistory = map[string]string{
 	"Spend":                "a vendor's monthly count of lookups",
 	"RedeemCustomerLink":   "a customer signing in from their link",
 	"SaveOrg":              "only tests call it; ChangeSettings is how settings change, and it logs",
+	"KeepSeatCustomer":     stripes,
+	"KeepSeatSubscription": stripes,
+	"DropSeatAttempt":      "forgets a try at paying for seats that Stripe refused, which changed nothing",
 	"ReplaceContacts":      asWas, "Restore": asWas, "ImportLegacy": asWas,
 }
 
@@ -70,6 +74,7 @@ var untried = map[string]string{
 	"SaveEnricher": logsByHand, "SetDealFields": logsByHand, "SetEnquiryFields": logsByHand, "SetKeyScopes": logsByHand,
 	"SetOnboardingStep": logsByHand, "SetRole": logsByHand, "StartDeal": logsByHand, "Unsuppress": logsByHand,
 	"SendCampaign": logsByHand, "CancelCampaign": logsByHand,
+	"StartSeats": "needs a try SeatAttempt began and the subscription Stripe made for it; TestASixthMemberWaitsForTheSeatsToBePaidFor sees it logged",
 }
 
 // changesByName is what a method that changes things is named for, so one the fuzzing

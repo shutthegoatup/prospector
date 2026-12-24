@@ -81,6 +81,8 @@ tags:
     description: Data vendors the organisation pays, under its own keys, to find an email, phone or profile its research couldn't.
   - name: account
     description: Signing in and out, and your own password. Account-wide rather than an organisation's, and for a browser only; an API key is refused.
+  - name: seats
+    description: What the organisation pays for its members past the free ones, through Stripe. Not the subscriptions its customers are on.
   - name: settings
     description: How the organisation works, from its waits and wording to its never-contact list and the sites it takes enquiries from.
 
@@ -5006,7 +5008,8 @@ paths:
         Someone new gets an account and is emailed a link to choose their password, through
         the organisation's mail server or else the site's; with neither, their first password
         is in the message, once. Someone already in changes to the role sent. For a member,
-        only an owner.
+        only an owner. Someone new past the free seats of an organisation that doesn't pay
+        for more is refused with a 402, whose `upgrade_url` is where an owner starts paying.
       security:
         - session: []
         - bearer: ["team:write"]
@@ -5029,6 +5032,7 @@ paths:
               schema: { $ref: "#/components/schemas/Said" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "402": { $ref: "#/components/responses/NotEntitled" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
@@ -5097,6 +5101,120 @@ paths:
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
+
+  /o/{org}/api/v1/seats:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    get:
+      operationId: getSeats
+      tags: [seats]
+      summary: What the organisation pays for its members
+      description: |
+        The first five members are free, and each past them is a seat at the price on the
+        front page, charged through Stripe to a card on file. A server that doesn't charge,
+        as one with no Stripe keys doesn't, says `charged: false` and takes any number.
+      security:
+        - session: []
+        - bearer: [read]
+      responses:
+        "200":
+          description: The members, the free seats and the subscription, if there is one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Seats" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /o/{org}/api/v1/seats/subscription:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: startSeats
+      tags: [seats]
+      summary: Start paying for seats
+      description: |
+        Subscribes the organisation to the seat price for every member it has, charged to
+        the card on file (`openSeatsCard`). While every member is free there is nothing to
+        charge yet, and it starts with no card. Past that the first invoice is charged at
+        once: with no card Stripe refuses (502), and a card that declines or asks to be
+        confirmed leaves it waiting on that invoice, whose page is `pay_url`. Only a
+        signed-in owner: no key can, whatever its scopes.
+      security:
+        - session: []
+        - bearer: ["team:write"]
+      responses:
+        "201":
+          description: Started; what it stands at now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Seats" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
+  /o/{org}/api/v1/seats/card:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: openSeatsCard
+      tags: [seats]
+      summary: Put a card on file
+      description: |
+        A Stripe page for the card the organisation's seats are charged to, which sends the
+        owner back to Settings once it is taken. Only a signed-in owner.
+      security:
+        - session: []
+        - bearer: ["team:write"]
+      responses:
+        "200":
+          description: Where to send the owner.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StripePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
+  /o/{org}/api/v1/seats/billing:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: openSeatsBilling
+      tags: [seats]
+      summary: Manage billing
+      description: |
+        Stripe's page for the organisation's invoices, its card and cancelling. Only a
+        signed-in owner, once there is a card or a subscription.
+      security:
+        - session: []
+        - bearer: ["team:write"]
+      responses:
+        "200":
+          description: Where to send the owner.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StripePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
 
   /o/{org}/api/v1/mail-server:
     parameters:
@@ -5544,8 +5662,70 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    NotEntitled:
+      description: |
+        Paying would allow it: the organisation's free seats are taken and it doesn't pay
+        for more. Not about who is asking, which is a 403. `upgrade_url` is where an owner
+        starts paying.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/NotEntitled" }
+    StripeFailed:
+      description: Stripe didn't do it; `detail` says whether to try again.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    NotEntitled:
+      type: object
+      description: |
+        A refusal that paying would lift, as RFC 9457 lays it out, the same in every
+        product of ours. Its `detail` is in the language the request is answered in.
+      required: [type, title, status, reason]
+      properties:
+        type: { type: string, enum: ["https://shutthegoatup.com/problems/not-entitled"] }
+        title: { type: string }
+        status: { type: integer, enum: [402] }
+        detail: { type: string }
+        reason: { type: string, enum: [feature, limit, standing], description: "`limit` here: one more would pass what the plan allows." }
+        feature: { type: string, description: "The limit passed: `members`." }
+        required: { type: string }
+        limit: { type: integer, description: "The free seats." }
+        used: { type: integer, description: "The members there are." }
+        stage: { type: string }
+        upgrade_url: { type: string, description: "The page where an owner starts paying." }
+    Seats:
+      type: object
+      required: [charged, members, free, paying, has_billing]
+      properties:
+        charged: { type: boolean, description: "Whether this server charges for seats. False takes any number of members, and the rest says nothing." }
+        members: { type: integer, description: "The members now." }
+        free: { type: integer, description: "How many members are free." }
+        paying: { type: boolean, description: "Whether a subscription pays for members past the free ones, so more can join." }
+        has_billing: { type: boolean, description: "Whether there is a Stripe customer, so billing can be managed." }
+        subscription: { $ref: "#/components/schemas/SeatSubscription", x-go-type-skip-optional-pointer: false }
+    SeatSubscription:
+      type: object
+      description: The subscription as Stripe last said, which Stripe owns.
+      required: [status, quantity, cancel_at_period_end]
+      properties:
+        status:
+          type: string
+          enum: [trialing, active, past_due, unpaid, incomplete, incomplete_expired, canceled, paused]
+          description: |
+            Stripe's own. `active`, `trialing` and `past_due` (a failed payment Stripe is
+            trying again) pay for seats; `incomplete` waits on its first invoice; the rest
+            don't, and `canceled` and `incomplete_expired` have ended.
+        quantity: { type: integer, description: "The members it charges for, the free ones among them." }
+        period_end: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the period paid for ends." }
+        cancel_at_period_end: { type: boolean }
+        pay_url: { type: string, description: "For `incomplete`, and only to an owner: the page to pay its first invoice." }
+    StripePage:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, description: "A Stripe page to send the owner to, which works once." }
     AgentImportDraft:
       type: object
       description: One contact as the old tracker's outreach files held them.
