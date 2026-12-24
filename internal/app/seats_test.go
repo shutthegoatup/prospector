@@ -16,13 +16,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-// fakeStripe is as much of Stripe as seat billing asks: customers, one subscription to
-// the seat price, its quantity, the portal and invoices. A key sent again gets its first
+// fakeStripe is as much of Stripe as seat billing asks: a customer and its card, one
+// subscription to the seat price, its quantity, the portal and invoices. A key sent again gets its first
 // answer, as Stripe's idempotency keys do.
 type fakeStripe struct {
 	srv  *httptest.Server
@@ -70,6 +72,11 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/customers":
 		reply = `{"id":"cus_1"}`
+	case r.Method == http.MethodGet && r.URL.Path == "/v1/customers/cus_1":
+		reply = `{"id":"cus_1","object":"customer","invoice_settings":{"default_payment_method":null}}`
+		if f.card {
+			reply = `{"id":"cus_1","object":"customer","invoice_settings":{"default_payment_method":"pm_1"}}`
+		}
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/subscriptions":
 		id := "sub_" + strconv.Itoa(len(f.subs)+1)
 		quantity, _ := strconv.Atoi(r.Form.Get("items[0][quantity]"))
@@ -164,8 +171,19 @@ func (f *fakeStripe) event(t *testing.T, sub, status string) (body, signature st
 	maps.Copy(snapshot, f.subs[sub])
 	f.mu.Unlock()
 	snapshot["status"] = status
-	b, _ := json.Marshal(map[string]any{"id": "evt_" + sub + status, "type": "customer.subscription.updated", "created": time.Now().Unix(),
+	return signed(map[string]any{"id": "evt_" + sub + status, "type": "customer.subscription.updated", "created": time.Now().Unix(),
 		"data": map[string]any{"object": snapshot}})
+}
+
+// customerEvent is the customer.updated the portal's card flow makes Stripe send, about
+// org's customer, carrying no card: what is kept is what Stripe has when it arrives.
+func customerEvent(org int64) (body, signature string) {
+	return signed(map[string]any{"id": "evt_cus_1", "type": "customer.updated", "created": time.Now().Unix(),
+		"data": map[string]any{"object": map[string]any{"id": "cus_1", "object": "customer", "metadata": map[string]any{"org": strconv.FormatInt(org, 10)}}}})
+}
+
+func signed(event map[string]any) (body, signature string) {
+	b, _ := json.Marshal(event)
 	at := time.Now().Unix()
 	mac := hmac.New(sha256.New, []byte(stripeHooks))
 	fmt.Fprintf(mac, "%d.%s", at, b)
@@ -191,6 +209,22 @@ func chargingServer(t *testing.T, f *fakeStripe) (*Store, *store.Org, *App, *htt
 		t.Fatalf("signing in: %v %v", res, err)
 	}
 	return s, o, a, srv, ada
+}
+
+// stripePosts is Stripe posting to srv's /hooks/stripe, answering with the status.
+func stripePosts(t *testing.T, srv *httptest.Server) func(body, signature string) int {
+	return func(body, signature string) int {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/hooks/stripe", strings.NewReader(body))
+		req.Header.Set("Stripe-Signature", signature)
+		req.Header.Set("Content-Type", "application/json; charset=utf-8")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
 }
 
 func countSeats(t *testing.T, s *Store, a *App) {
@@ -247,7 +281,7 @@ func TestASixthMemberWaitsForTheSeatsToBePaidFor(t *testing.T) {
 	}
 	code, body = call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/subscription", "application/json", nil)
 	var got api.Seats
-	if json.Unmarshal([]byte(body), &got); code != http.StatusCreated || !got.Paying || got.Subscription == nil ||
+	if json.Unmarshal([]byte(body), &got); code != http.StatusCreated || !got.Paying || got.HasCard || got.Subscription == nil ||
 		got.Subscription.Status != "active" || got.Subscription.Quantity != 5 {
 		t.Fatalf("starting to pay at five members: %d %s", code, body)
 	}
@@ -290,17 +324,7 @@ func TestStripesEventsKeepTheSubscriptionAsStripeHasIt(t *testing.T) {
 	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/subscription", "application/json", nil); code != http.StatusCreated {
 		t.Fatalf("starting to pay: %d %s", code, body)
 	}
-	post := func(body, signature string) int {
-		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/hooks/stripe", strings.NewReader(body))
-		req.Header.Set("Stripe-Signature", signature)
-		req.Header.Set("Content-Type", "application/json; charset=utf-8")
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		res.Body.Close()
-		return res.StatusCode
-	}
+	post := stripePosts(t, srv)
 
 	// The retries ran out after the event was sent: what is kept is what Stripe has now.
 	body, signature := f.event(t, "sub_1", "past_due")
@@ -392,6 +416,132 @@ func TestPayingPastTheFreeSeatsTakesACardThatPays(t *testing.T) {
 	}
 }
 
+// Whether there is a card is kept as Stripe has it: from its events, and from Stripe
+// itself when an owner is back from the card page before the event.
+func TestTheCardOnFileIsKeptAsStripeHasIt(t *testing.T) {
+	t.Parallel()
+	f := newFakeStripe(t)
+	s, o, _, srv, ada := chargingServer(t, f)
+	seats := func() api.Seats {
+		t.Helper()
+		code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/seats", "", nil)
+		var got api.Seats
+		if err := json.Unmarshal([]byte(body), &got); code != http.StatusOK || err != nil {
+			t.Fatalf("the seats: %d %s", code, body)
+		}
+		return got
+	}
+	if code, _ := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/card", "application/json", nil); code != http.StatusOK {
+		t.Fatalf("opening the card page: %d", code)
+	}
+	if seats().HasCard {
+		t.Fatal("a card before one was added")
+	}
+	f.card = true
+	if !seats().HasCard {
+		t.Fatal("no card on coming back from adding one")
+	}
+	f.card = false
+	if code := stripePosts(t, srv)(customerEvent(o.ID)); code != http.StatusNoContent {
+		t.Fatalf("Stripe's customer.updated: %d", code)
+	}
+	if acct, _ := s.SeatAccount(t.Context(), o.ID); acct.HasCard {
+		t.Fatalf("the account after Stripe said the card was taken off: %+v", acct)
+	}
+	f.card = true
+	if code := stripePosts(t, srv)(customerEvent(o.ID)); code != http.StatusNoContent {
+		t.Fatalf("Stripe's customer.updated: %d", code)
+	}
+	if acct, _ := s.SeatAccount(t.Context(), o.ID); !acct.HasCard {
+		t.Fatalf("the account after Stripe said there is a card: %+v", acct)
+	}
+}
+
+func TestAnOrganisationPastItsFreeSeatsThatStopsPayingCanOnlyBeRead(t *testing.T) {
+	t.Parallel()
+	f := newFakeStripe(t)
+	f.card = true
+	s, o, a, srv, ada := chargingServer(t, f)
+	if code, _ := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/card", "application/json", nil); code != http.StatusOK {
+		t.Fatalf("opening the card page: %d", code)
+	}
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/subscription", "application/json", nil); code != http.StatusCreated {
+		t.Fatalf("starting to pay: %d %s", code, body)
+	}
+	var seven []*store.User
+	for i := range 6 {
+		code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": fmt.Sprintf("member%d@example.com", i)})
+		if code != http.StatusCreated {
+			t.Fatalf("member %d while paying: %d %s", i+1, code, body)
+		}
+		u, _ := s.UserByEmail(t.Context(), fmt.Sprintf("member%d@example.com", i))
+		seven = append(seven, u)
+	}
+	countSeats(t, s, a)
+	task := func() int {
+		code, _ := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "Yachts", "brief": "Yacht builders."})
+		return code
+	}
+	key := keySecret(s.CreateKey(t.Context(), o.ID, "robot", []string{"read", "tasks:write"}, "Ada Lovelace"))
+
+	// past_due is Stripe still trying: everything goes on.
+	f.set("sub_1", "status", "past_due")
+	if code := stripePosts(t, srv)(f.event(t, "sub_1", "past_due")); code != http.StatusNoContent {
+		t.Fatalf("Stripe's event: %d", code)
+	}
+	if code := task(); code != http.StatusCreated {
+		t.Fatalf("a change while Stripe retries: %d", code)
+	}
+
+	f.set("sub_1", "status", "unpaid")
+	if code := stripePosts(t, srv)(f.event(t, "sub_1", "unpaid")); code != http.StatusNoContent {
+		t.Fatalf("Stripe's event: %d", code)
+	}
+	code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "Yachts", "brief": "Yacht builders."})
+	var refused notEntitled
+	if json.Unmarshal([]byte(body), &refused); code != http.StatusPaymentRequired || refused.Reason != "standing" || refused.UpgradeURL != "/o/alpha/settings" ||
+		!strings.Contains(refused.Detail, "can only be read") {
+		t.Fatalf("a change once the seats are unpaid: %d %s", code, body)
+	}
+	if code, body := asKey(t, "POST", srv.URL+"/o/alpha/api/v1/tasks", key, map[string]any{"title": "Yachts", "brief": "Yacht builders."}); code != http.StatusPaymentRequired {
+		t.Fatalf("a key's change once the seats are unpaid: %d %s", code, body)
+	}
+	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusOK {
+		t.Fatalf("reading once the seats are unpaid: %d", code)
+	}
+	agent := mcpSession(t, srv.URL, keySecret(s.CreateKey(t.Context(), o.ID, "claude", []string{"read", "research:write"}, "Ada Lovelace")))
+	res, err := agent.CallTool(t.Context(), &mcp.CallToolParams{Name: "add_company", Arguments: map[string]any{"name": "Larkmoor Yachts"}})
+	if err != nil || !res.IsError || !strings.Contains(res.Content[0].(*mcp.TextContent).Text, "can only be read") {
+		t.Fatalf("an agent's change once the seats are unpaid: %v %+v", err, res.Content[0])
+	}
+	if res, err := agent.CallTool(t.Context(), &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "Larkmoor"}}); err != nil || res.IsError {
+		t.Fatalf("an agent's search once the seats are unpaid: %v %+v", err, res)
+	}
+	code, body = call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/seats", "", nil)
+	if !strings.Contains(body, `"read_only":true`) {
+		t.Fatalf("the seats once unpaid: %d %s", code, body)
+	}
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/export", "application/json", struct{}{}); code != http.StatusOK {
+		t.Fatalf("taking the organisation's data out once unpaid: %d %s", code, body)
+	}
+	// The ways back stay open.
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/billing", "application/json", nil); code != http.StatusOK {
+		t.Fatalf("reaching billing once unpaid: %d %s", code, body)
+	}
+	if code, body := call(t, ada, "DELETE", srv.URL+"/o/alpha/api/v1/members/"+itoa(seven[0].ID), "", nil); code != http.StatusNoContent {
+		t.Fatalf("taking a member out once unpaid: %d %s", code, body)
+	}
+	if code := task(); code != http.StatusPaymentRequired {
+		t.Fatalf("a change at six members, unpaid: %d", code)
+	}
+	if code, body := call(t, ada, "DELETE", srv.URL+"/o/alpha/api/v1/members/"+itoa(seven[1].ID), "", nil); code != http.StatusNoContent {
+		t.Fatalf("taking the sixth member out: %d %s", code, body)
+	}
+	if code := task(); code != http.StatusCreated {
+		t.Fatalf("a change back at the free seats: %d", code)
+	}
+}
+
 // Stripe's event about a new subscription can come before Stripe's answer, or instead
 // of one that was lost.
 func TestASubscriptionWhoseAnswerWasLostIsKeptFromStripesEvent(t *testing.T) {
@@ -468,5 +618,50 @@ func TestSomeoneJoiningThroughSingleSignOnWaitsForTheSeatsToBePaidFor(t *testing
 	}
 	if _, err := s.UserByEmail(t.Context(), "dan@alpha.example"); err == nil {
 		t.Fatal("refusing someone joining still made them an account")
+	}
+}
+
+// A tool a read key is given changes nothing, so a read-only organisation's agents keep it.
+func TestEveryToolOfAReadKeyIsKeptWhenTheSeatsArentPaidFor(t *testing.T) {
+	t.Parallel()
+	s, o, srv, _ := signedIn(t)
+	session := mcpSession(t, srv.URL, keySecret(s.CreateKey(t.Context(), o.ID, "reader", []string{"read"}, "Ada Lovelace")))
+	tools, err := session.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools.Tools {
+		if !readTools[tool.Name] {
+			t.Errorf("%s is a read key's but not in readTools", tool.Name)
+		}
+	}
+}
+
+func TestEveryChangeAReadOnlyOrganisationIsRefusedDeclaresNotEntitled(t *testing.T) {
+	t.Parallel()
+	spec, err := api.GetSpec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exempt := map[string]bool{}
+	for path, item := range spec.Paths.Map() {
+		for method, op := range item.Operations() {
+			name := strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]
+			if standingExempt[name] {
+				exempt[name] = true
+				if op.Responses.Status(http.StatusPaymentRequired) != nil {
+					t.Errorf("%s %s is never refused while the seats aren't paid for but says 402", method, path)
+				}
+				continue
+			}
+			if strings.HasPrefix(path, "/o/{org}/") && method != http.MethodGet && op.Responses.Status(http.StatusPaymentRequired) == nil {
+				t.Errorf("%s %s is refused while the seats aren't paid for but doesn't say 402", method, path)
+			}
+		}
+	}
+	for name := range standingExempt {
+		if !exempt[name] {
+			t.Errorf("standingExempt names %s, which isn't an operation", name)
+		}
 	}
 }

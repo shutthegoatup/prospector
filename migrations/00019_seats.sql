@@ -5,6 +5,7 @@
 CREATE TABLE IF NOT EXISTS seat_accounts (
     org_id bigint PRIMARY KEY,
     stripe_customer text DEFAULT ''::text NOT NULL,
+    has_card boolean DEFAULT false NOT NULL,
     stripe_subscription text DEFAULT ''::text NOT NULL,
     status text DEFAULT ''::text NOT NULL,
     quantity bigint DEFAULT 0 NOT NULL,

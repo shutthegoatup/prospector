@@ -78,7 +78,14 @@ func (s SeatsAPI) seats(ctx context.Context) (api.Seats, error) {
 	if err != nil {
 		return api.Seats{}, err
 	}
-	out.HasBilling, out.Paying = a.StripeCustomer != "", Paying(a)
+	if q.Owner() {
+		// Settings still shows the rest while Stripe is away.
+		if a, err = s.Billing.CheckCard(ctx, org, a); err != nil {
+			log.Printf("seats: org %d: the customer's card: %v", org, err)
+		}
+	}
+	out.HasBilling, out.HasCard, out.Paying = a.StripeCustomer != "", a.HasCard, Paying(a)
+	out.ReadOnly = ReadOnly(a, int64(members))
 	if a.StripeSubscription == "" {
 		return out, nil
 	}

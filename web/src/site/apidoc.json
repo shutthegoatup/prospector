@@ -813,6 +813,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -1222,6 +1231,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -1313,6 +1331,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -1616,6 +1643,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -1732,6 +1768,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -2214,6 +2259,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -2453,6 +2507,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -2553,6 +2616,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -2769,6 +2841,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -2871,6 +2952,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -3211,6 +3301,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -3478,6 +3577,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -3818,6 +3926,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -3984,6 +4101,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -4363,6 +4489,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -4462,6 +4597,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -4732,6 +4876,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -5787,6 +5940,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -6072,6 +6234,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -6275,6 +6446,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -6376,6 +6556,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -6541,6 +6730,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -6640,6 +6838,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -7059,6 +7266,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -7229,6 +7445,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -7324,6 +7549,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -7434,6 +7668,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -7552,6 +7795,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -7866,6 +8118,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -8109,6 +8370,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -8562,6 +8832,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -9021,6 +9300,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -9169,6 +9457,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -9260,6 +9557,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -9383,6 +9689,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -9485,6 +9800,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -9740,6 +10064,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -9940,6 +10273,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -10074,6 +10416,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -10325,6 +10676,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -10424,6 +10784,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -10533,6 +10902,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -10925,6 +11303,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -11110,6 +11497,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -11200,6 +11596,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -11312,6 +11717,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -11530,6 +11944,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -11909,6 +12332,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -12117,6 +12549,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -12207,6 +12648,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -12443,6 +12893,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -12655,6 +13114,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -12741,6 +13209,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -12849,6 +13326,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -13053,6 +13539,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -13292,6 +13787,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -13538,6 +14042,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -13674,6 +14187,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -13768,6 +14290,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -13869,6 +14400,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -14111,6 +14651,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -14248,6 +14797,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -14362,6 +14920,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -14675,6 +15242,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -14839,6 +15415,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -14929,6 +15514,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -15359,6 +15953,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -15469,6 +16072,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -15795,6 +16407,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -16072,6 +16693,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -16441,6 +17071,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -16591,6 +17230,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -16682,6 +17330,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -16951,6 +17608,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -17077,6 +17743,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -17372,6 +18047,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -17459,6 +18143,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -18308,7 +19001,7 @@
        "code": true
       },
       {
-       "text": " and takes any number."
+       "text": " and takes any number. Asked by an owner while no card is known, it asks Stripe again, so an owner back from adding one sees it at once."
       }
      ],
      "scope": "read",
@@ -19070,6 +19763,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -19173,6 +19875,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -19258,6 +19969,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -19335,6 +20055,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -19911,7 +20640,7 @@
       {
        "code": "402",
        "bad": true,
-       "about": "Paying would allow it: the organisation's free seats are taken and it doesn't pay for more. Not about who is asking, which is a 403. `upgrade_url` is where an owner starts paying.",
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
        "type": {
         "name": "NotEntitled",
         "link": "#schema-NotEntitled"
@@ -20048,6 +20777,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -20726,6 +21464,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -20955,6 +21702,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -21165,6 +21921,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -21272,6 +22037,15 @@
        }
       },
       {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
+       }
+      },
+      {
        "code": "403",
        "bad": true,
        "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
@@ -21371,6 +22145,15 @@
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "402",
+       "bad": true,
+       "about": "Paying would allow it. `reason` is `limit` when the organisation's free seats are taken and it doesn't pay for more; `standing` when it has more members than are free and its seats are no longer paid for, so it can only be read until an owner pays or it is back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is where an owner pays.",
+       "type": {
+        "name": "NotEntitled",
+        "link": "#schema-NotEntitled"
        }
       },
       {
@@ -28565,7 +29348,14 @@
        "code": true
       },
       {
-       "text": " here: one more would pass what the plan allows."
+       "text": ": one more member would pass the free seats. "
+      },
+      {
+       "text": "standing",
+       "code": true
+      },
+      {
+       "text": ": the seats aren't paid for, so nothing can be changed."
       }
      ],
      "required": true
@@ -28642,7 +29432,32 @@
      "type": {
       "name": "string"
      },
-     "about": []
+     "about": [
+      {
+       "text": "For "
+      },
+      {
+       "text": "standing",
+       "code": true
+      },
+      {
+       "text": ": the subscription's status, such as "
+      },
+      {
+       "text": "unpaid",
+       "code": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "canceled",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
     },
     {
      "name": "upgrade_url",
@@ -28651,7 +29466,7 @@
      },
      "about": [
       {
-       "text": "The page where an owner starts paying."
+       "text": "The page where an owner pays."
       }
      ]
     },
@@ -31281,6 +32096,18 @@
      "required": true
     },
     {
+     "name": "has_card",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether the Stripe customer has a card to charge, as Stripe last said."
+      }
+     ],
+     "required": true
+    },
+    {
      "name": "members",
      "type": {
       "name": "integer"
@@ -31300,6 +32127,18 @@
      "about": [
       {
        "text": "Whether a subscription pays for members past the free ones, so more can join."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "read_only",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether the organisation has more members than are free and its seats are no longer paid for, so every change but taking members out and paying is refused with a 402."
       }
      ],
      "required": true

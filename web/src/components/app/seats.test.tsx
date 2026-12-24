@@ -10,7 +10,7 @@ import { SessionContext } from "@/session";
 
 type Seats = components["schemas"]["Seats"];
 
-const free: Seats = { charged: true, members: 5, free: 5, paying: false, has_billing: false };
+const free: Seats = { charged: true, members: 5, free: 5, paying: false, has_billing: false, has_card: false, read_only: false };
 
 function draw() {
   const { container } = render(
@@ -46,19 +46,21 @@ test("an owner starts paying for seats, and sees what Stripe charges for", async
       ...free,
       paying: true,
       has_billing: true,
+      has_card: true,
       subscription: { status: "active", quantity: 5, cancel_at_period_end: false, period_end: "2027-01-24T00:00:00Z" },
     }),
     answer("get", "/o/{org}/api/v1/seats", 200, {
       ...free,
       paying: true,
       has_billing: true,
+      has_card: true,
       subscription: { status: "active", quantity: 5, cancel_at_period_end: false, period_end: "2027-01-24T00:00:00Z" },
     }),
   );
   fireEvent.click(screen.getByRole("button", { name: "Start paying for seats" }));
   await screen.findByText("Paying for 5 members, the free ones among them.");
   expect(screen.getByText("Renews on 24 January 2027.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Add or change the card" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Change the card" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Manage billing" })).toBeTruthy();
 });
 
@@ -84,4 +86,32 @@ test("a refusal from Stripe is said", async () => {
   draw();
   fireEvent.click(await screen.findByRole("button", { name: "Add a card" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Stripe refused that");
+});
+
+test("an organisation over its free members whose seats aren't paid for is told it can only be read", async () => {
+  server.use(
+    answer("get", "/o/{org}/api/v1/seats", 200, {
+      ...free,
+      members: 7,
+      has_billing: true,
+      has_card: true,
+      read_only: true,
+      subscription: { status: "unpaid", quantity: 7, cancel_at_period_end: false },
+    }),
+  );
+  draw();
+  await screen.findByText(/^Read only: the seats past the free ones aren't paid for/);
+  expect(screen.getByRole("button", { name: "Manage billing" })).toBeTruthy();
+});
+
+test("the card button says whether there is a card to change", async () => {
+  server.use(
+    answer("get", "/o/{org}/api/v1/seats", 200, {
+      ...free,
+      has_billing: true,
+      subscription: { status: "active", quantity: 5, cancel_at_period_end: false },
+    }),
+  );
+  draw();
+  expect(await screen.findByRole("button", { name: "Add a card" })).toBeTruthy();
 });

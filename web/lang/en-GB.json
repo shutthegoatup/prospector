@@ -155,6 +155,10 @@
     "defaultMessage": "One per line: a domain, an email address or a LinkedIn profile link. Applied to everything people and agents add, and to who comes up for outreach on Today.",
     "description": "Under the organisation's never-contact list on the settings page. Today is the name of a page"
   },
+  "04o7SA": {
+    "defaultMessage": "Change the card",
+    "description": "Button: opens Stripe's page to change the card the seats are charged to"
+  },
   "06TjCf": {
     "defaultMessage": "From your steps",
     "description": "Over the button that starts an onboarding from the organisation's own steps"
@@ -3203,10 +3207,6 @@
     "defaultMessage": "Write once to everyone in conversation or at a current customer, never to cold prospects. It goes through your own mail server with your postal address and a one-click unsubscribe, and nobody is mailed twice. A service notice, such as a price change, reaches customers who unsubscribed from marketing. With Postmark, an address that bounces or calls a mail spam gets no more.",
     "description": "Text of the front page's card about campaigns. Postmark is the name of a mail service"
   },
-  "Zub1kU": {
-    "defaultMessage": "Add or change the card",
-    "description": "Button: opens Stripe's page to change the card the seats are charged to"
-  },
   "ZwQYoh": {
     "defaultMessage": "Signed by everyone",
     "description": "Heading once an agreement is signed by everyone and sealed"
@@ -4622,6 +4622,10 @@
   "rTk8xe": {
     "defaultMessage": "ready",
     "description": "In the key to the agent cards' colours: an agent that is ready"
+  },
+  "rVE2BI": {
+    "defaultMessage": "Read only: the seats past the free ones aren't paid for, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
+    "description": "In the Seats section, when the organisation is over its free members and its subscription no longer pays"
   },
   "rW3MyB": {
     "defaultMessage": "Mark done",

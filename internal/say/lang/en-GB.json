@@ -813,6 +813,7 @@
     "one": "this organisation's %d free seat is taken: an owner can start paying for more seats in Settings",
     "other": "this organisation's %d free seats are taken: an owner can start paying for more seats in Settings"
   },
+  "this organisation's seats aren't paid for, so it can only be read: an owner can pay in Settings, or take members out until it is back to its free seats": "this organisation's seats aren't paid for, so it can only be read: an owner can pay in Settings, or take members out until it is back to its free seats",
   "this person was erased on request and can't be added again": "this person was erased on request and can't be added again",
   "this server can't open the kept client secret, so single sign-on isn't working here: type the secret again before requiring it or letting people join": "this server can't open the kept client secret, so single sign-on isn't working here: type the secret again before requiring it or letting people join",
   "this server doesn't charge for seats": "this server doesn't charge for seats",

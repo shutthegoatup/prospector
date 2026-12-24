@@ -18,8 +18,8 @@ const m = defineMessages({
   },
   addCard: { defaultMessage: "Add a card", id: "wHuyCZ", description: "Button: opens Stripe's page to put a card on file for the seats" },
   changeCard: {
-    defaultMessage: "Add or change the card",
-    id: "Zub1kU",
+    defaultMessage: "Change the card",
+    id: "04o7SA",
     description: "Button: opens Stripe's page to change the card the seats are charged to",
   },
   start: { defaultMessage: "Start paying for seats", id: "w5bCii", description: "Button: subscribes the organisation to paid seats through Stripe" },
@@ -40,6 +40,13 @@ const m = defineMessages({
     id: "opltMH",
     description: "In the Seats section, when Stripe stopped trying to take a payment, or paused the subscription",
   },
+});
+
+const readOnly = defineMessage<{ free: number }>({
+  defaultMessage:
+    "Read only: the seats past the free ones aren't paid for, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
+  id: "rVE2BI",
+  description: "In the Seats section, when the organisation is over its free members and its subscription no longer pays",
 });
 
 const v = {
@@ -94,11 +101,12 @@ export function Seats() {
   const path = { params: { path: { org } }, headers: bodiless };
   const cardButton = (
     <ActionButton quiet size="sm" disabled={busy} onClick={() => card.mutate(path)}>
-      {say(s.has_billing ? m.changeCard : m.addCard)}
+      {say(s.has_card ? m.changeCard : m.addCard)}
     </ActionButton>
   );
   return (
     <Section title={say(m.seats)} hint={say(v.seatsHint, { free: s.free })}>
+      {s.read_only && <p className="text-sm font-semibold">{say(readOnly, { free: s.free })}</p>}
       <p className="text-sm">{say(v.members, { members: s.members })}</p>
       {!sub && (
         <>

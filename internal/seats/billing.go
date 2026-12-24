@@ -75,11 +75,11 @@ func (b *Billing) Start(ctx context.Context, org *store.Org, owner *store.User, 
 	if !Ended(a) {
 		return store.Conflict{Text: alreadyPaying}
 	}
-	customer, err := b.customer(ctx, org, owner, a)
+	members, _, err := b.Store.SeatCount(ctx, org.ID)
 	if err != nil {
 		return err
 	}
-	members, _, err := b.Store.SeatCount(ctx, org.ID)
+	customer, err := b.customer(ctx, org, owner, a)
 	if err != nil {
 		return err
 	}
@@ -112,6 +112,24 @@ func (b *Billing) customer(ctx context.Context, org *store.Org, owner *store.Use
 		return "", fromStripe(err)
 	}
 	return id, b.Store.KeepSeatCustomer(ctx, org.ID, id)
+}
+
+// CheckCard asks Stripe whether the account's customer has a card while it is
+// recorded as having none, as when an owner is back from the card page ahead of
+// Stripe's event saying so.
+func (b *Billing) CheckCard(ctx context.Context, org int64, a store.SeatAccount) (store.SeatAccount, error) {
+	if a.HasCard || a.StripeCustomer == "" {
+		return a, nil
+	}
+	c, err := b.Stripe.GetCustomer(ctx, a.StripeCustomer)
+	if err != nil {
+		return a, fromStripe(err)
+	}
+	a.HasCard = c.HasPaymentMethod()
+	if !a.HasCard {
+		return a, nil
+	}
+	return a, b.Store.KeepSeatCard(ctx, org, c.ID, true)
 }
 
 func (b *Billing) CardPage(ctx context.Context, org *store.Org, owner *store.User) (string, error) {

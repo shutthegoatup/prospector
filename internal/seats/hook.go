@@ -14,24 +14,33 @@ import (
 
 const Provider = "stripe"
 
-// Hook takes Stripe's events about seat subscriptions. Each is only a poke: what is
-// stored is the subscription as Stripe has it when the event arrives, so events late,
-// twice or out of order all end at what Stripe has now.
+// Hook takes Stripe's events about seat subscriptions and their customers. Each is only
+// a poke: what is stored is the subscription or customer as Stripe has it when the event
+// arrives, so events late, twice or out of order all end at what Stripe has now.
 type Hook struct{ Billing *Billing }
 
-// Verify finds the organisation in the metadata the subscription was made with; an
-// event about anything else names none, and is taken and ignored.
+// Verify finds the organisation in the metadata the subscription or customer was made
+// with; an event about anything else names none, and is taken and ignored.
 func (h Hook) Verify(r *http.Request, body []byte) (int64, error) {
 	e, err := h.Billing.Hook.Parse(body, r.Header.Get("Stripe-Signature"))
 	if err != nil {
 		return 0, hooks.ErrUnauthorized
 	}
-	var org int64
-	if sub, err := e.Subscription(); e.IsSubscription() && err == nil {
-		org, _ = strconv.ParseInt(sub.Metadata["org"], 10, 64)
+	if !e.IsSubscription() && !aboutCustomer(e.Type) {
+		return 0, nil
 	}
+	var object struct {
+		Metadata map[string]string `json:"metadata"`
+	}
+	_ = json.Unmarshal(e.Object, &object)
+	org, _ := strconv.ParseInt(object.Metadata["org"], 10, 64)
 	return org, nil
 }
+
+// aboutCustomer is an event that can change whether the customer has a card: the
+// portal's card flow sets the default payment method, which Stripe tells as
+// customer.updated.
+func aboutCustomer(kind string) bool { return kind == "customer.updated" || kind == "customer.deleted" }
 
 // Handle rebuilds the event from the cleaned body, which is all hooks hands it.
 func (h Hook) Handle(ctx context.Context, org int64, _ *http.Request, body []byte) error {
@@ -48,7 +57,15 @@ func (h Hook) Handle(ctx context.Context, org int64, _ *http.Request, body []byt
 	if err := json.Unmarshal(body, &in); err != nil {
 		return hooks.ErrMalformed
 	}
-	sub, err := h.Billing.Stripe.Refresh(ctx, stripe.Event{ID: in.ID, Type: in.Type, Object: in.Data.Object})
+	e := stripe.Event{ID: in.ID, Type: in.Type, Object: in.Data.Object}
+	if aboutCustomer(e.Type) {
+		c, err := h.Billing.Stripe.RefreshCustomer(ctx, e)
+		if err != nil {
+			return err
+		}
+		return h.Billing.Store.KeepSeatCard(ctx, org, c.ID, c.HasPaymentMethod())
+	}
+	sub, err := h.Billing.Stripe.Refresh(ctx, e)
 	if err != nil {
 		return err
 	}

@@ -410,7 +410,7 @@ var saysNothingBack = map[string]bool{
 	"Receive": true,
 	// Seat billing's bookkeeping says yes or no, a count, or the try it made; seats_test.go plays it through.
 	"CanAddMember": true, "SeatCount": true, "SeatAttempt": true, "DropSeatAttempt": true, "KeepSeatCustomer": true,
-	"StartSeats": true, "KeepSeatSubscription": true,
+	"StartSeats": true, "KeepSeatSubscription": true, "KeepSeatCard": true, "CheckWrites": true,
 	// Need a key and an https address the fuzzing's words aren't; TestAWebhookStaysInItsOrganisation tries them.
 	"AddWebhook": true, "ChangeWebhook": true, "RotateWebhookSecret": true, "DeleteWebhook": true,
 	// Settle a delivery StartDelivery handed out; webhook_delivery_test.go sends and settles them.

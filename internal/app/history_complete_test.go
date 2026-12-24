@@ -48,6 +48,7 @@ var leavesNoHistory = map[string]string{
 	"SaveOrg":              "only tests call it; ChangeSettings is how settings change, and it logs",
 	"KeepSeatCustomer":     stripes,
 	"KeepSeatSubscription": stripes,
+	"KeepSeatCard":         stripes,
 	"DropSeatAttempt":      "forgets a try at paying for seats that Stripe refused, which changed nothing",
 	"ReplaceContacts":      asWas, "Restore": asWas, "ImportLegacy": asWas,
 }

@@ -13,6 +13,8 @@ import (
 type SeatAccount struct {
 	OrgID          int64  `gorm:"primaryKey;autoIncrement:false"`
 	StripeCustomer string `gorm:"not null;default:''"`
+	// HasCard is whether the customer has a payment method, as Stripe last said.
+	HasCard bool `gorm:"not null;default:false"`
 	// The rest is the Stripe subscription as last fetched, which Stripe owns.
 	StripeSubscription string `gorm:"index;not null;default:''"`
 	Status             string `gorm:"not null;default:''"`

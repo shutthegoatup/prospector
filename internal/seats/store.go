@@ -46,6 +46,13 @@ func Ended(a store.SeatAccount) bool {
 	return a.StripeSubscription == "" || status == stripe.SubscriptionCanceled || status == stripe.SubscriptionIncompleteExpired
 }
 
+// ReadOnly is an organisation over its free seats whose subscription no longer pays:
+// unpaid, cancelled, or never paid at all past its first invoice. past_due is not, as
+// Stripe is still retrying.
+func ReadOnly(a store.SeatAccount, members int64) bool {
+	return members > Free && a.StripeSubscription != "" && !Paying(a)
+}
+
 // AdmitMember is nil when org may gain a member, and a Denial when one more would pass
 // its free seats with no subscription paying for them. It is called in the transaction
 // that adds the member, once that holds the organisation.
@@ -53,21 +60,32 @@ func (s *SeatStore) AdmitMember(tx *gorm.DB, org int64) error {
 	if !s.Charged {
 		return nil
 	}
-	var n int64
-	if err := tx.Model(&store.Membership{}).Where("org_id = ?", org).Count(&n).Error; err != nil {
+	n, a, err := standingIn(tx, org)
+	if err != nil || n < Free || Paying(a) {
 		return err
-	}
-	if n < Free {
-		return nil
-	}
-	var a store.SeatAccount
-	if err := tx.Where("org_id = ?", org).Limit(1).Find(&a).Error; err != nil {
-		return err
-	}
-	if Paying(a) {
-		return nil
 	}
 	return entitlement.Limit(Members, Free, n)
+}
+
+// CheckWrites is nil unless org is ReadOnly, when it is the standing's Denial.
+func (s *SeatStore) CheckWrites(ctx context.Context, org int64) error {
+	if !s.Charged {
+		return nil
+	}
+	n, a, err := standingIn(s.DB.WithContext(ctx), org)
+	if err != nil || !ReadOnly(a, n) {
+		return err
+	}
+	return Standing(a).Check(entitlement.Write)
+}
+
+func standingIn(tx *gorm.DB, org int64) (int64, store.SeatAccount, error) {
+	var n int64
+	if err := tx.Model(&store.Membership{}).Where("org_id = ?", org).Count(&n).Error; err != nil {
+		return 0, store.SeatAccount{}, err
+	}
+	a, err := accountIn(tx, org)
+	return n, a, err
 }
 
 // MembersChanged is called in the transaction that adds or removes a member: an
@@ -97,6 +115,12 @@ func (s *SeatStore) SeatCount(ctx context.Context, org int64) (members int, vers
 func (s *SeatStore) KeepSeatCustomer(ctx context.Context, org int64, customer string) error {
 	return s.DB.WithContext(ctx).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "org_id"}}, DoUpdates: clause.AssignmentColumns([]string{"stripe_customer", "updated_at"})}).
 		Create(&store.SeatAccount{OrgID: org, StripeCustomer: customer, UpdatedAt: time.Now()}).Error
+}
+
+// KeepSeatCard records whether org's customer has a payment method, as Stripe has it now.
+func (s *SeatStore) KeepSeatCard(ctx context.Context, org int64, customer string, has bool) error {
+	return s.DB.WithContext(ctx).Model(&store.SeatAccount{}).Where("org_id = ? and stripe_customer = ?", org, customer).
+		Updates(map[string]any{"has_card": has, "updated_at": time.Now()}).Error
 }
 
 // attemptsLast is how long an unanswered try at subscribing is asked again under its own
