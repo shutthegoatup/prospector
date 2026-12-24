@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/shutthegoatup/billing/entitlement"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/seats"
@@ -38,6 +39,8 @@ type fakeStripe struct {
 	flows []string
 	// failNext answers the next subscription made, once made, with a fault of Stripe's own.
 	failNext bool
+	// owed are the invoices still open, by id, with when each fell due.
+	owed map[string]time.Time
 }
 
 const (
@@ -46,7 +49,7 @@ const (
 )
 
 func newFakeStripe(t *testing.T) *fakeStripe {
-	f := &fakeStripe{subs: map[string]map[string]any{}, replies: map[string]string{}}
+	f := &fakeStripe{subs: map[string]map[string]any{}, replies: map[string]string{}, owed: map[string]time.Time{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -90,6 +93,7 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		case f.declines:
 			status = "incomplete"
+			f.owed["in_1"] = time.Now()
 		}
 		meta := map[string]any{}
 		for k, v := range r.Form {
@@ -97,7 +101,7 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 				meta[strings.TrimSuffix(name, "]")] = v[0]
 			}
 		}
-		f.subs[id] = map[string]any{"id": id, "status": status, "quantity": quantity, "metadata": meta}
+		f.subs[id] = map[string]any{"id": id, "object": "subscription", "customer": "cus_1", "status": status, "quantity": quantity, "metadata": meta}
 		reply = f.subJSON(id)
 		if f.failNext {
 			f.failNext = false
@@ -120,7 +124,23 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 		f.flows = append(f.flows, r.Form.Get("flow_data[type]"))
 		reply = `{"url":"https://billing.stripe.example/session"}`
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/invoices":
-		reply = `{"has_more":false,"data":[{"id":"in_1","status":"open","total":1000,"currency":"gbp","hosted_invoice_url":"https://invoice.stripe.example/in_1"}]}`
+		var data []map[string]any
+		if status := r.URL.Query().Get("status"); status == "" || status == "open" {
+			for id, due := range f.owed {
+				data = append(data, map[string]any{"id": id, "status": "open", "total": 1000, "currency": "gbp",
+					"hosted_invoice_url": "https://invoice.stripe.example/" + id, "status_transitions": map[string]any{"finalized_at": due.Unix()}})
+			}
+		}
+		b, _ := json.Marshal(map[string]any{"has_more": false, "data": data})
+		reply = string(b)
+	case r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/invoices/") && strings.HasSuffix(r.URL.Path, "/pay"):
+		id := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/v1/invoices/"), "/pay")
+		if _, ok := f.owed[id]; !ok || r.Form.Get("paid_out_of_band") != "true" {
+			http.Error(w, `{"error":{"type":"invalid_request_error","message":"Invoice is already paid"}}`, http.StatusBadRequest)
+			return
+		}
+		delete(f.owed, id)
+		reply = `{"id":"` + id + `","status":"paid"}`
 	default:
 		http.Error(w, `{"error":{"type":"invalid_request_error","message":"unexpected"}}`, http.StatusBadRequest)
 		return
@@ -180,6 +200,23 @@ func (f *fakeStripe) event(t *testing.T, sub, status string) (body, signature st
 func customerEvent(org int64) (body, signature string) {
 	return signed(map[string]any{"id": "evt_cus_1", "type": "customer.updated", "created": time.Now().Unix(),
 		"data": map[string]any{"object": map[string]any{"id": "cus_1", "object": "customer", "metadata": map[string]any{"org": strconv.FormatInt(org, 10)}}}})
+}
+
+// invoiceEvent is Stripe telling of a change to one of cus_1's invoices.
+func invoiceEvent(kind, invoice string) (body, signature string) {
+	return signed(map[string]any{"id": "evt_" + invoice + kind, "type": kind, "created": time.Now().Unix(),
+		"data": map[string]any{"object": map[string]any{"id": invoice, "object": "invoice", "customer": "cus_1"}}})
+}
+
+// owe has cus_1 owe invoice, fallen due ago, as Stripe then tells.
+func (f *fakeStripe) owe(t *testing.T, srv *httptest.Server, invoice string, ago time.Duration) {
+	t.Helper()
+	f.mu.Lock()
+	f.owed[invoice] = time.Now().Add(-ago)
+	f.mu.Unlock()
+	if code := stripePosts(t, srv)(invoiceEvent("invoice.payment_failed", invoice)); code != http.StatusNoContent {
+		t.Fatalf("Stripe's invoice.payment_failed: %d", code)
+	}
 }
 
 func signed(event map[string]any) (body, signature string) {
@@ -329,17 +366,20 @@ func TestStripesEventsKeepTheSubscriptionAsStripeHasIt(t *testing.T) {
 	// The retries ran out after the event was sent: what is kept is what Stripe has now.
 	body, signature := f.event(t, "sub_1", "past_due")
 	f.set("sub_1", "status", "unpaid")
+	f.owed["in_1"] = time.Now().Add(-2 * 24 * time.Hour)
 	if code := post(body, signature); code != http.StatusNoContent {
 		t.Fatalf("Stripe's event: %d", code)
 	}
-	if acct, _ := s.SeatAccount(t.Context(), o.ID); acct.Status != "unpaid" || seats.Paying(acct) {
+	acct, _ := s.SeatAccount(t.Context(), o.ID)
+	if acct.Status != "unpaid" || !seats.Live(acct) || acct.UnpaidSince == nil || time.Since(*acct.UnpaidSince) < 47*time.Hour {
 		t.Fatalf("the account after the event: %+v", acct)
 	}
+	// Unpaid at Stripe, but within the organisation's terms: it goes on as it was.
 	for i := range 4 {
 		mustUser(t, s, o, fmt.Sprintf("member%d@example.com", i), "Member", "member")
 	}
-	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusPaymentRequired {
-		t.Fatalf("a sixth member while the seats are unpaid: %d %s", code, body)
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusCreated {
+		t.Fatalf("a sixth member while unpaid at Stripe but within the terms: %d %s", code, body)
 	}
 	if code := post(body, strings.Replace(signature, "v1=", "v1=00", 1)); code != http.StatusUnauthorized {
 		t.Fatalf("an event Stripe didn't sign: %d", code)
@@ -350,6 +390,7 @@ func TestStripesEventsKeepTheSubscriptionAsStripeHasIt(t *testing.T) {
 	if code := post(f.event(t, "sub_1", "canceled")); code != http.StatusNoContent {
 		t.Fatalf("the cancelling: %d", code)
 	}
+	f.card = true
 	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/subscription", "application/json", nil); code != http.StatusCreated || !strings.Contains(body, `"active"`) {
 		t.Fatalf("paying again after cancelling: %d %s", code, body)
 	}
@@ -399,15 +440,16 @@ func TestPayingPastTheFreeSeatsTakesACardThatPays(t *testing.T) {
 	f.card, f.declines = true, true
 	code, body := call(t, ada, "POST", start, "application/json", nil)
 	var got api.Seats
-	if json.Unmarshal([]byte(body), &got); code != http.StatusCreated || got.Paying || got.Subscription == nil ||
+	if json.Unmarshal([]byte(body), &got); code != http.StatusCreated || !got.Paying || got.UnpaidSince == nil || got.Subscription == nil ||
 		got.Subscription.Status != "incomplete" || got.Subscription.PayUrl != "https://invoice.stripe.example/in_1" {
 		t.Fatalf("paying for seven with a card that declines: %d %s", code, body)
 	}
 	if keys := f.changes("seats-subscribe:"); len(keys) != 2 || keys[0] == keys[1] {
 		t.Fatalf("a refused try was asked again under its own key: %v", keys)
 	}
-	if code, _ := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusPaymentRequired {
-		t.Fatalf("an eighth member while the first invoice is unpaid: %d", code)
+	// Owing its first invoice since just now, it has its terms' grace like anyone else.
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusCreated {
+		t.Fatalf("an eighth member while the first invoice is owed: %d %s", code, body)
 	}
 	// The page to pay is an owner's.
 	reader := keySecret(s.CreateKey(t.Context(), o.ID, "robot", []string{"read"}, "Ada Lovelace"))
@@ -424,7 +466,7 @@ func TestTheCardOnFileIsKeptAsStripeHasIt(t *testing.T) {
 	s, o, _, srv, ada := chargingServer(t, f)
 	seats := func() api.Seats {
 		t.Helper()
-		code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/seats", "", nil)
+		code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/seats?fresh=true", "", nil)
 		var got api.Seats
 		if err := json.Unmarshal([]byte(body), &got); code != http.StatusOK || err != nil {
 			t.Fatalf("the seats: %d %s", code, body)
@@ -457,7 +499,7 @@ func TestTheCardOnFileIsKeptAsStripeHasIt(t *testing.T) {
 	}
 }
 
-func TestAnOrganisationPastItsFreeSeatsThatStopsPayingCanOnlyBeRead(t *testing.T) {
+func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 	t.Parallel()
 	f := newFakeStripe(t)
 	f.card = true
@@ -478,67 +520,141 @@ func TestAnOrganisationPastItsFreeSeatsThatStopsPayingCanOnlyBeRead(t *testing.T
 		seven = append(seven, u)
 	}
 	countSeats(t, s, a)
-	task := func() int {
-		code, _ := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "Yachts", "brief": "Yacht builders."})
-		return code
+	task := func() (int, notEntitled) {
+		t.Helper()
+		code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "Yachts", "brief": "Yacht builders."})
+		var refused notEntitled
+		_ = json.Unmarshal([]byte(body), &refused)
+		return code, refused
 	}
-	key := keySecret(s.CreateKey(t.Context(), o.ID, "robot", []string{"read", "tasks:write"}, "Ada Lovelace"))
+	works := func(when string) {
+		t.Helper()
+		if code, refused := task(); code != http.StatusCreated {
+			t.Fatalf("a change %s: %d %+v", when, code, refused)
+		}
+	}
+	stage := func(want string) {
+		t.Helper()
+		code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/seats", "", nil)
+		var got api.Seats
+		if json.Unmarshal([]byte(body), &got); code != http.StatusOK || got.Standing.Stage != want {
+			t.Fatalf("the seats' standing, wanting %s: %d %s", want, code, body)
+		}
+	}
+	day := 24 * time.Hour
 
-	// past_due is Stripe still trying: everything goes on.
+	// Stripe retrying a failed renewal: everything goes on.
 	f.set("sub_1", "status", "past_due")
-	if code := stripePosts(t, srv)(f.event(t, "sub_1", "past_due")); code != http.StatusNoContent {
-		t.Fatalf("Stripe's event: %d", code)
-	}
-	if code := task(); code != http.StatusCreated {
-		t.Fatalf("a change while Stripe retries: %d", code)
-	}
+	f.owe(t, srv, "in_1", 2*day)
+	works("while Stripe retries")
+	stage("active")
 
-	f.set("sub_1", "status", "unpaid")
-	if code := stripePosts(t, srv)(f.event(t, "sub_1", "unpaid")); code != http.StatusNoContent {
-		t.Fatalf("Stripe's event: %d", code)
-	}
-	code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "Yachts", "brief": "Yacht builders."})
-	var refused notEntitled
-	if json.Unmarshal([]byte(body), &refused); code != http.StatusPaymentRequired || refused.Reason != "standing" || refused.UpgradeURL != "/o/alpha/settings" ||
+	// Thirty days on, it can only be read.
+	f.owe(t, srv, "in_1", 31*day)
+	code, refused := task()
+	if code != http.StatusPaymentRequired || refused.Reason != "standing" || refused.UpgradeURL != "/o/alpha/settings" ||
 		!strings.Contains(refused.Detail, "can only be read") {
-		t.Fatalf("a change once the seats are unpaid: %d %s", code, body)
+		t.Fatalf("a change thirty days behind: %d %+v", code, refused)
 	}
+	stage("read_only")
+	key := keySecret(s.CreateKey(t.Context(), o.ID, "robot", []string{"read", "tasks:write"}, "Ada Lovelace"))
 	if code, body := asKey(t, "POST", srv.URL+"/o/alpha/api/v1/tasks", key, map[string]any{"title": "Yachts", "brief": "Yacht builders."}); code != http.StatusPaymentRequired {
-		t.Fatalf("a key's change once the seats are unpaid: %d %s", code, body)
+		t.Fatalf("a key's change thirty days behind: %d %s", code, body)
 	}
 	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusOK {
-		t.Fatalf("reading once the seats are unpaid: %d", code)
+		t.Fatalf("reading thirty days behind: %d", code)
 	}
 	agent := mcpSession(t, srv.URL, keySecret(s.CreateKey(t.Context(), o.ID, "claude", []string{"read", "research:write"}, "Ada Lovelace")))
 	res, err := agent.CallTool(t.Context(), &mcp.CallToolParams{Name: "add_company", Arguments: map[string]any{"name": "Larkmoor Yachts"}})
 	if err != nil || !res.IsError || !strings.Contains(res.Content[0].(*mcp.TextContent).Text, "can only be read") {
-		t.Fatalf("an agent's change once the seats are unpaid: %v %+v", err, res.Content[0])
+		t.Fatalf("an agent's change thirty days behind: %v %+v", err, res)
 	}
 	if res, err := agent.CallTool(t.Context(), &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "Larkmoor"}}); err != nil || res.IsError {
-		t.Fatalf("an agent's search once the seats are unpaid: %v %+v", err, res)
+		t.Fatalf("an agent's search thirty days behind: %v %+v", err, res)
 	}
-	code, body = call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/seats", "", nil)
-	if !strings.Contains(body, `"read_only":true`) {
-		t.Fatalf("the seats once unpaid: %d %s", code, body)
-	}
-	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/export", "application/json", struct{}{}); code != http.StatusOK {
-		t.Fatalf("taking the organisation's data out once unpaid: %d %s", code, body)
-	}
-	// The ways back stay open.
 	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/billing", "application/json", nil); code != http.StatusOK {
-		t.Fatalf("reaching billing once unpaid: %d %s", code, body)
+		t.Fatalf("reaching billing thirty days behind: %d %s", code, body)
 	}
-	if code, body := call(t, ada, "DELETE", srv.URL+"/o/alpha/api/v1/members/"+itoa(seven[0].ID), "", nil); code != http.StatusNoContent {
-		t.Fatalf("taking a member out once unpaid: %d %s", code, body)
+
+	// Sixty days on, it can't be opened, but paying, its data and its members can.
+	f.owe(t, srv, "in_1", 61*day)
+	if code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusPaymentRequired || !strings.Contains(body, "too far behind") {
+		t.Fatalf("reading sixty days behind: %d %s", code, body)
 	}
-	if code := task(); code != http.StatusPaymentRequired {
-		t.Fatalf("a change at six members, unpaid: %d", code)
+	if res, err := agent.CallTool(t.Context(), &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "Larkmoor"}}); err != nil || !res.IsError {
+		t.Fatalf("an agent's search sixty days behind: %v %+v", err, res)
 	}
-	if code, body := call(t, ada, "DELETE", srv.URL+"/o/alpha/api/v1/members/"+itoa(seven[1].ID), "", nil); code != http.StatusNoContent {
-		t.Fatalf("taking the sixth member out: %d %s", code, body)
+	stage("locked")
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/export", "application/json", struct{}{}); code != http.StatusOK {
+		t.Fatalf("taking the organisation's data out sixty days behind: %d %s", code, body)
 	}
-	if code := task(); code != http.StatusCreated {
-		t.Fatalf("a change back at the free seats: %d", code)
+	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/members", "", nil); code != http.StatusOK {
+		t.Fatalf("listing the members sixty days behind: %d", code)
+	}
+
+	// The host's own terms for it.
+	if err := s.SetSeatTerms(t.Context(), o.ID, new(90), new(120)); err != nil {
+		t.Fatal(err)
+	}
+	works("on ninety days' terms")
+	if err := s.SetSeatTerms(t.Context(), o.ID, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	stage("locked")
+
+	// A waiver, until it ends.
+	if err := s.WaiveSeatTerms(t.Context(), o.ID, entitlement.BlockChanges|entitlement.BlockPlan, time.Now().Add(day), "Ada at the host", "renewal agreed"); err != nil {
+		t.Fatal(err)
+	}
+	works("under a waiver")
+	if err := s.DB.Model(&store.SeatWaiver{}).Where("org_id = ?", o.ID).Update("until", time.Now().Add(-time.Minute)).Error; err != nil {
+		t.Fatal(err)
+	}
+	stage("locked")
+
+	// Back to the free seats, nothing is held against it.
+	for _, u := range seven[:2] {
+		if code, body := call(t, ada, "DELETE", srv.URL+"/o/alpha/api/v1/members/"+itoa(u.ID), "", nil); code != http.StatusNoContent {
+			t.Fatalf("taking a member out sixty days behind: %d %s", code, body)
+		}
+	}
+	works("back at the free seats")
+	stage("active")
+
+	// Paid by transfer: recorded, Stripe told, and nothing owed.
+	if err := a.seats.PaidOutOfBand(t.Context(), o.ID, "in_2", "transfer 42", "test"); err == nil || !strings.Contains(err.Error(), "still owes") {
+		t.Fatalf("paying an invoice that isn't owed: %v", err)
+	}
+	if err := a.seats.PaidOutOfBand(t.Context(), o.ID, "in_1", "transfer 42", "test"); err != nil {
+		t.Fatal(err)
+	}
+	if acct, _ := s.SeatAccount(t.Context(), o.ID); acct.UnpaidSince != nil {
+		t.Fatalf("still owing once paid by transfer: %+v", acct)
+	}
+	if keys := f.changes("seats-paid:"); len(keys) != 1 || keys[0] != "seats-paid:1" {
+		t.Fatalf("telling Stripe of the transfer: %v", keys)
+	}
+}
+
+func TestPayingByTransferLiftsTheLock(t *testing.T) {
+	t.Parallel()
+	f := newFakeStripe(t)
+	s, o, a, srv, ada := chargingServer(t, f)
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/subscription", "application/json", nil); code != http.StatusCreated {
+		t.Fatalf("starting to pay: %d %s", code, body)
+	}
+	for i := range 6 {
+		mustUser(t, s, o, fmt.Sprintf("member%d@example.com", i), "Member", "member")
+	}
+	f.owe(t, srv, "in_7", 61*24*time.Hour)
+	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusPaymentRequired {
+		t.Fatalf("reading sixty days behind: %d", code)
+	}
+	if err := a.seats.PaidOutOfBand(t.Context(), o.ID, "in_7", "cheque 1001", "test"); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusOK {
+		t.Fatalf("reading once paid by cheque: %d", code)
 	}
 }
 
@@ -560,7 +676,7 @@ func TestASubscriptionWhoseAnswerWasLostIsKeptFromStripesEvent(t *testing.T) {
 	if res, err := http.DefaultClient.Do(req); err != nil || res.StatusCode != http.StatusNoContent {
 		t.Fatalf("Stripe's event: %v %v", res, err)
 	}
-	if acct, _ := s.SeatAccount(t.Context(), o.ID); acct.StripeSubscription != "sub_1" || !seats.Paying(acct) {
+	if acct, _ := s.SeatAccount(t.Context(), o.ID); acct.StripeSubscription != "sub_1" || !seats.Live(acct) {
 		t.Fatalf("the account after Stripe's event: %+v", acct)
 	}
 	var started int64
@@ -637,31 +753,31 @@ func TestEveryToolOfAReadKeyIsKeptWhenTheSeatsArentPaidFor(t *testing.T) {
 	}
 }
 
-func TestEveryChangeAReadOnlyOrganisationIsRefusedDeclaresNotEntitled(t *testing.T) {
+func TestEveryCallALockedOrganisationIsRefusedDeclaresNotEntitled(t *testing.T) {
 	t.Parallel()
 	spec, err := api.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
-	exempt := map[string]bool{}
+	named := map[string]bool{}
 	for path, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
 			name := strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]
-			if standingExempt[name] {
-				exempt[name] = true
-				if op.Responses.Status(http.StatusPaymentRequired) != nil {
-					t.Errorf("%s %s is never refused while the seats aren't paid for but says 402", method, path)
-				}
-				continue
-			}
-			if strings.HasPrefix(path, "/o/{org}/") && method != http.MethodGet && op.Responses.Status(http.StatusPaymentRequired) == nil {
-				t.Errorf("%s %s is refused while the seats aren't paid for but doesn't say 402", method, path)
+			named[name] = true
+			declares := op.Responses.Status(http.StatusPaymentRequired) != nil
+			switch {
+			case openWhenLocked[name] && declares:
+				t.Errorf("%s %s is never refused for being behind on paying but says 402", method, path)
+			case !openWhenLocked[name] && strings.HasPrefix(path, "/o/{org}/") && !declares:
+				t.Errorf("%s %s can be refused for being behind on paying but doesn't say 402", method, path)
 			}
 		}
 	}
-	for name := range standingExempt {
-		if !exempt[name] {
-			t.Errorf("standingExempt names %s, which isn't an operation", name)
+	for _, list := range []map[string]bool{openWhenLocked, openWhenReadOnly} {
+		for name := range list {
+			if !named[name] {
+				t.Errorf("%s is listed as open but isn't an operation", name)
+			}
 		}
 	}
 }

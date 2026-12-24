@@ -10,7 +10,24 @@ import { SessionContext } from "@/session";
 
 type Seats = components["schemas"]["Seats"];
 
-const free: Seats = { charged: true, members: 5, free: 5, paying: false, has_billing: false, has_card: false, read_only: false };
+const free: Seats = {
+  charged: true,
+  members: 5,
+  free: 5,
+  paying: false,
+  has_billing: false,
+  has_card: false,
+  standing: { stage: "active", blocks: [] },
+};
+
+const paying: Seats = {
+  ...free,
+  members: 7,
+  paying: true,
+  has_billing: true,
+  has_card: true,
+  subscription: { status: "active", quantity: 7, cancel_at_period_end: false, period_end: "2027-01-24T00:00:00Z" },
+};
 
 function draw() {
   const { container } = render(
@@ -41,22 +58,8 @@ test("an owner starts paying for seats, and sees what Stripe charges for", async
   server.use(answer("get", "/o/{org}/api/v1/seats", 200, free));
   draw();
   await screen.findByText("Not paying for seats, so up to 5 members can join.");
-  server.use(
-    answer("post", "/o/{org}/api/v1/seats/subscription", 201, {
-      ...free,
-      paying: true,
-      has_billing: true,
-      has_card: true,
-      subscription: { status: "active", quantity: 5, cancel_at_period_end: false, period_end: "2027-01-24T00:00:00Z" },
-    }),
-    answer("get", "/o/{org}/api/v1/seats", 200, {
-      ...free,
-      paying: true,
-      has_billing: true,
-      has_card: true,
-      subscription: { status: "active", quantity: 5, cancel_at_period_end: false, period_end: "2027-01-24T00:00:00Z" },
-    }),
-  );
+  const started = { ...paying, members: 5, subscription: { ...paying.subscription!, quantity: 5 } };
+  server.use(answer("post", "/o/{org}/api/v1/seats/subscription", 201, started), answer("get", "/o/{org}/api/v1/seats", 200, started));
   fireEvent.click(screen.getByRole("button", { name: "Start paying for seats" }));
   await screen.findByText("Paying for 5 members, the free ones among them.");
   expect(screen.getByText("Renews on 24 January 2027.")).toBeTruthy();
@@ -64,18 +67,49 @@ test("an owner starts paying for seats, and sees what Stripe charges for", async
   expect(screen.getByRole("button", { name: "Manage billing" })).toBeTruthy();
 });
 
-test("a subscription waiting on its first invoice links to it", async () => {
+test("what is owed links to Stripe's page to pay it", async () => {
   server.use(
     answer("get", "/o/{org}/api/v1/seats", 200, {
-      ...free,
-      members: 7,
-      has_billing: true,
-      subscription: { status: "incomplete", quantity: 7, cancel_at_period_end: false, pay_url: "https://invoice.stripe.example/in_1" },
+      ...paying,
+      unpaid_since: "2027-01-02T00:00:00Z",
+      subscription: { ...paying.subscription!, status: "past_due", pay_url: "https://invoice.stripe.example/in_1" },
     }),
   );
   draw();
-  await screen.findByText("Waiting on the first invoice: no one else can join until it is paid.");
-  expect(screen.getByRole("link", { name: "Pay the first invoice" }).getAttribute("href")).toBe("https://invoice.stripe.example/in_1");
+  await screen.findByText("An invoice has been owed since 2 January 2027.");
+  expect(screen.getByRole("link", { name: "Pay what is owed" }).getAttribute("href")).toBe("https://invoice.stripe.example/in_1");
+});
+
+test("an organisation behind on paying is told when it stops being changeable", async () => {
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, standing: { stage: "grace", blocks: [], next: "2027-02-01T00:00:00Z" } }));
+  draw();
+  await screen.findByText("Behind on paying for seats: from 1 February 2027, nothing here can be changed until it is paid.");
+});
+
+test("an organisation too far behind is told it can only be read", async () => {
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, standing: { stage: "read_only", blocks: ["changes"] } }));
+  draw();
+  await screen.findByText(/^Read only: behind on paying for seats/);
+  expect(screen.getByRole("button", { name: "Manage billing" })).toBeTruthy();
+});
+
+test("a locked organisation is told what an owner can still do", async () => {
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, standing: { stage: "locked", blocks: ["changes", "plan"] } }));
+  draw();
+  await screen.findByText(/^Locked: too far behind on paying for seats to be opened/);
+});
+
+test("paying for seats with no card asks for one", async () => {
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, has_card: false }));
+  draw();
+  await screen.findByText("No card on file: add one so your next invoice can be paid.");
+  expect(screen.getByRole("button", { name: "Add a card" })).toBeTruthy();
+});
+
+test("an organisation past its free members that doesn't pay is asked to start", async () => {
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...free, members: 8 }));
+  draw();
+  await screen.findByText("8 members, past the 5 free: start paying for seats so that more can join.");
 });
 
 test("a refusal from Stripe is said", async () => {
@@ -86,32 +120,4 @@ test("a refusal from Stripe is said", async () => {
   draw();
   fireEvent.click(await screen.findByRole("button", { name: "Add a card" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Stripe refused that");
-});
-
-test("an organisation over its free members whose seats aren't paid for is told it can only be read", async () => {
-  server.use(
-    answer("get", "/o/{org}/api/v1/seats", 200, {
-      ...free,
-      members: 7,
-      has_billing: true,
-      has_card: true,
-      read_only: true,
-      subscription: { status: "unpaid", quantity: 7, cancel_at_period_end: false },
-    }),
-  );
-  draw();
-  await screen.findByText(/^Read only: the seats past the free ones aren't paid for/);
-  expect(screen.getByRole("button", { name: "Manage billing" })).toBeTruthy();
-});
-
-test("the card button says whether there is a card to change", async () => {
-  server.use(
-    answer("get", "/o/{org}/api/v1/seats", 200, {
-      ...free,
-      has_billing: true,
-      subscription: { status: "active", quantity: 5, cancel_at_period_end: false },
-    }),
-  );
-  draw();
-  expect(await screen.findByRole("button", { name: "Add a card" })).toBeTruthy();
 });

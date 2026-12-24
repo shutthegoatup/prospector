@@ -4,6 +4,8 @@ import (
 	"context"
 	"log"
 
+	"github.com/shutthegoatup/billing/entitlement"
+
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -17,8 +19,8 @@ type SeatsAPI struct {
 
 var notCharged = store.NoSuch("this server doesn't charge for seats")
 
-func (s SeatsAPI) GetSeats(ctx context.Context, _ api.GetSeatsRequestObject) (api.GetSeatsResponseObject, error) {
-	out, err := s.seats(ctx)
+func (s SeatsAPI) GetSeats(ctx context.Context, in api.GetSeatsRequestObject) (api.GetSeatsResponseObject, error) {
+	out, err := s.seats(ctx, in.Params.Fresh)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +35,7 @@ func (s SeatsAPI) StartSeats(ctx context.Context, _ api.StartSeatsRequestObject)
 	if err := s.Billing.Start(ctx, q.Org, q.User, q.Actor()); err != nil {
 		return nil, err
 	}
-	out, err := s.seats(ctx)
+	out, err := s.seats(ctx, false)
 	if err != nil {
 		return nil, err
 	}
@@ -63,14 +65,14 @@ func (s SeatsAPI) OpenSeatsBilling(ctx context.Context, _ api.OpenSeatsBillingRe
 	return api.OpenSeatsBilling200JSONResponse{Url: url}, nil
 }
 
-func (s SeatsAPI) seats(ctx context.Context) (api.Seats, error) {
+func (s SeatsAPI) seats(ctx context.Context, fresh bool) (api.Seats, error) {
 	q := request.ReqFrom(ctx)
 	org := q.Org.ID
 	members, _, err := s.Seats.SeatCount(ctx, org)
 	if err != nil {
 		return api.Seats{}, err
 	}
-	out := api.Seats{Charged: s.Billing != nil, Members: members, Free: Free}
+	out := api.Seats{Charged: s.Billing != nil, Members: members, Free: Free, Standing: api.SeatStanding{Stage: entitlement.StageActive, Blocks: []api.SeatStandingBlocks{}}}
 	if s.Billing == nil {
 		return out, nil
 	}
@@ -78,14 +80,35 @@ func (s SeatsAPI) seats(ctx context.Context) (api.Seats, error) {
 	if err != nil {
 		return api.Seats{}, err
 	}
-	if q.Owner() {
+	if fresh && q.Owner() && a.StripeCustomer != "" {
 		// Settings still shows the rest while Stripe is away.
 		if a, err = s.Billing.CheckCard(ctx, org, a); err != nil {
 			log.Printf("seats: org %d: the customer's card: %v", org, err)
 		}
+		if err := s.Billing.RefreshUnpaid(ctx, org, a.StripeCustomer); err != nil {
+			log.Printf("seats: org %d: what is owed: %v", org, err)
+		}
 	}
-	out.HasBilling, out.HasCard, out.Paying = a.StripeCustomer != "", a.HasCard, Paying(a)
-	out.ReadOnly = ReadOnly(a, int64(members))
+	st, err := s.Seats.SeatStanding(ctx, org)
+	if err != nil {
+		return api.Seats{}, err
+	}
+	if a, err = s.Seats.SeatAccount(ctx, org); err != nil {
+		return api.Seats{}, err
+	}
+	out.HasBilling, out.HasCard, out.Paying, out.UnpaidSince = a.StripeCustomer != "", a.HasCard, Live(a), a.UnpaidSince
+	out.Standing.Stage = st.Stage
+	for _, b := range []struct {
+		block entitlement.Block
+		name  api.SeatStandingBlocks
+	}{{entitlement.BlockChanges, api.Changes}, {entitlement.BlockPlan, api.Plan}} {
+		if st.Blocks(b.block) {
+			out.Standing.Blocks = append(out.Standing.Blocks, b.name)
+		}
+	}
+	if !st.Next.IsZero() {
+		out.Standing.Next = &st.Next
+	}
 	if a.StripeSubscription == "" {
 		return out, nil
 	}
@@ -94,7 +117,6 @@ func (s SeatsAPI) seats(ctx context.Context) (api.Seats, error) {
 	if !q.Owner() {
 		return out, nil
 	}
-	// Settings still shows the rest while Stripe is away.
 	if out.Subscription.PayUrl, err = s.Billing.PayPage(ctx, a); err != nil {
 		log.Printf("seats: org %d: the first invoice's page: %v", org, err)
 	}

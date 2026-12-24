@@ -1,4 +1,5 @@
-import { defineMessage, defineMessages, useIntl } from "react-intl";
+import { Link } from "@tanstack/react-router";
+import { type MessageDescriptor, defineMessage, defineMessages, useIntl } from "react-intl";
 import type { components } from "@/api";
 import { $api, bodiless } from "@/client";
 import { ActionButton, Failed, Meta, Section, useRefresh } from "@/components/app";
@@ -7,7 +8,7 @@ import { useSession } from "@/session";
 // What the organisation pays this server's host for its members, which Stripe charges.
 // Not a customer's subscription, which is the organisation's own record of a contract.
 
-type SeatSubscription = components["schemas"]["SeatSubscription"];
+type Seats = components["schemas"]["Seats"];
 
 const m = defineMessages({
   seats: { defaultMessage: "Seats", id: "gg+RkT", description: "Heading of the settings section about paying for members past the free ones" },
@@ -17,36 +18,25 @@ const m = defineMessages({
     description: "In the Seats section, under the buttons to add a card and start paying",
   },
   addCard: { defaultMessage: "Add a card", id: "wHuyCZ", description: "Button: opens Stripe's page to put a card on file for the seats" },
-  changeCard: {
-    defaultMessage: "Change the card",
-    id: "04o7SA",
-    description: "Button: opens Stripe's page to change the card the seats are charged to",
-  },
+  changeCard: { defaultMessage: "Change the card", id: "04o7SA", description: "Button: opens Stripe's page to change the card the seats are charged to" },
   start: { defaultMessage: "Start paying for seats", id: "w5bCii", description: "Button: subscribes the organisation to paid seats through Stripe" },
   manage: { defaultMessage: "Manage billing", id: "RAVDHH", description: "Button: opens Stripe's page of invoices, the card and cancelling" },
-  retrying: {
-    defaultMessage: "Stripe couldn't take the last payment and is trying again. Change the card if it has expired.",
-    id: "op4CZM",
-    description: "In the Seats section, when a renewal's payment failed and Stripe is retrying it",
+  pay: { defaultMessage: "Pay what is owed", id: "wAXNiz", description: "Link to Stripe's page to pay the oldest invoice the seats owe" },
+  noCard: {
+    defaultMessage: "No card on file: add one so your next invoice can be paid.",
+    id: "9zsBDc",
+    description: "Shown to owners while the organisation pays for seats past the free ones and has no card for Stripe to charge",
   },
-  firstInvoice: {
-    defaultMessage: "Waiting on the first invoice: no one else can join until it is paid.",
-    id: "Me76TB",
-    description: "In the Seats section, when the subscription has started but its first invoice isn't paid",
+  noPlan: {
+    defaultMessage: "The subscription for seats has ended, so nothing here can be changed until an owner starts paying again.",
+    id: "RaTcNT",
+    description: "Shown to owners when the organisation is past its free members and its subscription is no longer billed",
   },
-  pay: { defaultMessage: "Pay the first invoice", id: "FZDKHV", description: "Link to Stripe's page to pay the seats' first invoice" },
-  unpaid: {
-    defaultMessage: "The seats aren't paid for, so no one else can join. Pay what is owed under Manage billing.",
-    id: "opltMH",
-    description: "In the Seats section, when Stripe stopped trying to take a payment, or paused the subscription",
+  inSettings: {
+    defaultMessage: "Seats in Settings",
+    id: "DENczy",
+    description: "Link from the notice about paying for seats to the Seats section of Settings",
   },
-});
-
-const readOnly = defineMessage<{ free: number }>({
-  defaultMessage:
-    "Read only: the seats past the free ones aren't paid for, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
-  id: "rVE2BI",
-  description: "In the Seats section, when the organisation is over its free members and its subscription no longer pays",
 });
 
 const v = {
@@ -66,6 +56,11 @@ const v = {
     id: "7zrGxE",
     description: "In the Seats section, before the organisation pays. {free} is how many members are free",
   }),
+  overFree: defineMessage<{ members: number; free: number }>({
+    defaultMessage: "{members, plural, one {# member} other {# members}}, past the {free} free: start paying for seats so that more can join.",
+    id: "rFG6OB",
+    description: "Shown to owners of an organisation with more members than are free that doesn't pay for seats",
+  }),
   paying: defineMessage<{ quantity: number }>({
     defaultMessage: "Paying for {quantity, plural, one {# member} other {# members}}, the free ones among them.",
     id: "z4UhgM",
@@ -81,22 +76,85 @@ const v = {
     id: "IdVKQM",
     description: "In the Seats section: the subscription was cancelled and ends that day",
   }),
+  owed: defineMessage<{ date: string }>({
+    defaultMessage: "An invoice has been owed since {date}.",
+    id: "8g86Bs",
+    description: "In the Seats section: the oldest invoice for seats still unpaid fell due that day",
+  }),
+  grace: defineMessage<{ date: string }>({
+    defaultMessage: "Behind on paying for seats: from {date}, nothing here can be changed until it is paid.",
+    id: "zvRLDs",
+    description: "Shown to owners when an invoice for seats is overdue. {date} is when the organisation becomes read-only",
+  }),
+  readOnly: defineMessage<{ free: number }>({
+    defaultMessage: "Read only: behind on paying for seats, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
+    id: "s+3cnj",
+    description: "Shown to owners when the organisation is too far behind on paying for seats to change anything",
+  }),
+  locked: defineMessage<{ free: number }>({
+    defaultMessage: "Locked: too far behind on paying for seats to be opened. An owner can pay, take its data out, or take members out until there are {free}.",
+    id: "MISSEQ",
+    description: "Shown to owners when the organisation is so far behind on paying that nothing in it can be opened",
+  }),
 };
+
+type Notice = { message: MessageDescriptor; values?: Record<string, string | number> };
+
+// useNotice is the one thing an owner most needs to hear about the seats, if anything.
+function useNotice(s: Seats | undefined): Notice | undefined {
+  const intl = useIntl();
+  if (!s?.charged) return undefined;
+  const day = (at: string) => intl.formatDate(at, { day: "numeric", month: "long", year: "numeric" });
+  switch (s.standing.stage) {
+    case "locked":
+      return { message: v.locked, values: { free: s.free } };
+    case "read_only":
+      return { message: v.readOnly, values: { free: s.free } };
+    case "no_plan":
+      return { message: m.noPlan };
+    case "grace":
+      if (s.standing.next) return { message: v.grace, values: { date: day(s.standing.next) } };
+  }
+  if (!s.paying && s.members > s.free) return { message: v.overFree, values: { members: s.members, free: s.free } };
+  if (s.paying && s.subscription && s.subscription.quantity > s.free && !s.has_card) return { message: m.noCard };
+  return undefined;
+}
+
+// SeatsBanner is the notice above every page, for an owner, with the way to Settings.
+export function SeatsBanner() {
+  const say = useIntl().formatMessage;
+  const { org } = useSession();
+  const seats = $api.useQuery("get", "/o/{org}/api/v1/seats", { params: { path: { org } } });
+  const notice = useNotice(seats.data);
+  if (!notice) return null;
+  return (
+    <p role="status" className="panel mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
+      <span>{say(notice.message, notice.values)}</span>
+      <Link to="/o/$org/settings" params={{ org }} className="font-semibold underline">
+        {say(m.inSettings)}
+      </Link>
+    </p>
+  );
+}
 
 const goTo = (page: { url: string }) => window.location.assign(page.url);
 
 export function Seats() {
-  const say = useIntl().formatMessage;
+  const intl = useIntl();
+  const say = intl.formatMessage;
   const { org } = useSession();
   const refresh = useRefresh();
-  const seats = $api.useQuery("get", "/o/{org}/api/v1/seats", { params: { path: { org } } });
+  // Fresh: an owner back from Stripe's pages sees what they did there.
+  const seats = $api.useQuery("get", "/o/{org}/api/v1/seats", { params: { path: { org }, query: { fresh: true } } });
   const start = $api.useMutation("post", "/o/{org}/api/v1/seats/subscription", { onSuccess: refresh });
   const card = $api.useMutation("post", "/o/{org}/api/v1/seats/card", { onSuccess: goTo });
   const billing = $api.useMutation("post", "/o/{org}/api/v1/seats/billing", { onSuccess: goTo });
   const s = seats.data;
+  const notice = useNotice(s);
   // Held back until the server says it charges, so a server that doesn't never shows it.
   if (!s?.charged) return null;
-  const sub = s.subscription && !ended(s.subscription) ? s.subscription : undefined;
+  const sub = s.paying ? s.subscription : undefined;
+  const day = (at: string) => intl.formatDate(at, { day: "numeric", month: "long", year: "numeric" });
   const busy = start.isPending || card.isPending || billing.isPending;
   const path = { params: { path: { org } }, headers: bodiless };
   const cardButton = (
@@ -106,11 +164,11 @@ export function Seats() {
   );
   return (
     <Section title={say(m.seats)} hint={say(v.seatsHint, { free: s.free })}>
-      {s.read_only && <p className="text-sm font-semibold">{say(readOnly, { free: s.free })}</p>}
+      {notice && <p className="text-sm font-semibold">{say(notice.message, notice.values)}</p>}
       <p className="text-sm">{say(v.members, { members: s.members })}</p>
       {!sub && (
         <>
-          <p className="text-sm">{say(v.notPaying, { free: s.free })}</p>
+          {s.members <= s.free && <p className="text-sm">{say(v.notPaying, { free: s.free })}</p>}
           <div className="flex flex-wrap items-center gap-3">
             {cardButton}
             <ActionButton size="sm" disabled={busy} onClick={() => start.mutate(path)}>
@@ -120,45 +178,25 @@ export function Seats() {
           <Meta>{say(m.addCardFirst)}</Meta>
         </>
       )}
-      {sub && <Standing sub={sub} />}
       {sub && (
-        <div className="flex flex-wrap items-center gap-3">
-          {sub.status === "incomplete" && sub.pay_url && (
-            <a className="text-sm font-semibold underline" href={sub.pay_url}>
-              {say(m.pay)}
-            </a>
-          )}
-          {cardButton}
-          <ActionButton quiet size="sm" disabled={busy} onClick={() => billing.mutate(path)}>
-            {say(m.manage)}
-          </ActionButton>
-        </div>
+        <>
+          <p className="text-sm">{say(v.paying, { quantity: sub.quantity })}</p>
+          {sub.period_end && <Meta>{say(sub.cancel_at_period_end ? v.ends : v.renews, { date: day(sub.period_end) })}</Meta>}
+          {s.unpaid_since && <p className="text-sm">{say(v.owed, { date: day(s.unpaid_since) })}</p>}
+          <div className="flex flex-wrap items-center gap-3">
+            {sub.pay_url && (
+              <a className="text-sm font-semibold underline" href={sub.pay_url}>
+                {say(m.pay)}
+              </a>
+            )}
+            {cardButton}
+            <ActionButton quiet size="sm" disabled={busy} onClick={() => billing.mutate(path)}>
+              {say(m.manage)}
+            </ActionButton>
+          </div>
+        </>
       )}
       <Failed errors={[start.error, card.error, billing.error]} />
     </Section>
-  );
-}
-
-function ended(sub: SeatSubscription) {
-  return sub.status === "canceled" || sub.status === "incomplete_expired";
-}
-
-function Standing({ sub }: { sub: SeatSubscription }) {
-  const intl = useIntl();
-  const say = intl.formatMessage;
-  const date = sub.period_end ? intl.formatDate(sub.period_end, { day: "numeric", month: "long", year: "numeric" }) : "";
-  switch (sub.status) {
-    case "incomplete":
-      return <p className="text-sm">{say(m.firstInvoice)}</p>;
-    case "unpaid":
-    case "paused":
-      return <p className="text-sm">{say(m.unpaid)}</p>;
-  }
-  return (
-    <>
-      <p className="text-sm">{say(v.paying, { quantity: sub.quantity })}</p>
-      {date && <Meta>{say(sub.cancel_at_period_end ? v.ends : v.renews, { date })}</Meta>}
-      {sub.status === "past_due" && <p className="text-sm">{say(m.retrying)}</p>}
-    </>
   );
 }

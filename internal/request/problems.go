@@ -2,6 +2,7 @@ package request
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -110,8 +111,23 @@ func HasKey(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
 }
 
-// ReadOnly is why an organisation whose seats aren't paid for is refused a change.
-var ReadOnly = say.New("this organisation's seats aren't paid for, so it can only be read: an owner can pay in Settings, or take members out until it is back to its free seats")
+var (
+	readOnly = say.New("this organisation is behind on paying for its seats, so it can only be read: an owner can pay in Settings, or take members out until it is back to its free seats")
+	locked   = say.New("this organisation is too far behind on paying for its seats to be opened: an owner can pay in Settings, take its data out, or take members out until it is back to its free seats")
+)
+
+// StandingText is why err, a standing's Denial, refused the request: read-only, or locked
+// when the standing blocks the plan too.
+func StandingText(err error) *say.Text {
+	if d, ok := errors.AsType[*entitlement.Denial](err); ok && d.Stage == LockedStage {
+		return locked
+	}
+	return readOnly
+}
+
+// LockedStage names the stage of an organisation's terms that blocks reading too. Package
+// seats, which this one can't import, names its stage by it.
+const LockedStage = "locked"
 
 // WriteDenial answers with a refusal that paying would lift, as package entitlement
 // writes one, worded in r's language and pointing an owner at where to pay.
@@ -122,7 +138,7 @@ func WriteDenial(w http.ResponseWriter, r *http.Request, d *entitlement.Denial) 
 	case d.Reason == entitlement.ReasonLimit && d.Limit != nil:
 		out.Detail = say.Errorf("this organisation's %d free seats are taken: an owner can start paying for more seats in Settings", *d.Limit).In(lang)
 	case d.Reason == entitlement.ReasonStanding:
-		out.Detail = ReadOnly.In(lang)
+		out.Detail = StandingText(d).In(lang)
 	}
 	if q, _ := r.Context().Value(ReqKey{}).(*Req); out.UpgradeURL == "" && q != nil && q.Org != nil {
 		out.UpgradeURL = q.Base() + "settings"

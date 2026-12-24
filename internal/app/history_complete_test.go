@@ -49,11 +49,16 @@ var leavesNoHistory = map[string]string{
 	"KeepSeatCustomer":     stripes,
 	"KeepSeatSubscription": stripes,
 	"KeepSeatCard":         stripes,
-	"DropSeatAttempt":      "forgets a try at paying for seats that Stripe refused, which changed nothing",
+	"RefuseSeatAttempt":    "records that Stripe refused a try at paying for seats, which changed nothing",
+	"KeepUnpaidSince":      stripes,
+	"SetSeatTerms":         hostsTerms,
+	"WaiveSeatTerms":       hostsTerms,
+	"SeatPayment":          hostsTerms,
 	"ReplaceContacts":      asWas, "Restore": asWas, "ImportLegacy": asWas,
 }
 
 const (
+	hostsTerms = "the host's own terms with an organisation, and its record of being paid, set from the CLI: not something done in the organisation"
 	notInState = "needs a run or a claim in a state the seeded rows aren't in; their own tests show what happens"
 	deliveries = "a webhook delivery's own bookkeeping, listed by GET /webhooks/{id}/deliveries; GiveUp logs when it stops the endpoint"
 	logsByHand = "logs, as read by hand; the fuzzing's words don't make a call it accepts"

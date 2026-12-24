@@ -939,6 +939,10 @@
     "defaultMessage": "Download the signed copy",
     "description": "Link to download a signed and sealed agreement"
   },
+  "8g86Bs": {
+    "defaultMessage": "An invoice has been owed since {date}.",
+    "description": "In the Seats section: the oldest invoice for seats still unpaid fell due that day"
+  },
   "8ideLH": {
     "defaultMessage": "view",
     "description": "Small tag beside a page the member can read but not change"
@@ -1022,6 +1026,10 @@
   "9y7E+h": {
     "defaultMessage": "name",
     "description": "Placeholder in the field for a new member's name"
+  },
+  "9zsBDc": {
+    "defaultMessage": "No card on file: add one so your next invoice can be paid.",
+    "description": "Shown to owners while the organisation pays for seats past the free ones and has no card for Stripe to charge"
   },
   "A9RYeq": {
     "defaultMessage": "Signed by everyone and sealed {day} · SHA-256 {hash}…",
@@ -1255,6 +1263,10 @@
     "defaultMessage": "Mark done",
     "description": "Button to mark a request on a task done"
   },
+  "DENczy": {
+    "defaultMessage": "Seats in Settings",
+    "description": "Link from the notice about paying for seats to the Seats section of Settings"
+  },
   "DGGnaQ": {
     "defaultMessage": "Accept",
     "description": "Button to accept a suggested detail for a person"
@@ -1454,10 +1466,6 @@
   "FS8zJF": {
     "defaultMessage": "added",
     "description": "What the keyboard shortcut a does in the LinkedIn queue: marks the person as added"
-  },
-  "FZDKHV": {
-    "defaultMessage": "Pay the first invoice",
-    "description": "Link to Stripe's page to pay the seats' first invoice"
   },
   "FZDrq9": {
     "defaultMessage": "Call",
@@ -2023,6 +2031,10 @@
     "defaultMessage": "Saved.",
     "description": "Beside the save button once a data vendor's settings are saved"
   },
+  "MISSEQ": {
+    "defaultMessage": "Locked: too far behind on paying for seats to be opened. An owner can pay, take its data out, or take members out until there are {free}.",
+    "description": "Shown to owners when the organisation is so far behind on paying that nothing in it can be opened"
+  },
   "MKASt/": {
     "defaultMessage": "Scopes",
     "description": "Label of what a new API key may do"
@@ -2050,10 +2062,6 @@
   "MclTMJ": {
     "defaultMessage": "Sign in",
     "description": "Title of the sign-in page, and its button"
-  },
-  "Me76TB": {
-    "defaultMessage": "Waiting on the first invoice: no one else can join until it is paid.",
-    "description": "In the Seats section, when the subscription has started but its first invoice isn't paid"
   },
   "Mkbdfc": {
     "defaultMessage": "Paste this into an agent connected to this organisation. Clients that show prompts as commands also have it as {command}.",
@@ -2502,6 +2510,10 @@
   "RYVKBb": {
     "defaultMessage": "What each customer is on, and until when. The one that needs someone soonest comes first: a day to cancel by, a renewal or an end. Record one from a company's page. {prospector} notes what was agreed and when it's due; it takes no payment and sends no invoice.",
     "description": "What the subscriptions page is, under its title. {prospector} is the app's name"
+  },
+  "RaTcNT": {
+    "defaultMessage": "The subscription for seats has ended, so nothing here can be changed until an owner starts paying again.",
+    "description": "Shown to owners when the organisation is past its free members and its subscription is no longer billed"
   },
   "RjwDNP": {
     "defaultMessage": "Close this task? Agents stop seeing it; what was found stays.",
@@ -4419,14 +4431,6 @@
     "defaultMessage": "Connect Postmark",
     "description": "Button making the address Postmark reports bounces and spam complaints to"
   },
-  "op4CZM": {
-    "defaultMessage": "Stripe couldn't take the last payment and is trying again. Change the card if it has expired.",
-    "description": "In the Seats section, when a renewal's payment failed and Stripe is retrying it"
-  },
-  "opltMH": {
-    "defaultMessage": "The seats aren't paid for, so no one else can join. Pay what is owed under Manage billing.",
-    "description": "In the Seats section, when Stripe stopped trying to take a payment, or paused the subscription"
-  },
   "or6Zzo": {
     "defaultMessage": "Password",
     "description": "Label of the mail server's password"
@@ -4599,6 +4603,10 @@
     "defaultMessage": "Rather run it yourself?",
     "description": "Small heading of the front page's section on self-hosting"
   },
+  "rFG6OB": {
+    "defaultMessage": "{members, plural, one {# member} other {# members}}, past the {free} free: start paying for seats so that more can join.",
+    "description": "Shown to owners of an organisation with more members than are free that doesn't pay for seats"
+  },
   "rJg0SS": {
     "defaultMessage": "Then",
     "description": "Small heading: what happens after adding someone with the bookmarklet"
@@ -4622,10 +4630,6 @@
   "rTk8xe": {
     "defaultMessage": "ready",
     "description": "In the key to the agent cards' colours: an agent that is ready"
-  },
-  "rVE2BI": {
-    "defaultMessage": "Read only: the seats past the free ones aren't paid for, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
-    "description": "In the Seats section, when the organisation is over its free members and its subscription no longer pays"
   },
   "rW3MyB": {
     "defaultMessage": "Mark done",
@@ -4666,6 +4670,10 @@
   "rtXs/J": {
     "defaultMessage": "refused {n}×",
     "description": "How many times an agent was refused adding people of this kind"
+  },
+  "s+3cnj": {
+    "defaultMessage": "Read only: behind on paying for seats, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
+    "description": "Shown to owners when the organisation is too far behind on paying for seats to change anything"
   },
   "s/p1B1": {
     "defaultMessage": "Gets a copy",
@@ -5079,6 +5087,10 @@
     "defaultMessage": "e.g. send recap",
     "description": "Placeholder of a deal's next step field: an example step"
   },
+  "wAXNiz": {
+    "defaultMessage": "Pay what is owed",
+    "description": "Link to Stripe's page to pay the oldest invoice the seats owe"
+  },
   "wBVcnU": {
     "defaultMessage": "meeting",
     "description": "A person's stage: a meeting is arranged"
@@ -5442,5 +5454,9 @@
   "ztNs+d": {
     "defaultMessage": "Runs",
     "description": "What a screen reader calls the buttons moving through agents' recent work"
+  },
+  "zvRLDs": {
+    "defaultMessage": "Behind on paying for seats: from {date}, nothing here can be changed until it is paid.",
+    "description": "Shown to owners when an invoice for seats is overdue. {date} is when the organisation becomes read-only"
   }
 }

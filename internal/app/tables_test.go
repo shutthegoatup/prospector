@@ -85,6 +85,8 @@ var orgExportHolds = map[string]string{
 	"enrich_usages":        "not exported: how many lookups each vendor was asked this month, which only its limit needs",
 	"agent_runs":           "not exported: counts, a lease and why each run ended; what a run did is in history, as the built-in agent's events",
 	"outreach_claims":      "not exported: says which member is working a company for the next few minutes, and lapses by itself",
+	"seat_waivers":         "not exported: the host's waivers of an organisation's terms for paying it, which are the host's",
+	"seat_payments":        "not exported: the host's record of invoices paid to it outside Stripe",
 	"seat_accounts":        "not exported: a copy of what the organisation pays this server's host for its members, which Stripe keeps",
 	"seat_attempts":        "not exported: the ids of tries at starting to pay for seats, which key what was asked of Stripe",
 }

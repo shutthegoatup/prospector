@@ -6,6 +6,7 @@ import type { components } from "@/api";
 import { $api } from "@/client";
 import { stop } from "@/components/app";
 import { cn } from "@/lib/utils";
+import { SeatsBanner } from "@/components/app/seats";
 import { mustGoFirst } from "@/problem";
 import { SessionContext } from "@/session";
 import { Bar, Text } from "./skeleton";
@@ -189,6 +190,7 @@ export function AppLayout() {
           className="relative min-w-0 flex-[999_1_640px] px-4 pb-16 pt-7 outline-none sm:px-8 lg:px-12"
           style={{ "--org": n.org.color } as CSSProperties}
         >
+          {n.owner && <SeatsBanner />}
           <Outlet />
         </main>
       </div>

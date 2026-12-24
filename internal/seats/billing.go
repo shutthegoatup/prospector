@@ -72,7 +72,7 @@ func (b *Billing) Start(ctx context.Context, org *store.Org, owner *store.User, 
 	if err != nil {
 		return err
 	}
-	if !Ended(a) {
+	if Live(a) {
 		return store.Conflict{Text: alreadyPaying}
 	}
 	members, _, err := b.Store.SeatCount(ctx, org.ID)
@@ -93,13 +93,20 @@ func (b *Billing) Start(ctx context.Context, org *store.Org, owner *store.User, 
 		IdempotencyKey: "seats-subscribe:" + id})
 	if err != nil {
 		if !stripe.Retryable(err) {
-			if err := b.Store.DropSeatAttempt(ctx, org.ID, at.ID); err != nil {
-				log.Printf("seats: org %d: forgetting a refused attempt: %v", org.ID, err)
+			if err := b.Store.RefuseSeatAttempt(ctx, org.ID, at.ID); err != nil {
+				log.Printf("seats: org %d: recording a refused attempt: %v", org.ID, err)
 			}
 		}
 		return fromStripe(err)
 	}
-	return b.Store.StartSeats(ctx, org.ID, at.ID, sub, actor)
+	if err := b.Store.StartSeats(ctx, org.ID, at.ID, sub, actor); err != nil {
+		return err
+	}
+	// A first invoice it couldn't charge is owed from now.
+	if err := b.RefreshUnpaid(ctx, org.ID, customer); err != nil {
+		log.Printf("seats: org %d: what is owed: %v", org.ID, err)
+	}
+	return nil
 }
 
 func (b *Billing) customer(ctx context.Context, org *store.Org, owner *store.User, a store.SeatAccount) (string, error) {
@@ -132,6 +139,69 @@ func (b *Billing) CheckCard(ctx context.Context, org int64, a store.SeatAccount)
 	return a, b.Store.KeepSeatCard(ctx, org, c.ID, true)
 }
 
+// RefreshUnpaid asks Stripe when the oldest invoice org's customer still owes fell due,
+// and keeps it, for its terms to run from.
+func (b *Billing) RefreshUnpaid(ctx context.Context, org int64, customer string) error {
+	since, err := b.Stripe.UnpaidSince(ctx, customer)
+	if err != nil {
+		return fromStripe(err)
+	}
+	return b.Store.KeepUnpaidSince(ctx, org, customer, since)
+}
+
+// PaidOutOfBand records that org paid invoice outside Stripe, by cash, cheque or
+// transfer, under reference, and tells Stripe, which stops asking for it. The record's
+// id keys telling Stripe, so recording it again asks the same.
+func (b *Billing) PaidOutOfBand(ctx context.Context, org int64, invoice, reference, by string) error {
+	a, err := b.Store.SeatAccount(ctx, org)
+	if err != nil {
+		return err
+	}
+	if a.StripeCustomer == "" {
+		return store.NoSuch("this organisation has no billing")
+	}
+	owed, err := b.owes(ctx, a.StripeCustomer, invoice)
+	if err != nil {
+		return err
+	}
+	if !owed {
+		return store.NoSuch("%s isn't an invoice this organisation still owes", invoice)
+	}
+	rec, err := b.Store.SeatPayment(ctx, org, invoice, reference, by)
+	if err != nil {
+		return err
+	}
+	if _, err := b.Stripe.MarkPaidOutOfBand(ctx, stripe.PaidOutOfBandParams{InvoiceID: invoice,
+		IdempotencyKey: "seats-paid:" + strconv.FormatInt(rec.ID, 10)}); err != nil {
+		return fromStripe(err)
+	}
+	return b.RefreshUnpaid(ctx, org, a.StripeCustomer)
+}
+
+// owes is whether invoice is one customer still owes, so an invoice of someone else's
+// can't be marked paid.
+func (b *Billing) owes(ctx context.Context, customer, invoice string) (bool, error) {
+	for _, status := range []stripe.InvoiceStatus{stripe.InvoiceOpen, stripe.InvoiceUncollectible} {
+		after := ""
+		for {
+			page, more, err := b.Stripe.Invoices(ctx, stripe.InvoiceParams{CustomerID: customer, Status: status, After: after, Limit: 100})
+			if err != nil {
+				return false, fromStripe(err)
+			}
+			for _, inv := range page {
+				if inv.ID == invoice {
+					return true, nil
+				}
+			}
+			if !more || len(page) == 0 {
+				break
+			}
+			after = page[len(page)-1].ID
+		}
+	}
+	return false, nil
+}
+
 func (b *Billing) CardPage(ctx context.Context, org *store.Org, owner *store.User) (string, error) {
 	a, err := b.Store.SeatAccount(ctx, org.ID)
 	if err != nil {
@@ -157,20 +227,23 @@ func (b *Billing) Portal(ctx context.Context, org *store.Org) (string, error) {
 	return url, fromStripe(err)
 }
 
+// PayPage is Stripe's page for the oldest invoice the account still owes, or "" when
+// nothing is owed.
 func (b *Billing) PayPage(ctx context.Context, a store.SeatAccount) (string, error) {
-	if stripe.SubscriptionStatus(a.Status) != stripe.SubscriptionIncomplete {
+	if a.UnpaidSince == nil || a.StripeCustomer == "" {
 		return "", nil
 	}
-	invoices, _, err := b.Stripe.Invoices(ctx, stripe.InvoiceParams{SubscriptionID: a.StripeSubscription, Limit: 1})
+	invoices, _, err := b.Stripe.Invoices(ctx, stripe.InvoiceParams{CustomerID: a.StripeCustomer, Status: stripe.InvoiceOpen, Limit: 100})
 	if err != nil {
 		return "", fromStripe(err)
 	}
+	var oldest stripe.Invoice
 	for _, inv := range invoices {
-		if inv.Status == stripe.InvoiceOpen {
-			return inv.HostedURL, nil
+		if inv.HostedURL != "" && (oldest.ID == "" || inv.Due.Before(oldest.Due)) {
+			oldest = inv
 		}
 	}
-	return "", nil
+	return oldest.HostedURL, nil
 }
 
 func (b *Billing) settings(org *store.Org) string { return b.Base + "/o/" + org.Slug + "/settings" }
@@ -181,7 +254,7 @@ func (b *Billing) settings(org *store.Org) string { return b.Base + "/o/" + org.
 func (b *Billing) SendCount(ctx context.Context, j *drover.Job[store.RowJob]) error {
 	org := j.Data.Org
 	a, err := b.Store.SeatAccount(ctx, org)
-	if err != nil || Ended(a) {
+	if err != nil || !Live(a) {
 		return err
 	}
 	members, version, err := b.Store.SeatCount(ctx, org)
@@ -192,8 +265,7 @@ func (b *Billing) SendCount(ctx context.Context, j *drover.Job[store.RowJob]) er
 	if err != nil {
 		return settle(org, err)
 	}
-	live := !Ended(store.SeatAccount{StripeSubscription: sub.ID, Status: string(sub.Status)})
-	if live && members > 0 && sub.Quantity != members {
+	if sub.Live() && members > 0 && sub.Quantity != members {
 		sub, err = b.Stripe.SetQuantity(ctx, sub, stripe.QuantityParams{Quantity: members, Proration: stripe.ProrateNextInvoice,
 			IdempotencyKey: "seats:" + sub.ID + ":" + strconv.FormatInt(version, 10)})
 		if err != nil {
