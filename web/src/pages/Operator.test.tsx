@@ -20,7 +20,7 @@ const alpha: OperatorOrg = {
   has_billing: true,
   paying: true,
   unpaid_since: "2027-01-02T00:00:00Z",
-  standing: { stage: "read_only", blocks: ["changes"], next: "2027-03-03T00:00:00Z" },
+  standing: { stage: "read_only", blocks: ["writes", "change"], next: "2027-03-03T00:00:00Z" },
   terms: { default: true, read_only_days: 30, locked_days: 60 },
   waivers: [],
 };
@@ -95,7 +95,7 @@ test("an operator grants a waiver and ends it", async () => {
     waivers: [
       {
         id: 4,
-        lifts: ["changes", "plan"],
+        lifts: ["writes", "entitlement", "change", "billing"],
         until: "2027-02-01T00:00:00Z",
         granted_by: "ops@host.example",
         reason: "renewal agreed",
@@ -113,11 +113,11 @@ test("an operator grants a waiver and ends it", async () => {
   server.use(answer("get", "/api/v1/operator/orgs", 200, { items: [waived] }));
   fireEvent.click(c.getByRole("button", { name: "Grant a waiver" }));
   await expect.poll(() => granted.length).toBe(1);
-  expect(granted[0]).toMatchObject({ lifts: ["plan"], reason: "renewal agreed" });
+  expect(granted[0]).toMatchObject({ lifts: ["entitlement", "billing"], reason: "renewal agreed" });
 
   const ended = sending("delete", "/api/v1/operator/orgs/1/waivers/4", 200, alpha);
   c = await card();
-  await c.findByText("Lifts Everything: it can be changed and opened until 1 February 2027, granted by ops@host.example: renewal agreed");
+  await c.findByText("Lifts Everything: it can be changed, opened and billed until 1 February 2027, granted by ops@host.example: renewal agreed");
   expect(c.getByText(/· waived/)).toBeTruthy();
   fireEvent.click(c.getByRole("button", { name: "End now" }));
   await expect.poll(() => ended.length).toBe(1);

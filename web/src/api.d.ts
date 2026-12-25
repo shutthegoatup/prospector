@@ -3058,9 +3058,10 @@ export interface paths {
         put?: never;
         /**
          * Keep an organisation clear of its terms until a day
-         * @description As while a renewal is agreed. `changes` keeps it changeable, `plan` keeps it
-         *     openable; both is all of it. Granted by whoever is signed in, recorded in the
-         *     organisation's history.
+         * @description As while a renewal is agreed. Each of `lifts` is a block of the standing's that the
+         *     waiver lifts: all four is all of it, and `entitlement` with `billing` lifts only the
+         *     lock, leaving it read-only and billed. Granted by whoever is signed in, recorded in
+         *     the organisation's history.
          */
         post: operations["grantOperatorWaiver"];
         delete?: never;
@@ -3105,8 +3106,9 @@ export interface paths {
         };
         /**
          * What an organisation still owes
-         * @description Every invoice its Stripe customer hasn't paid, open or uncollectible, asked of Stripe
-         *     now, oldest due first. A server that doesn't charge answers 404.
+         * @description Every invoice its Stripe customer still owes, the open ones, asked of Stripe now,
+         *     oldest due first. One marked uncollectible is written off, and no longer owed. A
+         *     server that doesn't charge answers 404.
          */
         get: operations["listOperatorInvoices"];
         put?: never;
@@ -3190,8 +3192,9 @@ export interface paths {
          *     the card on file (`openSeatsCard`). While every member is free there is nothing to
          *     charge yet, and it starts with no card. Past that the first invoice is charged at
          *     once: with no card Stripe refuses (502), and a card that declines or asks to be
-         *     confirmed leaves it waiting on that invoice, whose page is `pay_url`. Only a
-         *     signed-in owner: no key can, whatever its scopes.
+         *     confirmed leaves it waiting on that invoice, whose page is `pay_url`. Refused (402)
+         *     while its standing blocks `change`, as when it is behind on paying: the invoices
+         *     owed are paid first. Only a signed-in owner: no key can, whatever its scopes.
          */
         post: operations["startSeats"];
         delete?: never;
@@ -3492,7 +3495,7 @@ export interface components {
             limit?: number;
             /** @description The members there are. */
             used?: number;
-            /** @description For `standing`: `read_only`, `locked`, or `no_plan` for a subscription Stripe no longer bills. */
+            /** @description For `standing`: `read_only`, `locked`, or `no_plan` for members past the free seats with no subscription Stripe still bills. */
             stage?: string;
             /** @description The page where an owner pays. */
             upgrade_url?: string;
@@ -3552,7 +3555,7 @@ export interface components {
         SeatWaiver: {
             /** Format: int64 */
             id: number;
-            lifts: ("changes" | "plan")[];
+            lifts: ("writes" | "entitlement" | "change" | "billing")[];
             /** Format: date-time */
             until: string;
             granted_by: string;
@@ -3563,7 +3566,7 @@ export interface components {
         OwedInvoice: {
             id: string;
             /** @enum {string} */
-            status: "open" | "uncollectible";
+            status: "open";
             /**
              * Format: int64
              * @description In the currency's smallest unit.
@@ -3578,16 +3581,23 @@ export interface components {
         /**
          * @description Where the organisation stands, worked out on each request from its terms, when it
          *     fell behind on paying, the host's waivers and whether its subscription is one
-         *     Stripe still bills. Only an organisation past its free seats is held to it.
+         *     Stripe still bills. The stages and blocks are Kill Bill's overdue states, named as
+         *     in every product of ours.
          */
         SeatStanding: {
             /**
              * @description `active`; `grace` (behind on paying, nothing blocked yet); `read_only`; `locked`;
-             *     or `no_plan`, a subscription Stripe no longer bills, which blocks changes.
+             *     or `no_plan`, members past the free seats with no subscription Stripe still
+             *     bills, which blocks writes.
              */
             stage: string;
-            /** @description `changes`: nothing can be changed. `plan`: nothing can be opened either, but paying, exports and people's rights. */
-            blocks: ("changes" | "plan")[];
+            /**
+             * @description `writes`: nothing can be changed. `entitlement`: nothing can be opened either, but
+             *     paying, exports and people's rights. `change`: no paying for more seats, or
+             *     starting to. `billing`: Stripe's collection is paused, and what the subscription
+             *     invoices meanwhile is voided.
+             */
+            blocks: ("writes" | "entitlement" | "change" | "billing")[];
             /**
              * Format: date-time
              * @description When the next stage starts, if one is due without anything being paid.
@@ -6028,11 +6038,13 @@ export interface components {
         };
         /**
          * @description Paying would allow it. `reason` is `limit` when the organisation's free seats are
-         *     taken and it doesn't pay for more; `standing` when it has more members than are
-         *     free and is behind on paying past its terms, or its subscription is no longer
-         *     billed: `stage` says which, `read_only` refusing changes and `locked` refusing
-         *     reads as well, until an owner pays or it is back to the free seats. Not about who
-         *     is asking, which is a 403. `upgrade_url` is where an owner pays.
+         *     taken and it doesn't pay for more; `standing` when it is behind on paying past its
+         *     terms, or has more members than are free and no subscription billed for them:
+         *     `stage` says which. `read_only` refuses changes and more seats, and `locked` reads
+         *     as well, until an owner pays; taking members out doesn't lift either while
+         *     anything is owed. `no_plan` refuses changes until an owner starts paying or it is
+         *     back to the free seats. Not about who is asking, which is a 403. `upgrade_url` is
+         *     where an owner pays.
          */
         NotEntitled: {
             headers: {
@@ -11928,7 +11940,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    lifts: ("changes" | "plan")[];
+                    lifts: ("writes" | "entitlement" | "change" | "billing")[];
                     /**
                      * Format: date-time
                      * @description When it stops lifting anything; after now.
@@ -12118,6 +12130,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            402: components["responses"]["NotEntitled"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

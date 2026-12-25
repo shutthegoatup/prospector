@@ -36,6 +36,8 @@ func TestTheTermsRunFromWhenAnInvoiceFellDue(t *testing.T) {
 	t.Parallel()
 	due := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)
 	live := store.SeatAccount{StripeSubscription: "sub_1", Status: "unpaid", UnpaidSince: &due}
+	canceled := live
+	canceled.Status = "canceled"
 	at := func(a store.SeatAccount, members int64, after time.Duration, ws ...store.SeatWaiver) entitlement.Standing {
 		return StandingOf(a, members, ws, due.Add(after))
 	}
@@ -45,29 +47,36 @@ func TestTheTermsRunFromWhenAnInvoiceFellDue(t *testing.T) {
 		members int64
 		after   time.Duration
 		stage   string
-		ws      []store.SeatWaiver
+		block   entitlement.Block
 	}{
-		{"owing a day", live, 7, day, entitlement.StageActive, nil},
-		{"past the grace", live, 7, 15 * day, StageGrace, nil},
-		{"past thirty days", live, 7, 30 * day, StageReadOnly, nil},
-		{"past sixty days", live, 7, 60 * day, StageLocked, nil},
-		{"at the free seats", live, 5, 90 * day, entitlement.StageActive, nil},
-		{"never subscribed", store.SeatAccount{}, 9, 90 * day, entitlement.StageActive, nil},
-		{"nothing owed", store.SeatAccount{StripeSubscription: "sub_1", Status: "active"}, 7, 90 * day, entitlement.StageActive, nil},
-		{"longer terms", withTerms(live, 90, 120), 7, 61 * day, StageGrace, nil},
-		{"terms off", withTerms(live, 0, 0), 7, 400 * day, entitlement.StageActive, nil},
-		{"no plan", store.SeatAccount{StripeSubscription: "sub_1", Status: "canceled"}, 7, 0, StageNoPlan, nil},
+		{"owing a day", live, 7, day, entitlement.StageActive, 0},
+		{"past the grace", live, 7, 15 * day, entitlement.StageGrace, 0},
+		{"past thirty days", live, 7, 30 * day, entitlement.StageReadOnly, entitlement.BlockWrites | entitlement.BlockChange},
+		{"past sixty days", live, 7, 60 * day, entitlement.StageLocked, entitlement.BlockWrites | entitlement.BlockChange | entitlement.BlockEntitlement | entitlement.BlockBilling},
+		{"at the free seats, owing", live, 5, 90 * day, entitlement.StageLocked, Locked},
+		{"cancelled, owing", canceled, 7, 90 * day, entitlement.StageLocked, Locked},
+		{"cancelled at the free seats, owing", canceled, 3, 30 * day, entitlement.StageReadOnly, ReadOnly},
+		{"cancelled, owing a little", canceled, 7, 15 * day, StageNoPlan, entitlement.BlockWrites},
+		{"never subscribed", store.SeatAccount{}, 9, 90 * day, entitlement.StageActive, 0},
+		{"nothing owed", store.SeatAccount{StripeSubscription: "sub_1", Status: "active"}, 7, 90 * day, entitlement.StageActive, 0},
+		{"longer terms", withTerms(live, 90, 120), 7, 61 * day, entitlement.StageGrace, 0},
+		{"terms off", withTerms(live, 0, 0), 7, 400 * day, entitlement.StageActive, 0},
+		{"no plan", store.SeatAccount{StripeSubscription: "sub_1", Status: "canceled"}, 7, 0, StageNoPlan, entitlement.BlockWrites},
+		{"no plan at the free seats", store.SeatAccount{StripeSubscription: "sub_1", Status: "canceled"}, 5, 0, entitlement.StageActive, 0},
 	} {
-		st := at(c.a, c.members, c.after, c.ws...)
-		if st.Stage != c.stage {
-			t.Errorf("%s: %s, wanted %s", c.name, st.Stage, c.stage)
+		st := at(c.a, c.members, c.after)
+		if st.Stage != c.stage || st.Block != c.block {
+			t.Errorf("%s: %s blocking %04b, wanted %s blocking %04b", c.name, st.Stage, st.Block, c.stage, c.block)
 		}
 	}
-	if st := at(live, 7, 30*day); st.Allows(entitlement.Write) || !st.Allows(entitlement.Read) {
-		t.Errorf("read-only allows writes or refuses reads: %+v", st)
+	if st := at(live, 7, 30*day); st.Allows(entitlement.Write) || !st.Allows(entitlement.Read) || st.Allows(entitlement.Change) {
+		t.Errorf("read-only allows writes or more seats, or refuses reads: %+v", st)
 	}
-	if st := at(live, 7, 60*day); st.Allows(entitlement.Read) {
-		t.Errorf("locked allows reads: %+v", st)
+	if st := at(live, 7, 60*day); st.Allows(entitlement.Read) || CollectionWanted(st) != Paused {
+		t.Errorf("locked allows reads or is still collected: %+v", st)
+	}
+	if st := at(store.SeatAccount{StripeSubscription: "sub_1", Status: "canceled"}, 7, 0); !st.Allows(entitlement.Change) || !st.Allows(entitlement.Read) {
+		t.Errorf("an organisation with no plan can't start one, or can't read: %+v", st)
 	}
 	if len(Terms(withTerms(live, 0, 0))) != 0 {
 		t.Errorf("terms off have stages: %+v", Terms(withTerms(live, 0, 0)))
@@ -76,16 +85,33 @@ func TestTheTermsRunFromWhenAnInvoiceFellDue(t *testing.T) {
 		t.Errorf("terms off block: %+v", st)
 	}
 
-	waiver := store.SeatWaiver{Lifts: int(entitlement.BlockChanges | entitlement.BlockPlan), Until: due.Add(40 * day)}
-	if st := at(live, 7, 35*day, waiver); !st.Allows(entitlement.Write) || !st.Next.Equal(waiver.Until) {
-		t.Errorf("a waiver didn't lift read-only until it ends: %+v", st)
+	all := store.SeatWaiver{Lifts: int(Locked), Until: due.Add(70 * day)}
+	if st := at(live, 7, 35*day, all); !st.Allows(entitlement.Write) || !st.Allows(entitlement.Change) || !st.Next.Equal(due.Add(60*day)) {
+		t.Errorf("a waiver didn't lift read-only: %+v", st)
 	}
-	if st := at(live, 7, 40*day, waiver); st.Allows(entitlement.Write) {
+	if st := at(live, 7, 65*day, all); st.Block != 0 || st.Waived != Locked || !st.Next.Equal(all.Until) || CollectionWanted(st) != Collecting {
+		t.Errorf("a waiver of everything left something blocked, or went on past its day: %+v", st)
+	}
+	if st := at(live, 7, 70*day, all); st.Allows(entitlement.Read) {
 		t.Errorf("a waiver went on past its day: %+v", st)
 	}
-	lock := store.SeatWaiver{Lifts: int(entitlement.BlockPlan), Until: due.Add(90 * day)}
-	if st := at(live, 7, 61*day, lock); !st.Allows(entitlement.Read) || st.Allows(entitlement.Write) {
+	lock := store.SeatWaiver{Lifts: int(entitlement.BlockEntitlement | entitlement.BlockBilling), Until: due.Add(90 * day)}
+	if st := at(live, 7, 61*day, lock); !st.Allows(entitlement.Read) || st.Allows(entitlement.Write) || st.Allows(entitlement.Change) || CollectionWanted(st) != Collecting {
 		t.Errorf("a waiver of the lock alone: %+v", st)
+	}
+}
+
+func TestCollectionMovesOnlyAsItsTableSays(t *testing.T) {
+	t.Parallel()
+	for _, from := range []Collection{Collecting, Paused} {
+		for _, to := range []Collection{Collecting, Paused} {
+			if CanMoveCollection(from, to) != (from != to) {
+				t.Errorf("%s to %s: CanMoveCollection says %v", from, to, CanMoveCollection(from, to))
+			}
+		}
+	}
+	if CollectionOf("keep_as_draft") != Collecting || CollectionOf("void") != Paused || CollectionOf("") != Collecting {
+		t.Error("only a pause that voids is paused")
 	}
 }
 

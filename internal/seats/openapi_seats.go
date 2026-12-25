@@ -126,10 +126,11 @@ func StandingOut(st entitlement.Standing) api.SeatStanding {
 	return out
 }
 
-var blockOrder = []string{"changes", "plan"}
+var blockOrder = []string{"writes", "entitlement", "change", "billing"}
 
-// blockNamed is each block the API names.
-var blockNamed = map[string]entitlement.Block{"changes": entitlement.BlockChanges, "plan": entitlement.BlockPlan}
+// blockNamed is each block the API names, as Kill Bill names them.
+var blockNamed = map[string]entitlement.Block{"writes": entitlement.BlockWrites, "entitlement": entitlement.BlockEntitlement,
+	"change": entitlement.BlockChange, "billing": entitlement.BlockBilling}
 
 // BlockNames are the names of what b blocks, or lifts, in a fixed order.
 func BlockNames(b entitlement.Block) []string {

@@ -13,11 +13,11 @@ import (
 	"github.com/shutthegoatup/prospector/internal/say"
 )
 
-// openWhenLocked are the calls an organisation can make whatever its standing: paying,
-// fewer members, its data and its people's rights, stopping what is going and a key
-// that got out, and what the app needs to reach them.
+// openWhenLocked are the calls an organisation can make whatever its standing: paying
+// and its card, fewer members, its data and its people's rights, stopping what is going
+// and a key that got out, and what the app needs to reach them.
 var openWhenLocked = map[string]bool{
-	"GetSeats": true, "StartSeats": true, "OpenSeatsCard": true, "OpenSeatsBilling": true,
+	"GetSeats": true, "OpenSeatsCard": true, "OpenSeatsBilling": true,
 	"ListMembers": true, "RemoveMember": true,
 	"ExportOrg": true, "ExportPerson": true, "ErasePerson": true, "AddSuppression": true,
 	"StopRun": true, "CancelCampaign": true, "RevokeKey": true,
@@ -28,6 +28,11 @@ var openWhenLocked = map[string]bool{
 // while it can be read: each person's own settings.
 var openWhenReadOnly = map[string]bool{"ChangeMe": true}
 
+// changePlan are the calls that take out or change what the organisation pays for,
+// which a standing blocking changes refuses (Kill Bill's blockChange) and one blocking
+// only writes allows, since paying is the way out of it.
+var changePlan = map[string]bool{"StartSeats": true}
+
 // seatStanding refuses a call the organisation's standing doesn't allow.
 func (a *App) seatStanding(f api.StrictHandlerFunc, op string) api.StrictHandlerFunc {
 	if openWhenLocked[op] {
@@ -37,7 +42,10 @@ func (a *App) seatStanding(f api.StrictHandlerFunc, op string) api.StrictHandler
 		q, _ := ctx.Value(request.ReqKey{}).(*request.Req)
 		if q != nil && q.Org != nil {
 			access := entitlement.Write
-			if r.Method == http.MethodGet || r.Method == http.MethodHead || openWhenReadOnly[op] {
+			switch {
+			case changePlan[op]:
+				access = entitlement.Change
+			case r.Method == http.MethodGet || r.Method == http.MethodHead || openWhenReadOnly[op]:
 				access = entitlement.Read
 			}
 			if err := a.s.CheckAccess(ctx, q.Org.ID, access); err != nil {

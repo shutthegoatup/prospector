@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/spf13/cobra"
 
 	"github.com/shutthegoatup/prospector/internal/agents"
@@ -506,7 +505,7 @@ func ssoOff(ctx context.Context, s *app.Store, args []string) error {
 func seatsCommand() *cobra.Command {
 	waive := &cobra.Command{Use: "waive <org> <until YYYY-MM-DD> <reason>…", Args: cobra.MinimumNArgs(3),
 		Short: "Keep an organisation clear of its terms for paying until a day, as while a renewal is agreed"}
-	lifts := waive.Flags().String("lifts", "all", "what the waiver lifts: all, or lock to leave it readable but not changeable")
+	lifts := waive.Flags().String("lifts", "all", "what the waiver lifts: all, or some of writes, entitlement, change and billing, such as entitlement,billing to lift only the lock")
 	by := waive.Flags().String("by", "cli", "who granted it")
 	waive.RunE = withStore(func(ctx context.Context, s *app.Store, args []string) error {
 		o, err := s.OrgBySlug(ctx, args[0])
@@ -517,9 +516,12 @@ func seatsCommand() *cobra.Command {
 		if err != nil {
 			return fmt.Errorf("until should be a day such as 2027-02-01, not %q", args[1])
 		}
-		block := map[string]entitlement.Block{"all": entitlement.BlockChanges | entitlement.BlockPlan, "lock": entitlement.BlockPlan}[*lifts]
-		if block == 0 {
-			return fmt.Errorf("--lifts is all or lock, not %q", *lifts)
+		block, ok := seats.Locked, *lifts == "all"
+		if !ok {
+			block, ok = seats.BlockOf(strings.Split(*lifts, ","))
+		}
+		if !ok || block == 0 {
+			return fmt.Errorf("--lifts is all, or some of writes, entitlement, change and billing, not %q", *lifts)
 		}
 		w, err := s.WaiveSeatTerms(ctx, o.ID, block, until, *by, strings.Join(args[2:], " "))
 		if err == nil {

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 // seats, and what they can change of it. The server refuses each call to anyone else.
 
 type OperatorOrg = components["schemas"]["OperatorOrg"];
+type Block = components["schemas"]["SeatWaiver"]["lifts"][number];
 
 const m = defineMessages({
   title: { defaultMessage: "Running this server", id: "Bt8KSK", description: "Heading of the operator page, for whoever runs the Prospector server" },
@@ -40,8 +41,16 @@ const m = defineMessages({
   until: { defaultMessage: "Until", id: "kdbh5O", description: "Label: the day a new waiver stops" },
   reason: { defaultMessage: "Reason", id: "N3lGnk", description: "Label: why a waiver is granted" },
   lifts: { defaultMessage: "Lifts", id: "30GCMX", description: "Label: what a new waiver lifts" },
-  liftsAll: { defaultMessage: "Everything: it can be changed and opened", id: "vtFvKp", description: "Option: a waiver that lifts read-only and the lock" },
-  liftsLock: { defaultMessage: "The lock only: it can be opened, not changed", id: "HKIExL", description: "Option: a waiver that lifts only the lock" },
+  liftsAll: {
+    defaultMessage: "Everything: it can be changed, opened and billed",
+    id: "BNxm82",
+    description: "Option: a waiver that lifts read-only and the lock",
+  },
+  liftsLock: {
+    defaultMessage: "The lock only: it can be opened and is billed, but not changed",
+    id: "JESHYs",
+    description: "Option: a waiver that lifts only the lock, so the organisation can be read and Stripe collects again",
+  },
   grant: { defaultMessage: "Grant a waiver", id: "KUNgFu", description: "Button: grants a waiver of an organisation's terms" },
   owed: { defaultMessage: "What it owes", id: "6c2/ld", description: "Heading of the part of an organisation's card about its unpaid invoices" },
   ask: { defaultMessage: "Ask Stripe what it owes", id: "4Zq2VT", description: "Button: lists an organisation's unpaid invoices from Stripe" },
@@ -247,10 +256,10 @@ function Waivers({ o }: { o: OperatorOrg }) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const until = new Date(`${String(f.get("until"))}T23:59:59`).toISOString();
-    const lifts: ("changes" | "plan")[] = f.get("lifts") === "lock" ? ["plan"] : ["changes", "plan"];
+    const lifts: Block[] = f.get("lifts") === "lock" ? ["entitlement", "billing"] : ["writes", "entitlement", "change", "billing"];
     grant.mutate({ ...path(o), body: { lifts, until, reason: String(f.get("reason") ?? "").trim() } });
   };
-  const liftsSaid = (lifts: string[]) => say(lifts.includes("changes") ? m.liftsAll : m.liftsLock);
+  const liftsSaid = (lifts: string[]) => say(lifts.includes("writes") ? m.liftsAll : m.liftsLock);
   return (
     <Part title={say(m.waivers)}>
       {o.waivers.length === 0 && <p className="text-sm">{say(m.noWaivers)}</p>}

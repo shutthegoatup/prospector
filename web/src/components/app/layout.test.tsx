@@ -90,7 +90,7 @@ test("an owner is told above every page when the organisation is behind on payin
       members: 7,
       paying: true,
       has_card: true,
-      standing: { stage: "read_only", blocks: ["changes"] },
+      standing: { stage: "read_only", blocks: ["writes", "change"] },
     }),
   );
   await sidebar(nav({ owner: true, role: "owner" }));

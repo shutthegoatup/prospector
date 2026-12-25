@@ -26,8 +26,9 @@ import (
 )
 
 // fakeStripe is as much of Stripe as seat billing asks: a customer and its card, one
-// subscription to the seat price, its quantity, the portal and invoices. A key sent again gets its first
-// answer, as Stripe's idempotency keys do.
+// subscription to the seat price, its quantity and whether its collection is paused, the
+// portal and invoices. A key sent again gets its first answer, as Stripe's idempotency
+// keys do.
 type fakeStripe struct {
 	srv  *httptest.Server
 	mu   sync.Mutex
@@ -40,8 +41,10 @@ type fakeStripe struct {
 	flows []string
 	// failNext answers the next subscription made, once made, with a fault of Stripe's own.
 	failNext bool
-	// owed are the invoices still open, by id, with when each fell due.
-	owed map[string]time.Time
+	// owed are the invoices still open, by id, with when each fell due; written off those
+	// marked uncollectible, and voided those a paused subscription raised.
+	owed, writtenOff map[string]time.Time
+	voided           []string
 }
 
 const (
@@ -50,7 +53,7 @@ const (
 )
 
 func newFakeStripe(t *testing.T) *fakeStripe {
-	f := &fakeStripe{subs: map[string]map[string]any{}, replies: map[string]string{}, owed: map[string]time.Time{}}
+	f := &fakeStripe{subs: map[string]map[string]any{}, replies: map[string]string{}, owed: map[string]time.Time{}, writtenOff: map[string]time.Time{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -118,7 +121,15 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if r.Method == http.MethodPost {
-			sub["quantity"], _ = strconv.Atoi(r.Form.Get("items[0][quantity]"))
+			if q := r.Form.Get("items[0][quantity]"); q != "" {
+				sub["quantity"], _ = strconv.Atoi(q)
+			}
+			if _, resume := r.Form["pause_collection"]; resume {
+				delete(sub, "pause_collection")
+			}
+			if behavior := r.Form.Get("pause_collection[behavior]"); behavior != "" {
+				sub["pause_collection"] = map[string]any{"behavior": behavior}
+			}
 		}
 		reply = f.subJSON(id)
 	case r.Method == http.MethodPost && r.URL.Path == "/v1/billing_portal/sessions":
@@ -126,9 +137,12 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 		reply = `{"url":"https://billing.stripe.example/session"}`
 	case r.Method == http.MethodGet && r.URL.Path == "/v1/invoices":
 		var data []map[string]any
-		if status := r.URL.Query().Get("status"); status == "" || status == "open" {
-			for id, due := range f.owed {
-				data = append(data, map[string]any{"id": id, "status": "open", "total": 1000, "currency": "gbp",
+		for status, invoices := range map[string]map[string]time.Time{"open": f.owed, "uncollectible": f.writtenOff} {
+			if asked := r.URL.Query().Get("status"); asked != "" && asked != status {
+				continue
+			}
+			for id, due := range invoices {
+				data = append(data, map[string]any{"id": id, "status": status, "total": 1000, "currency": "gbp",
 					"hosted_invoice_url": "https://invoice.stripe.example/" + id, "status_transitions": map[string]any{"finalized_at": due.Unix()}})
 			}
 		}
@@ -154,7 +168,7 @@ func (f *fakeStripe) serve(w http.ResponseWriter, r *http.Request) {
 
 func (f *fakeStripe) subJSON(id string) string {
 	sub := f.subs[id]
-	b, _ := json.Marshal(map[string]any{"id": id, "customer": "cus_1", "status": sub["status"], "metadata": sub["metadata"],
+	b, _ := json.Marshal(map[string]any{"id": id, "customer": "cus_1", "status": sub["status"], "metadata": sub["metadata"], "pause_collection": sub["pause_collection"],
 		"items": map[string]any{"data": []any{map[string]any{"id": "si_" + id, "quantity": sub["quantity"],
 			"current_period_end": time.Date(2027, 1, 24, 0, 0, 0, 0, time.UTC).Unix(), "price": map[string]any{"id": seatPrice}}}}})
 	return string(b)
@@ -164,6 +178,50 @@ func (f *fakeStripe) set(id, field string, v any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.subs[id][field] = v
+}
+
+// paused is how sub's collection is paused, "" while it collects.
+func (f *fakeStripe) paused(sub string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	p, _ := f.subs[sub]["pause_collection"].(map[string]any)
+	behavior, _ := p["behavior"].(string)
+	return behavior
+}
+
+// renew is sub's period renewing: invoice raised and owed from now, or voided while
+// collection is paused to void, as Stripe then tells.
+func (f *fakeStripe) renew(t *testing.T, srv *httptest.Server, sub, invoice string) {
+	t.Helper()
+	kind := "invoice.payment_failed"
+	if f.paused(sub) == "void" {
+		kind = "invoice.voided"
+	}
+	f.mu.Lock()
+	if kind == "invoice.voided" {
+		f.voided = append(f.voided, invoice)
+	} else {
+		f.owed[invoice] = time.Now()
+	}
+	f.mu.Unlock()
+	if code := stripePosts(t, srv)(invoiceEvent(kind, invoice)); code != http.StatusNoContent {
+		t.Fatalf("Stripe's %s: %d", kind, code)
+	}
+}
+
+// settles has invoice no longer owed, paid or written off as kind says, as Stripe then
+// tells.
+func (f *fakeStripe) settles(t *testing.T, srv *httptest.Server, invoice, kind string) {
+	t.Helper()
+	f.mu.Lock()
+	if kind == "invoice.marked_uncollectible" {
+		f.writtenOff[invoice] = f.owed[invoice]
+	}
+	delete(f.owed, invoice)
+	f.mu.Unlock()
+	if code := stripePosts(t, srv)(invoiceEvent(kind, invoice)); code != http.StatusNoContent {
+		t.Fatalf("Stripe's %s: %d", kind, code)
+	}
 }
 
 func (f *fakeStripe) quantity(id string) int {
@@ -268,6 +326,12 @@ func stripePosts(t *testing.T, srv *httptest.Server) func(body, signature string
 func countSeats(t *testing.T, s *Store, a *App) {
 	t.Helper()
 	workDue(t, s, 0, []worked{{store.QueueSeats, store.RowWork(a.sendSeatCount), 1}})
+}
+
+// reconcile works the collection jobs due, which pause or resume Stripe's collection.
+func reconcile(t *testing.T, s *Store, a *App) {
+	t.Helper()
+	workDue(t, s, 0, []worked{{store.QueueSeatCollection, store.RowWork(a.reconcileSeatCollection), 1}})
 }
 
 type notEntitled struct {
@@ -583,6 +647,10 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/billing", "application/json", nil); code != http.StatusOK {
 		t.Fatalf("reaching billing thirty days behind: %d %s", code, body)
 	}
+	// No seats added while it owes.
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusPaymentRequired {
+		t.Fatalf("a seat added thirty days behind: %d %s", code, body)
+	}
 
 	// Sixty days on, it can't be opened, but paying, its data and its members can.
 	f.owe(t, srv, "in_1", 61*day)
@@ -614,23 +682,28 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 	stage("locked")
 
 	// A waiver, until it ends.
-	if _, err := s.WaiveSeatTerms(t.Context(), o.ID, entitlement.BlockChanges|entitlement.BlockPlan, time.Now().Add(day), "Ada at the host", "renewal agreed"); err != nil {
+	if _, err := s.WaiveSeatTerms(t.Context(), o.ID, seats.Locked, time.Now().Add(day), "Ada at the host", "renewal agreed"); err != nil {
 		t.Fatal(err)
 	}
 	works("under a waiver")
+	if st, _ := s.SeatStanding(t.Context(), o.ID); st.Block != 0 {
+		t.Fatalf("a waiver of everything left %04b blocked", st.Block)
+	}
 	if err := s.DB.Model(&store.SeatWaiver{}).Where("org_id = ?", o.ID).Update("until", time.Now().Add(-time.Minute)).Error; err != nil {
 		t.Fatal(err)
 	}
 	stage("locked")
 
-	// Back to the free seats, nothing is held against it.
+	// Back to the free seats, the debt still holds it.
 	for _, u := range seven[:2] {
 		if code, body := call(t, ada, "DELETE", srv.URL+"/o/alpha/api/v1/members/"+itoa(u.ID), "", nil); code != http.StatusNoContent {
 			t.Fatalf("taking a member out sixty days behind: %d %s", code, body)
 		}
 	}
-	works("back at the free seats")
-	stage("active")
+	if code, refused := task(); code != http.StatusPaymentRequired || refused.Reason != "standing" {
+		t.Fatalf("a change back at the free seats, still owing: %d %+v", code, refused)
+	}
+	stage("locked")
 
 	// Paid by transfer: recorded, Stripe told, and nothing owed.
 	if err := a.seats.PaidOutOfBand(t.Context(), o.ID, "in_2", "transfer 42", "test"); err == nil || !strings.Contains(err.Error(), "still owes") {
@@ -644,6 +717,131 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 	}
 	if keys := f.changes("seats-paid:"); len(keys) != 1 || keys[0] != "seats-paid:1" {
 		t.Fatalf("telling Stripe of the transfer: %v", keys)
+	}
+	works("once paid")
+	stage("active")
+}
+
+func TestALockedOrganisationAccruesNothingUntilItPays(t *testing.T) {
+	t.Parallel()
+	f := newFakeStripe(t)
+	f.card = true
+	s, o, a, srv, ada := chargingServer(t, f)
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/subscription", "application/json", nil); code != http.StatusCreated {
+		t.Fatalf("starting to pay: %d %s", code, body)
+	}
+	for i := range 6 {
+		mustUser(t, s, o, fmt.Sprintf("member%d@example.com", i), "Member", "member")
+	}
+	day := 24 * time.Hour
+	collection := func(want string) {
+		t.Helper()
+		reconcile(t, s, a)
+		acct, _ := s.SeatAccount(t.Context(), o.ID)
+		if f.paused("sub_1") != want || acct.CollectionPause != want {
+			t.Fatalf("collection paused %q in Stripe and %q here, wanting %q", f.paused("sub_1"), acct.CollectionPause, want)
+		}
+	}
+
+	f.owe(t, srv, "in_1", 31*day)
+	collection("")
+	f.owe(t, srv, "in_1", 61*day)
+	collection("void")
+	due, _ := s.SeatAccount(t.Context(), o.ID)
+
+	// Paying, the card and billing stay open, and so does taking members out.
+	for _, page := range []string{"billing", "card"} {
+		if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/"+page, "application/json", nil); code != http.StatusOK {
+			t.Fatalf("the %s page while locked: %d %s", page, code, body)
+		}
+	}
+	m0, _ := s.UserByEmail(t.Context(), "member0@example.com")
+	if code, body := call(t, ada, "DELETE", srv.URL+"/o/alpha/api/v1/members/"+itoa(m0.ID), "", nil); code != http.StatusNoContent {
+		t.Fatalf("taking a member out while locked: %d %s", code, body)
+	}
+
+	// A renewal while paused is voided, and what is owed is still from the first.
+	f.renew(t, srv, "sub_1", "in_2")
+	if acct, _ := s.SeatAccount(t.Context(), o.ID); len(f.voided) != 1 || acct.UnpaidSince == nil || !acct.UnpaidSince.Equal(*due.UnpaidSince) {
+		t.Fatalf("a renewal while locked: voided %v, owing since %v", f.voided, acct.UnpaidSince)
+	}
+	collection("void")
+
+	// Paying the invoice from before ends the lock, and Stripe collects again.
+	f.settles(t, srv, "in_1", "invoice.paid")
+	collection("")
+	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusOK {
+		t.Fatalf("reading once paid: %d", code)
+	}
+
+	// Locked again, and written off: each move is a change of its own to Stripe.
+	f.owe(t, srv, "in_3", 61*day)
+	collection("void")
+	f.settles(t, srv, "in_3", "invoice.marked_uncollectible")
+	collection("")
+	if owed, err := a.seats.Owed(t.Context(), o.ID); err != nil || len(owed) != 0 {
+		t.Fatalf("a written-off invoice is still owed: %+v %v", owed, err)
+	}
+
+	// A standing moved by time alone, with nothing said, is caught by the sweep.
+	if err := s.DB.Model(&store.SeatAccount{}).Where("org_id = ?", o.ID).Update("unpaid_since", time.Now().Add(-61*day)).Error; err != nil {
+		t.Fatal(err)
+	}
+	reconcile(t, s, a)
+	if f.paused("sub_1") != "" {
+		t.Fatal("collection paused with no change checked")
+	}
+	if err := s.CheckSeatCollections(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	collection("void")
+
+	keys := f.changes("seats-collection:")
+	if len(keys) != 5 {
+		t.Fatalf("Stripe was asked to pause or resume %d times: %v", len(keys), keys)
+	}
+	for i, direction := range []string{"paused", "collecting", "paused", "collecting", "paused"} {
+		if !strings.HasPrefix(keys[i], "seats-collection:sub_1:"+direction+":") {
+			t.Errorf("change %d: %s, wanting %s", i, keys[i], direction)
+		}
+	}
+	var moved int64
+	if s.DB.Model(&store.Event{}).Where("org_id = ? and action = ?", o.ID, store.ActSeatsCollect.String()).Count(&moved); moved != 5 {
+		t.Fatalf("the collection moved %d times in the history", moved)
+	}
+}
+
+func TestCancellingDoesntGetOutOfADebt(t *testing.T) {
+	t.Parallel()
+	f := newFakeStripe(t)
+	f.card = true
+	s, o, _, srv, ada := chargingServer(t, f)
+	start := srv.URL + "/o/alpha/api/v1/seats/subscription"
+	if code, body := call(t, ada, "POST", start, "application/json", nil); code != http.StatusCreated {
+		t.Fatalf("starting to pay: %d %s", code, body)
+	}
+	for i := range 6 {
+		mustUser(t, s, o, fmt.Sprintf("member%d@example.com", i), "Member", "member")
+	}
+	f.owe(t, srv, "in_1", 31*24*time.Hour)
+	f.set("sub_1", "status", "canceled")
+	if code := stripePosts(t, srv)(f.event(t, "sub_1", "canceled")); code != http.StatusNoContent {
+		t.Fatalf("Stripe's event: %d", code)
+	}
+	if st, _ := s.SeatStanding(t.Context(), o.ID); st.Stage != "read_only" {
+		t.Fatalf("cancelled while owing: %+v", st)
+	}
+	if code, body := call(t, ada, "POST", start, "application/json", nil); code != http.StatusPaymentRequired {
+		t.Fatalf("a new subscription while owing: %d %s", code, body)
+	}
+
+	// Owing nothing, it has no plan for its members, and can start one.
+	f.settles(t, srv, "in_1", "invoice.paid")
+	if st, _ := s.SeatStanding(t.Context(), o.ID); st.Stage != seats.StageNoPlan || st.Allows(entitlement.Write) || !st.Allows(entitlement.Read) {
+		t.Fatalf("cancelled, owing nothing: %+v", st)
+	}
+	if code, body := call(t, ada, "POST", start, "application/json", nil); code != http.StatusCreated {
+		t.Fatalf("a new subscription with no plan: %d %s", code, body)
 	}
 }
 
@@ -784,7 +982,7 @@ func TestEveryCallALockedOrganisationIsRefusedDeclaresNotEntitled(t *testing.T) 
 			}
 		}
 	}
-	for _, list := range []map[string]bool{openWhenLocked, openWhenReadOnly} {
+	for _, list := range []map[string]bool{openWhenLocked, openWhenReadOnly, changePlan} {
 		for name := range list {
 			if !named[name] {
 				t.Errorf("%s is listed as open but isn't an operation", name)

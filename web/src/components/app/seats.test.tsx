@@ -87,14 +87,14 @@ test("an organisation behind on paying is told when it stops being changeable", 
 });
 
 test("an organisation too far behind is told it can only be read", async () => {
-  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, standing: { stage: "read_only", blocks: ["changes"] } }));
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, standing: { stage: "read_only", blocks: ["writes", "change"] } }));
   draw();
   await screen.findByText(/^Read only: behind on paying for seats/);
   expect(screen.getByRole("button", { name: "Manage billing" })).toBeTruthy();
 });
 
 test("a locked organisation is told what an owner can still do", async () => {
-  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, standing: { stage: "locked", blocks: ["changes", "plan"] } }));
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...paying, standing: { stage: "locked", blocks: ["writes", "entitlement", "change", "billing"] } }));
   draw();
   await screen.findByText(/^Locked: too far behind on paying for seats to be opened/);
 });
