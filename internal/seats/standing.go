@@ -159,6 +159,7 @@ var (
 	errLockFirst     = say.New("locking has to come after read-only, or never")
 	errWaiverPast    = say.New("a waiver has to end after now")
 	errWaiverLifts   = say.New("a waiver has to lift writes, the entitlement, changes or billing, and nothing else")
+	errWaiverUnpaid  = say.New("a waiver that lifts the entitlement has to lift billing too, or the organisation is used and not billed")
 )
 
 // SetSeatTerms sets org's own terms, or with both nil the server's default again, for
@@ -205,6 +206,9 @@ func (s *SeatStore) WaiveSeatTerms(ctx context.Context, org int64, lifts entitle
 	}
 	if lifts == 0 || lifts&^Locked != 0 {
 		return w, errWaiverLifts
+	}
+	if lifts&entitlement.BlockEntitlement != 0 && lifts&entitlement.BlockBilling == 0 {
+		return w, errWaiverUnpaid
 	}
 	return w, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&w).Error; err != nil {

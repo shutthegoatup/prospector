@@ -231,6 +231,9 @@ func TestAnOperatorSetsTermsGrantsWaiversAndRecordsPayments(t *testing.T) {
 	if code, body := call(t, ops, "POST", base+"/waivers", "application/json", map[string]any{"lifts": []string{"writes"}, "until": time.Now().Add(-time.Hour), "reason": "late"}); code != http.StatusBadRequest {
 		t.Fatalf("a waiver already over: %d %s", code, body)
 	}
+	if code, body := call(t, ops, "POST", base+"/waivers", "application/json", map[string]any{"lifts": []string{"writes", "entitlement", "change"}, "until": until, "reason": "free"}); code != http.StatusBadRequest {
+		t.Fatalf("a waiver opening it while unbilled: %d %s", code, body)
+	}
 	code, body = call(t, ops, "DELETE", base+"/waivers/"+strconv.FormatInt(got.Waivers[0].Id, 10), "", nil)
 	if got := org(code, body, "ending the waiver", http.StatusOK); len(got.Waivers) != 0 || len(got.Standing.Blocks) == 0 {
 		t.Fatalf("once the waiver ended: %+v", got)

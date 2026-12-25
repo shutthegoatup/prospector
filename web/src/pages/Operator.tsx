@@ -124,6 +124,13 @@ const v = {
   }),
 };
 
+const blocks = defineMessages({
+  writes: { defaultMessage: "writes", id: "mTOytr", description: "What a waiver lifts, in a list: the block on changing anything" },
+  entitlement: { defaultMessage: "opening it", id: "JXD41p", description: "What a waiver lifts, in a list: the block on opening the organisation at all" },
+  change: { defaultMessage: "more seats", id: "bmtGQk", description: "What a waiver lifts, in a list: the block on paying for more seats" },
+  billing: { defaultMessage: "billing", id: "UkOh0K", description: "What a waiver lifts, in a list: the pause on Stripe collecting" },
+}) satisfies Record<Block, unknown>;
+
 const stages: Record<string, { label: (typeof m)[keyof typeof m]; tone: Tone }> = {
   active: { label: m.stageActive, tone: "ok" },
   grace: { label: m.stageGrace, tone: "warn" },
@@ -259,7 +266,11 @@ function Waivers({ o }: { o: OperatorOrg }) {
     const lifts: Block[] = f.get("lifts") === "lock" ? ["entitlement", "billing"] : ["writes", "entitlement", "change", "billing"];
     grant.mutate({ ...path(o), body: { lifts, until, reason: String(f.get("reason") ?? "").trim() } });
   };
-  const liftsSaid = (lifts: string[]) => say(lifts.includes("writes") ? m.liftsAll : m.liftsLock);
+  const liftsSaid = (lifts: Block[]) => {
+    if (lifts.length === 4) return say(m.liftsAll);
+    if (lifts.length === 2 && lifts.includes("entitlement") && lifts.includes("billing")) return say(m.liftsLock);
+    return intl.formatList(lifts.map((b) => say(blocks[b])));
+  };
   return (
     <Part title={say(m.waivers)}>
       {o.waivers.length === 0 && <p className="text-sm">{say(m.noWaivers)}</p>}

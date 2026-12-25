@@ -3060,8 +3060,9 @@ export interface paths {
          * Keep an organisation clear of its terms until a day
          * @description As while a renewal is agreed. Each of `lifts` is a block of the standing's that the
          *     waiver lifts: all four is all of it, and `entitlement` with `billing` lifts only the
-         *     lock, leaving it read-only and billed. Granted by whoever is signed in, recorded in
-         *     the organisation's history.
+         *     lock, leaving it read-only and billed. One that lifts `entitlement` lifts `billing`
+         *     too, so nothing is used unbilled. Granted by whoever is signed in, recorded in the
+         *     organisation's history.
          */
         post: operations["grantOperatorWaiver"];
         delete?: never;

@@ -311,6 +311,7 @@
   "a waiver has to end after now": "a waiver has to end after now",
   "a waiver has to lift writes, the entitlement, changes or billing, and nothing else": "a waiver has to lift writes, the entitlement, changes or billing, and nothing else",
   "a waiver lifts writes, entitlement, change or billing": "a waiver lifts writes, entitlement, change or billing",
+  "a waiver that lifts the entitlement has to lift billing too, or the organisation is used and not billed": "a waiver that lifts the entitlement has to lift billing too, or the organisation is used and not billed",
   "a webhook's secret has to be kept sealed, and this server has no PROSPECTOR_SECRET_KEYS": "a webhook's secret has to be kept sealed, and this server has no PROSPECTOR_SECRET_KEYS",
   "add companies, facts and suggested contacts (they wait in Research), and leave notes on tasks": "add companies, facts and suggested contacts (they wait in Research), and leave notes on tasks",
   "add people straight to outreach and change their details and where their conversation stands": "add people straight to outreach and change their details and where their conversation stands",

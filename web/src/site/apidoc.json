@@ -20067,7 +20067,21 @@
        "code": true
       },
       {
-       "text": " lifts only the lock, leaving it read-only and billed. Granted by whoever is signed in, recorded in the organisation's history."
+       "text": " lifts only the lock, leaving it read-only and billed. One that lifts "
+      },
+      {
+       "text": "entitlement",
+       "code": true
+      },
+      {
+       "text": " lifts "
+      },
+      {
+       "text": "billing",
+       "code": true
+      },
+      {
+       "text": " too, so nothing is used unbilled. Granted by whoever is signed in, recorded in the organisation's history."
       }
      ],
      "params": [

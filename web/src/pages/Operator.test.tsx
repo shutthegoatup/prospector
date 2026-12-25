@@ -123,6 +123,27 @@ test("an operator grants a waiver and ends it", async () => {
   await expect.poll(() => ended.length).toBe(1);
 });
 
+test("a waiver lifting some of the blocks says which", async () => {
+  const waiver = { until: "2027-02-01T00:00:00Z", granted_by: "ops@host.example", reason: "agreed", created_at: "2027-01-20T00:00:00Z" };
+  server.use(
+    answer("get", "/api/v1/operator/orgs", 200, {
+      items: [
+        {
+          ...alpha,
+          waivers: [
+            { ...waiver, id: 5, lifts: ["entitlement", "billing"] },
+            { ...waiver, id: 6, lifts: ["writes", "change"] },
+          ],
+        },
+      ],
+    }),
+  );
+  draw();
+  const c = await card();
+  await c.findByText("Lifts The lock only: it can be opened and is billed, but not changed until 1 February 2027, granted by ops@host.example: agreed");
+  expect(c.getByText("Lifts writes and more seats until 1 February 2027, granted by ops@host.example: agreed")).toBeTruthy();
+});
+
 test("an operator records an invoice paid outside Stripe", async () => {
   server.use(
     answer("get", "/api/v1/operator/orgs", 200, { items: [alpha] }),

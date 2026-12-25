@@ -1883,6 +1883,10 @@
     "defaultMessage": "Ask for more",
     "description": "Label of the box for asking a search for more"
   },
+  "JXD41p": {
+    "defaultMessage": "opening it",
+    "description": "What a waiver lifts, in a list: the block on opening the organisation at all"
+  },
   "JZ4bFJ": {
     "defaultMessage": "Save",
     "description": "Button on the settings page to save a section's fields"
@@ -2879,6 +2883,10 @@
     "defaultMessage": "It may be in another organisation, or the link is wrong.",
     "description": "When a task's page is opened for a task that isn't there: why"
   },
+  "UkOh0K": {
+    "defaultMessage": "billing",
+    "description": "What a waiver lifts, in a list: the pause on Stripe collecting"
+  },
   "UkToXa": {
     "defaultMessage": "Continue",
     "description": "Button to save a new member's own password and go on"
@@ -3474,6 +3482,10 @@
   "blZ73x": {
     "defaultMessage": "Replied",
     "description": "A conversation's stage: they replied"
+  },
+  "bmtGQk": {
+    "defaultMessage": "more seats",
+    "description": "What a waiver lifts, in a list: the block on paying for more seats"
   },
   "boDw4Q": {
     "defaultMessage": "within 30 days",
@@ -4410,6 +4422,10 @@
   "mHXCXJ": {
     "defaultMessage": "Days to locked",
     "description": "Label: days after an invoice falls due before the organisation can't be opened"
+  },
+  "mTOytr": {
+    "defaultMessage": "writes",
+    "description": "What a waiver lifts, in a list: the block on changing anything"
   },
   "mXf2h4": {
     "defaultMessage": "Port",
