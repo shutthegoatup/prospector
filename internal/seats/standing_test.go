@@ -76,14 +76,14 @@ func TestTheTermsRunFromWhenAnInvoiceFellDue(t *testing.T) {
 		t.Errorf("terms off block: %+v", st)
 	}
 
-	waiver := store.SeatWaiver{Lifts: int(entitlement.BlockChanges | entitlement.BlockPlan), Until: due.Add(40 * day)}
+	waiver := store.SeatWaiver{Lifts: int(entitlement.BlockWrites | entitlement.BlockEntitlement), Until: due.Add(40 * day)}
 	if st := at(live, 7, 35*day, waiver); !st.Allows(entitlement.Write) || !st.Next.Equal(waiver.Until) {
 		t.Errorf("a waiver didn't lift read-only until it ends: %+v", st)
 	}
 	if st := at(live, 7, 40*day, waiver); st.Allows(entitlement.Write) {
 		t.Errorf("a waiver went on past its day: %+v", st)
 	}
-	lock := store.SeatWaiver{Lifts: int(entitlement.BlockPlan), Until: due.Add(90 * day)}
+	lock := store.SeatWaiver{Lifts: int(entitlement.BlockEntitlement), Until: due.Add(90 * day)}
 	if st := at(live, 7, 61*day, lock); !st.Allows(entitlement.Read) || st.Allows(entitlement.Write) {
 		t.Errorf("a waiver of the lock alone: %+v", st)
 	}

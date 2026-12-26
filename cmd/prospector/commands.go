@@ -517,7 +517,7 @@ func seatsCommand() *cobra.Command {
 		if err != nil {
 			return fmt.Errorf("until should be a day such as 2027-02-01, not %q", args[1])
 		}
-		block := map[string]entitlement.Block{"all": entitlement.BlockChanges | entitlement.BlockPlan, "lock": entitlement.BlockPlan}[*lifts]
+		block := map[string]entitlement.Block{"all": entitlement.BlockWrites | entitlement.BlockEntitlement, "lock": entitlement.BlockEntitlement}[*lifts]
 		if block == 0 {
 			return fmt.Errorf("--lifts is all or lock, not %q", *lifts)
 		}

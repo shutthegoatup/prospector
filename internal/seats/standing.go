@@ -52,10 +52,10 @@ func Terms(a store.SeatAccount) entitlement.Policy {
 		p = append(p, entitlement.Stage{Name: StageGrace, After: GraceDays * day})
 	}
 	if readOnly > 0 {
-		p = append(p, entitlement.Stage{Name: StageReadOnly, After: time.Duration(readOnly) * day, Block: entitlement.BlockChanges})
+		p = append(p, entitlement.Stage{Name: StageReadOnly, After: time.Duration(readOnly) * day, Block: entitlement.BlockWrites})
 	}
 	if locked > 0 {
-		p = append(p, entitlement.Stage{Name: StageLocked, After: time.Duration(locked) * day, Block: entitlement.BlockChanges | entitlement.BlockPlan})
+		p = append(p, entitlement.Stage{Name: StageLocked, After: time.Duration(locked) * day, Block: entitlement.BlockWrites | entitlement.BlockEntitlement})
 	}
 	return p
 }
@@ -84,7 +84,7 @@ func StandingOf(a store.SeatAccount, members int64, waivers []store.SeatWaiver, 
 
 func planStanding(a store.SeatAccount, waivers []store.SeatWaiver, now time.Time) entitlement.Standing {
 	if !Live(a) {
-		return entitlement.Standing{Stage: StageNoPlan, Block: entitlement.BlockChanges}
+		return entitlement.Standing{Stage: StageNoPlan, Block: entitlement.BlockWrites}
 	}
 	var due time.Time
 	if a.UnpaidSince != nil {
@@ -194,7 +194,7 @@ func (s *SeatStore) WaiveSeatTerms(ctx context.Context, org int64, lifts entitle
 	if !until.After(w.CreatedAt) {
 		return w, errWaiverPast
 	}
-	if lifts&(entitlement.BlockChanges|entitlement.BlockPlan) == 0 {
+	if lifts&(entitlement.BlockWrites|entitlement.BlockEntitlement) == 0 {
 		return w, errWaiverLifts
 	}
 	return w, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

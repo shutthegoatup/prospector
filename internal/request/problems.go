@@ -119,7 +119,7 @@ var (
 // StandingText is why err, a standing's Denial, refused the request: read-only, or locked
 // when the standing blocks the plan too.
 func StandingText(err error) *say.Text {
-	if d, ok := errors.AsType[*entitlement.Denial](err); ok && d.Stage == LockedStage {
+	if d, ok := errors.AsType[*entitlement.Denial](err); ok && d.Stage() == LockedStage {
 		return locked
 	}
 	return readOnly
@@ -130,18 +130,18 @@ func StandingText(err error) *say.Text {
 const LockedStage = "locked"
 
 // WriteDenial answers with a refusal that paying would lift, as package entitlement
-// writes one, worded in r's language and pointing an owner at where to pay.
+// writes one, worded in r's language.
 func WriteDenial(w http.ResponseWriter, r *http.Request, d *entitlement.Denial) {
 	lang := speaking(w, r)
 	out := *d
-	switch {
-	case d.Reason == entitlement.ReasonLimit && d.Limit != nil:
-		out.Detail = say.Errorf("this organisation's %d free seats are taken: an owner can start paying for more seats in Settings", *d.Limit).In(lang)
-	case d.Reason == entitlement.ReasonStanding:
+	switch d.Reason() {
+	case entitlement.ReasonQuota:
+		_, free, _ := d.Limit()
+		out.Detail = say.Errorf("this organisation's %d free seats are taken: an owner can start paying for more seats in Settings", free).In(lang)
+	case entitlement.ReasonStanding:
 		out.Detail = StandingText(d).In(lang)
-	}
-	if q, _ := r.Context().Value(ReqKey{}).(*Req); out.UpgradeURL == "" && q != nil && q.Org != nil {
-		out.UpgradeURL = q.Base() + "settings"
+	case entitlement.ReasonEntitlement:
+		// Nothing here refuses a feature, so one would go out with no detail.
 	}
 	out.ServeHTTP(w, r)
 }

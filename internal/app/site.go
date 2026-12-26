@@ -129,7 +129,7 @@ func (a *App) apiProblem() http.HandlerFunc {
 	}
 	known := map[string]bool{}
 	for _, p := range apidoc.ProblemsOf(spec) {
-		if p.Type != string(api.ProblemTypeUntyped) {
+		if p.Linked() {
 			known[p.Name] = true
 		}
 	}
