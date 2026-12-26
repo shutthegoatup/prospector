@@ -38,6 +38,7 @@ func (s apiServer) GetNav(ctx context.Context, _ api.GetNavRequestObject) (api.G
 	}
 	out.Sales, out.Support, out.Owner = q.Member.Works(identity.AreaSales), q.Member.Works(identity.AreaSupport), q.Owner()
 	out.Work = memberWork(*q.Member)
+	out.Operator = s.a.operators.Operator(q)
 	return api.GetNav200JSONResponse(out), nil
 }
 

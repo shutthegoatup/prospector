@@ -165,6 +165,11 @@ var historyVerbs = map[string]*say.Text{
 	"export:org":      say.New("exported the organisation"),
 	"settings:change": say.New("changed settings"), "sso:change": say.New("changed single sign-on"),
 	"member:join": say.New("joined through single sign-on"), "member:remove": say.New("removed a member"),
+	"seats:start":   say.New("started paying for seats"),
+	"seats:terms":   say.New("set the terms for paying for seats"),
+	"seats:waive":   say.New("waived the terms for paying for seats"),
+	"seats:unwaive": say.New("ended a waiver of the terms for paying for seats"),
+	"seats:paid":    say.New("recorded an invoice for seats paid outside Stripe"),
 	"task:withheld": say.New("left someone out of a task"),
 	"enrich:email":  say.New("looked up an email"), "enrich:phone": say.New("looked up a phone number"),
 }

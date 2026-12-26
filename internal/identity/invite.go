@@ -91,6 +91,9 @@ func (a *Auth) addMember(ctx context.Context, q *request.Req, in memberIn) (stri
 	u, err := a.Store.UserByEmail(ctx, in.Email)
 	password := ""
 	if err != nil {
+		if err := a.Store.CanAddMember(ctx, q.Org.ID); err != nil {
+			return "", err
+		}
 		password = store.RandomToken(12)
 		u, err = a.Store.InviteUser(ctx, in.Email, in.Name, password)
 	}

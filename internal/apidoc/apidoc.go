@@ -31,6 +31,10 @@ type Doc struct {
 // Problem is a problem type a client acts on, with its entry on the page.
 type Problem struct{ Type, Name, About string }
 
+// Linked reports whether the type is a link to its entry here, as Prospector's own are.
+// mayi's are links to mayi.
+func (p Problem) Linked() bool { return strings.HasPrefix(p.Type, problemPrefix) }
+
 func ProblemAnchor(name string) string { return "problem-" + name }
 
 type Scope struct {
@@ -136,7 +140,10 @@ func Of(spec *openapi3.T) Doc {
 	return doc
 }
 
-const problemPrefix = "/api/problems/"
+const (
+	problemPrefix = "/api/problems/"
+	mayiProblems  = "https://shutthegoatup.com/mayi/problems/"
+)
 
 func ProblemsOf(spec *openapi3.T) []Problem {
 	kinds := spec.Components.Schemas["ProblemType"].Value
@@ -144,7 +151,7 @@ func ProblemsOf(spec *openapi3.T) []Problem {
 	var out []Problem
 	for i, e := range kinds.Enum {
 		t, _ := e.(string)
-		p := Problem{Type: t, Name: strings.TrimPrefix(t, problemPrefix)}
+		p := Problem{Type: t, Name: strings.TrimPrefix(strings.TrimPrefix(t, problemPrefix), mayiProblems)}
 		if i < len(about) {
 			p.About, _ = about[i].(string)
 		}

@@ -210,7 +210,7 @@ func TestAnOperationWithoutAKeyScopeRefusesKeys(t *testing.T) {
 	t.Parallel()
 	a := New(tempStore(t), Config{})
 	ran := false
-	handler := a.apiScope(map[string][]string{}, map[string]string{"POST /": "SomethingForPeopleOnly"})(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	handler := a.apiScope(map[string][]string{}, map[string]string{"POST /": "SomethingForPeopleOnly"}, nil)(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		ran = true
 	}))
 	var all []string

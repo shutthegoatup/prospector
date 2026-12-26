@@ -20,8 +20,11 @@ type User struct {
 	// MustChangePassword is set while the password is one somebody else has seen.
 	MustChangePassword bool `gorm:"not null;default:false"`
 	// Language is the one they chose, which outranks their browser's; empty is none.
-	Language  string `gorm:"not null;default:''"`
-	CreatedAt time.Time
+	Language string `gorm:"not null;default:''"`
+	// EmailProvedAt is when a link mailed to Email was used, or the host vouched for it
+	// from the CLI; an account an owner made with a first password they saw has none.
+	EmailProvedAt *time.Time
+	CreatedAt     time.Time
 }
 
 // OrgSettings is what differs between organisations: timings, wording and rules.

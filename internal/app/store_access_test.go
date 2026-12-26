@@ -145,6 +145,8 @@ var withinTheStore = map[string]bool{
 	"HeldWhenFound": true, "HeldWhenReached": true, "SuggestDetails": true,
 	// The search's query text, which agents' searches build on.
 	"CompanyMatch": true, "ContactMatch": true,
+	// Adding and taking out a member ask seat billing inside their own transaction.
+	"AdmitMember": true, "MembersChanged": true,
 }
 
 // TestNoStoreMethodHandsOutTheDatabase keeps the rule above from being got round: a

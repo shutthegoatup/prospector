@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/spf13/cobra"
 
 	"github.com/shutthegoatup/prospector/internal/agents"
@@ -20,6 +21,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/mailer"
 	"github.com/shutthegoatup/prospector/internal/privacy"
 	"github.com/shutthegoatup/prospector/internal/say"
+	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
@@ -189,6 +191,12 @@ func memberCommand() *cobra.Command {
 				if err != nil {
 					return fmt.Errorf("no user %q", args[1])
 				}
+				// Held to the free seats as the server holds its owners.
+				charging, err := seats.ConfigFrom(os.Getenv)
+				if err != nil {
+					return err
+				}
+				s.Charged = charging != nil
 				return s.AddMember(ctx, o.ID, u.ID, arg(args, 2, "owner"), u.Name, "cli")
 			})})
 }
@@ -493,4 +501,88 @@ func ssoOff(ctx context.Context, s *app.Store, args []string) error {
 	}
 	fmt.Println(o.Slug, "no longer requires single sign-on; passwords work again")
 	return nil
+}
+
+func seatsCommand() *cobra.Command {
+	waive := &cobra.Command{Use: "waive <org> <until YYYY-MM-DD> <reason>…", Args: cobra.MinimumNArgs(3),
+		Short: "Keep an organisation clear of its terms for paying until a day, as while a renewal is agreed"}
+	lifts := waive.Flags().String("lifts", "all", "what the waiver lifts: all, or lock to leave it readable but not changeable")
+	by := waive.Flags().String("by", "cli", "who granted it")
+	waive.RunE = withStore(func(ctx context.Context, s *app.Store, args []string) error {
+		o, err := s.OrgBySlug(ctx, args[0])
+		if err != nil {
+			return fmt.Errorf("no organisation %q", args[0])
+		}
+		until, err := time.ParseInLocation(time.DateOnly, args[1], time.Local)
+		if err != nil {
+			return fmt.Errorf("until should be a day such as 2027-02-01, not %q", args[1])
+		}
+		block := map[string]entitlement.Block{"all": entitlement.BlockWrites | entitlement.BlockEntitlement, "lock": entitlement.BlockEntitlement}[*lifts]
+		if block == 0 {
+			return fmt.Errorf("--lifts is all or lock, not %q", *lifts)
+		}
+		w, err := s.WaiveSeatTerms(ctx, o.ID, block, until, *by, strings.Join(args[2:], " "))
+		if err == nil {
+			fmt.Println("waiver", w.ID, "lifts", *lifts, "until", args[1])
+		}
+		return err
+	})
+	return group("seats", "An organisation's terms for paying for its seats",
+		&cobra.Command{Use: "terms <org> <days to read-only> <days to locked> | terms <org> default", Args: cobra.RangeArgs(2, 3),
+			Short: "Set how long past an unpaid invoice an organisation can only be read, and can't be opened (0 is never)",
+			RunE:  withStore(seatTerms)},
+		waive,
+		&cobra.Command{Use: "unwaive <org> <waiver>", Args: cobra.ExactArgs(2), Short: "End a waiver before its day",
+			RunE: withStore(func(ctx context.Context, s *app.Store, args []string) error {
+				o, err := s.OrgBySlug(ctx, args[0])
+				if err != nil {
+					return fmt.Errorf("no organisation %q", args[0])
+				}
+				id, err := strconv.ParseInt(args[1], 10, 64)
+				if err != nil {
+					return fmt.Errorf("%q isn't a waiver's number", args[1])
+				}
+				return s.EndSeatWaiver(ctx, o.ID, id, "cli")
+			})},
+		&cobra.Command{Use: "paid <org> <invoice> <reference>…", Args: cobra.MinimumNArgs(3),
+			Short: "Record an invoice as paid outside Stripe, by cash, cheque or transfer, and tell Stripe",
+			RunE:  withStore(seatsPaid)},
+	)
+}
+
+func seatTerms(ctx context.Context, s *app.Store, args []string) error {
+	o, err := s.OrgBySlug(ctx, args[0])
+	if err != nil {
+		return fmt.Errorf("no organisation %q", args[0])
+	}
+	if len(args) == 2 {
+		if args[1] != "default" {
+			return fmt.Errorf("give the days to read-only and to locked, or default")
+		}
+		return s.SetSeatTerms(ctx, o.ID, nil, nil, "cli")
+	}
+	var days [2]int
+	for i, a := range args[1:] {
+		if days[i], err = strconv.Atoi(a); err != nil {
+			return fmt.Errorf("%q isn't a number of days", a)
+		}
+	}
+	return s.SetSeatTerms(ctx, o.ID, &days[0], &days[1], "cli")
+}
+
+func seatsPaid(ctx context.Context, s *app.Store, args []string) error {
+	o, err := s.OrgBySlug(ctx, args[0])
+	if err != nil {
+		return fmt.Errorf("no organisation %q", args[0])
+	}
+	charging, err := seats.ConfigFrom(os.Getenv)
+	if err != nil {
+		return err
+	}
+	if charging == nil {
+		return fmt.Errorf("recording a payment needs the STRIPE_ variables the server charges with")
+	}
+	s.Charged = true
+	b := seats.New(*charging, &s.SeatStore, "")
+	return b.PaidOutOfBand(ctx, o.ID, args[1], strings.Join(args[2:], " "), "cli")
 }

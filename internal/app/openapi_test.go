@@ -153,9 +153,9 @@ func TestTheSpecIsServedAndEveryOperationNamesAScopeAKeyCanHave(t *testing.T) {
 		for method, op := range item.Operations() {
 			ops++
 			scopes := apidoc.OpScopes(op)
-			if slices.Contains(op.Tags, "account") {
+			if slices.Contains(op.Tags, "account") || slices.Contains(op.Tags, "operator") {
 				if len(scopes) > 0 || op.Security == nil {
-					t.Errorf("%s %s is an account's: it should say its security, and offer a key none", method, path)
+					t.Errorf("%s %s is an account's or the server's operators': it should say its security, and offer a key none", method, path)
 				}
 				continue
 			}

@@ -15,7 +15,11 @@ import (
 )
 
 // SSOStore is the single sign-on area's queries: an organisation's own identity provider and its domains.
-type SSOStore struct{ *store.Core }
+type SSOStore struct {
+	*store.Core
+	// Seats has someone joining past an organisation's free seats wait for it to pay.
+	Seats SeatGate
+}
 
 func (s *SSOStore) SSO(ctx context.Context, org int64) (*store.SSO, error) {
 	c := &store.SSO{}
@@ -172,7 +176,16 @@ func (s *SSOStore) SSOUser(ctx context.Context, org *store.Org, c *store.SSO, wh
 		if !c.AutoJoin {
 			return ErrNotMember
 		}
+		if err := store.HoldOrg(tx, org.ID); err != nil {
+			return err
+		}
+		if err := admitSeat(s.Seats, tx, org.ID); err != nil {
+			return err
+		}
 		if err := tx.Create(&store.Membership{OrgID: org.ID, UserID: u.ID, Role: "member", CallerName: u.Name}).Error; err != nil {
+			return err
+		}
+		if err := seatsChanged(s.Seats, tx, org.ID); err != nil {
 			return err
 		}
 		return s.Log(tx, org.ID, 0, nil, "sso", store.ActMemberJoin, &u.Email)

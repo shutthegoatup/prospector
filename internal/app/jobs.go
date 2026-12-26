@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -88,6 +89,7 @@ func (a *App) queues() []worked {
 		{store.QueueCampaignsDead, store.RowWork(a.sender.PauseFaultedCampaign), 1},
 		{store.QueueRuns, store.RowWork(a.runs.Run), agents.MaxRunning},
 		{store.QueueRunsDead, store.RowWork(a.runs.Abandon), 1},
+		{store.QueueSeats, store.RowWork(a.sendSeatCount), 1},
 	}
 }
 
@@ -134,4 +136,12 @@ func traced(next drover.Handler) drover.Handler {
 		defer span.End()
 		return next(ctx, j)
 	}
+}
+
+// sendSeatCount is a seat count's job, which a server that no longer charges lets go.
+func (a *App) sendSeatCount(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	if a.seats == nil {
+		return drover.Discard(errors.New("this server doesn't charge for seats"))
+	}
+	return a.seats.SendCount(ctx, j)
 }

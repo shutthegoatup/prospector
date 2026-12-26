@@ -31,6 +31,7 @@ const env: NodeJS.ProcessEnv = {
   PROSPECTOR_URL: base,
   SMTP_ADDR: `127.0.0.1:${smtpPort}`,
   MAIL_FROM: "Prospector <a11y@prospector.example>",
+  PROSPECTOR_OPERATORS: member.email,
 };
 const root = new URL("../..", import.meta.url).pathname;
 const cli = (args: string[], input?: string) =>

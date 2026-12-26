@@ -33,6 +33,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/say"
+	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tickets"
@@ -51,6 +52,7 @@ type App struct {
 	idps      identity.IdPCache
 
 	// How it is set up, from Config.
+	operators                       Operators
 	base, frontOrg, securityContact string
 	mail                            *mailer.Server
 	social                          []identity.SocialWay
@@ -79,6 +81,8 @@ type App struct {
 	// jobs is drover, which fires serve's sweeps and hands out its queues' jobs; nil
 	// works none.
 	jobs *drover.Client
+	// seats charges for members through Stripe; nil charges nothing.
+	seats *seats.Billing
 
 	// sending counts the mail still on its way out, which stopping waits for.
 	sending sync.WaitGroup
@@ -104,6 +108,10 @@ type Config struct {
 	Tracer trace.TracerProvider
 	// Jobs is drover, on the store's database, for serve's background work.
 	Jobs *drover.Client
+	// Seats charges for members past the free ones through Stripe; nil charges nothing.
+	Seats *seats.Config
+	// Operators are the addresses of whoever runs the server; see Operators.
+	Operators Operators
 
 	// The rest stand in for the real thing in tests; zero is the real thing.
 	// Send and Later stand in for SMTP and for a goroutine.
@@ -127,6 +135,8 @@ type Config struct {
 	ReadLimit, WriteLimit time.Duration
 	// MaxBody is the most any request may send: bodyCeiling.
 	MaxBody int64
+	// SeatsAPI is where Stripe is reached in place of its own address.
+	SeatsAPI string
 }
 
 // New is the app over a store, set up as cfg says, with each of its parts built.
@@ -135,6 +145,14 @@ func New(s *Store, cfg Config) *App {
 		base: cfg.Base, frontOrg: cfg.FrontOrg, securityContact: cfg.SecurityContact, mail: cfg.Mail, social: cfg.Social,
 		send: cfg.Send, later: cfg.Later, sleep: cfg.Sleep, outbound: cfg.Outbound, txt: cfg.TXT, hookClient: cfg.HookClient,
 		vendorClient: cfg.VendorClient, vendorBase: cfg.VendorBase, readLimit: cfg.ReadLimit, writeLimit: cfg.WriteLimit, maxBody: cfg.MaxBody, tracer: cfg.Tracer, jobs: cfg.Jobs}
+	a.operators = cfg.Operators
+	if cfg.Seats != nil {
+		s.Charged = true
+		a.seats = seats.New(*cfg.Seats, &s.SeatStore, a.base)
+		if cfg.SeatsAPI != "" {
+			a.seats.Stripe.BaseURL, a.seats.Stripe.HTTPClient = cfg.SeatsAPI, nil
+		}
+	}
 	a.auth = &identity.Auth{Store: &s.IdentityStore, SSO: &s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
 		Logins: &a.logins, IdPs: &a.idps, App: a}
 	a.runs = &agents.Runner{Store: &s.AgentStore, Orgs: &s.IdentityStore, App: a}
@@ -266,7 +284,11 @@ func (a *App) hookHTTP() *http.Client {
 
 // hookProviders are the services that post to /hooks/{name}.
 func (a *App) hookProviders() map[string]hooks.Provider {
-	return map[string]hooks.Provider{marketing.Postmark: marketing.PostmarkHook{Mail: &a.s.OutreachStore}}
+	p := map[string]hooks.Provider{marketing.Postmark: marketing.PostmarkHook{Mail: &a.s.OutreachStore}}
+	if a.seats != nil {
+		p[seats.Provider] = seats.Hook{Billing: a.seats}
+	}
+	return p
 }
 
 // noted is whether the store's call went through, logging it when it didn't.
@@ -550,6 +572,8 @@ func (a *App) signInRoutes(mux *http.ServeMux) {
 	})
 	// Where a new member lands until they have chosen a password; everyone else changes
 	// theirs in Settings.
+	// The operator page's calls are each refused to anyone else; the page itself is the shell.
+	mux.HandleFunc("GET /operator", a.member(a.shell))
 	mux.HandleFunc("GET /password", a.member(func(w http.ResponseWriter, r *http.Request) {
 		if !reqOf(r).User.MustChangePassword {
 			http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -596,6 +620,10 @@ func (a *App) home(w http.ResponseWriter, r *http.Request) {
 	if len(q.Orgs) > 0 {
 		m, _ := a.s.Membership(r.Context(), q.Orgs[0].ID, q.User.ID)
 		http.Redirect(w, r, "/o/"+q.Orgs[0].Slug+"/"+identity.Landing(m), http.StatusSeeOther)
+		return
+	}
+	if a.operators.Operator(q) {
+		http.Redirect(w, r, "/operator", http.StatusSeeOther)
 		return
 	}
 	// A session an organisation's provider began, whose day has run out, opens nothing.

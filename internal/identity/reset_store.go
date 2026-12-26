@@ -85,7 +85,10 @@ func (s *IdentityStore) RedeemPasswordToken(ctx context.Context, token, password
 		if spent.RowsAffected != 1 {
 			return ErrBadLink
 		}
-		return s.savePasswordIn(tx, u.ID, string(hash), "")
+		if err := s.savePasswordIn(tx, u.ID, string(hash), ""); err != nil {
+			return err
+		}
+		return proveEmail(tx, u.ID)
 	})
 }
 

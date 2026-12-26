@@ -72,11 +72,30 @@ test("the switcher opens each organisation where its member starts", async () =>
   expect(screen.getByRole("link", { name: /Alpha/, hidden: true }).getAttribute("href")).toBe("/o/alpha/");
 });
 
+const notCharged = { charged: false, members: 1, free: 5, paying: false, has_billing: false, has_card: false, standing: { stage: "active", blocks: [] } };
+
 test("the sidebar shows the logo, in the light palette", async () => {
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, notCharged));
   await sidebar(nav({ owner: true, role: "owner", sales: true, support: true }));
   const logo = screen.getByRole("link", { name: /Prospector/ });
   expect(logo.querySelector("img")?.getAttribute("src")).toBe("/assets/img/mark.svg");
   expect(document.querySelector(".dark")).toBeNull();
+});
+
+test("an owner is told above every page when the organisation is behind on paying for seats", async () => {
+  server.use(
+    answer("get", "/o/{org}/api/v1/seats", 200, {
+      ...notCharged,
+      charged: true,
+      members: 7,
+      paying: true,
+      has_card: true,
+      standing: { stage: "read_only", blocks: ["changes"] },
+    }),
+  );
+  await sidebar(nav({ owner: true, role: "owner" }));
+  expect((await screen.findByText(/^Read only: behind on paying for seats/)).closest("[role=status]")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Seats in Settings" }).getAttribute("href")).toBe("/o/alpha/settings");
 });
 
 test("an organisation that can't be read says why, as an alert", async () => {

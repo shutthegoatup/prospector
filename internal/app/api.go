@@ -80,7 +80,7 @@ func (a *App) MCPServer(q *request.Req) *mcp.Server {
 	current := func(ctx context.Context) (*store.Org, error) { return a.s.OrgByID(ctx, org.ID) }
 	s := mcp.NewServer(&mcp.Implementation{Name: "prospector", Title: "Prospector: " + org.Name, Version: "1"},
 		&mcp.ServerOptions{Instructions: agents.Instructions(org, k)})
-	s.AddReceivingMiddleware(a.traceCalls)
+	s.AddReceivingMiddleware(a.seatStandingCalls(org.ID), a.traceCalls)
 	if k.Has("read") {
 		addTool(s, &mcp.Tool{Name: "guidance", Description: "How to research and draft for this organisation: the same text as the server instructions. Read it first if your client doesn't show those."},
 			func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, *GuidanceOut, error) {
