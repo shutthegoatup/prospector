@@ -86,14 +86,14 @@ const v = {
     id: "zvRLDs",
     description: "Shown to owners when an invoice for seats is overdue. {date} is when the organisation becomes read-only",
   }),
-  readOnly: defineMessage<{ free: number }>({
-    defaultMessage: "Read only: behind on paying for seats, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
-    id: "s+3cnj",
+  readOnly: defineMessage({
+    defaultMessage: "Read only: behind on paying for seats, so nothing here can be changed, and no seats added, until an owner pays.",
+    id: "Knr1Wb",
     description: "Shown to owners when the organisation is too far behind on paying for seats to change anything",
   }),
-  locked: defineMessage<{ free: number }>({
-    defaultMessage: "Locked: too far behind on paying for seats to be opened. An owner can pay, take its data out, or take members out until there are {free}.",
-    id: "MISSEQ",
+  locked: defineMessage({
+    defaultMessage: "Locked: too far behind on paying for seats to be opened, and nothing more is billed meanwhile. An owner can pay, or take its data out.",
+    id: "o+yYao",
     description: "Shown to owners when the organisation is so far behind on paying that nothing in it can be opened",
   }),
 };
@@ -107,9 +107,9 @@ function useNotice(s: Seats | undefined): Notice | undefined {
   const day = (at: string) => intl.formatDate(at, { day: "numeric", month: "long", year: "numeric" });
   switch (s.standing.stage) {
     case "locked":
-      return { message: v.locked, values: { free: s.free } };
+      return { message: v.locked };
     case "read_only":
-      return { message: v.readOnly, values: { free: s.free } };
+      return { message: v.readOnly };
     case "no_plan":
       return { message: m.noPlan };
     case "grace":

@@ -21,6 +21,9 @@ type SeatAccount struct {
 	Quantity           int    `gorm:"not null;default:0"`
 	PeriodEnd          *time.Time
 	CancelAtPeriodEnd  bool `gorm:"not null;default:false"`
+	// CollectionPause is how Stripe's collection of the subscription is paused, and empty
+	// while it collects.
+	CollectionPause string `gorm:"not null;default:''"`
 	// UnpaidSince is when the oldest invoice still owed fell due, as Stripe last said; nil
 	// when nothing is owed. The organisation's terms run from it.
 	UnpaidSince *time.Time
@@ -80,4 +83,17 @@ type SeatPayment struct {
 func SeatJob(org int64) drover.Message {
 	return drover.Message{Queue: QueueSeats, Data: RowJob{Org: org, ID: org},
 		Options: []drover.SendOption{drover.UniqueWhileQueued("seats:" + strconv.FormatInt(org, 10))}}
+}
+
+// SeatCollectionJob brings Stripe's collection of an organisation's subscription in line
+// with its standing, now or, for when the standing next changes, at at. One waits per
+// organisation for each time.
+func SeatCollectionJob(org int64, at time.Time) drover.Message {
+	key := "seat-collection:" + strconv.FormatInt(org, 10)
+	opts := []drover.SendOption{}
+	if !at.IsZero() {
+		key += ":" + strconv.FormatInt(at.Unix(), 10)
+		opts = append(opts, drover.At(at))
+	}
+	return drover.Message{Queue: QueueSeatCollection, Data: RowJob{Org: org, ID: org}, Options: append(opts, drover.UniqueWhileQueued(key))}
 }

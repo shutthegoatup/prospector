@@ -20,15 +20,9 @@ import (
 
 const day = 24 * time.Hour
 
-// The stages of an organisation's terms, in the order they come.
-const (
-	StageGrace    = "grace"
-	StageReadOnly = "read_only"
-	StageLocked   = request.LockedStage
-)
-
 // Default terms run from when the oldest invoice still owed fell due: a warning from
-// GraceDays, nothing changed after ReadOnlyDays, and nothing opened after LockedDays.
+// GraceDays, nothing changed after ReadOnlyDays, and nothing opened or billed after
+// LockedDays.
 const (
 	GraceDays    = 14
 	ReadOnlyDays = 30
@@ -49,13 +43,13 @@ func Terms(a store.SeatAccount) entitlement.Policy {
 	}
 	var p entitlement.Policy
 	if first := min(nonZero(readOnly), nonZero(locked)); first < math.MaxInt && GraceDays < first {
-		p = append(p, entitlement.Stage{Name: StageGrace, After: GraceDays * day})
+		p = append(p, entitlement.Stage{Name: entitlement.StageGrace, After: GraceDays * day})
 	}
 	if readOnly > 0 {
-		p = append(p, entitlement.Stage{Name: StageReadOnly, After: time.Duration(readOnly) * day, Block: entitlement.BlockWrites})
+		p = append(p, entitlement.Stage{Name: entitlement.StageReadOnly, After: time.Duration(readOnly) * day, Block: ReadOnly})
 	}
 	if locked > 0 {
-		p = append(p, entitlement.Stage{Name: StageLocked, After: time.Duration(locked) * day, Block: entitlement.BlockWrites | entitlement.BlockEntitlement})
+		p = append(p, entitlement.Stage{Name: entitlement.StageLocked, After: time.Duration(locked) * day, Block: Locked})
 	}
 	return p
 }
@@ -67,34 +61,41 @@ func nonZero(days int) int {
 	return days
 }
 
-// StageNoPlan names the standing of an organisation whose subscription isn't Live.
-const StageNoPlan = "no_plan"
+// What the terms' stages block, as Kill Bill's overdue states do. A locked organisation
+// has no free plan to fall back to, so BlockEntitlement refuses even its reads.
+const (
+	ReadOnly = entitlement.BlockWrites | entitlement.BlockChange
+	Locked   = ReadOnly | entitlement.BlockEntitlement | entitlement.BlockBilling
+)
+
+// StageNoPlan names the standing of an organisation past its free seats whose
+// subscription isn't Live, while it owes nothing.
+const StageNoPlan = request.NoPlanStage
 
 // StandingOf is where an organisation's billing stands at now, worked out afresh from
-// what is stored: every check of what it may do asks this. Only an organisation past its
-// free seats with a subscription is held to anything; one whose subscription isn't Live
-// has no plan past the free seats, so nothing in it changes; otherwise its terms run
-// from when it fell behind, less what waivers lift.
+// what is stored: every check of what it may do asks this. While anything is owed its
+// terms run from when it fell behind, less what waivers lift, however few members it
+// has and whatever became of its subscription: neither taking members out nor
+// cancelling gets out of a debt. Past its free seats with no Live subscription, it has
+// no plan for them, and can at most read.
 func StandingOf(a store.SeatAccount, members int64, waivers []store.SeatWaiver, now time.Time) entitlement.Standing {
-	if members <= Free || a.StripeSubscription == "" {
-		return entitlement.Standing{Stage: entitlement.StageActive}
+	st := entitlement.Standing{Stage: entitlement.StageActive}
+	if a.StripeSubscription == "" {
+		return st
 	}
-	return planStanding(a, waivers, now)
-}
-
-func planStanding(a store.SeatAccount, waivers []store.SeatWaiver, now time.Time) entitlement.Standing {
-	if !Live(a) {
-		return entitlement.Standing{Stage: StageNoPlan, Block: entitlement.BlockWrites}
-	}
-	var due time.Time
 	if a.UnpaidSince != nil {
-		due = *a.UnpaidSince
+		lifts := make([]entitlement.Waiver, len(waivers))
+		for i, w := range waivers {
+			lifts[i] = entitlement.Waiver{Lifts: entitlement.Block(w.Lifts), Until: w.Until}
+		}
+		st = Terms(a).At(*a.UnpaidSince, now).Waive(now, lifts...)
 	}
-	lifts := make([]entitlement.Waiver, len(waivers))
-	for i, w := range waivers {
-		lifts[i] = entitlement.Waiver{Lifts: entitlement.Block(w.Lifts), Until: w.Until}
+	if members > Free && !Live(a) && !st.Blocks(entitlement.BlockWrites) {
+		// Not BlockEntitlement, which would refuse reads the free seats still grant, nor
+		// BlockChange, since starting a plan is the way out.
+		st.Stage, st.Block = StageNoPlan, st.Block|entitlement.BlockWrites
 	}
-	return Terms(a).At(due, now).Waive(now, lifts...)
+	return st
 }
 
 // Live is whether the account's subscription is one Stripe still bills, as the billing
@@ -128,6 +129,11 @@ func FactsIn(tx *gorm.DB, org int64, now time.Time) (Facts, error) {
 	return f, inForce(tx, now).Where("org_id = ?", org).Order("until").Find(&f.Waivers).Error
 }
 
+// SeatFacts are org's facts at now.
+func (s *SeatStore) SeatFacts(ctx context.Context, org int64, now time.Time) (Facts, error) {
+	return FactsIn(s.DB.WithContext(ctx), org, now)
+}
+
 // CheckAccess is nil when org may do what access is, and otherwise the standing's
 // Denial. A server that doesn't charge holds no one to anything.
 func (s *SeatStore) CheckAccess(ctx context.Context, org int64, access entitlement.Access) error {
@@ -152,7 +158,8 @@ var (
 	errFewerThanNone = say.New("days can't be fewer than none")
 	errLockFirst     = say.New("locking has to come after read-only, or never")
 	errWaiverPast    = say.New("a waiver has to end after now")
-	errWaiverLifts   = say.New("a waiver has to lift changes, the lock, or both")
+	errWaiverLifts   = say.New("a waiver has to lift writes, the entitlement, changes or billing, and nothing else")
+	errWaiverUnpaid  = say.New("a waiver that lifts the entitlement has to lift billing too, or the organisation is used and not billed")
 )
 
 // SetSeatTerms sets org's own terms, or with both nil the server's default again, for
@@ -177,6 +184,9 @@ func (s *SeatStore) SetSeatTerms(ctx context.Context, org int64, readOnly, locke
 		if err != nil {
 			return err
 		}
+		if err := s.checkCollection(tx, org); err != nil {
+			return err
+		}
 		return s.Log(tx, org, 0, nil, actor, store.ActSeatsTerms, &said)
 	})
 }
@@ -194,11 +204,17 @@ func (s *SeatStore) WaiveSeatTerms(ctx context.Context, org int64, lifts entitle
 	if !until.After(w.CreatedAt) {
 		return w, errWaiverPast
 	}
-	if lifts&(entitlement.BlockWrites|entitlement.BlockEntitlement) == 0 {
+	if lifts == 0 || lifts&^Locked != 0 {
 		return w, errWaiverLifts
+	}
+	if lifts&entitlement.BlockEntitlement != 0 && lifts&entitlement.BlockBilling == 0 {
+		return w, errWaiverUnpaid
 	}
 	return w, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&w).Error; err != nil {
+			return err
+		}
+		if err := s.checkCollection(tx, org); err != nil {
 			return err
 		}
 		said := until.UTC().Format(time.DateOnly) + ": " + w.Reason
@@ -218,6 +234,9 @@ func (s *SeatStore) EndSeatWaiver(ctx context.Context, org, waiver int64, actor 
 		if ended.RowsAffected != 1 {
 			return store.NoSuch("no such waiver of this organisation's in force")
 		}
+		if err := s.checkCollection(tx, org); err != nil {
+			return err
+		}
 		said := strconv.FormatInt(waiver, 10)
 		return s.Log(tx, org, 0, nil, actor, store.ActSeatsUnwaive, &said)
 	})
@@ -236,8 +255,14 @@ func (s *SeatStore) KeepUnpaidSince(ctx context.Context, org int64, customer str
 	if !since.IsZero() {
 		at = &since
 	}
-	return s.DB.WithContext(ctx).Model(&store.SeatAccount{}).Where("org_id = ? and stripe_customer = ?", org, customer).
-		Updates(map[string]any{"unpaid_since": at, "updated_at": time.Now()}).Error
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Model(&store.SeatAccount{}).Where("org_id = ? and stripe_customer = ?", org, customer).
+			Updates(map[string]any{"unpaid_since": at, "updated_at": time.Now()}).Error
+		if err != nil {
+			return err
+		}
+		return s.checkCollection(tx, org)
+	})
 }
 
 // SeatPayment is the record of org's invoice paid outside Stripe: the one already made for

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -213,12 +214,13 @@ func TestAnOperatorSetsTermsGrantsWaiversAndRecordsPayments(t *testing.T) {
 		t.Fatalf("locking before read-only: %d %s", code, body)
 	}
 	code, body = call(t, ops, "DELETE", base+"/terms", "", nil)
-	if got := org(code, body, "the default again", http.StatusOK); got.Standing.Stage != "read_only" || !got.Terms.Default {
+	if got := org(code, body, "the default again", http.StatusOK); got.Standing.Stage != "read_only" || !got.Terms.Default ||
+		!slices.Equal(got.Standing.Blocks, []api.SeatStandingBlocks{"writes", "change"}) {
 		t.Fatalf("back on the default: %+v", got)
 	}
 
 	until := time.Now().Add(10 * 24 * time.Hour).UTC().Truncate(time.Second)
-	code, body = call(t, ops, "POST", base+"/waivers", "application/json", map[string]any{"lifts": []string{"changes", "plan"}, "until": until, "reason": "renewal agreed", "granted_by": "someone else"})
+	code, body = call(t, ops, "POST", base+"/waivers", "application/json", map[string]any{"lifts": []string{"writes", "entitlement", "change", "billing"}, "until": until, "reason": "renewal agreed", "granted_by": "someone else"})
 	got := org(code, body, "a waiver", http.StatusCreated)
 	if len(got.Waivers) != 1 || got.Waivers[0].GrantedBy != "ops@host.example" || !got.Waivers[0].Until.Equal(until) || got.Standing.Stage != "read_only" || len(got.Standing.Blocks) != 0 {
 		t.Fatalf("under a waiver: %+v", got)
@@ -226,8 +228,11 @@ func TestAnOperatorSetsTermsGrantsWaiversAndRecordsPayments(t *testing.T) {
 	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "Yachts", "brief": "Yacht builders."}); code != http.StatusCreated {
 		t.Fatalf("a change under a waiver: %d %s", code, body)
 	}
-	if code, body := call(t, ops, "POST", base+"/waivers", "application/json", map[string]any{"lifts": []string{"changes"}, "until": time.Now().Add(-time.Hour), "reason": "late"}); code != http.StatusBadRequest {
+	if code, body := call(t, ops, "POST", base+"/waivers", "application/json", map[string]any{"lifts": []string{"writes"}, "until": time.Now().Add(-time.Hour), "reason": "late"}); code != http.StatusBadRequest {
 		t.Fatalf("a waiver already over: %d %s", code, body)
+	}
+	if code, body := call(t, ops, "POST", base+"/waivers", "application/json", map[string]any{"lifts": []string{"writes", "entitlement", "change"}, "until": until, "reason": "free"}); code != http.StatusBadRequest {
+		t.Fatalf("a waiver opening it while unbilled: %d %s", code, body)
 	}
 	code, body = call(t, ops, "DELETE", base+"/waivers/"+strconv.FormatInt(got.Waivers[0].Id, 10), "", nil)
 	if got := org(code, body, "ending the waiver", http.StatusOK); len(got.Waivers) != 0 || len(got.Standing.Blocks) == 0 {

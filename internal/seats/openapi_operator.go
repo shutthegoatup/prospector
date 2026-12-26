@@ -62,7 +62,7 @@ func (s SeatsAPI) GrantOperatorWaiver(ctx context.Context, in api.GrantOperatorW
 	}
 	lifts, ok := BlockOf(slicesx.Map(in.Body.Lifts, func(l api.GrantOperatorWaiverJSONBodyLifts) string { return string(l) }))
 	if !ok {
-		return nil, say.New("a waiver lifts changes, plan, or both")
+		return nil, say.New("a waiver lifts writes, entitlement, change or billing")
 	}
 	if _, err := s.Seats.WaiveSeatTerms(ctx, in.Id, lifts, in.Body.Until, operator(ctx), in.Body.Reason); err != nil {
 		return nil, err

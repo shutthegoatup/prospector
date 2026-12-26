@@ -54,7 +54,7 @@ var acrossOrganisations = map[string]bool{
 	"SaveSSO": true,
 	// The server's own sweeps, over every organisation; what they find is then handled
 	// by methods that take its organisation.
-	"QueuePendingRuns": true, "QueuePendingCampaigns": true, "Users": true,
+	"QueuePendingRuns": true, "QueuePendingCampaigns": true, "Users": true, "CheckSeatCollections": true,
 	// The search indexes, built at start-up for everyone's rows.
 	"IndexSearch": true,
 	// A signer has only the token in their link or cookie; the session it finds names
@@ -416,6 +416,7 @@ var saysNothingBack = map[string]bool{
 	"CanAddMember": true, "SeatCount": true, "SeatAttempt": true, "RefuseSeatAttempt": true, "KeepSeatCustomer": true,
 	"StartSeats": true, "KeepSeatSubscription": true, "KeepSeatCard": true, "CheckAccess": true, "SeatStanding": true,
 	"KeepUnpaidSince": true, "SetSeatTerms": true, "EndSeatWaiver": true, "WaiveSeatTerms": true, "SeatPayment": true,
+	"SeatFacts": true, "CheckSeatCollection": true, "MoveSeatCollection": true,
 
 	// Need a key and an https address the fuzzing's words aren't; TestAWebhookStaysInItsOrganisation tries them.
 	"AddWebhook": true, "ChangeWebhook": true, "RotateWebhookSecret": true, "DeleteWebhook": true,

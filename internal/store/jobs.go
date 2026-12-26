@@ -26,6 +26,9 @@ const (
 	QueueRunsDead      = "agent-runs-dead"
 	// QueueSeats sends Stripe each organisation's seat count.
 	QueueSeats = "seat-counts"
+	// QueueSeatCollection pauses and resumes Stripe's collection of each organisation's
+	// seats as its standing blocks billing.
+	QueueSeatCollection = "seat-collection"
 )
 
 // JobQueues are the queues' settings, declared whenever the store is opened.
@@ -56,6 +59,8 @@ var JobQueues = []struct {
 	// A count is absolute, so two sent at once could land out of order: one runs at a
 	// time across every server.
 	{QueueSeats, drover.QueueConfig{MaxAttempts: 20, RetryDelayMax: time.Hour, Lease: 30 * time.Second, TimeLimit: 2 * time.Minute, MaxRunning: 1}},
+	// A pause and a resume of one subscription sent at once could land out of order.
+	{QueueSeatCollection, drover.QueueConfig{MaxAttempts: 20, RetryDelayMax: time.Hour, Lease: 30 * time.Second, TimeLimit: 2 * time.Minute, MaxRunning: 1}},
 }
 
 // ReadyJobs brings drover's schema up to date and declares the queues.

@@ -59,6 +59,7 @@ var (
 	ActSeatsWaive   = named("seats:waive")
 	ActSeatsUnwaive = named("seats:unwaive")
 	ActSeatsPaid    = named("seats:paid")
+	ActSeatsCollect = named("seats:collection")
 	ActSettings     = named("settings:change")
 	ActSSO          = named("sso:change")
 	ActSSOAddDomain = named("sso:add-domain")

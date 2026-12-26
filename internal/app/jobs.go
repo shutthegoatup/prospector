@@ -40,6 +40,17 @@ func (a *App) sweeps() []sweep {
 			a.carryOver(ctx)
 			return nil
 		}},
+		// Each change that can move a standing checks its collection as it is made, and
+		// asks for a check at the standing's next stage; this catches any it missed.
+		{"seat-collection-check", "*/15 * * * *", func(ctx context.Context) error {
+			if a.seats == nil {
+				return nil
+			}
+			if err := a.s.CheckSeatCollections(ctx); err != nil {
+				log.Printf("seats: checking what Stripe collects: %v", err)
+			}
+			return nil
+		}},
 		{"webhook-prune", "@hourly", func(ctx context.Context) error {
 			if err := a.s.PruneDeliveries(ctx, time.Now()); err != nil {
 				log.Printf("webhooks: forgetting old deliveries: %v", err)
@@ -90,6 +101,7 @@ func (a *App) queues() []worked {
 		{store.QueueRuns, store.RowWork(a.runs.Run), agents.MaxRunning},
 		{store.QueueRunsDead, store.RowWork(a.runs.Abandon), 1},
 		{store.QueueSeats, store.RowWork(a.sendSeatCount), 1},
+		{store.QueueSeatCollection, store.RowWork(a.reconcileSeatCollection), 1},
 	}
 }
 
@@ -144,4 +156,13 @@ func (a *App) sendSeatCount(ctx context.Context, j *drover.Job[store.RowJob]) er
 		return drover.Discard(errors.New("this server doesn't charge for seats"))
 	}
 	return a.seats.SendCount(ctx, j)
+}
+
+// reconcileSeatCollection is a collection job, which a server that no longer charges
+// lets go.
+func (a *App) reconcileSeatCollection(ctx context.Context, j *drover.Job[store.RowJob]) error {
+	if a.seats == nil {
+		return drover.Discard(errors.New("this server doesn't charge for seats"))
+	}
+	return a.seats.ReconcileCollection(ctx, j)
 }

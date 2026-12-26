@@ -1163,6 +1163,10 @@
     "defaultMessage": "Nobody has been invited yet.",
     "description": "When no customer has been invited to their page"
   },
+  "BNxm82": {
+    "defaultMessage": "Everything: it can be changed, opened and billed",
+    "description": "Option: a waiver that lifts read-only and the lock"
+  },
   "BPPNDa": {
     "defaultMessage": "Where answering it stands",
     "description": "What a screen reader calls the choice of where answering an enquiry stands"
@@ -1655,10 +1659,6 @@
     "defaultMessage": "Require it",
     "description": "Label of the setting that makes single sign-on the only way in"
   },
-  "HKIExL": {
-    "defaultMessage": "The lock only: it can be opened, not changed",
-    "description": "Option: a waiver that lifts only the lock"
-  },
   "HLs2rn": {
     "defaultMessage": "Work the task here, each with the model and tools set on the Agents page, each on its own request. What they find waits in Research.",
     "description": "Under the heading of a task's section of the app's own agents. Agents and Research are the pages of those names"
@@ -1831,6 +1831,10 @@
     "defaultMessage": "“{reason}”",
     "description": "A signer's reason for declining an agreement, quoted"
   },
+  "JESHYs": {
+    "defaultMessage": "The lock only: it can be opened and is billed, but not changed",
+    "description": "Option: a waiver that lifts only the lock, so the organisation can be read and Stripe collects again"
+  },
   "JEshDK": {
     "defaultMessage": "Send a campaign to everyone in conversation or at a customer, through your own mail server, each with an unsubscribe link",
     "description": "What an API key with the campaigns:send scope can do"
@@ -1878,6 +1882,10 @@
   "JX+D3g": {
     "defaultMessage": "Ask for more",
     "description": "Label of the box for asking a search for more"
+  },
+  "JXD41p": {
+    "defaultMessage": "opening it",
+    "description": "What a waiver lifts, in a list: the block on opening the organisation at all"
   },
   "JZ4bFJ": {
     "defaultMessage": "Save",
@@ -1978,6 +1986,10 @@
   "KetojS": {
     "defaultMessage": "Nobody yet",
     "description": "The owner choice for a deal nobody owns"
+  },
+  "Knr1Wb": {
+    "defaultMessage": "Read only: behind on paying for seats, so nothing here can be changed, and no seats added, until an owner pays.",
+    "description": "Shown to owners when the organisation is too far behind on paying for seats to change anything"
   },
   "KoActI": {
     "defaultMessage": "Reject",
@@ -2114,10 +2126,6 @@
   "MIObum": {
     "defaultMessage": "Saved.",
     "description": "Beside the save button once a data vendor's settings are saved"
-  },
-  "MISSEQ": {
-    "defaultMessage": "Locked: too far behind on paying for seats to be opened. An owner can pay, take its data out, or take members out until there are {free}.",
-    "description": "Shown to owners when the organisation is so far behind on paying that nothing in it can be opened"
   },
   "MKASt/": {
     "defaultMessage": "Scopes",
@@ -2875,6 +2883,10 @@
     "defaultMessage": "It may be in another organisation, or the link is wrong.",
     "description": "When a task's page is opened for a task that isn't there: why"
   },
+  "UkOh0K": {
+    "defaultMessage": "billing",
+    "description": "What a waiver lifts, in a list: the pause on Stripe collecting"
+  },
   "UkToXa": {
     "defaultMessage": "Continue",
     "description": "Button to save a new member's own password and go on"
@@ -3470,6 +3482,10 @@
   "blZ73x": {
     "defaultMessage": "Replied",
     "description": "A conversation's stage: they replied"
+  },
+  "bmtGQk": {
+    "defaultMessage": "more seats",
+    "description": "What a waiver lifts, in a list: the block on paying for more seats"
   },
   "boDw4Q": {
     "defaultMessage": "within 30 days",
@@ -4407,6 +4423,10 @@
     "defaultMessage": "Days to locked",
     "description": "Label: days after an invoice falls due before the organisation can't be opened"
   },
+  "mTOytr": {
+    "defaultMessage": "writes",
+    "description": "What a waiver lifts, in a list: the block on changing anything"
+  },
   "mXf2h4": {
     "defaultMessage": "Port",
     "description": "What a screen reader calls the mail server's port field"
@@ -4542,6 +4562,10 @@
   "nzO1rC": {
     "defaultMessage": "not contacted",
     "description": "A person's stage: no one has contacted them yet"
+  },
+  "o+yYao": {
+    "defaultMessage": "Locked: too far behind on paying for seats to be opened, and nothing more is billed meanwhile. An owner can pay, or take its data out.",
+    "description": "Shown to owners when the organisation is so far behind on paying that nothing in it can be opened"
   },
   "o09nP+": {
     "defaultMessage": "skip",
@@ -4826,10 +4850,6 @@
   "rtXs/J": {
     "defaultMessage": "refused {n}×",
     "description": "How many times an agent was refused adding people of this kind"
-  },
-  "s+3cnj": {
-    "defaultMessage": "Read only: behind on paying for seats, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
-    "description": "Shown to owners when the organisation is too far behind on paying for seats to change anything"
   },
   "s/p1B1": {
     "defaultMessage": "Gets a copy",
@@ -5222,10 +5242,6 @@
   "vq2NQX": {
     "defaultMessage": "source ↗",
     "description": "Link to the page a fact came from"
-  },
-  "vtFvKp": {
-    "defaultMessage": "Everything: it can be changed and opened",
-    "description": "Option: a waiver that lifts read-only and the lock"
   },
   "vuSEJ7": {
     "defaultMessage": "{n} to review",

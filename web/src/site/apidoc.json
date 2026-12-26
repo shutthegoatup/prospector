@@ -204,7 +204,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -312,7 +312,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -420,7 +420,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -524,7 +524,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -815,7 +815,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -917,7 +917,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1224,7 +1224,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1318,7 +1318,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1406,7 +1406,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1514,7 +1514,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1618,7 +1618,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1737,7 +1737,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1948,7 +1948,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2057,7 +2057,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2216,7 +2216,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2323,7 +2323,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2455,7 +2455,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2558,7 +2558,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2682,7 +2682,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2771,7 +2771,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2876,7 +2876,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3113,7 +3113,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3213,7 +3213,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3483,7 +3483,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3820,7 +3820,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3989,7 +3989,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4152,7 +4152,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4244,7 +4244,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4365,7 +4365,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4467,7 +4467,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4582,7 +4582,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4737,7 +4737,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4923,7 +4923,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5002,7 +5002,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5154,7 +5154,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5266,7 +5266,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5382,7 +5382,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5470,7 +5470,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5574,7 +5574,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5789,7 +5789,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5941,7 +5941,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6074,7 +6074,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6277,7 +6277,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6381,7 +6381,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6543,7 +6543,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6645,7 +6645,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6841,7 +6841,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6974,7 +6974,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7061,7 +7061,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7231,7 +7231,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7329,7 +7329,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7439,7 +7439,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7557,7 +7557,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7703,7 +7703,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7868,7 +7868,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8010,7 +8010,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8114,7 +8114,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8246,7 +8246,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8369,7 +8369,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8463,7 +8463,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8567,7 +8567,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8701,7 +8701,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8869,7 +8869,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9023,7 +9023,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9171,7 +9171,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9265,7 +9265,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9385,7 +9385,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9490,7 +9490,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9624,7 +9624,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9742,7 +9742,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9848,7 +9848,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9942,7 +9942,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10079,7 +10079,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10203,7 +10203,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10327,7 +10327,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10429,7 +10429,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10538,7 +10538,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10690,7 +10690,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10927,7 +10927,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11112,7 +11112,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11205,7 +11205,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11317,7 +11317,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11535,7 +11535,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11659,7 +11659,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11788,7 +11788,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11911,7 +11911,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12119,7 +12119,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12212,7 +12212,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12346,7 +12346,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12445,7 +12445,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12551,7 +12551,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12657,7 +12657,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12746,7 +12746,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12854,7 +12854,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12959,7 +12959,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13058,7 +13058,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13197,7 +13197,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13297,7 +13297,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13422,7 +13422,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13540,7 +13540,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13676,7 +13676,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13773,7 +13773,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13874,7 +13874,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13979,7 +13979,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14113,7 +14113,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14250,7 +14250,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14367,7 +14367,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14499,7 +14499,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14677,7 +14677,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14841,7 +14841,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14934,7 +14934,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15059,7 +15059,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15277,7 +15277,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15361,7 +15361,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15474,7 +15474,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15600,7 +15600,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15797,7 +15797,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15943,7 +15943,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16077,7 +16077,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16211,7 +16211,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16319,7 +16319,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16443,7 +16443,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16593,7 +16593,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16687,7 +16687,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16823,7 +16823,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16953,7 +16953,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17082,7 +17082,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17204,7 +17204,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17374,7 +17374,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17464,7 +17464,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -18876,21 +18876,42 @@
      "summary": "Keep an organisation clear of its terms until a day",
      "about": [
       {
-       "text": "As while a renewal is agreed. "
+       "text": "As while a renewal is agreed. Each of "
       },
       {
-       "text": "changes",
+       "text": "lifts",
        "code": true
       },
       {
-       "text": " keeps it changeable, "
+       "text": " is a block of the standing's that the waiver lifts: all four is all of it, and "
       },
       {
-       "text": "plan",
+       "text": "entitlement",
        "code": true
       },
       {
-       "text": " keeps it openable; both is all of it. Granted by whoever is signed in, recorded in the organisation's history."
+       "text": " with "
+      },
+      {
+       "text": "billing",
+       "code": true
+      },
+      {
+       "text": " lifts only the lock, leaving it read-only and billed. One that lifts "
+      },
+      {
+       "text": "entitlement",
+       "code": true
+      },
+      {
+       "text": " lifts "
+      },
+      {
+       "text": "billing",
+       "code": true
+      },
+      {
+       "text": " too, so nothing is used unbilled. Granted by whoever is signed in, recorded in the organisation's history."
       }
      ],
      "params": [
@@ -19428,7 +19449,21 @@
        "code": true
       },
       {
-       "text": ". Only a signed-in owner: no key can, whatever its scopes."
+       "text": ". Refused (403, of type "
+      },
+      {
+       "text": "standing",
+       "code": true
+      },
+      {
+       "text": ") while its standing blocks "
+      },
+      {
+       "text": "change",
+       "code": true
+      },
+      {
+       "text": ", as when it is behind on paying: the invoices owed are paid first. Only a signed-in owner: no key can, whatever its scopes."
       }
      ],
      "scope": "team:write",
@@ -19464,7 +19499,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -19769,7 +19804,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -19912,7 +19947,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20015,7 +20050,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20100,7 +20135,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20180,7 +20215,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20398,7 +20433,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20751,7 +20786,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20884,7 +20919,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -21178,7 +21213,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -21257,7 +21292,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -21559,7 +21594,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -21648,7 +21683,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -21788,7 +21823,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -21902,7 +21937,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -21998,7 +22033,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -22105,7 +22140,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -22207,7 +22242,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it is behind on paying past its terms, or has more members than are free and no subscription billed for them; `standing.stage` says which. `read_only` refuses changes and more seats, and `locked` reads as well, until an owner pays; taking members out doesn't lift either while anything is owed. `no_plan` refuses changes until an owner starts paying or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -30208,7 +30243,7 @@
      },
      "about": [
       {
-       "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. Only an organisation past its free seats is held to it."
+       "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. The stages and blocks are Kill Bill's overdue states, named as in every product of ours."
       }
      ],
      "required": true
@@ -32112,7 +32147,7 @@
    "name": "SeatStanding",
    "about": [
     {
-     "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. Only an organisation past its free seats is held to it."
+     "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. The stages and blocks are Kill Bill's overdue states, named as in every product of ours."
     }
    ],
    "enum": [],
@@ -32124,18 +32159,32 @@
      },
      "about": [
       {
-       "text": "changes",
+       "text": "writes",
        "code": true
       },
       {
        "text": ": nothing can be changed. "
       },
       {
-       "text": "plan",
+       "text": "entitlement",
        "code": true
       },
       {
-       "text": ": nothing can be opened either, but paying, exports and people's rights."
+       "text": ": nothing can be opened either, but paying, exports and people's rights. "
+      },
+      {
+       "text": "change",
+       "code": true
+      },
+      {
+       "text": ": no paying for more seats, or starting to. "
+      },
+      {
+       "text": "billing",
+       "code": true
+      },
+      {
+       "text": ": Stripe's collection is paused, and what the subscription invoices meanwhile is voided."
       }
      ],
      "required": true
@@ -32179,7 +32228,7 @@
        "code": true
       },
       {
-       "text": ", a subscription Stripe no longer bills, which blocks changes."
+       "text": ", members past the free seats with no subscription Stripe still bills, which blocks writes."
       }
      ],
      "required": true
@@ -32501,7 +32550,7 @@
      },
      "about": [
       {
-       "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. Only an organisation past its free seats is held to it."
+       "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. The stages and blocks are Kill Bill's overdue states, named as in every product of ours."
       }
      ],
      "required": true
