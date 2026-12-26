@@ -131,7 +131,7 @@ func statusOf(err error) int {
 	case errors.As(err, &no):
 		return http.StatusForbidden
 	case errors.As(err, new(*entitlement.Denial)):
-		return http.StatusPaymentRequired
+		return http.StatusForbidden
 	// Another server that couldn't be reached is the caller's to sort out, such as an
 	// issuer they typed: not ours, even when the network is what said no.
 	case errors.As(err, &theirs) && !fromDatabase(err):

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -334,10 +335,25 @@ func reconcile(t *testing.T, s *Store, a *App) {
 	workDue(t, s, 0, []worked{{store.QueueSeatCollection, store.RowWork(a.reconcileSeatCollection), 1}})
 }
 
-type notEntitled struct {
-	Type, Detail, Reason, Feature string
-	Status, Limit, Used           int
-	UpgradeURL                    string `json:"upgrade_url"`
+// refusal is a refusal for what the organisation pays for, as mayi lays one out.
+type refusal struct {
+	Type, Title, Detail string
+	Status              int
+	Quota               *struct {
+		Name            string
+		Used, HardLimit int
+	}
+	Standing *struct{ Stage string }
+}
+
+// membersOf names the members of a JSON object, in order.
+func membersOf(t *testing.T, body string) string {
+	t.Helper()
+	var object map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &object); err != nil {
+		t.Fatalf("%s: %v", body, err)
+	}
+	return strings.Join(slices.Sorted(maps.Keys(object)), " ")
 }
 
 func TestASixthMemberWaitsForTheSeatsToBePaidFor(t *testing.T) {
@@ -350,17 +366,18 @@ func TestASixthMemberWaitsForTheSeatsToBePaidFor(t *testing.T) {
 	members := srv.URL + "/o/alpha/api/v1/members"
 
 	code, body := call(t, ada, "POST", members, "application/json", map[string]any{"email": "edsger@example.com"})
-	var refused notEntitled
-	if json.Unmarshal([]byte(body), &refused); code != http.StatusPaymentRequired || refused.Type != "https://shutthegoatup.com/problems/not-entitled" ||
-		refused.Reason != "limit" || refused.Feature != "members" || refused.Limit != 5 || refused.Used != 5 ||
-		refused.UpgradeURL != "/o/alpha/settings" || !strings.Contains(refused.Detail, "5 free seats") {
+	var refused refusal
+	if json.Unmarshal([]byte(body), &refused); code != http.StatusForbidden || refused.Type != "https://shutthegoatup.com/mayi/problems/quota" ||
+		refused.Title != "Limit reached" || refused.Status != http.StatusForbidden || refused.Quota == nil ||
+		refused.Quota.Name != "members" || refused.Quota.HardLimit != 5 || refused.Quota.Used != 5 ||
+		!strings.Contains(refused.Detail, "5 free seats") || membersOf(t, body) != "detail quota status title type" {
 		t.Fatalf("a sixth member before paying: %d %s", code, body)
 	}
 	if _, err := s.UserByEmail(t.Context(), "edsger@example.com"); err == nil {
 		t.Fatal("refusing a sixth member still made them an account")
 	}
 	key := keySecret(s.CreateKey(t.Context(), o.ID, "robot", []string{"team:write"}, "Ada Lovelace"))
-	if code, body := asKey(t, "POST", members, key, map[string]any{"email": "edsger@example.com"}); code != http.StatusPaymentRequired {
+	if code, body := asKey(t, "POST", members, key, map[string]any{"email": "edsger@example.com"}); code != http.StatusForbidden || !strings.Contains(body, "/mayi/problems/quota") {
 		t.Fatalf("a key adding a sixth member before paying: %d %s", code, body)
 	}
 	// As the CLI adds someone who already has an account.
@@ -592,10 +609,10 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 		seven = append(seven, u)
 	}
 	countSeats(t, s, a)
-	task := func() (int, notEntitled) {
+	task := func() (int, refusal) {
 		t.Helper()
 		code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/tasks", "application/json", map[string]any{"title": "Yachts", "brief": "Yacht builders."})
-		var refused notEntitled
+		var refused refusal
 		_ = json.Unmarshal([]byte(body), &refused)
 		return code, refused
 	}
@@ -624,13 +641,14 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 	// Thirty days on, it can only be read.
 	f.owe(t, srv, "in_1", 31*day)
 	code, refused := task()
-	if code != http.StatusPaymentRequired || refused.Reason != "standing" || refused.UpgradeURL != "/o/alpha/settings" ||
-		!strings.Contains(refused.Detail, "can only be read") {
+	if code != http.StatusForbidden || refused.Type != "https://shutthegoatup.com/mayi/problems/standing" ||
+		refused.Title != "Billing standing does not allow this" || refused.Standing == nil || refused.Standing.Stage != "read_only" ||
+		refused.Quota != nil || !strings.Contains(refused.Detail, "can only be read") {
 		t.Fatalf("a change thirty days behind: %d %+v", code, refused)
 	}
 	stage("read_only")
 	key := keySecret(s.CreateKey(t.Context(), o.ID, "robot", []string{"read", "tasks:write"}, "Ada Lovelace"))
-	if code, body := asKey(t, "POST", srv.URL+"/o/alpha/api/v1/tasks", key, map[string]any{"title": "Yachts", "brief": "Yacht builders."}); code != http.StatusPaymentRequired {
+	if code, body := asKey(t, "POST", srv.URL+"/o/alpha/api/v1/tasks", key, map[string]any{"title": "Yachts", "brief": "Yacht builders."}); code != http.StatusForbidden || !strings.Contains(body, "/mayi/problems/standing") {
 		t.Fatalf("a key's change thirty days behind: %d %s", code, body)
 	}
 	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusOK {
@@ -648,13 +666,13 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 		t.Fatalf("reaching billing thirty days behind: %d %s", code, body)
 	}
 	// No seats added while it owes.
-	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusPaymentRequired {
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/members", "application/json", map[string]any{"email": "edsger@example.com"}); code != http.StatusForbidden || !strings.Contains(body, "/mayi/problems/standing") {
 		t.Fatalf("a seat added thirty days behind: %d %s", code, body)
 	}
 
 	// Sixty days on, it can't be opened, but paying, its data and its members can.
 	f.owe(t, srv, "in_1", 61*day)
-	if code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusPaymentRequired || !strings.Contains(body, "too far behind") {
+	if code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusForbidden || !strings.Contains(body, `"standing":{"stage":"locked"}`) || !strings.Contains(body, "too far behind") {
 		t.Fatalf("reading sixty days behind: %d %s", code, body)
 	}
 	if res, err := agent.CallTool(t.Context(), &mcp.CallToolParams{Name: "search", Arguments: map[string]any{"query": "Larkmoor"}}); err != nil || !res.IsError {
@@ -700,7 +718,7 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 			t.Fatalf("taking a member out sixty days behind: %d %s", code, body)
 		}
 	}
-	if code, refused := task(); code != http.StatusPaymentRequired || refused.Reason != "standing" {
+	if code, refused := task(); code != http.StatusForbidden || refused.Standing == nil || refused.Standing.Stage != "locked" {
 		t.Fatalf("a change back at the free seats, still owing: %d %+v", code, refused)
 	}
 	stage("locked")
@@ -831,7 +849,7 @@ func TestCancellingDoesntGetOutOfADebt(t *testing.T) {
 	if st, _ := s.SeatStanding(t.Context(), o.ID); st.Stage != "read_only" {
 		t.Fatalf("cancelled while owing: %+v", st)
 	}
-	if code, body := call(t, ada, "POST", start, "application/json", nil); code != http.StatusPaymentRequired {
+	if code, body := call(t, ada, "POST", start, "application/json", nil); code != http.StatusForbidden || !strings.Contains(body, `"standing":{"stage":"read_only"}`) {
 		t.Fatalf("a new subscription while owing: %d %s", code, body)
 	}
 
@@ -856,14 +874,41 @@ func TestPayingByTransferLiftsTheLock(t *testing.T) {
 		mustUser(t, s, o, fmt.Sprintf("member%d@example.com", i), "Member", "member")
 	}
 	f.owe(t, srv, "in_7", 61*24*time.Hour)
-	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusPaymentRequired {
-		t.Fatalf("reading sixty days behind: %d", code)
+	if code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusForbidden || !strings.Contains(body, "/mayi/problems/standing") {
+		t.Fatalf("reading sixty days behind: %d %s", code, body)
 	}
 	if err := a.seats.PaidOutOfBand(t.Context(), o.ID, "in_7", "cheque 1001", "test"); err != nil {
 		t.Fatal(err)
 	}
 	if code, _ := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusOK {
 		t.Fatalf("reading once paid by cheque: %d", code)
+	}
+}
+
+// Marking an invoice uncollectible in Stripe forgives it: only an open invoice is owed.
+func TestAnInvoiceWrittenOffIsNoLongerOwed(t *testing.T) {
+	t.Parallel()
+	f := newFakeStripe(t)
+	s, o, a, srv, ada := chargingServer(t, f)
+	if code, body := call(t, ada, "POST", srv.URL+"/o/alpha/api/v1/seats/subscription", "application/json", nil); code != http.StatusCreated {
+		t.Fatalf("starting to pay: %d %s", code, body)
+	}
+	for i := range 6 {
+		mustUser(t, s, o, fmt.Sprintf("member%d@example.com", i), "Member", "member")
+	}
+	f.owe(t, srv, "in_8", 61*24*time.Hour)
+	if owed, err := a.seats.Owed(t.Context(), o.ID); err != nil || len(owed) != 1 || owed[0].ID != "in_8" {
+		t.Fatalf("what is owed sixty days behind: %+v %v", owed, err)
+	}
+	if code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusForbidden || !strings.Contains(body, "/mayi/problems/standing") {
+		t.Fatalf("reading sixty days behind: %d %s", code, body)
+	}
+	f.settles(t, srv, "in_8", "invoice.marked_uncollectible")
+	if owed, err := a.seats.Owed(t.Context(), o.ID); err != nil || len(owed) != 0 {
+		t.Fatalf("a written-off invoice is still owed: %+v %v", owed, err)
+	}
+	if code, body := call(t, ada, "GET", srv.URL+"/o/alpha/api/v1/tasks", "", nil); code != http.StatusOK {
+		t.Fatalf("reading once the invoice is written off: %d %s", code, body)
 	}
 }
 
@@ -938,7 +983,7 @@ func TestSomeoneJoiningThroughSingleSignOnWaitsForTheSeatsToBePaidFor(t *testing
 
 	okta.says(map[string]any{"sub": "o-dan", "email": "dan@alpha.example", "name": "Dan Okafor"})
 	code, body, _ := newBrowser(t, srv.URL).through(okta, "/login/sso/start?org=alpha&email=dan@alpha.example")
-	if code != http.StatusPaymentRequired || !strings.Contains(served(t, body).Message, "5 free seats") {
+	if code != http.StatusForbidden || !strings.Contains(served(t, body).Message, "5 free seats") {
 		t.Fatalf("a sixth member through single sign-on: %d %s", code, body)
 	}
 	if _, err := s.UserByEmail(t.Context(), "dan@alpha.example"); err == nil {
@@ -962,7 +1007,7 @@ func TestEveryToolOfAReadKeyIsKeptWhenTheSeatsArentPaidFor(t *testing.T) {
 	}
 }
 
-func TestEveryCallALockedOrganisationIsRefusedDeclaresNotEntitled(t *testing.T) {
+func TestEveryCallALockedOrganisationIsRefusedDeclaresIt(t *testing.T) {
 	t.Parallel()
 	spec, err := api.GetSpec()
 	if err != nil {
@@ -973,12 +1018,15 @@ func TestEveryCallALockedOrganisationIsRefusedDeclaresNotEntitled(t *testing.T) 
 		for method, op := range item.Operations() {
 			name := strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]
 			named[name] = true
-			declares := op.Responses.Status(http.StatusPaymentRequired) != nil
+			forbidden := op.Responses.Status(http.StatusForbidden)
+			declares := forbidden != nil && forbidden.Ref == "#/components/responses/ForbiddenOrUnpaid"
 			switch {
+			case op.Responses.Status(http.StatusPaymentRequired) != nil:
+				t.Errorf("%s %s says 402, which nothing answers with", method, path)
 			case openWhenLocked[name] && declares:
-				t.Errorf("%s %s is never refused for being behind on paying but says 402", method, path)
+				t.Errorf("%s %s is never refused for being behind on paying but says its 403 can be", method, path)
 			case !openWhenLocked[name] && strings.HasPrefix(path, "/o/{org}/") && !declares:
-				t.Errorf("%s %s can be refused for being behind on paying but doesn't say 402", method, path)
+				t.Errorf("%s %s can be refused for being behind on paying but its 403 doesn't say so", method, path)
 			}
 		}
 	}
