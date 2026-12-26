@@ -240,8 +240,9 @@ export function ApiReference({ doc }: { doc: Doc }) {
             </p>
             <Code>{problemExample}</Code>
             <p>
-              Each operation lists the statuses it can answer with. A problem a client can act on without reading <code>detail</code> has a <code>type</code>{" "}
-              that links here:
+              Each operation lists the statuses it can answer with. A problem a client can act on without reading <code>detail</code> has one of these as its{" "}
+              <code>type</code>. Prospector's own link here; the two under <code>https://shutthegoatup.com/mayi/</code> are{" "}
+              <a href="https://github.com/shutthegoatup/mayi">mayi</a>'s:
             </p>
             <dl className="divide-y divide-border">
               {doc.problems.map((p) => (

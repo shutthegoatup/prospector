@@ -7155,7 +7155,7 @@ components:
         - "401: a signer's browser with no signing session, or one that has run out (`/s/api/v1`). Open the mailed link again."
         - "403: a signer hasn't given the code emailed to them yet (`/s/api/v1`). Ask for one with `sendSigningCode`."
         - "403: the organisation's free seats are taken and it doesn't pay for more: `quota.used` members of `quota.hardLimit` free seats. An owner starts paying in Settings."
-        - "403: the organisation is behind on paying past its terms, at the stage `standing.stage` names. An owner pays in Settings."
+        - "403: the organisation is behind on paying past its terms, or has more members than are free and no subscription billed for them, as `standing.stage` says. An owner pays, or starts paying, in Settings."
 
     AgentKind:
       type: string
