@@ -1,7 +1,6 @@
 FROM node:26-alpine AS web
 WORKDIR /src
 COPY package.json package-lock.json ./
-COPY web/vendor web/vendor
 RUN npm ci --no-audit --no-fund
 COPY api/openapi.yaml api/openapi.yaml
 COPY tsconfig.json vite.config.ts playwright.config.ts ./

@@ -206,8 +206,8 @@ github.com/shutthegoatup/billing v0.9.0 h1:hOeZdQ+QzpgCaA2LS67D0mhCoxZafkauj2Bqp
 github.com/shutthegoatup/billing v0.9.0/go.mod h1:r5KP4hLWHlamVWHt7mOXX+gNFMPFj6H2WhLqQUD/Aeo=
 github.com/shutthegoatup/drover v0.9.0 h1:h6oR7obE7dSrWG/T7cZtxLisDIPON7SKjZZDCs4odyg=
 github.com/shutthegoatup/drover v0.9.0/go.mod h1:epdrCH79t+qIlKWuwkH92UlC/Oc6miSLa4313gLxSaA=
-github.com/shutthegoatup/mayi v0.0.0-20261226181206-fb9f5ea3c351 h1:cdwkdww0fKcPNBbS/MsObk8ozM/2ccjMkBrl3ErjvIw=
-github.com/shutthegoatup/mayi v0.0.0-20261226181206-fb9f5ea3c351/go.mod h1:5ElMnyYm5tv+Dm79mGtMYeMDcdnV+ab88OR7M4f2ysE=
+github.com/shutthegoatup/mayi v0.1.0 h1:QuvqRPFktLnesgOkwxjnPZ5/iMSCuEusNyu7djrKZwg=
+github.com/shutthegoatup/mayi v0.1.0/go.mod h1:5ElMnyYm5tv+Dm79mGtMYeMDcdnV+ab88OR7M4f2ysE=
 github.com/spf13/cobra v1.10.2 h1:DMTTonx5m65Ic0GOoRY2c16WCbHxOOw6xxezuLaBpcU=
 github.com/spf13/cobra v1.10.2/go.mod h1:7C1pvHqHw5A4vrJfjNwvOdzYu0Gml16OCs2GRiTUUS4=
 github.com/spf13/pflag v1.0.9/go.mod h1:McXfInJRrz4CZXVZOBLb0bTZqETkiAhM9Iw0y3An2Bg=

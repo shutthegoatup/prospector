@@ -14,8 +14,8 @@
     "lint:api": "spectral lint api/openapi.yaml api/signer/openapi.yaml --ruleset api/.spectral.yaml"
   },
   "dependencies": {
-    "@shutthegoatup/mayi": "file:web/vendor/shutthegoatup-mayi-0.1.0-alpha.0.tgz",
-    "@shutthegoatup/mayi-react": "file:web/vendor/shutthegoatup-mayi-react-0.1.0-alpha.0.tgz",
+    "@shutthegoatup/mayi": "0.1.0",
+    "@shutthegoatup/mayi-react": "0.1.0",
     "@tanstack/react-query": "5.108.5",
     "@tanstack/react-router": "1.171.0",
     "class-variance-authority": "0.7.1",

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/shutthegoatup/mayi"
@@ -139,6 +138,8 @@ func refusalSaid(what string, err error) say.Sayer {
 func evaluations(c *mayi.Checker) http.Handler {
 	return authzen.NewServer(c, authzen.Session(func(r *http.Request) (mayi.Subject, bool) {
 		return subjectOf(request.ReqFrom(r.Context()))
+	}), authzen.OnError(func(w http.ResponseWriter, r *http.Request, status int, message string) {
+		request.WriteProblem(w, r, status, say.New(message))
 	})).Evaluations()
 }
 
@@ -154,27 +155,6 @@ type evaluated struct {
 }
 
 func (e evaluated) VisitEvaluateAccessResponse(w http.ResponseWriter) error {
-	e.by.ServeHTTP(&problemWriter{ResponseWriter: w, r: e.r}, e.r)
+	e.by.ServeHTTP(w, e.r)
 	return nil
-}
-
-// problemWriter turns the plain text authzen refuses a request with into a Problem.
-type problemWriter struct {
-	http.ResponseWriter
-	r      *http.Request
-	status int
-}
-
-func (w *problemWriter) WriteHeader(status int) {
-	if w.status = status; status < http.StatusBadRequest {
-		w.ResponseWriter.WriteHeader(status)
-	}
-}
-
-func (w *problemWriter) Write(b []byte) (int, error) {
-	if w.status < http.StatusBadRequest {
-		return w.ResponseWriter.Write(b)
-	}
-	request.WriteProblem(w.ResponseWriter, w.r, w.status, say.New(strings.TrimSpace(string(b))))
-	return len(b), nil
 }
