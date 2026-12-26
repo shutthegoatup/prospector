@@ -35648,14 +35648,14 @@
    "type": "https://shutthegoatup.com/mayi/problems/standing",
    "about": [
     {
-     "text": "403: the organisation is behind on paying past its terms, at the stage "
+     "text": "403: the organisation is behind on paying past its terms, or has more members than are free and no subscription billed for them, as "
     },
     {
      "text": "standing.stage",
      "code": true
     },
     {
-     "text": " names. An owner pays in Settings."
+     "text": " says. An owner pays, or starts paying, in Settings."
     }
    ]
   }
