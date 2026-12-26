@@ -34,22 +34,28 @@ type SeatStore struct {
 
 // AdmitMember is nil when org may gain a member, and a Denial when one more would pass
 // its free seats with no Live subscription paying for them, or when its standing with that
-// one more would refuse a change. It is called in the transaction that adds the member,
-// once that holds the organisation.
+// one more refuses a write, or, for a seat past the free ones, a change to what it pays
+// for. It is called in the transaction that adds the member, once that holds the
+// organisation.
 func (s *SeatStore) AdmitMember(tx *gorm.DB, org int64) error {
 	if !s.Charged {
 		return nil
 	}
 	now := time.Now()
 	f, err := FactsIn(tx, org, now)
-	if err != nil || f.Members < Free {
+	if err != nil {
 		return err
 	}
-	if !Live(f.Account) {
-		return entitlement.Limit(Members, Free, f.Members)
-	}
 	f.Members++
-	return f.Standing(now).Check(entitlement.Write)
+	paid := f.Members > Free
+	if paid && !Live(f.Account) {
+		return entitlement.Limit(Members, Free, f.Members-1)
+	}
+	st := f.Standing(now)
+	if err := st.Check(entitlement.Write); err != nil || !paid {
+		return err
+	}
+	return st.Check(entitlement.Change)
 }
 
 // MembersChanged is called in the transaction that adds or removes a member: an
@@ -162,6 +168,9 @@ func (s *SeatStore) KeepSeatSubscription(ctx context.Context, org int64, sub str
 		if err := keep(tx, org, sub); err != nil {
 			return err
 		}
+		if err := s.checkCollection(tx, org); err != nil {
+			return err
+		}
 		var members int64
 		if err := tx.Model(&store.Membership{}).Where("org_id = ?", org).Count(&members).Error; err != nil {
 			return err
@@ -192,6 +201,7 @@ func keep(tx *gorm.DB, org int64, sub stripe.Subscription) error {
 		end = &sub.CurrentPeriodEnd
 	}
 	return tx.Model(&store.SeatAccount{}).Where("org_id = ? and stripe_subscription = ?", org, sub.ID).Updates(map[string]any{
-		"status": string(sub.Status), "quantity": sub.Quantity, "period_end": end, "cancel_at_period_end": sub.CancelAtPeriodEnd, "updated_at": time.Now(),
+		"status": string(sub.Status), "quantity": sub.Quantity, "period_end": end, "cancel_at_period_end": sub.CancelAtPeriodEnd,
+		"collection_pause": string(sub.CollectionPause), "updated_at": time.Now(),
 	}).Error
 }

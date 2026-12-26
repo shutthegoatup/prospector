@@ -112,22 +112,26 @@ func HasKey(r *http.Request) bool {
 }
 
 var (
-	readOnly = say.New("this organisation is behind on paying for its seats, so it can only be read: an owner can pay in Settings, or take members out until it is back to its free seats")
-	locked   = say.New("this organisation is too far behind on paying for its seats to be opened: an owner can pay in Settings, take its data out, or take members out until it is back to its free seats")
+	readOnly = say.New("this organisation is behind on paying for its seats, so it can only be read: an owner can pay in Settings")
+	locked   = say.New("this organisation is too far behind on paying for its seats to be opened: an owner can pay in Settings, or take its data out")
+	noPlan   = say.New("this organisation has more members than its free seats and nothing paying for them, so it can only be read: an owner can start paying in Settings, or take members out until it is back to its free seats")
 )
 
-// StandingText is why err, a standing's Denial, refused the request: read-only, or locked
-// when the standing blocks the plan too.
+// StandingText is why err, a standing's Denial, refused the request.
 func StandingText(err error) *say.Text {
-	if d, ok := errors.AsType[*entitlement.Denial](err); ok && d.Stage() == LockedStage {
+	d, _ := errors.AsType[*entitlement.Denial](err)
+	switch {
+	case d != nil && d.Stage() == entitlement.StageLocked:
 		return locked
+	case d != nil && d.Stage() == NoPlanStage:
+		return noPlan
 	}
 	return readOnly
 }
 
-// LockedStage names the stage of an organisation's terms that blocks reading too. Package
-// seats, which this one can't import, names its stage by it.
-const LockedStage = "locked"
+// NoPlanStage names the standing of an organisation past its free seats with nothing
+// paying for them. Package seats, which this one can't import, names its stage by it.
+const NoPlanStage = "no_plan"
 
 // WriteDenial answers with a refusal that paying would lift, as package entitlement
 // writes one, worded in r's language.

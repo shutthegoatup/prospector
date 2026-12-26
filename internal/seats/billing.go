@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/shutthegoatup/billing/stripe"
 	"github.com/shutthegoatup/drover"
 
@@ -68,6 +69,9 @@ func New(c Config, s *SeatStore, base string) *Billing {
 // price's first tier is free. While they are all free there is nothing to charge, so it
 // needs no card; past them Stripe charges the customer's card at once, or refuses.
 func (b *Billing) Start(ctx context.Context, org *store.Org, owner *store.User, actor string) error {
+	if err := b.Store.CheckAccess(ctx, org.ID, entitlement.Change); err != nil {
+		return err
+	}
 	a, err := b.Store.SeatAccount(ctx, org.ID)
 	if err != nil {
 		return err
@@ -261,13 +265,13 @@ func (b *Billing) SendCount(ctx context.Context, j *drover.Job[store.RowJob]) er
 	}
 	sub, err := b.Stripe.GetSubscription(ctx, a.StripeSubscription)
 	if err != nil {
-		return settle(org, err)
+		return settle(org, "the seat count", err)
 	}
 	if sub.Live() && members > 0 && sub.Quantity != members {
 		sub, err = b.Stripe.SetQuantity(ctx, sub, stripe.QuantityParams{Quantity: members, Proration: stripe.ProrateNextInvoice,
 			IdempotencyKey: "seats:" + sub.ID + ":" + strconv.FormatInt(version, 10)})
 		if err != nil {
-			return settle(org, err)
+			return settle(org, "the seat count", err)
 		}
 	}
 	_, err = b.Store.KeepSeatSubscription(ctx, org, sub)
@@ -275,12 +279,12 @@ func (b *Billing) SendCount(ctx context.Context, j *drover.Job[store.RowJob]) er
 }
 
 // settle is a failed call to Stripe as the job ends on it: tried again when the same
-// call may yet work, and otherwise given up until the members next change.
-func settle(org int64, err error) error {
+// call may yet work, and otherwise given up until what the job is about next changes.
+func settle(org int64, what string, err error) error {
 	if stripe.Retryable(err) {
 		return err
 	}
-	log.Printf("seats: org %d: Stripe refused the seat count: %v", org, err)
+	log.Printf("seats: org %d: Stripe refused %s: %v", org, what, err)
 	return drover.Discard(err)
 }
 
