@@ -100,7 +100,8 @@ test.describe("served", () => {
   }
 });
 
-const nav = (route: Route) => route.request().url().endsWith("/api/v1/nav");
+// What the layout reads before it draws a page: the organisation, and what may be done in it.
+const opens = (route: Route) => /\/api\/v1\/(nav|access\/evaluations)$/.test(route.request().url());
 
 test.describe("signed in", () => {
   test.use({ storageState: "web/a11y/.signed-in.json" });
@@ -121,7 +122,7 @@ test.describe("signed in", () => {
   });
 
   test("the sidebar while it loads", async ({ page: tab }) => {
-    await tab.route(`**/o/${org.slug}/api/v1/**`, (route) => (nav(route) ? undefined : route.fallback()));
+    await tab.route(`**/o/${org.slug}/api/v1/**`, (route) => (opens(route) ? undefined : route.fallback()));
     await tab.goto(at);
     await expect(tab.getByRole("status").first()).not.toHaveText("");
     await inPseudo(tab, "body");
@@ -229,7 +230,7 @@ for (const { name, files, path } of appPages) {
 
       test("while it loads", async ({ page: tab }) => {
         const at = await path(tab);
-        await tab.route(`**/o/${org.slug}/api/v1/**`, (route) => (nav(route) ? route.fallback() : undefined));
+        await tab.route(`**/o/${org.slug}/api/v1/**`, (route) => (opens(route) ? route.fallback() : undefined));
         await tab.goto(`/o/${org.slug}/${at}`);
         await expect(tab.getByRole("status").first()).not.toHaveText("");
         await inPseudo(tab, "body");
@@ -237,7 +238,7 @@ for (const { name, files, path } of appPages) {
 
       test("when its data fails", async ({ page: tab }) => {
         const at = await path(tab);
-        await tab.route(`**/o/${org.slug}/api/v1/**`, (route) => (nav(route) ? route.fallback() : throttled(route)));
+        await tab.route(`**/o/${org.slug}/api/v1/**`, (route) => (opens(route) ? route.fallback() : throttled(route)));
         await tab.goto(`/o/${org.slug}/${at}`);
         await expect(tab.getByRole("alert").first()).toBeVisible();
         await inPseudo(tab, scope(at));

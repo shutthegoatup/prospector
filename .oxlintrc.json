@@ -19,6 +19,7 @@
     "react/preserve-manual-memoization": "error",
     "react/set-state-in-effect": "warn",
     "react/only-export-components": "off",
+    "react/no-unstable-nested-components": ["warn", { "allowAsProps": true }],
     "react/react-in-jsx-scope": "off",
     "jsx-a11y/label-has-associated-control": ["error", { "controlComponents": ["Input", "Textarea", "Checkbox", "Field", "Choice"], "depth": 4 }],
     "jsx-a11y/prefer-tag-over-role": "off",

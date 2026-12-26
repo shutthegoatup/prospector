@@ -4,12 +4,14 @@ import { defineMessage, defineMessages, FormattedMessage, useIntl } from "react-
 import type { components } from "@/api";
 import { $api } from "@/client";
 import { ActionButton, Eyebrow, Failed, PageHead, usePageTitle } from "@/components/app";
+import { Behind } from "@/components/app/seats";
 import { Loading, Text } from "@/components/app/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { problemText } from "@/problem";
+import { MayI, useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Draft = components["schemas"]["PersonDraft"];
@@ -70,7 +72,8 @@ const unnamed = "?";
 // bookmarklet opens from a LinkedIn profile, which closes itself once they are added.
 export function AddPage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const { popup = false, url = "", name = "", headline = "", company = "" } = useSearch({ from: "/o/$org/add" });
   const query = { url, name, headline, company };
   const draft = $api.useQuery("get", "/o/{org}/api/v1/people/draft", { params: { path: { org }, query } });
@@ -80,10 +83,10 @@ export function AddPage() {
   const failed = !ready && (draft.error || settings.error);
 
   // Keyed on the data arriving, so the fields start from the draft once there is one.
-  const form = failed ? null : sales ? (
-    <AddForm key={ready ? "ready" : "loading"} draft={ready?.draft} settings={ready?.settings} popup={popup} />
-  ) : (
-    <p className="font-mono text-xs text-mark">{say(m.notSales)}</p>
+  const form = failed ? null : (
+    <MayI do="sales.change" rbac={<p className="font-mono text-xs text-mark">{say(m.notSales)}</p>} standing={(no) => <Behind stage={no.standing.stage} />}>
+      <AddForm key={ready ? "ready" : "loading"} draft={ready?.draft} settings={ready?.settings} popup={popup} />
+    </MayI>
   );
   usePageTitle(say(m.title));
   if (popup) {

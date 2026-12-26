@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { intl } from "@/i18n";
 import { actor } from "@/lib/format";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Campaign = components["schemas"]["Campaign"];
@@ -209,7 +210,8 @@ function state(c: Campaign) {
 
 export function CampaignsPage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const list = $api.useQuery("get", "/o/{org}/api/v1/campaigns", { params: { path: { org }, query: { limit: 200 } } });
   const refresh = useRefresh();
   const [name, setName] = useState("");
@@ -237,7 +239,7 @@ export function CampaignsPage() {
             </div>
           )}
           {notReady && <p className="mb-5 max-w-[70ch] rounded-lg border border-border bg-muted px-3 py-2 text-sm">{say(v.notReady, { reason: notReady })}</p>}
-          <Whose area="sales" said={say(m.whose)} can={sales} />
+          <Whose area="sales" said={say(m.whose)} />
           {sales && (
             <form
               className="mb-5 flex flex-wrap items-center gap-2"
@@ -276,7 +278,9 @@ export function CampaignsPage() {
 // SentCard is a campaign that has gone out, or a campaign's outline while the list loads.
 function SentCard({ c }: { c?: Campaign }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
+  const cancels = useAllowed("campaigns.cancel");
   const refresh = useRefresh();
   const resume = $api.useMutation("post", "/o/{org}/api/v1/campaigns/{id}/resume", { onSuccess: refresh });
   const cancel = $api.useMutation("post", "/o/{org}/api/v1/campaigns/{id}/cancel", { onSuccess: refresh });
@@ -312,16 +316,18 @@ function SentCard({ c }: { c?: Campaign }) {
       </Meta>
       <p className="font-bold">{c.subject}</p>
       <p className="whitespace-pre-wrap text-muted-foreground">{c.body}</p>
-      {(c.status === "sending" || c.status === "paused") && sales && (
+      {(c.status === "sending" || c.status === "paused") && (sales || cancels) && (
         <div className="flex justify-end gap-2">
-          {c.status === "paused" && (
+          {c.status === "paused" && sales && (
             <ActionButton size="xs" onClick={() => resume.mutate(path)}>
               {say(m.resume)}
             </ActionButton>
           )}
-          <ActionButton quiet size="xs" onClick={() => window.confirm(say(v.stopSending, { name: c.name })) && cancel.mutate(path)}>
-            {say(m.cancelRest)}
-          </ActionButton>
+          {cancels && (
+            <ActionButton quiet size="xs" onClick={() => window.confirm(say(v.stopSending, { name: c.name })) && cancel.mutate(path)}>
+              {say(m.cancelRest)}
+            </ActionButton>
+          )}
         </div>
       )}
       <Failed errors={[resume.error, cancel.error]} />
@@ -331,7 +337,8 @@ function SentCard({ c }: { c?: Campaign }) {
 
 function DraftCard({ c, ready }: { c: Campaign; ready: boolean }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const audience = $api.useQuery("get", "/o/{org}/api/v1/campaigns/{id}/audience", { params: { path: { org, id: c.id }, query: { limit: 25 } } });
   const change = $api.useMutation("patch", "/o/{org}/api/v1/campaigns/{id}", { onSuccess: refresh });

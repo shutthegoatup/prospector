@@ -1,18 +1,22 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { delay, http, HttpResponse } from "msw";
 import { RawIntlProvider } from "react-intl";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 import type { components } from "@/api";
 import { AppLayout } from "@/components/app/layout";
 import { intl } from "@/i18n";
+import { keepCurrent, queries } from "@/mayi";
+import { catalogue } from "@/mayi.gen";
+import { access, no } from "@/mock/access";
 import { answer, server } from "@/mock/api";
 
 type Nav = components["schemas"]["Nav"];
 
 function nav(over: Partial<Nav>): Nav {
   return {
-    user: { name: "Grace Hopper", email: "grace@larkmoor.example" },
+    user: { id: 7, name: "Grace Hopper", email: "grace@larkmoor.example" },
     org: { id: 1, slug: "alpha", name: "Alpha", color: "#2f6f5e" },
     orgs: [
       { id: 1, slug: "alpha", name: "Alpha", color: "#2f6f5e", role: "member" },
@@ -29,6 +33,9 @@ function nav(over: Partial<Nav>): Nav {
   };
 }
 
+let stop = () => {};
+afterEach(() => stop());
+
 // The layout around an empty page, at /o/alpha/today, with the nav answered as given.
 function draw(answered: ReturnType<typeof answer>) {
   server.use(answered);
@@ -39,17 +46,22 @@ function draw(answered: ReturnType<typeof answer>) {
     routeTree: root.addChildren([org.addChildren([blank("today"), blank("add")])]),
     history: createMemoryHistory({ initialEntries: ["/o/alpha/today"] }),
   });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 1 } } });
+  stop = keepCurrent(client);
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <RawIntlProvider value={intl}>
         <RouterProvider router={router} />
       </RawIntlProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 
-// The sidebar once the nav has come.
-async function sidebar(n: Nav) {
+// The sidebar once the nav has come, and what its person may do.
+async function sidebar(n: Nav, asked: Parameters<typeof access>[1] = []) {
+  const answers = { "sales.change": n.sales, "support.change": n.support, "seats.pay": n.owner };
+  server.use(access(Object.fromEntries(Object.entries(answers).flatMap(([action, may]) => (may ? [] : [[action, no("rbac")]]))), asked));
   draw(answer("get", "/o/{org}/api/v1/nav", 200, n));
   await screen.findByText(n.user!.name);
 }
@@ -63,6 +75,31 @@ test("a page of an area the member wasn't given is marked as one they only read"
   await sidebar(nav({ areas: ["support"], support: true, work: "member · support" }));
   for (const page of ["Today", "Research", "Conversations", "Campaigns"]) expect(marked(page), page).toBe(true);
   for (const page of ["Enquiries", "Onboarding", "Subscriptions", "Companies"]) expect(marked(page), page).toBe(false);
+});
+
+test("everything a page may offer is asked in one request, of the person and the organisation", async () => {
+  const asked: NonNullable<Parameters<typeof access>[1]> = [];
+  await sidebar(nav({}), asked);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]!.subject).toEqual({ type: "user", id: "7" });
+  expect(new Set(asked[0]!.evaluations.map((e) => e.action.name))).toEqual(new Set(Object.keys(catalogue)));
+  expect(new Set(asked[0]!.evaluations.map((e) => e.resource.id))).toEqual(new Set(["alpha"]));
+});
+
+test("a server that can't say what may be done still opens the page, offering nothing, and asking again keeps it", async () => {
+  server.use(http.post("/o/:org/api/v1/access/evaluations", () => HttpResponse.error()));
+  const client = draw(answer("get", "/o/{org}/api/v1/nav", 200, nav({ sales: true, owner: true })));
+  await screen.findByText("Grace Hopper");
+  await waitFor(() =>
+    expect(client.getQueryCache().findAll({ queryKey: queries.all, predicate: (q) => q.state.status === "error" })).toHaveLength(Object.keys(catalogue).length),
+  );
+  expect(marked("Today")).toBe(true);
+  expect(screen.queryByRole("link", { name: "Add person" })).toBeNull();
+  server.use(http.post("/o/:org/api/v1/access/evaluations", () => delay("infinite")));
+  act(() => void client.refetchQueries({ queryKey: queries.all }));
+  await waitFor(() => expect(client.isFetching({ queryKey: queries.all })).toBeGreaterThan(0));
+  await act(() => new Promise((done) => setTimeout(done, 20)));
+  expect(screen.getByText("Grace Hopper")).toBeTruthy();
 });
 
 test("the switcher opens each organisation where its member starts", async () => {

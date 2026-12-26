@@ -1,12 +1,10 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { RawIntlProvider } from "react-intl";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import type { components } from "@/api";
 import { Seats } from "@/components/app/seats";
-import { intl } from "@/i18n";
+import { access, no } from "@/mock/access";
 import { answer, server } from "@/mock/api";
-import { SessionContext } from "@/session";
+import { inside } from "@/mock/inside";
 
 type Seats = components["schemas"]["Seats"];
 
@@ -29,17 +27,9 @@ const paying: Seats = {
   subscription: { status: "active", quantity: 7, cancel_at_period_end: false, period_end: "2027-01-24T00:00:00Z" },
 };
 
-function draw() {
-  const { container } = render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <RawIntlProvider value={intl}>
-        <SessionContext.Provider value={{ org: "alpha", sales: true, support: true, owner: true }}>
-          <Seats />
-        </SessionContext.Provider>
-      </RawIntlProvider>
-    </QueryClientProvider>,
-  );
-  return container;
+function draw(answers?: Parameters<typeof access>[0]) {
+  server.use(access(answers));
+  return inside(<Seats />).container;
 }
 
 test("nothing of the seats shows while the server is asked whether it charges", () => {
@@ -60,7 +50,7 @@ test("an owner starts paying for seats, and sees what Stripe charges for", async
   await screen.findByText("Not paying for seats, so up to 5 members can join.");
   const started = { ...paying, members: 5, subscription: { ...paying.subscription!, quantity: 5 } };
   server.use(answer("post", "/o/{org}/api/v1/seats/subscription", 201, started), answer("get", "/o/{org}/api/v1/seats", 200, started));
-  fireEvent.click(screen.getByRole("button", { name: "Start paying for seats" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Start paying for seats" }));
   await screen.findByText("Paying for 5 members, the free ones among them.");
   expect(screen.getByText("Renews on 24 January 2027.")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Change the card" })).toBeTruthy();
@@ -120,4 +110,11 @@ test("a refusal from Stripe is said", async () => {
   draw();
   fireEvent.click(await screen.findByRole("button", { name: "Add a card" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Stripe refused that");
+});
+
+test("while what is paid for can't change, an owner is given the card and not the start", async () => {
+  server.use(answer("get", "/o/{org}/api/v1/seats", 200, { ...free, standing: { stage: "read_only", blocks: ["writes", "change"] } }));
+  draw({ "seats.start": no("standing", { standing: { stage: "read_only" } }) });
+  await screen.findByRole("button", { name: "Add a card" });
+  expect(screen.queryByRole("button", { name: "Start paying for seats" })).toBeNull();
 });

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { type Action, MayI, useAllowed } from "@/mayi";
 import { Text } from "./skeleton";
 
 // stop is the coral full stop after a page's title: a mark of Prospector's, the same in
@@ -140,14 +141,27 @@ export function Failed({ errors }: { errors: ({ detail?: string } | null | undef
   );
 }
 
+// Changeable holds what may be read without being changeable now: its controls are drawn, and off.
+export function Changeable({ by, children }: { by: Action; children: ReactNode }) {
+  return (
+    <fieldset disabled={!useAllowed(by)} className="contents">
+      {children}
+    </fieldset>
+  );
+}
+
 // Whose tells a member who reads a page, but whose work it isn't, why (said, a whole
 // sentence of the page's own) and how to change that.
-export function Whose({ area, said, can }: { area: "sales" | "support"; said: string; can: boolean }) {
-  if (can) return null;
+export function Whose({ area, said }: { area: "sales" | "support"; said: string }) {
   return (
-    <p className="mb-5 max-w-[70ch] border-t border-dashed border-border pt-2 font-mono text-xs text-mark">
-      {said} <FormattedMessage {...v.whose} values={{ area }} />
-    </p>
+    <MayI
+      do={`${area}.change`}
+      rbac={
+        <p className="mb-5 max-w-[70ch] border-t border-dashed border-border pt-2 font-mono text-xs text-mark">
+          {said} <FormattedMessage {...v.whose} values={{ area }} />
+        </p>
+      }
+    />
   );
 }
 

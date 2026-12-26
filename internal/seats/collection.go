@@ -7,9 +7,10 @@ import (
 	"log"
 	"time"
 
-	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/shutthegoatup/billing/stripe"
 	"github.com/shutthegoatup/drover"
+	"github.com/shutthegoatup/mayi"
+	"github.com/shutthegoatup/mayi/overdue"
 	"gorm.io/gorm"
 
 	"github.com/shutthegoatup/prospector/internal/store"
@@ -39,8 +40,8 @@ var collectionMoves = map[Collection]Collection{Collecting: Paused, Paused: Coll
 func CanMoveCollection(from, to Collection) bool { return collectionMoves[from] == to }
 
 // CollectionWanted is the collection st calls for.
-func CollectionWanted(st entitlement.Standing) Collection {
-	if st.Blocks(entitlement.BlockBilling) {
+func CollectionWanted(st overdue.Standing) Collection {
+	if st.Blocked(mayi.BlockBilling) {
 		return Paused
 	}
 	return Collecting

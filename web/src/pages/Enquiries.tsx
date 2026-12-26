@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { actor, dated, stamp } from "@/lib/format";
 import { useKeyedState } from "@/lib/keyed";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Enquiry = components["schemas"]["Enquiry"];
@@ -211,7 +212,7 @@ function ThreadMeta({ said }: { said: Message }) {
 export function EnquiriesPage() {
   const say = useIntl().formatMessage;
   const { stateLabel, kindLabel } = useLabels();
-  const { org, support } = useSession();
+  const { org } = useSession();
   const { kind = "", state = "", spam = false } = useSearch({ from: "/o/$org/enquiries" });
   const here = { to: "/o/$org/enquiries", params: { org } } as const;
   // Each cursor is where a page after the first starts, so Previous is one pop.
@@ -239,7 +240,7 @@ export function EnquiriesPage() {
     <>
       <PageHead title={say(m.title)} />
       <p className="mb-5 max-w-[70ch] text-sm text-muted-foreground">{say(m.intro)}</p>
-      <Whose area="support" said={say(m.whose)} can={support} />
+      <Whose area="support" said={say(m.whose)} />
       {/* Only "All" is sure to be there, so it holds the row's place until the counts come. */}
       {!counts && (
         <div className="mb-5 flex flex-wrap gap-2">
@@ -307,7 +308,10 @@ export function EnquiriesPage() {
 function EnquiryCard({ e, members, canReply }: { e?: Enquiry; members: string[]; canReply: boolean }) {
   const say = useIntl().formatMessage;
   const { stateLabel, kindLabel } = useLabels();
-  const { org, sales, support, owner } = useSession();
+  const { org } = useSession();
+  const support = useAllowed("support.change");
+  const either = useAllowed("either.change");
+  const removes = useAllowed("enquiries.delete");
   const refresh = useRefresh();
   const change = $api.useMutation("patch", "/o/{org}/api/v1/enquiries/{id}", { onSuccess: refresh });
   const converse = $api.useMutation("post", "/o/{org}/api/v1/enquiries/{id}/conversation", { onSuccess: refresh });
@@ -418,13 +422,13 @@ function EnquiryCard({ e, members, canReply }: { e?: Enquiry; members: string[];
                 {say(m.inConversations)}
               </Link>
             ) : (
-              (sales || support) && (
+              either && (
                 <ActionButton quiet size="xs" onClick={() => converse.mutate(converseOn)} disabled={converse.isPending}>
                   {say(m.converse)}
                 </ActionButton>
               )
             ))}
-          {owner && (
+          {removes && (
             <ActionButton quiet size="xs" onClick={() => window.confirm(say(v.confirmRemove, { email: e.email })) && remove.mutate(path)}>
               {say(m.remove)}
             </ActionButton>

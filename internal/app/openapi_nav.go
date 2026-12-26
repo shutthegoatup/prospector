@@ -26,8 +26,9 @@ func (s apiServer) GetNav(ctx context.Context, _ api.GetNavRequestObject) (api.G
 	}
 	user := struct {
 		Email string `json:"email"`
+		Id    int64  `json:"id"`
 		Name  string `json:"name"`
-	}{Email: q.User.Email, Name: q.User.Name}
+	}{Email: q.User.Email, Id: q.User.ID, Name: q.User.Name}
 	out.User = &user
 	for _, o := range q.Orgs {
 		out.Orgs = append(out.Orgs, api.NavOrg{Id: o.ID, Slug: o.Slug, Name: o.Name, Color: o.Color, Role: api.NavOrgRole(o.Role)})

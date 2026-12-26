@@ -570,7 +570,6 @@
   "that was marked as spam, so there is nothing to answer": "eso se marcó como spam, así que no hay nada que responder",
   "that was marked as spam, so there is nothing to follow": "eso se marcó como spam, así que no hay nada que seguir",
   "that went out on %s, so its text stays as sent": "eso salió el %s, así que su texto se queda tal como se envió",
-  "that's %[1]s work, which you don't do here: an owner can add %[1]s to you on the Team list in Settings": "eso es trabajo de %[1]s, que tú no haces aquí: un propietario puede asignarte %[1]s en la lista Equipo de Configuración",
   "the From address can't span lines": "la dirección del remitente no puede ocupar varias líneas",
   "the From address should look like Name <name@example.com>, not %q": "la dirección del remitente debe tener la forma Nombre \u003cname@example.com\u003e, no %q",
   "the LinkedIn link should start with https://": "el enlace de LinkedIn debe empezar por https://",

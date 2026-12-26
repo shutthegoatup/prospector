@@ -2119,6 +2119,10 @@
     "defaultMessage": "We'll email a 6-digit code to <b>{to}</b>, the address this was sent to. The document opens once you enter it.",
     "description": "Before a signer asks for a code. {to} is their address, partly hidden"
   },
+  "MCtB3t": {
+    "defaultMessage": "{free, plural, one {The # free seat is} other {All # free seats are}} taken: start paying for seats, below, to add someone.",
+    "description": "In place of the form to add someone to the team, when the organisation has as many members as are free"
+  },
   "MEtZ08": {
     "defaultMessage": "Upload the PDF",
     "description": "Label of the file field to upload an agreement's PDF"

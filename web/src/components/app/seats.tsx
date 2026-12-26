@@ -3,6 +3,7 @@ import { type MessageDescriptor, defineMessage, defineMessages, useIntl } from "
 import type { components } from "@/api";
 import { $api, bodiless } from "@/client";
 import { ActionButton, Failed, Meta, Section, useRefresh } from "@/components/app";
+import { MayI } from "@/mayi";
 import { useSession } from "@/session";
 
 // What the organisation pays this server's host for its members, which Stripe charges.
@@ -91,12 +92,33 @@ const v = {
     id: "Knr1Wb",
     description: "Shown to owners when the organisation is too far behind on paying for seats to change anything",
   }),
+  taken: defineMessage<{ free: number }>({
+    defaultMessage: "{free, plural, one {The # free seat is} other {All # free seats are}} taken: start paying for seats, below, to add someone.",
+    id: "MCtB3t",
+    description: "In place of the form to add someone to the team, when the organisation has as many members as are free",
+  }),
   locked: defineMessage({
     defaultMessage: "Locked: too far behind on paying for seats to be opened, and nothing more is billed meanwhile. An owner can pay, or take its data out.",
     id: "o+yYao",
     description: "Shown to owners when the organisation is so far behind on paying that nothing in it can be opened",
   }),
 };
+
+// notices are what a standing that stops something says of itself, by its stage.
+const notices: Record<string, MessageDescriptor> = { locked: v.locked, read_only: v.readOnly, no_plan: m.noPlan };
+
+// Behind is why something isn't offered while the organisation is behind on its seats.
+export function Behind({ stage }: { stage: string }) {
+  const say = useIntl().formatMessage;
+  const notice: MessageDescriptor = notices[stage] ?? v.readOnly;
+  return <p className="text-sm">{say(notice)}</p>;
+}
+
+// SeatsTaken is why no one can be added until the organisation pays for more seats.
+export function SeatsTaken({ free }: { free: number }) {
+  const say = useIntl().formatMessage;
+  return <p className="text-sm">{say(v.taken, { free })}</p>;
+}
 
 type Notice = { message: MessageDescriptor; values?: Record<string, string | number> };
 
@@ -105,16 +127,9 @@ function useNotice(s: Seats | undefined): Notice | undefined {
   const intl = useIntl();
   if (!s?.charged) return undefined;
   const day = (at: string) => intl.formatDate(at, { day: "numeric", month: "long", year: "numeric" });
-  switch (s.standing.stage) {
-    case "locked":
-      return { message: v.locked };
-    case "read_only":
-      return { message: v.readOnly };
-    case "no_plan":
-      return { message: m.noPlan };
-    case "grace":
-      if (s.standing.next) return { message: v.grace, values: { date: day(s.standing.next) } };
-  }
+  const message = notices[s.standing.stage];
+  if (message) return { message };
+  if (s.standing.stage === "grace" && s.standing.next) return { message: v.grace, values: { date: day(s.standing.next) } };
   if (!s.paying && s.members > s.free) return { message: v.overFree, values: { members: s.members, free: s.free } };
   if (s.paying && s.subscription && s.subscription.quantity > s.free && !s.has_card) return { message: m.noCard };
   return undefined;
@@ -171,9 +186,11 @@ export function Seats() {
           {s.members <= s.free && <p className="text-sm">{say(v.notPaying, { free: s.free })}</p>}
           <div className="flex flex-wrap items-center gap-3">
             {cardButton}
-            <ActionButton size="sm" disabled={busy} onClick={() => start.mutate(path)}>
-              {say(m.start)}
-            </ActionButton>
+            <MayI do="seats.start">
+              <ActionButton size="sm" disabled={busy} onClick={() => start.mutate(path)}>
+                {say(m.start)}
+              </ActionButton>
+            </MayI>
           </div>
           <Meta>{say(m.addCardFirst)}</Meta>
         </>

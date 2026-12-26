@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { actor, onDay } from "@/lib/format";
 import { intl } from "@/i18n";
 import { safeHref } from "@/lib/links";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 import { CopyButton } from "@/components/app/copy";
 
@@ -249,7 +250,8 @@ type Todo = { label: string; count: number; link: LinkTo };
 
 export function TodayPage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const { step: filter } = useSearch({ from: "/o/$org/today" });
   const list = $api.useQuery(
     "get",
@@ -334,7 +336,7 @@ export function TodayPage() {
       <PageHead title={say(m.title)}>
         <span className="font-mono text-xs text-muted-foreground">{clock(now)}</span>
       </PageHead>
-      <Whose area="sales" said={say(m.whose)} can={sales} />
+      <Whose area="sales" said={say(m.whose)} />
       <div className="flex flex-wrap items-start gap-8">
         <section className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
           <p className="text-sm text-muted-foreground">
@@ -488,7 +490,7 @@ function Actions({ children }: { children: ReactNode }) {
 
 // Field saves when it is left changed, as a form field's change event does.
 function Field({ label, value, multi, onSave }: { label: string; value: string; multi?: boolean; onSave: (v: string) => void }) {
-  const { sales } = useSession();
+  const sales = useAllowed("sales.change");
   const save = (next: string) => next !== value && onSave(next);
   return (
     <>
@@ -525,7 +527,8 @@ function TodayCard({
   onMarked?: (next: number) => void;
 }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const self = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);

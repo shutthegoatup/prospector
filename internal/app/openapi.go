@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/prospector/internal/access"
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/apidoc"
 	"github.com/shutthegoatup/prospector/internal/identity"
@@ -115,7 +116,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 		_, _ = w.Write(doc)
 	})
 
-	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, signing.Uploads(answerLimit), answerAfterBody(agentOps), a.seatStanding, withRequest, a.withSite}, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, signing.Uploads(answerLimit), answerAfterBody(agentOps), a.mayCall, withRequest, a.withSite}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			// The agents' operations say it as the routes they came from did.
 			if keysOnly[r.Pattern] {
@@ -217,8 +218,8 @@ func (a *App) caller(account, keysOnly map[string]bool, next http.Handler) http.
 	})
 }
 
-// apiScope holds an operation to its scope: a key needs it granted; a member has everything
-// but configuring, which needs an owner.
+// apiScope holds an operation to who may make it: a key needs its scope granted, and a
+// member the role or area its action asks for.
 // It runs before the body is read, so a caller who may not make an operation hears that
 // whatever they sent.
 func (a *App) apiScope(scopes map[string][]string, opOf map[string]string, operatorOps map[string]bool) api.MiddlewareFunc {
@@ -238,11 +239,8 @@ func (a *App) apiScope(scopes map[string][]string, opOf map[string]string, opera
 			case q.Key != nil && !slices.ContainsFunc(need, q.Key.Has):
 				challenge(w, r, http.StatusForbidden, "insufficient_scope", need[0], say.Errorf("this key lacks the %s scope", strings.Join(need, " or ")))
 				return
-			case q.Key == nil && slices.ContainsFunc(need, identity.OwnersOnly) && !q.Owner():
-				request.WriteProblem(w, r, http.StatusForbidden, say.New("only an owner of this organisation can change that"))
-				return
-			case q.Key == nil && q.Org != nil && !q.Member.Works(opArea[op]):
-				request.WriteProblem(w, r, http.StatusForbidden, areaRefusal(opArea[op]))
+			case q.Key == nil && q.Org != nil && !access.May(q.Member, actionOf(op)):
+				request.WriteProblem(w, r, http.StatusForbidden, roleRefusal(access.WhoMay(actionOf(op))))
 				return
 			}
 			next.ServeHTTP(w, r)

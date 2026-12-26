@@ -2,13 +2,14 @@ import { type ReactNode, useState } from "react";
 import { defineMessage, defineMessages, FormattedMessage, useIntl } from "react-intl";
 import type { components } from "@/api";
 import { $api, bodiless } from "@/client";
-import { ActionButton, cardClass, Eyebrow, Failed, fieldClass, Meta, Section, useRefresh } from "@/components/app";
+import { Changeable, ActionButton, cardClass, Eyebrow, Failed, fieldClass, Meta, Section, useRefresh } from "@/components/app";
 import { SecretBox } from "@/components/app/copy";
 import { Bar, Placeholders, Text } from "@/components/app/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { stamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { MayI, useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Key = components["schemas"]["APIKey"];
@@ -157,7 +158,7 @@ export function WebhooksSection({ keys }: { keys?: Key[] }) {
         <EndpointCard key={e.id} e={e} kinds={kinds.data?.items ?? []} onSecret={setSecret} />
       ))}
       {secret && <Secret secret={secret} />}
-      {kinds.data && keys && <AddEndpoint keys={keys} kinds={kinds.data.items} onSecret={setSecret} />}
+      <MayI do="agents.configure">{kinds.data && keys && <AddEndpoint keys={keys} kinds={kinds.data.items} onSecret={setSecret} />}</MayI>
       <Failed errors={[list.error, kinds.error]} />
     </Section>
   );
@@ -206,6 +207,7 @@ function EndpointCard({ e, kinds = [], onSecret }: { e?: Endpoint; kinds?: Event
   const say = useIntl().formatMessage;
   const { org } = useSession();
   const refresh = useRefresh();
+  const configures = useAllowed("agents.configure");
   const [open, setOpen] = useState(false);
   const [ticked, setTicked] = useState(e?.events ?? []);
   const path = { org, id: e?.id ?? 0 };
@@ -234,7 +236,7 @@ function EndpointCard({ e, kinds = [], onSecret }: { e?: Endpoint; kinds?: Event
           {e && stopped ? (
             <ActionButton
               size="xs"
-              disabled={change.isPending}
+              disabled={change.isPending || !configures}
               onClick={(ev) => {
                 ev.preventDefault();
                 change.mutate({ params: { path }, body: { enabled: true } });
@@ -261,57 +263,59 @@ function EndpointCard({ e, kinds = [], onSecret }: { e?: Endpoint; kinds?: Event
       </summary>
       {e && (
         <div className="flex flex-col gap-4 rounded-b-[12px] border-t-2 border-ink bg-muted px-4 py-4">
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={(ev) => {
-              ev.preventDefault();
-              change.mutate({ params: { path }, body: { events: ticked } });
-            }}
-          >
-            <Eyebrow>{say(m.whatItIsSent)}</Eyebrow>
-            <EventBoxes kinds={kinds} ticked={ticked} onChange={setTicked} about />
-            <div className="flex flex-wrap items-center gap-3">
-              <ActionButton size="sm" type="submit" disabled={change.isPending || ticked.length === 0}>
-                {say(m.save)}
-              </ActionButton>
-              <ActionButton
-                quiet
-                size="sm"
-                type="button"
-                disabled={rotate.isPending}
-                onClick={() => window.confirm(say(v.newSecretAsk, { url: e.url })) && rotate.mutate({ params: { path }, headers: bodiless })}
-              >
-                {say(m.newSecret)}
-              </ActionButton>
-              {!stopped && (
+          <Changeable by="agents.configure">
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                change.mutate({ params: { path }, body: { events: ticked } });
+              }}
+            >
+              <Eyebrow>{say(m.whatItIsSent)}</Eyebrow>
+              <EventBoxes kinds={kinds} ticked={ticked} onChange={setTicked} about />
+              <div className="flex flex-wrap items-center gap-3">
+                <ActionButton size="sm" type="submit" disabled={change.isPending || ticked.length === 0}>
+                  {say(m.save)}
+                </ActionButton>
                 <ActionButton
                   quiet
                   size="sm"
                   type="button"
-                  disabled={change.isPending}
-                  onClick={() => change.mutate({ params: { path }, body: { enabled: false } })}
+                  disabled={rotate.isPending}
+                  onClick={() => window.confirm(say(v.newSecretAsk, { url: e.url })) && rotate.mutate({ params: { path }, headers: bodiless })}
                 >
-                  {say(m.stop)}
+                  {say(m.newSecret)}
                 </ActionButton>
-              )}
-              <ActionButton
-                quiet
-                size="sm"
-                type="button"
-                disabled={drop.isPending}
-                onClick={() => window.confirm(say(v.removeAsk, { url: e.url })) && drop.mutate({ params: { path } })}
-              >
-                {say(m.remove)}
-              </ActionButton>
-              {change.isSuccess && (
-                <p className="text-sm text-[var(--ok)]" role="status">
-                  {say(m.saved)}
-                </p>
-              )}
-            </div>
-            <Failed errors={[change.error, drop.error, rotate.error]} />
-          </form>
-          <SendTest id={e.id} />
+                {!stopped && (
+                  <ActionButton
+                    quiet
+                    size="sm"
+                    type="button"
+                    disabled={change.isPending}
+                    onClick={() => change.mutate({ params: { path }, body: { enabled: false } })}
+                  >
+                    {say(m.stop)}
+                  </ActionButton>
+                )}
+                <ActionButton
+                  quiet
+                  size="sm"
+                  type="button"
+                  disabled={drop.isPending}
+                  onClick={() => window.confirm(say(v.removeAsk, { url: e.url })) && drop.mutate({ params: { path } })}
+                >
+                  {say(m.remove)}
+                </ActionButton>
+                {change.isSuccess && (
+                  <p className="text-sm text-[var(--ok)]" role="status">
+                    {say(m.saved)}
+                  </p>
+                )}
+              </div>
+              <Failed errors={[change.error, drop.error, rotate.error]} />
+            </form>
+            <SendTest id={e.id} />
+          </Changeable>
           {open && <Deliveries id={e.id} />}
         </div>
       )}

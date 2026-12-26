@@ -159,6 +159,12 @@ func TestTheSpecIsServedAndEveryOperationNamesAScopeAKeyCanHave(t *testing.T) {
 				}
 				continue
 			}
+			if op.OperationID == "evaluateAccess" {
+				if len(scopes) > 0 {
+					t.Errorf("%s %s answers for a person, whose roles decide; a key goes by its scopes", method, path)
+				}
+				continue
+			}
 			if len(scopes) == 0 {
 				t.Errorf("%s %s names no scope a key can be given", method, path)
 			}

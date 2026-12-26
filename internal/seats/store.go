@@ -10,18 +10,18 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/shutthegoatup/billing/stripe"
+	"github.com/shutthegoatup/mayi"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/shutthegoatup/prospector/internal/access"
+	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
 const Free = 5
-
-const Members = "members"
 
 var alreadyPaying = say.New("this organisation already pays for its seats: change the card or cancel under Manage billing")
 
@@ -32,11 +32,11 @@ type SeatStore struct {
 	Charged bool
 }
 
-// AdmitMember is nil when org may gain a member, and a Denial when one more would pass
-// its free seats with no Live subscription paying for them, or when its standing with that
-// one more refuses a write, or, for a seat past the free ones, a change to what it pays
-// for. It is called in the transaction that adds the member, once that holds the
-// organisation.
+// AdmitMember is nil when org may gain a member, and otherwise a request.Refusal: its
+// standing refuses a write, its free seats are taken with no Live subscription paying for
+// more, or, for a seat past the free ones, its standing refuses a change to what it pays
+// for. Who is adding them has been asked already. It is called in the transaction that
+// adds the member, once that holds the organisation.
 func (s *SeatStore) AdmitMember(tx *gorm.DB, org int64) error {
 	if !s.Charged {
 		return nil
@@ -46,16 +46,12 @@ func (s *SeatStore) AdmitMember(tx *gorm.DB, org int64) error {
 	if err != nil {
 		return err
 	}
-	f.Members++
-	paid := f.Members > Free
-	if paid && !Live(f.Account) {
-		return entitlement.Limit(Members, Free, f.Members-1)
-	}
-	st := f.Standing(now)
-	if err := st.Check(entitlement.Write); err != nil || !paid {
+	in := mayi.Inputs{Permission: mayi.Permitted, Standing: f.Standing(now).Standing, Usage: map[mayi.Limit]mayi.Usage{access.Members: f.Usage()}}
+	to := mayi.Resource{Type: access.Org, ID: strconv.FormatInt(org, 10)}
+	if err := request.Allowed(mayi.Decide(access.InviteMember, to, in)); err != nil || f.Members < Free {
 		return err
 	}
-	return st.Check(entitlement.Change)
+	return request.Allowed(mayi.Decide(access.AddSeat, to, in))
 }
 
 // MembersChanged is called in the transaction that adds or removes a member: an

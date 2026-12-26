@@ -53,7 +53,8 @@ type SeatAttempt struct {
 }
 
 // SeatWaiver keeps an organisation clear of some of what its terms would block until a
-// day, as while its renewal is agreed. Lifts is entitlement.Block's bits.
+// day, as while its renewal is agreed. Lifts is the blocks it
+// lifts, a bit each, as package seats names them.
 type SeatWaiver struct {
 	ID        int64     `gorm:"primaryKey"`
 	OrgID     int64     `gorm:"index;not null"`

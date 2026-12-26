@@ -3,12 +3,14 @@ package seats
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/shutthegoatup/billing/stripe"
+	"github.com/shutthegoatup/mayi"
+	"github.com/shutthegoatup/mayi/overdue"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -33,7 +35,7 @@ const (
 // unless the host set its own, where a stage given zero days never comes. The grace
 // stage, which blocks nothing, comes only before the first that blocks, so terms of
 // zero and zero have no stages at all.
-func Terms(a store.SeatAccount) entitlement.Policy {
+func Terms(a store.SeatAccount) overdue.Policy {
 	readOnly, locked := ReadOnlyDays, LockedDays
 	if a.ReadOnlyDays != nil {
 		readOnly = *a.ReadOnlyDays
@@ -41,15 +43,15 @@ func Terms(a store.SeatAccount) entitlement.Policy {
 	if a.LockedDays != nil {
 		locked = *a.LockedDays
 	}
-	var p entitlement.Policy
+	var p overdue.Policy
 	if first := min(nonZero(readOnly), nonZero(locked)); first < math.MaxInt && GraceDays < first {
-		p = append(p, entitlement.Stage{Name: entitlement.StageGrace, After: GraceDays * day})
+		p = append(p, overdue.Stage{Name: overdue.StageGrace, After: GraceDays * day})
 	}
 	if readOnly > 0 {
-		p = append(p, entitlement.Stage{Name: entitlement.StageReadOnly, After: time.Duration(readOnly) * day, Block: ReadOnly})
+		p = append(p, overdue.Stage{Name: overdue.StageReadOnly, After: time.Duration(readOnly) * day, Blocks: ReadOnly})
 	}
 	if locked > 0 {
-		p = append(p, entitlement.Stage{Name: entitlement.StageLocked, After: time.Duration(locked) * day, Block: Locked})
+		p = append(p, overdue.Stage{Name: overdue.StageLocked, After: time.Duration(locked) * day, Blocks: Locked})
 	}
 	return p
 }
@@ -63,14 +65,44 @@ func nonZero(days int) int {
 
 // What the terms' stages block, as Kill Bill's overdue states do. A locked organisation
 // has no free plan to fall back to, so BlockEntitlement refuses even its reads.
-const (
-	ReadOnly = entitlement.BlockWrites | entitlement.BlockChange
-	Locked   = ReadOnly | entitlement.BlockEntitlement | entitlement.BlockBilling
+var (
+	ReadOnly = []mayi.Block{mayi.BlockWrites, mayi.BlockChange}
+	Locked   = []mayi.Block{mayi.BlockWrites, mayi.BlockEntitlement, mayi.BlockChange, mayi.BlockBilling}
 )
+
+// blockBit is each block as the waivers' lifts column stores it.
+var blockBit = map[mayi.Block]int{mayi.BlockWrites: 1, mayi.BlockEntitlement: 2, mayi.BlockChange: 4, mayi.BlockBilling: 8}
+
+// bitsOf is blocks as the column holds them, and false if it has no bit for one.
+func bitsOf(blocks []mayi.Block) (int, bool) {
+	bits := 0
+	for _, b := range blocks {
+		if blockBit[b] == 0 {
+			return 0, false
+		}
+		bits |= blockBit[b]
+	}
+	return bits, true
+}
+
+// blocksOf is the blocks the column's bits are of, in Locked's order.
+func blocksOf(bits int) []mayi.Block {
+	var blocks []mayi.Block
+	for _, b := range Locked {
+		if bits&blockBit[b] != 0 {
+			blocks = append(blocks, b)
+		}
+	}
+	return blocks
+}
 
 // StageNoPlan names the standing of an organisation past its free seats whose
 // subscription isn't Live, while it owes nothing.
 const StageNoPlan = request.NoPlanStage
+
+func active() overdue.Standing {
+	return overdue.Standing{Stage: overdue.StageActive}
+}
 
 // StandingOf is where an organisation's billing stands at now, worked out afresh from
 // what is stored: every check of what it may do asks this. While anything is owed its
@@ -78,22 +110,22 @@ const StageNoPlan = request.NoPlanStage
 // has and whatever became of its subscription: neither taking members out nor
 // cancelling gets out of a debt. Past its free seats with no Live subscription, it has
 // no plan for them, and can at most read.
-func StandingOf(a store.SeatAccount, members int64, waivers []store.SeatWaiver, now time.Time) entitlement.Standing {
-	st := entitlement.Standing{Stage: entitlement.StageActive}
+func StandingOf(a store.SeatAccount, members int64, waivers []store.SeatWaiver, now time.Time) overdue.Standing {
+	st := active()
 	if a.StripeSubscription == "" {
 		return st
 	}
 	if a.UnpaidSince != nil {
-		lifts := make([]entitlement.Waiver, len(waivers))
+		lifts := make([]overdue.Waiver, len(waivers))
 		for i, w := range waivers {
-			lifts[i] = entitlement.Waiver{Lifts: entitlement.Block(w.Lifts), Until: w.Until}
+			lifts[i] = overdue.Waiver{Lifts: blocksOf(w.Lifts), Until: w.Until}
 		}
 		st = Terms(a).At(*a.UnpaidSince, now).Waive(now, lifts...)
 	}
-	if members > Free && !Live(a) && !st.Blocks(entitlement.BlockWrites) {
+	if members > Free && !Live(a) && !st.Blocked(mayi.BlockWrites) {
 		// Not BlockEntitlement, which would refuse reads the free seats still grant, nor
 		// BlockChange, since starting a plan is the way out.
-		st.Stage, st.Block = StageNoPlan, st.Block|entitlement.BlockWrites
+		st.Stage, st.Blocks = StageNoPlan, append(st.Blocks, mayi.BlockWrites)
 	}
 	return st
 }
@@ -112,8 +144,17 @@ type Facts struct {
 }
 
 // Standing is StandingOf the facts, at now.
-func (f Facts) Standing(now time.Time) entitlement.Standing {
+func (f Facts) Standing(now time.Time) overdue.Standing {
 	return StandingOf(f.Account, f.Members, f.Waivers, now)
+}
+
+// Usage is how many members there are, and the free seats as their limit unless a Live
+// subscription pays for more.
+func (f Facts) Usage() mayi.Usage {
+	if Live(f.Account) {
+		return mayi.Used(f.Members)
+	}
+	return mayi.Used(f.Members).Of(Free)
 }
 
 // FactsIn reads org's facts in tx, the waivers being those not ended at now.
@@ -134,24 +175,26 @@ func (s *SeatStore) SeatFacts(ctx context.Context, org int64, now time.Time) (Fa
 	return FactsIn(s.DB.WithContext(ctx), org, now)
 }
 
-// CheckAccess is nil when org may do what access is, and otherwise the standing's
-// Denial. A server that doesn't charge holds no one to anything.
-func (s *SeatStore) CheckAccess(ctx context.Context, org int64, access entitlement.Access) error {
-	st, err := s.SeatStanding(ctx, org)
-	if err != nil {
-		return err
-	}
-	return st.Check(access)
-}
-
 // SeatStanding is org's standing now.
-func (s *SeatStore) SeatStanding(ctx context.Context, org int64) (entitlement.Standing, error) {
+func (s *SeatStore) SeatStanding(ctx context.Context, org int64) (overdue.Standing, error) {
 	if !s.Charged {
-		return entitlement.Standing{Stage: entitlement.StageActive}, nil
+		return active(), nil
 	}
 	now := time.Now()
 	f, err := FactsIn(s.DB.WithContext(ctx), org, now)
 	return f.Standing(now), err
+}
+
+// SeatUsage is org's members now, with no limit on a server that doesn't charge.
+func (s *SeatStore) SeatUsage(ctx context.Context, org int64) (mayi.Usage, error) {
+	f, err := FactsIn(s.DB.WithContext(ctx), org, time.Now())
+	if err != nil {
+		return mayi.Usage{}, err
+	}
+	if !s.Charged {
+		return mayi.Used(f.Members), nil
+	}
+	return f.Usage(), nil
 }
 
 var (
@@ -199,15 +242,16 @@ func days(d *int, otherwise int) string {
 }
 
 // WaiveSeatTerms lifts lifts of org's terms until until, granted by actor.
-func (s *SeatStore) WaiveSeatTerms(ctx context.Context, org int64, lifts entitlement.Block, until time.Time, actor, reason string) (store.SeatWaiver, error) {
-	w := store.SeatWaiver{OrgID: org, Lifts: int(lifts), Until: until, GrantedBy: actor, Reason: strings.TrimSpace(reason), CreatedAt: time.Now()}
+func (s *SeatStore) WaiveSeatTerms(ctx context.Context, org int64, lifts []mayi.Block, until time.Time, actor, reason string) (store.SeatWaiver, error) {
+	bits, known := bitsOf(lifts)
+	w := store.SeatWaiver{OrgID: org, Lifts: bits, Until: until, GrantedBy: actor, Reason: strings.TrimSpace(reason), CreatedAt: time.Now()}
 	if !until.After(w.CreatedAt) {
 		return w, errWaiverPast
 	}
-	if lifts == 0 || lifts&^Locked != 0 {
+	if !known || bits == 0 {
 		return w, errWaiverLifts
 	}
-	if lifts&entitlement.BlockEntitlement != 0 && lifts&entitlement.BlockBilling == 0 {
+	if slices.Contains(lifts, mayi.BlockEntitlement) && !slices.Contains(lifts, mayi.BlockBilling) {
 		return w, errWaiverUnpaid
 	}
 	return w, s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

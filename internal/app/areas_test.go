@@ -3,32 +3,51 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/shutthegoatup/mayi"
+
 	"github.com/shutthegoatup/prospector/api"
+	"github.com/shutthegoatup/prospector/internal/access"
+	"github.com/shutthegoatup/prospector/internal/apidoc"
+	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/privacy"
 	"github.com/shutthegoatup/prospector/internal/tickets"
 )
 
-// A write the spec adds without saying whose work it is would be open to everyone.
-func TestEveryAPIWriteNamesItsArea(t *testing.T) {
+// A write the spec adds without saying which action it is would be taken for a read.
+func TestEveryAPIWriteNamesItsAction(t *testing.T) {
 	t.Parallel()
 	spec, err := api.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, item := range spec.Paths.Map() {
-		for _, op := range item.Operations() {
-			if op.Security == nil {
-				continue
+	named := map[string]bool{}
+	for path, item := range spec.Paths.Map() {
+		if !strings.HasPrefix(path, "/o/{org}/") {
+			continue
+		}
+		for method, op := range item.Operations() {
+			name := strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]
+			named[name] = true
+			action, listed := opAction[name]
+			if method != http.MethodGet && !listed {
+				t.Errorf("%s %s changes something but isn't in opsOf", method, path)
 			}
-			for _, req := range *op.Security {
-				if s := req["bearer"]; len(s) > 0 && s[0] != "read" {
-					if _, ok := opArea[op.OperationID]; !ok {
-						t.Errorf("%s needs %s but opArea doesn't say which area does it", op.OperationID, s[0])
-					}
-				}
+			if a := actionOf(name).Access(); method == http.MethodGet && a != mayi.Read && a != mayi.Exempt {
+				t.Errorf("%s %s reads, but its action %s is held as a change", method, path, action.Name())
+			}
+			if owners := slices.ContainsFunc(apidoc.OpScopes(op), identity.OwnersOnly); owners != (access.WhoMay(actionOf(name)) == access.Owner) {
+				t.Errorf("%s %s: its scope is owners' alone: %v, unlike its action %s", method, path, owners, actionOf(name).Name())
+			}
+		}
+	}
+	for a, ops := range opsOf {
+		for _, op := range ops {
+			if !named[op] || opAction[op] != a {
+				t.Errorf("%s is listed under %s but isn't an operation of its own", op, a.Name())
 			}
 		}
 	}

@@ -5,14 +5,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/shutthegoatup/billing/stripe"
+	"github.com/shutthegoatup/mayi"
 	"gorm.io/gorm"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/paging"
 	"github.com/shutthegoatup/prospector/internal/request"
-	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/slicesx"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -60,10 +59,7 @@ func (s SeatsAPI) GrantOperatorWaiver(ctx context.Context, in api.GrantOperatorW
 	if err := s.known(ctx, in.Id); err != nil {
 		return nil, err
 	}
-	lifts, ok := BlockOf(slicesx.Map(in.Body.Lifts, func(l api.GrantOperatorWaiverJSONBodyLifts) string { return string(l) }))
-	if !ok {
-		return nil, say.New("a waiver lifts writes, entitlement, change or billing")
-	}
+	lifts := slicesx.Map(in.Body.Lifts, func(l api.GrantOperatorWaiverJSONBodyLifts) mayi.Block { return mayi.Block(l) })
 	if _, err := s.Seats.WaiveSeatTerms(ctx, in.Id, lifts, in.Body.Until, operator(ctx), in.Body.Reason); err != nil {
 		return nil, err
 	}
@@ -150,7 +146,7 @@ func (s SeatsAPI) operatorOrg(o OrgFacts, now time.Time) api.OperatorOrg {
 	}
 	for _, w := range o.Waivers {
 		out.Waivers = append(out.Waivers, api.SeatWaiver{Id: w.ID, Until: w.Until, GrantedBy: w.GrantedBy, Reason: w.Reason, CreatedAt: w.CreatedAt,
-			Lifts: slicesx.Map(BlockNames(entitlement.Block(w.Lifts)), func(n string) api.SeatWaiverLifts { return api.SeatWaiverLifts(n) })})
+			Lifts: slicesx.Map(blocksOf(w.Lifts), func(b mayi.Block) api.SeatWaiverLifts { return api.SeatWaiverLifts(b) })})
 	}
 	return out
 }

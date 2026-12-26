@@ -11,6 +11,7 @@ import { dated } from "@/lib/format";
 import { intl } from "@/i18n";
 import { useKeyedState } from "@/lib/keyed";
 import { cn } from "@/lib/utils";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Field = components["schemas"]["AgreementFieldIn"];
@@ -246,7 +247,8 @@ type Signer = { id: number; name: string; colour: string };
 
 export function PreparePage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const { id } = useParams({ from: "/o/$org/agreements/$id/prepare" });
   const refresh = useRefresh();
   const path = { params: { path: { org, id } } };
@@ -303,7 +305,7 @@ export function PreparePage() {
           <Text value={a && say(v.meta, { name: a.name, file: a.file_name, n: a.page_count })} w="32ch" />
         </Meta>
       </PageHead>
-      <Whose area="sales" said={say(m.whose)} can={sales} />
+      <Whose area="sales" said={say(m.whose)} />
     </>
   );
   if (agreement.error)

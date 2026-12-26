@@ -13,6 +13,7 @@ import { intl } from "@/i18n";
 import { actor, ago } from "@/lib/format";
 import { useKeyedState } from "@/lib/keyed";
 import { useOfferings } from "@/lib/offerings";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type TaskBrief = components["schemas"]["TaskBrief"];
@@ -120,7 +121,8 @@ export function taskFound(companies: number, people: number) {
 
 export function TasksPage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const { closed = false } = useSearch({ from: "/o/$org/tasks" });
   // Open and closed tasks are two lists, each with its own cursor.
   const [cursor, setCursor] = useKeyedState<string | undefined>([closed], () => undefined);
@@ -135,7 +137,7 @@ export function TasksPage() {
     <>
       <PageHead title={say(m.tasks)} />
       <p className="mb-5 max-w-[70ch] text-sm text-muted-foreground">{say(m.intro)}</p>
-      <Whose area="sales" said={say(m.whose)} can={sales} />
+      <Whose area="sales" said={say(m.whose)} />
       <div className="flex flex-wrap items-start gap-8">
         <div className="flex min-w-0 flex-[999_1_480px] flex-col gap-3">
           <div className="flex flex-wrap gap-2">

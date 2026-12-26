@@ -7,6 +7,7 @@ import { $api } from "@/client";
 import { stop } from "@/components/app";
 import { cn } from "@/lib/utils";
 import { SeatsBanner } from "@/components/app/seats";
+import { MayI, MayIProvider, askAs, useAllowed, useAnswers } from "@/mayi";
 import { mustGoFirst } from "@/problem";
 import { SessionContext } from "@/session";
 import { Bar, Text } from "./skeleton";
@@ -160,46 +161,62 @@ export function AppLayout() {
         </p>
       </main>
     );
-  // Until the organisation has been read, the sidebar draws its outline and the page waits
-  // beside it, so nothing already drawn moves when it comes.
-  if (!n) {
-    return popup ? null : (
-      <div className="flex min-h-svh flex-wrap">
-        <SkipLink />
-        <Busy />
-        <Sidebar org={org} />
-        <main id="content" tabIndex={-1} aria-busy className="relative min-w-0 flex-[999_1_640px] px-4 pb-16 pt-7 outline-none sm:px-8 lg:px-12" />
-      </div>
-    );
-  }
-  const session = { org, sales: n.sales, support: n.support, owner: n.owner };
+  if (!n) return <Outline org={org} popup={popup} />;
+  askAs(n.user?.id);
+  // A refusal shows nothing unless the check says otherwise: the banner has said what an owner can do.
+  return (
+    <MayIProvider resource={{ type: "org", id: org }} refused={{ rbac: null, standing: null, entitlement: null, quota: null }}>
+      <SessionContext.Provider value={{ org }}>
+        <Opened org={org} n={n} popup={popup} />
+      </SessionContext.Provider>
+    </MayIProvider>
+  );
+}
+
+// Outline is a page until the organisation has been read, and what the person looking may
+// do in it: the sidebar's outline with the page waiting beside it, so nothing already drawn
+// moves when they come.
+function Outline({ org, popup }: { org: string; popup?: boolean }) {
+  return popup ? null : (
+    <div className="flex min-h-svh flex-wrap">
+      <SkipLink />
+      <Busy />
+      <Sidebar org={org} />
+      <main id="content" tabIndex={-1} aria-busy className="relative min-w-0 flex-[999_1_640px] px-4 pb-16 pt-7 outline-none sm:px-8 lg:px-12" />
+    </div>
+  );
+}
+
+function Opened({ org, n, popup }: { org: string; n: Nav; popup?: boolean }) {
+  const answered = useAnswers(org);
+  const sales = useAllowed("sales.change");
+  const support = useAllowed("support.change");
+  if (!answered) return <Outline org={org} popup={popup} />;
   if (popup) {
     return (
-      <SessionContext.Provider value={session}>
-        <div className="min-h-svh px-5 py-5">
-          <Busy />
-          <Outlet />
-        </div>
-      </SessionContext.Provider>
+      <div className="min-h-svh px-5 py-5">
+        <Busy />
+        <Outlet />
+      </div>
     );
   }
   return (
-    <SessionContext.Provider value={session}>
-      <div className="flex min-h-svh flex-wrap">
-        <SkipLink />
-        <Busy />
-        <Sidebar org={org} n={n} />
-        <main
-          id="content"
-          tabIndex={-1}
-          className="relative min-w-0 flex-[999_1_640px] px-4 pb-16 pt-7 outline-none sm:px-8 lg:px-12"
-          style={{ "--org": n.org.color } as CSSProperties}
-        >
-          {n.owner && <SeatsBanner />}
-          <Outlet />
-        </main>
-      </div>
-    </SessionContext.Provider>
+    <div className="flex min-h-svh flex-wrap">
+      <SkipLink />
+      <Busy />
+      <Sidebar org={org} n={n} may={{ sales, support }} />
+      <main
+        id="content"
+        tabIndex={-1}
+        className="relative min-w-0 flex-[999_1_640px] px-4 pb-16 pt-7 outline-none sm:px-8 lg:px-12"
+        style={{ "--org": n.org.color } as CSSProperties}
+      >
+        <MayI do="seats.pay">
+          <SeatsBanner />
+        </MayI>
+        <Outlet />
+      </main>
+    </div>
   );
 }
 
@@ -225,12 +242,12 @@ function Busy() {
   );
 }
 
-function Sidebar({ org, n }: { org: string; n?: Nav }) {
+function Sidebar({ org, n, may }: { org: string; n?: Nav; may?: Record<Area, boolean> }) {
   const intl = useIntl();
   const signOut = $api.useMutation("delete", "/api/v1/session", { onSuccess: () => window.location.assign("/login") });
   const page = useLocation({ select: (l) => l.pathname.split("/")[3] ?? "" });
   const active = under[page] ?? page;
-  const can = (area?: Area) => !area || !n || (area === "sales" ? n.sales : n.support);
+  const can = (area?: Area) => !area || !may || may[area];
   const item = (key: string, label: string, count = 0) => ({ key, label, count, view: !can(pageArea[key]), on: active === key });
   const counts = n?.counts;
 
@@ -262,7 +279,7 @@ function Sidebar({ org, n }: { org: string; n?: Nav }) {
       {!n ? (
         <span aria-hidden className="h-8 w-full motion-safe:animate-pulse rounded-lg bg-accent" />
       ) : (
-        n.sales && (
+        may?.sales && (
           <Link to="/o/$org/add" params={{ org }} className={cn(button, primary, "w-full")}>
             {say(m.addPerson)}
           </Link>

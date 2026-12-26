@@ -19664,6 +19664,174 @@
      "curl": "curl -X POST https://prospector.invalid/api/v1/orgs \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"name\": \"…\"}'"
     },
     {
+     "anchor": "op-evaluateAccess",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/access/evaluations",
+     "summary": "What the signed-in person may do here",
+     "about": [
+      {
+       "text": "[AuthZEN](https://openid.net/specs/authorization-api-1_0.html)'s Access Evaluations, for a page to ask what to offer. The subject is the signed-in person ("
+      },
+      {
+       "text": "{\"type\": \"user\", \"id\": \"\u003cuser.id of /nav\u003e\"}",
+       "code": true
+      },
+      {
+       "text": "), each resource is this organisation ("
+      },
+      {
+       "text": "{\"type\": \"org\", \"id\": \"\u003cits slug\u003e\"}",
+       "code": true
+      },
+      {
+       "text": "), and anything else is refused. The answers are in the order asked, and are those the operations themselves are held to. A "
+      },
+      {
+       "text": "false",
+       "code": true
+      },
+      {
+       "text": " says why in its "
+      },
+      {
+       "text": "context.reason",
+       "code": true
+      },
+      {
+       "text": ": "
+      },
+      {
+       "text": "rbac",
+       "code": true
+      },
+      {
+       "text": ", for a role or area, or "
+      },
+      {
+       "text": "standing",
+       "code": true
+      },
+      {
+       "text": " or "
+      },
+      {
+       "text": "quota",
+       "code": true
+      },
+      {
+       "text": ", with what a refused operation's Problem says of them. One with a "
+      },
+      {
+       "text": "context.error",
+       "code": true
+      },
+      {
+       "text": " has no answer, neither yes nor no."
+      }
+     ],
+     "params": [],
+     "body": {
+      "of": {
+       "name": "AccessEvaluations",
+       "link": "#schema-AccessEvaluations"
+      },
+      "fields": [
+       {
+        "name": "evaluations",
+        "type": {
+         "name": "object[]"
+        },
+        "about": [],
+        "required": true
+       },
+       {
+        "name": "subject",
+        "type": {
+         "name": "AccessEntity",
+         "link": "#schema-AccessEntity"
+        },
+        "about": [],
+        "required": true
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "200",
+       "about": "An answer to each.",
+       "type": {
+        "name": "AccessDecisions",
+        "link": "#schema-AccessDecisions"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "415",
+       "bad": true,
+       "about": "A browser's body must be `application/json`, or what the operation names.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/access/evaluations \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"evaluations\": [], \"subject\": \"…\"}'"
+    },
+    {
      "anchor": "op-exportOrg",
      "method": "POST",
      "tone": "is-gold",
@@ -22374,6 +22542,75 @@
      "name": "scopes",
      "type": {
       "name": "string[]"
+     },
+     "about": [],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-AccessDecisions",
+   "name": "AccessDecisions",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "evaluations",
+     "type": {
+      "name": "object[]"
+     },
+     "about": [],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-AccessEntity",
+   "name": "AccessEntity",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "id",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "type",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-AccessEvaluations",
+   "name": "AccessEvaluations",
+   "about": [
+    {
+     "text": "The checks, each an action on a resource by the subject."
+    }
+   ],
+   "enum": [],
+   "fields": [
+    {
+     "name": "evaluations",
+     "type": {
+      "name": "object[]"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "subject",
+     "type": {
+      "name": "AccessEntity",
+      "link": "#schema-AccessEntity"
      },
      "about": [],
      "required": true

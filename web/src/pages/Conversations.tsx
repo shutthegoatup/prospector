@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { intl } from "@/i18n";
 import { onDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Card = components["schemas"]["DealCard"];
@@ -177,7 +178,7 @@ function useBoard() {
 
 export function ConversationsPage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
   const { cards, planned, loading, error } = useBoard();
   const members = $api.useQuery("get", "/o/{org}/api/v1/members", { params: { path: { org }, query: { limit: 200 } } });
   const names = (members.data?.items ?? []).map((member) => member.name);
@@ -186,7 +187,7 @@ export function ConversationsPage() {
     <>
       <PageHead title={say(m.title)} />
       <p className="mb-5 max-w-[70ch] text-sm text-muted-foreground">{say(m.intro)}</p>
-      <Whose area="sales" said={say(m.whose)} can={sales} />
+      <Whose area="sales" said={say(m.whose)} />
       <Failed errors={[error, members.error]} />
       <div className="overflow-x-auto pb-4" role="region" aria-label={say(m.board)} tabIndex={0}>
         <Loading busy={loading} className="flex min-w-max gap-4">
@@ -272,7 +273,8 @@ function Next({ c, day }: { c: Card; day: string }) {
 // WonNext offers to start onboarding the company a won deal is with, or says it has begun.
 function WonNext({ c, planned, day }: { c: Card; planned: number; day: string }) {
   const say = useIntl().formatMessage;
-  const { org, sales, support } = useSession();
+  const { org } = useSession();
+  const either = useAllowed("either.change");
   const refresh = useRefresh();
   const start = $api.useMutation("post", "/o/{org}/api/v1/onboardings", { onSuccess: refresh });
   if (c.stage !== "won" || !c.company_id) return null;
@@ -283,7 +285,7 @@ function WonNext({ c, planned, day }: { c: Card; planned: number; day: string })
       </Link>
     );
   }
-  if (planned === 0 || !(sales || support)) return null;
+  if (planned === 0 || !either) return null;
   return (
     <div>
       <ActionButton
@@ -393,7 +395,8 @@ type CardProps = { c: Card; members: string[]; planned: number; day: string };
 // DealCard is someone in conversation, or their card's outline while the board loads.
 function DealCard({ c, members = [], planned = 0, day = "" }: Partial<CardProps>) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const contact = $api.useMutation("patch", "/o/{org}/api/v1/contacts/{id}", { onSuccess: refresh });
   const deal = $api.useMutation("patch", "/o/{org}/api/v1/contacts/{id}/deal", { onSuccess: refresh });
@@ -474,7 +477,8 @@ function DealCard({ c, members = [], planned = 0, day = "" }: Partial<CardProps>
 // OtherDealCard is a renewal, an expansion or a further deal with someone in conversation.
 function OtherDealCard({ c, members, planned, day }: CardProps) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const change = $api.useMutation("patch", "/o/{org}/api/v1/deals/{id}", { onSuccess: refresh });
   const remove = $api.useMutation("delete", "/o/{org}/api/v1/deals/{id}", { onSuccess: refresh });
