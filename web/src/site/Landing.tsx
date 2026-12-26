@@ -846,8 +846,7 @@ type PlanTerms = {
 const terms = {
   title: `Free for your first ${freeUsers} users.`,
   intro: "Every plan has every feature, run by us: the server, its backups and each release as it ships.",
-  finePrint:
-    "A user is anyone who signs in to one of your organisations. API keys and agents are free. Billed monthly; prices exclude VAT. Campaigns go through your own mail server.",
+  finePrint: `A user is anyone who is a member of an organisation, and each organisation has its own ${freeUsers} free users, so someone in two counts in both. API keys and agents are free. Billed monthly; prices exclude VAT. Campaigns go through your own mail server.`,
   plans: [
     {
       tone: "green",

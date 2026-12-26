@@ -24,6 +24,8 @@ const (
 	QueueCampaignsDead = "campaign-mail-dead"
 	QueueRuns          = "agent-runs"
 	QueueRunsDead      = "agent-runs-dead"
+	// QueueSeats sends Stripe each organisation's seat count.
+	QueueSeats = "seat-counts"
 )
 
 // JobQueues are the queues' settings, declared whenever the store is opened.
@@ -51,6 +53,9 @@ var JobQueues = []struct {
 	// short (a crash, a panic, a lease lost) count, over the run's life.
 	{QueueRunsDead, drover.QueueConfig{MaxAttempts: 10, Lease: 30 * time.Second}},
 	{QueueRuns, drover.QueueConfig{MaxAttempts: 10, Lease: 2 * time.Minute, DeadLetter: QueueRunsDead}},
+	// A count is absolute, so two sent at once could land out of order: one runs at a
+	// time across every server.
+	{QueueSeats, drover.QueueConfig{MaxAttempts: 20, RetryDelayMax: time.Hour, Lease: 30 * time.Second, TimeLimit: 2 * time.Minute, MaxRunning: 1}},
 }
 
 // ReadyJobs brings drover's schema up to date and declares the queues.

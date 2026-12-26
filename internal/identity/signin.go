@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shutthegoatup/billing/entitlement"
 	"golang.org/x/oauth2"
 
 	"github.com/shutthegoatup/prospector/internal/mailer"
@@ -273,6 +274,12 @@ func (a *Auth) finishSSO(w http.ResponseWriter, r *http.Request, att attempt, re
 		return
 	}
 	u, err := a.SSO.SSOUser(r.Context(), org, sso, who, email)
+	if d, full := errors.AsType[*entitlement.Denial](err); full && d.Reason() == entitlement.ReasonQuota {
+		_, free, _ := d.Limit()
+		a.App.SignInProblem(w, r, att.Next, http.StatusForbidden,
+			say.Errorf("%[2]s has no seat for you yet: its %[1]d free seats are taken. Ask one of its owners to start paying for more in Settings.", free, org.Name))
+		return
+	}
 	if err != nil {
 		refuse(err)
 		return

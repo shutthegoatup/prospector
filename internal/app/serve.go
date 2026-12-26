@@ -2,12 +2,14 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/identity"
 	"github.com/shutthegoatup/prospector/internal/mailer"
+	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
 
@@ -48,7 +50,19 @@ func Serve(ctx context.Context, s *Store, addr string, getenv func(string) strin
 	if getenv("PROSPECTOR_FRONT_ORG") != "" {
 		fmt.Fprintf(os.Stderr, "PROSPECTOR_FRONT_ORG is no longer read: the front page's form sends to the %q organisation\n", identity.FrontOrgSlug)
 	}
-	return serve(ctx, New(s, Config{RateLimit: true, Base: base, FrontOrg: identity.FrontOrgSlug, SecurityContact: contact, Social: social, Mail: via, Tracer: tracing.Provider(), Jobs: s.jobs}), addr)
+	charging, err := seats.ConfigFrom(getenv)
+	if err != nil {
+		return err
+	}
+	operators, err := ParseOperators(getenv("PROSPECTOR_OPERATORS"))
+	if err != nil {
+		return err
+	}
+	if charging != nil && secureAddress(base) == nil {
+		return errors.New("charging for seats needs PROSPECTOR_URL, at https, for Stripe to send owners back to")
+	}
+	return serve(ctx, New(s, Config{RateLimit: true, Base: base, FrontOrg: identity.FrontOrgSlug, SecurityContact: contact, Social: social, Mail: via, Tracer: tracing.Provider(), Jobs: s.jobs,
+		Seats: charging, Operators: operators}), addr)
 }
 
 // Runner is what runs agents and saves their settings.

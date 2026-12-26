@@ -42,6 +42,10 @@ var acrossOrganisations = map[string]bool{
 	"UnsubscribeByToken": true, "DropUnsubscribeLink": true, "UnsubscribeLinkOrg": true,
 	// A webhook names its organisation by slug, and proves it with the secret.
 	"BounceHookOrg": true,
+	// Stripe's events name a customer, never an organisation: this is how they find it.
+	"OrgOfCustomer": true,
+	// The server's operators see every organisation; only they can ask.
+	"EveryOrg": true,
 	// Whether a domain takes mail is the same for everyone who writes to it.
 	"TakesMail": true, "NoMailDomains": true, "CheckSomeMail": true, "CheckMailDomains": true,
 	// What the server does as it starts.
@@ -408,6 +412,11 @@ var saysNothingBack = map[string]bool{
 	"NewBounceHook": true, "DropBounceHook": true, "HasBounceHook": true,
 	// Says only whether the caller's own event was seen; TestTheSameEventPostedTwiceAtOnceIsTakenOnce tries another's.
 	"Receive": true,
+	// Seat billing's bookkeeping says yes or no, a count, or the try it made; seats_test.go plays it through.
+	"CanAddMember": true, "SeatCount": true, "SeatAttempt": true, "RefuseSeatAttempt": true, "KeepSeatCustomer": true,
+	"StartSeats": true, "KeepSeatSubscription": true, "KeepSeatCard": true, "CheckAccess": true, "SeatStanding": true,
+	"KeepUnpaidSince": true, "SetSeatTerms": true, "EndSeatWaiver": true, "WaiveSeatTerms": true, "SeatPayment": true,
+
 	// Need a key and an https address the fuzzing's words aren't; TestAWebhookStaysInItsOrganisation tries them.
 	"AddWebhook": true, "ChangeWebhook": true, "RotateWebhookSecret": true, "DeleteWebhook": true,
 	// Settle a delivery StartDelivery handed out; webhook_delivery_test.go sends and settles them.

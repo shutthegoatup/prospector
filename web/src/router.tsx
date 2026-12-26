@@ -25,6 +25,7 @@ const pages = {
   Conversations: () => import("@/pages/Conversations"),
   Enquiries: () => import("@/pages/Enquiries"),
   Onboarding: () => import("@/pages/Onboarding"),
+  Operator: () => import("@/pages/Operator"),
   Prepare: () => import("@/pages/Prepare"),
   Research: () => import("@/pages/Research"),
   Settings: () => import("@/pages/Settings"),
@@ -98,6 +99,7 @@ const singleSignOn = createRoute({
 const forgot = createRoute({ getParentRoute: () => root, path: "forgot", component: page("SignIn", "ForgotPage") });
 const reset = createRoute({ getParentRoute: () => root, path: "reset/$token", component: page("SignIn", "ResetPage") });
 const choosePassword = createRoute({ getParentRoute: () => root, path: "password", component: page("SignIn", "ChoosePasswordPage") });
+const operator = createRoute({ getParentRoute: () => root, path: "operator", component: page("Operator", "OperatorPage") });
 
 const routeTree = root.addChildren([
   signIn,
@@ -105,6 +107,7 @@ const routeTree = root.addChildren([
   forgot,
   reset,
   choosePassword,
+  operator,
   org.addChildren([
     today,
     research,

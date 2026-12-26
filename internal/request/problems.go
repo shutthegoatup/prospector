@@ -2,9 +2,12 @@ package request
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
+
+	"github.com/shutthegoatup/billing/entitlement"
 
 	"github.com/shutthegoatup/prospector/api"
 
@@ -106,4 +109,39 @@ func RefuseAs(w http.ResponseWriter, r *http.Request, status int, text string) {
 // only Bearer can stand in for the checks that guard a signed-in browser.
 func HasKey(r *http.Request) bool {
 	return strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
+}
+
+var (
+	readOnly = say.New("this organisation is behind on paying for its seats, so it can only be read: an owner can pay in Settings, or take members out until it is back to its free seats")
+	locked   = say.New("this organisation is too far behind on paying for its seats to be opened: an owner can pay in Settings, take its data out, or take members out until it is back to its free seats")
+)
+
+// StandingText is why err, a standing's Denial, refused the request: read-only, or locked
+// when the standing blocks the plan too.
+func StandingText(err error) *say.Text {
+	if d, ok := errors.AsType[*entitlement.Denial](err); ok && d.Stage() == LockedStage {
+		return locked
+	}
+	return readOnly
+}
+
+// LockedStage names the stage of an organisation's terms that blocks reading too. Package
+// seats, which this one can't import, names its stage by it.
+const LockedStage = "locked"
+
+// WriteDenial answers with a refusal that paying would lift, as package entitlement
+// writes one, worded in r's language.
+func WriteDenial(w http.ResponseWriter, r *http.Request, d *entitlement.Denial) {
+	lang := speaking(w, r)
+	out := *d
+	switch d.Reason() {
+	case entitlement.ReasonQuota:
+		_, free, _ := d.Limit()
+		out.Detail = say.Errorf("this organisation's %d free seats are taken: an owner can start paying for more seats in Settings", free).In(lang)
+	case entitlement.ReasonStanding:
+		out.Detail = StandingText(d).In(lang)
+	case entitlement.ReasonEntitlement:
+		// Nothing here refuses a feature, so one would go out with no detail.
+	}
+	out.ServeHTTP(w, r)
 }

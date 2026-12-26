@@ -29,7 +29,9 @@ var keyless = map[string]bool{"CreateKey": true, "ChangeKey": true, "RevokeKey":
 	// only someone signed in changes it.
 	"SaveMailServer": true,
 	// Webhooks are an owner's, signed in.
-	"ListWebhooks": true, "GetWebhook": true, "CreateWebhook": true, "ChangeWebhook": true, "DeleteWebhook": true, "RotateWebhookSecret": true, "ListWebhookDeliveries": true, "TestWebhook": true}
+	"ListWebhooks": true, "GetWebhook": true, "CreateWebhook": true, "ChangeWebhook": true, "DeleteWebhook": true, "RotateWebhookSecret": true, "ListWebhookDeliveries": true, "TestWebhook": true,
+	// Paying is an owner's, signed in, sent on to Stripe's own pages.
+	"StartSeats": true, "OpenSeatsCard": true, "OpenSeatsBilling": true}
 
 func (s apiServer) GetConnect(ctx context.Context, _ api.GetConnectRequestObject) (api.GetConnectResponseObject, error) {
 	q := request.ReqFrom(ctx)

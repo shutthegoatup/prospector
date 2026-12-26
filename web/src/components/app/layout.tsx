@@ -6,6 +6,7 @@ import type { components } from "@/api";
 import { $api } from "@/client";
 import { stop } from "@/components/app";
 import { cn } from "@/lib/utils";
+import { SeatsBanner } from "@/components/app/seats";
 import { mustGoFirst } from "@/problem";
 import { SessionContext } from "@/session";
 import { Bar, Text } from "./skeleton";
@@ -45,6 +46,11 @@ const m = defineMessages({
   },
   view: { defaultMessage: "view", id: "8ideLH", description: "Small tag beside a page the member can read but not change" },
   signOut: { defaultMessage: "Sign out", id: "QOH77B", description: "Button to sign out" },
+  operator: {
+    defaultMessage: "Running this server",
+    id: "CtOwj1",
+    description: "Sidebar link, only for whoever runs the server, to the page of every organisation's standing",
+  },
   organisation: { defaultMessage: "organisation", id: "bujAVD", description: "Under the organisation's name in the switcher at the top of the sidebar" },
   current: { defaultMessage: "current", id: "bqXVSi", description: "What a screen reader says for the tick beside the organisation now open" },
   newOrg: { defaultMessage: "New organisation", id: "taHntT", description: "Label and placeholder of the box to name a new organisation" },
@@ -189,6 +195,7 @@ export function AppLayout() {
           className="relative min-w-0 flex-[999_1_640px] px-4 pb-16 pt-7 outline-none sm:px-8 lg:px-12"
           style={{ "--org": n.org.color } as CSSProperties}
         >
+          {n.owner && <SeatsBanner />}
           <Outlet />
         </main>
       </div>
@@ -284,7 +291,12 @@ function Sidebar({ org, n }: { org: string; n?: Nav }) {
           </Link>
         ))}
       </nav>
-      <div className="mt-auto flex items-center gap-2.5 px-2.5 text-sm text-muted-foreground">
+      {n?.operator && (
+        <Link to="/operator" className="mt-auto rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-card hover:text-foreground">
+          {say(m.operator)}
+        </Link>
+      )}
+      <div className={cn("flex items-center gap-2.5 px-2.5 text-sm text-muted-foreground", !n?.operator && "mt-auto")}>
         <span className="grid size-6 place-items-center rounded-full bg-secondary text-xs text-foreground">
           {n && initial((n.user?.name ?? "") + (n.user?.email ?? ""))}
         </span>

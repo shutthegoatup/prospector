@@ -83,7 +83,7 @@ func root() *cobra.Command {
 		&cobra.Command{Use: "version", Short: "Print the version", Args: cobra.NoArgs,
 			Run: func(*cobra.Command, []string) { fmt.Println(version) }},
 		secretKeyCommand(), pushCommand(), pullCommand(),
-		serveCommand(), userCommand(), orgCommand(), memberCommand(), keyCommand(), mailCommand(), ssoCommand(), agentCommand(),
+		serveCommand(), userCommand(), orgCommand(), memberCommand(), keyCommand(), mailCommand(), ssoCommand(), agentCommand(), seatsCommand(),
 	)
 	for _, onOrg := range []*cobra.Command{importCommand(), exportCommand(), restoreCommand(), importLegacyCommand(),
 		exportOrgCommand(), exportPersonCommand(), eraseCommand(), markCommand(), setCommand(), listCommand()} {

@@ -81,6 +81,10 @@ tags:
     description: Data vendors the organisation pays, under its own keys, to find an email, phone or profile its research couldn't.
   - name: account
     description: Signing in and out, and your own password. Account-wide rather than an organisation's, and for a browser only; an API key is refused.
+  - name: operator
+    description: For whoever runs the server, the addresses PROSPECTOR_OPERATORS lists, signed in; never a key, and never for owning an organisation. Each organisation's standing for paying for its seats, its terms, waivers, and invoices paid outside Stripe.
+  - name: seats
+    description: What the organisation pays for its members past the free ones, through Stripe. Not the subscriptions its customers are on.
   - name: settings
     description: How the organisation works, from its waits and wording to its never-contact list and the sites it takes enquiries from.
 
@@ -339,7 +343,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -366,7 +370,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentSaved" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -392,7 +396,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agent" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -419,7 +423,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentSaved" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -436,7 +440,7 @@ paths:
         "204": { description: Deleted. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -477,7 +481,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -505,7 +509,7 @@ paths:
               schema: { $ref: "#/components/schemas/Run" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -554,7 +558,7 @@ paths:
               schema: { $ref: "#/components/schemas/Connect" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -590,7 +594,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -617,7 +621,7 @@ paths:
               schema: { $ref: "#/components/schemas/KeyMade" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -657,7 +661,7 @@ paths:
               schema: { $ref: "#/components/schemas/KeyChanged" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -714,7 +718,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -750,7 +754,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -780,7 +784,7 @@ paths:
               schema: { $ref: "#/components/schemas/WebhookMade" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -807,7 +811,7 @@ paths:
               schema: { $ref: "#/components/schemas/WebhookEndpoint" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -834,7 +838,7 @@ paths:
               schema: { $ref: "#/components/schemas/WebhookEndpoint" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -852,7 +856,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -893,7 +897,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -921,7 +925,7 @@ paths:
               schema: { $ref: "#/components/schemas/WebhookTested" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "415": { $ref: "#/components/responses/NotJSON" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -949,7 +953,7 @@ paths:
               schema: { $ref: "#/components/schemas/WebhookSecret" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "415": { $ref: "#/components/responses/NotJSON" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -986,7 +990,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1024,7 +1028,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1061,7 +1065,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1100,7 +1104,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
   /o/{org}/api/v1/due:
@@ -1133,7 +1137,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
   /o/{org}/api/v1/facts:
@@ -1159,7 +1163,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentAddFactOut" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1187,7 +1191,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentAddContactOut" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1215,7 +1219,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentOK" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1247,7 +1251,7 @@ paths:
                   contacts: { type: integer, format: int64 }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1270,7 +1274,7 @@ paths:
               schema: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
   /o/{org}/api/v1/enquiries/{id}/messages:
@@ -1305,7 +1309,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1341,7 +1345,7 @@ paths:
               schema: { $ref: "#/components/schemas/EnquiryMessage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -1374,7 +1378,7 @@ paths:
               schema: { $ref: "#/components/schemas/EnquiryMessage" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -1415,7 +1419,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1440,7 +1444,7 @@ paths:
               schema: { $ref: "#/components/schemas/Onboarding" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -1463,7 +1467,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1494,7 +1498,7 @@ paths:
               schema: { $ref: "#/components/schemas/OnboardingStep" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1529,7 +1533,7 @@ paths:
         "204": { description: "Let in, and the link sent." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -1553,7 +1557,7 @@ paths:
         "204": { description: Withdrawn. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1594,7 +1598,7 @@ paths:
                   contracted: { type: string, description: "What those still running come to for a year at today's prices, every page of them, a sum for each currency joined with ` + `, such as £14,000 + €5,000; empty when nothing is." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1618,7 +1622,7 @@ paths:
               schema: { $ref: "#/components/schemas/Subscription" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -1650,7 +1654,7 @@ paths:
               schema: { $ref: "#/components/schemas/Subscription" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1667,7 +1671,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1707,7 +1711,7 @@ paths:
                   contact: { type: integer, format: int64 }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -1748,7 +1752,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1777,7 +1781,7 @@ paths:
               schema: { $ref: "#/components/schemas/Deal" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -1809,7 +1813,7 @@ paths:
               schema: { $ref: "#/components/schemas/Deal" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1826,7 +1830,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1860,7 +1864,7 @@ paths:
               schema: { $ref: "#/components/schemas/Deal" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1901,7 +1905,7 @@ paths:
                   onboarding_steps: { type: integer, description: "How many steps an onboarding started now would have: 0 until an owner writes them in Settings, and until then a won deal offers none." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1940,7 +1944,7 @@ paths:
                   can_reply: { type: boolean, description: "Whether a reply can be emailed from here: the organisation has a mail server. Their answers can be recorded either way." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -1965,7 +1969,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentEnquiry" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -1989,7 +1993,7 @@ paths:
               schema: { $ref: "#/components/schemas/EnquiryCounts" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2025,7 +2029,7 @@ paths:
               schema: { $ref: "#/components/schemas/Enquiry" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2042,7 +2046,7 @@ paths:
         "204": { description: Deleted. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2073,7 +2077,7 @@ paths:
                   contact: { type: integer, format: int64 }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -2114,7 +2118,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2166,7 +2170,7 @@ paths:
         "204": { description: Taken off. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2203,7 +2207,7 @@ paths:
                   not_ready: { type: string, description: "Why nothing can be sent yet (the organisation's own mail server, a postal address or the site's address missing); empty when a campaign can be sent." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2231,7 +2235,7 @@ paths:
               schema: { $ref: "#/components/schemas/Campaign" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -2263,7 +2267,7 @@ paths:
               schema: { $ref: "#/components/schemas/Campaign" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2280,7 +2284,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2325,7 +2329,7 @@ paths:
                   left_out: { type: integer, description: How many are left out. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2390,7 +2394,7 @@ paths:
                   next_cursor: { type: string, description: "Set when there is more: pass it as cursor for the rest." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2439,7 +2443,7 @@ paths:
                   all: { type: integer, description: "How many tasks there are, closed ones too." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2468,7 +2472,7 @@ paths:
               schema: { $ref: "#/components/schemas/TaskStarted" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -2525,7 +2529,7 @@ paths:
                   erased: { type: integer, description: Times a person erased on request was refused. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2559,7 +2563,7 @@ paths:
               schema: { $ref: "#/components/schemas/TaskOut" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2584,7 +2588,7 @@ paths:
               schema: { $ref: "#/components/schemas/Task" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2614,7 +2618,7 @@ paths:
                   prompt: { type: string }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2651,7 +2655,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2690,7 +2694,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2724,7 +2728,7 @@ paths:
               schema: { $ref: "#/components/schemas/TaskRequest" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -2760,7 +2764,7 @@ paths:
               schema: { $ref: "#/components/schemas/TaskRequest" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2795,7 +2799,7 @@ paths:
               schema: { $ref: "#/components/schemas/Campaign" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -2848,7 +2852,7 @@ paths:
               schema: { $ref: "#/components/schemas/Campaign" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -2886,7 +2890,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -2917,7 +2921,7 @@ paths:
               schema: { $ref: "#/components/schemas/Note" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -2939,7 +2943,7 @@ paths:
         "204": { description: Deleted. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -2977,7 +2981,7 @@ paths:
                   ok: { type: boolean }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3018,7 +3022,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3048,7 +3052,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agreement" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3078,7 +3082,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgreementOverview" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3106,7 +3110,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agreement" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -3122,7 +3126,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -3163,7 +3167,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agreement" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "413": { $ref: "#/components/responses/TooLarge" }
@@ -3188,7 +3192,7 @@ paths:
               schema: { type: string, format: binary }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3225,7 +3229,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3259,7 +3263,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgreementRecipient" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3299,7 +3303,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgreementRecipient" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -3315,7 +3319,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -3362,7 +3366,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agreement" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3397,7 +3401,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agreement" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3424,7 +3428,7 @@ paths:
         "204": { description: Queued. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3459,7 +3463,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agreement" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3495,7 +3499,7 @@ paths:
               schema: { $ref: "#/components/schemas/Agreement" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3524,7 +3528,7 @@ paths:
               schema: { type: string, format: binary }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -3561,7 +3565,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3602,7 +3606,7 @@ paths:
                     items: { $ref: "#/components/schemas/AgreementField" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -3656,7 +3660,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3680,7 +3684,7 @@ paths:
               schema: { $ref: "#/components/schemas/TodaySummary" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3720,7 +3724,7 @@ paths:
                   ok: { type: boolean }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3760,7 +3764,7 @@ paths:
               schema: { $ref: "#/components/schemas/OutreachClaim" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3783,7 +3787,7 @@ paths:
         "204": { description: Let go. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3812,7 +3816,7 @@ paths:
               schema: { $ref: "#/components/schemas/PersonAdded" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3855,7 +3859,7 @@ paths:
               schema: { $ref: "#/components/schemas/PersonDraft" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3881,7 +3885,7 @@ paths:
         "204": { description: Changed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -3911,7 +3915,7 @@ paths:
         "204": { description: Picked. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -3951,7 +3955,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentCompanyDetail" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -3972,7 +3976,7 @@ paths:
         "204": { description: Changed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4003,7 +4007,7 @@ paths:
         "204": { description: Decided. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4039,7 +4043,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4067,7 +4071,7 @@ paths:
               schema: { $ref: "#/components/schemas/Enricher" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4088,7 +4092,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4138,7 +4142,7 @@ paths:
                     items: { $ref: "#/components/schemas/EnrichResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -4164,7 +4168,7 @@ paths:
               schema: { $ref: "#/components/schemas/Settings" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4192,7 +4196,7 @@ paths:
               schema: { $ref: "#/components/schemas/Settings" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4233,7 +4237,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4258,7 +4262,7 @@ paths:
               schema: { $ref: "#/components/schemas/Offering" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -4290,7 +4294,7 @@ paths:
               schema: { $ref: "#/components/schemas/Offering" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4310,7 +4314,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4354,7 +4358,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4391,7 +4395,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4433,7 +4437,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4461,7 +4465,7 @@ paths:
               schema: { $ref: "#/components/schemas/Role" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -4496,7 +4500,7 @@ paths:
               schema: { $ref: "#/components/schemas/Role" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4548,7 +4552,7 @@ paths:
                   total: { type: integer, description: "How many match, on every page." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4573,7 +4577,7 @@ paths:
               schema: { $ref: "#/components/schemas/AgentAddCompanyOut" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -4608,7 +4612,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4637,7 +4641,7 @@ paths:
               schema: { $ref: "#/components/schemas/CompanyOverview" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4674,7 +4678,7 @@ paths:
                   total: { type: integer, description: "How much there is, on every page." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4712,7 +4716,7 @@ paths:
                   total: { type: integer, description: "How many there are, on every page." }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4806,7 +4810,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -4857,7 +4861,7 @@ paths:
               schema: { $ref: "#/components/schemas/Me" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -5006,7 +5010,8 @@ paths:
         Someone new gets an account and is emailed a link to choose their password, through
         the organisation's mail server or else the site's; with neither, their first password
         is in the message, once. Someone already in changes to the role sent. For a member,
-        only an owner.
+        only an owner. Someone new past the free seats of an organisation that doesn't pay
+        for more is refused with a 403 of type `quota`.
       security:
         - session: []
         - bearer: ["team:write"]
@@ -5029,7 +5034,7 @@ paths:
               schema: { $ref: "#/components/schemas/Said" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -5075,7 +5080,7 @@ paths:
               schema: { $ref: "#/components/schemas/Member" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -5098,6 +5103,366 @@ paths:
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
 
+  /api/v1/operator/orgs:
+    get:
+      operationId: listOperatorOrgs
+      tags: [operator]
+      summary: Every organisation, and where it stands
+      description: |
+        Every organisation on the server in the order they were made, each with its standing
+        for paying for its seats as it is worked out now, its terms and the waivers in force.
+        What is owed is as Stripe last said, not asked of it again.
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: Oldest first.
+          headers:
+            Link: { $ref: "#/components/headers/Link" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/OperatorOrg" }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/terms:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+    put:
+      operationId: setOperatorTerms
+      tags: [operator]
+      summary: Give an organisation its own terms
+      description: |
+        How many days after the oldest invoice still owed fell due the organisation can only
+        be read, and can't be opened. `0` is never, so both `0` holds it to nothing. Recorded
+        in the organisation's history with who set them.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [read_only_days, locked_days]
+              properties:
+                read_only_days: { type: integer, minimum: 0, maximum: 3650 }
+                locked_days: { type: integer, minimum: 0, maximum: 3650 }
+      responses:
+        "200":
+          description: Set; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+    delete:
+      operationId: clearOperatorTerms
+      tags: [operator]
+      summary: Put an organisation back on the server's terms
+      description: The default terms again, recorded in the organisation's history.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Back on the default; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/waivers:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+    post:
+      operationId: grantOperatorWaiver
+      tags: [operator]
+      summary: Keep an organisation clear of its terms until a day
+      description: |
+        As while a renewal is agreed. `changes` keeps it changeable, `plan` keeps it
+        openable; both is all of it. Granted by whoever is signed in, recorded in the
+        organisation's history.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lifts, until, reason]
+              properties:
+                lifts:
+                  type: array
+                  minItems: 1
+                  items: { type: string, enum: [changes, plan] }
+                until: { type: string, format: date-time, description: "When it stops lifting anything; after now." }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        "201":
+          description: Granted; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/waivers/{waiver}:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+      - name: waiver
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    delete:
+      operationId: endOperatorWaiver
+      tags: [operator]
+      summary: End a waiver before its day
+      description: The waiver stops lifting anything now, recorded with who ended it.
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Ended; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /api/v1/operator/orgs/{id}/invoices:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+    get:
+      operationId: listOperatorInvoices
+      tags: [operator]
+      summary: What an organisation still owes
+      description: |
+        Every invoice its Stripe customer still owes, the open ones, asked of Stripe now,
+        oldest due first. One marked uncollectible is written off, and no longer owed. A
+        server that doesn't charge answers 404.
+      security:
+        - session: []
+      parameters:
+        - $ref: "#/components/parameters/limit"
+        - $ref: "#/components/parameters/cursor"
+      responses:
+        "200":
+          description: Oldest due first.
+          headers:
+            Link: { $ref: "#/components/headers/Link" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/OwedInvoice" }
+                  next_cursor: { $ref: "#/components/schemas/NextCursor" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
+  /api/v1/operator/orgs/{id}/invoices/{invoice}/paid:
+    parameters:
+      - $ref: "#/components/parameters/orgID"
+      - name: invoice
+        in: path
+        required: true
+        schema: { type: string, pattern: "^in_[A-Za-z0-9]+$", maxLength: 255 }
+    post:
+      operationId: recordOperatorPayment
+      tags: [operator]
+      summary: Record an invoice as paid outside Stripe
+      description: |
+        By cash, cheque or transfer: kept with its reference and who recorded it, Stripe told
+        it was paid out of band, and what is owed asked again, so what being behind held back
+        lifts. Recording the same invoice again asks Stripe the same. An invoice the
+        organisation doesn't owe is a 404; a server that doesn't charge answers 404.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reference]
+              properties:
+                reference: { type: string, minLength: 1, maxLength: 200, description: "The transfer's or cheque's reference." }
+      responses:
+        "200":
+          description: Recorded; where it stands now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperatorOrg" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
+  /o/{org}/api/v1/seats:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    get:
+      operationId: getSeats
+      tags: [seats]
+      summary: What the organisation pays for its members
+      description: |
+        The first five members are free, and each past them is a seat at the price on the
+        front page, charged through Stripe to a card on file. A server that doesn't charge,
+        as one with no Stripe keys doesn't, says `charged: false` and takes any number.
+        With `fresh`, an owner's request asks Stripe first what is owed and, while no card is
+        known, whether there is one, as Settings does, so an owner back from Stripe's pages
+        sees it at once.
+      security:
+        - session: []
+        - bearer: [read]
+      parameters:
+        - name: fresh
+          in: query
+          schema: { type: boolean }
+          description: Ask Stripe first. Only an owner's request does.
+      responses:
+        "200":
+          description: The members, the free seats and the subscription, if there is one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Seats" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
+  /o/{org}/api/v1/seats/subscription:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: startSeats
+      tags: [seats]
+      summary: Start paying for seats
+      description: |
+        Subscribes the organisation to the seat price for every member it has, charged to
+        the card on file (`openSeatsCard`). While every member is free there is nothing to
+        charge yet, and it starts with no card. Past that the first invoice is charged at
+        once: with no card Stripe refuses (502), and a card that declines or asks to be
+        confirmed leaves it waiting on that invoice, whose page is `pay_url`. Only a
+        signed-in owner: no key can, whatever its scopes.
+      security:
+        - session: []
+        - bearer: ["team:write"]
+      responses:
+        "201":
+          description: Started; what it stands at now.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Seats" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
+  /o/{org}/api/v1/seats/card:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: openSeatsCard
+      tags: [seats]
+      summary: Put a card on file
+      description: |
+        A Stripe page for the card the organisation's seats are charged to, which sends the
+        owner back to Settings once it is taken. Only a signed-in owner.
+      security:
+        - session: []
+        - bearer: ["team:write"]
+      responses:
+        "200":
+          description: Where to send the owner.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StripePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
+  /o/{org}/api/v1/seats/billing:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: openSeatsBilling
+      tags: [seats]
+      summary: Manage billing
+      description: |
+        Stripe's page for the organisation's invoices, its card and cancelling. Only a
+        signed-in owner, once there is a card or a subscription.
+      security:
+        - session: []
+        - bearer: ["team:write"]
+      responses:
+        "200":
+          description: Where to send the owner.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StripePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+        "502": { $ref: "#/components/responses/StripeFailed" }
+
   /o/{org}/api/v1/mail-server:
     parameters:
       - $ref: "#/components/parameters/org"
@@ -5117,7 +5482,7 @@ paths:
               schema: { $ref: "#/components/schemas/MailServer" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -5146,7 +5511,7 @@ paths:
               schema: { $ref: "#/components/schemas/MailServer" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -5171,7 +5536,7 @@ paths:
               schema: { $ref: "#/components/schemas/Said" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -5207,7 +5572,7 @@ paths:
               schema: { $ref: "#/components/schemas/BounceHook" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "415": { $ref: "#/components/responses/NotJSON" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -5224,7 +5589,7 @@ paths:
         "204": { description: Stopped. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -5248,7 +5613,7 @@ paths:
               schema: { $ref: "#/components/schemas/SSO" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -5277,7 +5642,7 @@ paths:
               schema: { $ref: "#/components/schemas/SSO" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -5313,7 +5678,7 @@ paths:
                   next_cursor: { $ref: "#/components/schemas/NextCursor" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
@@ -5342,7 +5707,7 @@ paths:
               schema: { $ref: "#/components/schemas/SSODomain" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -5365,7 +5730,7 @@ paths:
         "204": { description: Removed. }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "429": { $ref: "#/components/responses/Throttled" }
@@ -5391,7 +5756,7 @@ paths:
               schema: { $ref: "#/components/schemas/SSODomain" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrUnpaid" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "415": { $ref: "#/components/responses/NotJSON" }
@@ -5442,6 +5807,12 @@ components:
       description: An API key, `pk_…`, made on the organisation's Agents page.
 
   parameters:
+    orgID:
+      name: id
+      in: path
+      required: true
+      description: The organisation's id.
+      schema: { type: integer, format: int64 }
     org:
       name: org
       in: path
@@ -5544,8 +5915,127 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    ForbiddenOrUnpaid:
+      description: |
+        Not for this caller, as any 403, or not for this organisation until it pays, which
+        the `type` tells apart. `quota`: the organisation's free seats are taken and it
+        doesn't pay for more. `standing`: it has more members than are free and is behind on
+        paying past its terms, or its subscription is no longer billed; `standing.stage`
+        says which, `read_only` refusing changes and `locked` refusing reads as well, until
+        an owner pays or it is back to the free seats.
+      headers:
+        WWW-Authenticate: { schema: { type: string }, description: "With `error=\"insufficient_scope\"` and the `scope` needed, for a key that lacks it." }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    StripeFailed:
+      description: Stripe didn't do it; `detail` says whether to try again.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
 
   schemas:
+    Seats:
+      type: object
+      required: [charged, members, free, paying, has_billing, has_card, standing]
+      properties:
+        charged: { type: boolean, description: "Whether this server charges for seats. False takes any number of members, and the rest says nothing." }
+        members: { type: integer, description: "The members now." }
+        free: { type: integer, description: "How many members are free." }
+        paying: { type: boolean, description: "Whether there is a subscription Stripe still bills, so members past the free ones can join while the terms allow." }
+        has_billing: { type: boolean, description: "Whether there is a Stripe customer, so billing can be managed." }
+        has_card: { type: boolean, description: "Whether the Stripe customer has a card to charge, as Stripe last said." }
+        standing: { $ref: "#/components/schemas/SeatStanding" }
+        unpaid_since: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the oldest invoice still owed fell due, as Stripe last said; absent when nothing is owed." }
+        subscription: { $ref: "#/components/schemas/SeatSubscription", x-go-type-skip-optional-pointer: false }
+    OperatorOrg:
+      type: object
+      required: [id, slug, name, members, free, has_card, has_billing, paying, standing, terms, waivers]
+      properties:
+        id: { type: integer, format: int64 }
+        slug: { type: string }
+        name: { type: string }
+        members: { type: integer }
+        free: { type: integer, description: "The members free of charge." }
+        has_card: { type: boolean, description: "Whether Stripe has a card to charge, as it last said." }
+        has_billing: { type: boolean, description: "Whether it has a Stripe customer." }
+        paying: { type: boolean, description: "Whether it has a subscription Stripe still bills." }
+        unpaid_since: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the oldest invoice it still owes fell due, as Stripe last said." }
+        standing: { $ref: "#/components/schemas/SeatStanding" }
+        terms: { $ref: "#/components/schemas/SeatTerms" }
+        waivers:
+          type: array
+          description: Those in force, ending soonest first.
+          items: { $ref: "#/components/schemas/SeatWaiver" }
+    SeatTerms:
+      type: object
+      description: Days after the oldest invoice still owed fell due; `0` is never.
+      required: [default, read_only_days, locked_days]
+      properties:
+        default: { type: boolean, description: "Whether these are the server's, not its own." }
+        read_only_days: { type: integer }
+        locked_days: { type: integer }
+    SeatWaiver:
+      type: object
+      required: [id, lifts, until, granted_by, reason, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        lifts:
+          type: array
+          items: { type: string, enum: [changes, plan] }
+        until: { type: string, format: date-time }
+        granted_by: { type: string }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+    OwedInvoice:
+      type: object
+      required: [id, status, amount, currency]
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [open] }
+        amount: { type: integer, format: int64, description: "In the currency's smallest unit." }
+        currency: { type: string }
+        due: { type: string, format: date-time, x-go-type-skip-optional-pointer: false }
+        hosted_url: { type: string, description: "Stripe's page to pay it." }
+    SeatStanding:
+      type: object
+      description: |
+        Where the organisation stands, worked out on each request from its terms, when it
+        fell behind on paying, the host's waivers and whether its subscription is one
+        Stripe still bills. Only an organisation past its free seats is held to it.
+      required: [stage, blocks]
+      properties:
+        stage:
+          type: string
+          description: |
+            `active`; `grace` (behind on paying, nothing blocked yet); `read_only`; `locked`;
+            or `no_plan`, a subscription Stripe no longer bills, which blocks changes.
+        blocks:
+          type: array
+          items: { type: string, enum: [changes, plan] }
+          description: "`changes`: nothing can be changed. `plan`: nothing can be opened either, but paying, exports and people's rights."
+        next: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the next stage starts, if one is due without anything being paid." }
+    SeatSubscription:
+      type: object
+      description: The subscription as Stripe last said, which Stripe owns.
+      required: [status, quantity, cancel_at_period_end]
+      properties:
+        status:
+          type: string
+          enum: [trialing, active, past_due, unpaid, incomplete, incomplete_expired, canceled, paused]
+          description: |
+            Stripe's own. `active`, `trialing`, `past_due`, `unpaid` and `incomplete` are
+            still billed, and what is owed on them is held to the organisation's terms; the
+            rest aren't, and `canceled` and `incomplete_expired` have ended.
+        quantity: { type: integer, description: "The members it charges for, the free ones among them." }
+        period_end: { type: string, format: date-time, x-go-type-skip-optional-pointer: false, description: "When the period paid for ends." }
+        cancel_at_period_end: { type: boolean }
+        pay_url: { type: string, description: "While something is owed, and only to an owner: Stripe's page to pay the oldest invoice." }
+    StripePage:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, description: "A Stripe page to send the owner to, which works once." }
     AgentImportDraft:
       type: object
       description: One contact as the old tracker's outreach files held them.
@@ -6597,16 +7087,32 @@ components:
       additionalProperties: false
       properties:
         type: { $ref: "#/components/schemas/ProblemType" }
-        title: { type: string, description: "The same for every problem of a type in a language; the status's own name, in English, for `about:blank`." }
+        title: { type: string, description: "The same for every problem of a type in a language; the status's own name, in English, for `about:blank`; always English for `quota` and `standing`." }
         status: { type: integer, description: The HTTP status. }
         detail: { type: string, description: "This one, in words to show a person." }
+        quota:
+          type: object
+          description: "With the type `quota`: the limit that is used up."
+          required: [name, used, hardLimit]
+          properties:
+            name: { type: string, description: "The limit: `members`." }
+            used: { type: integer, format: int64, description: "The members there are." }
+            hardLimit: { type: integer, format: int64, description: "The free seats." }
+        standing:
+          type: object
+          description: "With the type `standing`: where the organisation's billing stands."
+          required: [stage]
+          properties:
+            stage: { type: string, description: "`read_only`, `locked`, or `no_plan` for a subscription Stripe no longer bills." }
 
     ProblemType:
       type: string
       description: |
         Which problem it is, as a link to its entry on the reference page. `about:blank` is
         any with nothing to do but show `detail`; the others a client acts on without
-        reading it.
+        reading it. The two under `https://shutthegoatup.com/mayi/problems/` are
+        [mayi](https://github.com/shutthegoatup/mayi)'s, the same in every product of ours:
+        a refusal for what the organisation pays for, not for who is asking.
       enum:
         - about:blank
         - /api/problems/signed_out
@@ -6620,7 +7126,9 @@ components:
         - /api/problems/already_marked
         - /api/problems/signer_out
         - /api/problems/code_needed
-      x-enum-varnames: [Untyped, SignedOut, SessionLimited, WrongLogin, Throttled, LinkUsed, MustChangePassword, SsoRequired, Claimed, AlreadyMarked, SignerOut, CodeNeeded]
+        - https://shutthegoatup.com/mayi/problems/quota
+        - https://shutthegoatup.com/mayi/problems/standing
+      x-enum-varnames: [Untyped, SignedOut, SessionLimited, WrongLogin, Throttled, LinkUsed, MustChangePassword, SsoRequired, Claimed, AlreadyMarked, SignerOut, CodeNeeded, Quota, Standing]
       x-enum-descriptions:
         - Nothing to do but show `detail`.
         - "401: no session or key. Sign in."
@@ -6634,6 +7142,8 @@ components:
         - "409: someone marked that step first. Load the list again."
         - "401: a signer's browser with no signing session, or one that has run out (`/s/api/v1`). Open the mailed link again."
         - "403: a signer hasn't given the code emailed to them yet (`/s/api/v1`). Ask for one with `sendSigningCode`."
+        - "403: the organisation's free seats are taken and it doesn't pay for more: `quota.used` members of `quota.hardLimit` free seats. An owner starts paying in Settings."
+        - "403: the organisation is behind on paying past its terms, or has more members than are free and no subscription billed for them, as `standing.stage` says. An owner pays, or starts paying, in Settings."
 
     AgentKind:
       type: string
@@ -7572,6 +8082,7 @@ components:
       type: object
       required: [org, orgs, areas, sales, support, owner, work, counts]
       properties:
+        operator: { type: boolean, description: "Whether the person asking runs this server (PROSPECTOR_OPERATORS), so the app shows them the operator page." }
         user:
           type: object
           description: "Who is asking; absent for an API key."

@@ -18,7 +18,11 @@ import (
 )
 
 // IdentityStore is the identity area's queries: people, organisations and who belongs to which, sessions, API keys and password resets.
-type IdentityStore struct{ *store.Core }
+type IdentityStore struct {
+	*store.Core
+	// Seats has a member past an organisation's free seats wait for it to pay.
+	Seats SeatGate
+}
 
 func (s *IdentityStore) CreateUser(ctx context.Context, email, name, password string) (*store.User, error) {
 	return s.newUser(ctx, email, name, password, false)
@@ -43,6 +47,10 @@ func (s *IdentityStore) newUser(ctx context.Context, email, name, password strin
 		return nil, err
 	}
 	u := &store.User{Email: email, Name: strings.TrimSpace(name), PasswordHash: string(hash), MustChangePassword: mustChange}
+	// Only the host's CLI makes an account outright, which vouches for the address.
+	if !mustChange {
+		u.EmailProvedAt = new(time.Now())
+	}
 	return u, s.DB.WithContext(ctx).Create(u).Error
 }
 
@@ -58,7 +66,18 @@ func (s *IdentityStore) SetPassword(ctx context.Context, email, password string)
 	if err != nil {
 		return say.Errorf("no user %s", email)
 	}
-	return s.savePassword(ctx, u.ID, string(hash), "")
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := s.savePasswordIn(tx, u.ID, string(hash), ""); err != nil {
+			return err
+		}
+		return proveEmail(tx, u.ID)
+	})
+}
+
+// proveEmail records that whoever has the account also has its address, keeping the
+// first time it was shown.
+func proveEmail(tx *gorm.DB, user int64) error {
+	return tx.Model(&store.User{}).Where("id = ? and email_proved_at is null", user).Update("email_proved_at", time.Now()).Error
 }
 
 // ChangePassword is a signed-in user changing their own; keepToken is the session doing it.
@@ -201,7 +220,13 @@ func (s *IdentityStore) AddMember(ctx context.Context, org, user int64, role, ca
 			if err := tx.First(&u, user).Error; err != nil {
 				return err
 			}
+			if err := admitSeat(s.Seats, tx, org); err != nil {
+				return err
+			}
 			if err := tx.Create(&store.Membership{OrgID: org, UserID: user, Role: role, CallerName: callerName}).Error; err != nil {
+				return err
+			}
+			if err := seatsChanged(s.Seats, tx, org); err != nil {
 				return err
 			}
 			return s.Log(tx, org, 0, nil, actor, store.ActMemberAdd, new(u.Email+": "+role))
@@ -211,6 +236,12 @@ func (s *IdentityStore) AddMember(ctx context.Context, org, user int64, role, ca
 		}
 		return s.setRole(tx, org, &m, role, actor)
 	})
+}
+
+// CanAddMember is nil when org has a seat for one more member, so an account isn't made
+// for someone who then can't join.
+func (s *IdentityStore) CanAddMember(ctx context.Context, org int64) error {
+	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error { return admitSeat(s.Seats, tx, org) })
 }
 
 // SetRole changes the role of someone already in the organisation.
@@ -259,6 +290,9 @@ func (s *IdentityStore) RemoveMember(ctx context.Context, org, user int64, actor
 			return err
 		}
 		if err := DropRecipients(tx, tx.Where("org_id = ? and user_id = ?", org, user)); err != nil {
+			return err
+		}
+		if err := seatsChanged(s.Seats, tx, org); err != nil {
 			return err
 		}
 		return s.Log(tx, org, 0, nil, actor, store.ActMemberRemove, &u.Email)

@@ -150,7 +150,11 @@ func TestAProblemToActOnLinksToWhatItMeans(t *testing.T) {
 	if !strings.Contains(string(body), `id="problem-signed_out"`) || !strings.Contains(string(body), "no session or key") {
 		t.Fatal("the reference page has no entry for signed_out")
 	}
-	for _, name := range []string{"about:blank", "nope"} {
+	// mayi's types are listed on the page but are not links to it.
+	if !strings.Contains(string(body), `id="problem-quota"`) || !strings.Contains(string(body), "https://shutthegoatup.com/mayi/problems/quota") {
+		t.Fatal("the reference page has no entry for mayi's quota")
+	}
+	for _, name := range []string{"about:blank", "nope", "quota", "standing"} {
 		res, err := noRedirect.Get(srv.URL + "/api/problems/" + name)
 		if err != nil {
 			t.Fatal(err)
@@ -170,6 +174,10 @@ func TestEveryProblemTypeHasItsTitle(t *testing.T) {
 	}
 	for _, e := range spec.Components.Schemas["ProblemType"].Value.Enum {
 		kind := api.ProblemType(e.(string))
+		// mayi's are written by package entitlement, with the titles mayi gives them.
+		if kind == api.ProblemTypeQuota || kind == api.ProblemTypeStanding {
+			continue
+		}
 		if _, ok := request.ProblemTitles[kind]; !ok && kind != api.ProblemTypeUntyped {
 			t.Errorf("%s has no title, so it would go out as about:blank", kind)
 		}
@@ -223,8 +231,13 @@ func againstSpec(op *openapi3.Operation, problem *openapi3.Schema, status int, h
 	if ct := h.Get("Content-Type"); ct != "application/problem+json" {
 		return fmt.Sprintf("an error as %q, not a Problem", ct)
 	}
-	if declared.Value.Content.Get("application/problem+json") == nil {
+	as := declared.Value.Content.Get("application/problem+json")
+	if as == nil {
 		return "declared without a Problem"
+	}
+	// A refusal that paying would lift is the billing library's, with members of its own.
+	if as.Schema != nil && as.Schema.Value != nil {
+		problem = as.Schema.Value
 	}
 	var v any
 	if err := json.Unmarshal(body, &v); err != nil {

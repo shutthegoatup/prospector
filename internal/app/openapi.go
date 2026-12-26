@@ -29,6 +29,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/research"
 	"github.com/shutthegoatup/prospector/internal/sales"
 	"github.com/shutthegoatup/prospector/internal/say"
+	"github.com/shutthegoatup/prospector/internal/seats"
 	"github.com/shutthegoatup/prospector/internal/signing"
 	"github.com/shutthegoatup/prospector/internal/specfilter"
 	"github.com/shutthegoatup/prospector/internal/tickets"
@@ -53,6 +54,7 @@ type apiServer struct {
 	agents.AgentsAPI
 	identity.IdentityAPI
 	today.TodayAPI
+	seats.SeatsAPI
 }
 
 // newAPIServer hands each product's operations the part of the store they use.
@@ -72,6 +74,7 @@ func newAPIServer(a *App) apiServer {
 		People: &a.s.CRMStore, Onboarding: &a.s.OnboardingStore,
 		IdentityAPI: identity.IdentityAPI{Store: &a.s.IdentityStore, SSO: &a.s.SSOStore, Auth: a.auth},
 		TodayAPI:    a.today,
+		Seats:       &a.s.SeatStore, Billing: a.seats,
 	}
 }
 
@@ -85,7 +88,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 		log.Fatalf("the API spec: %v", err)
 	}
 	scopes, account, keysOnly, agentOps := map[string][]string{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
-	opOf := map[string]string{}
+	opOf, operatorOps := map[string]string{}, map[string]bool{}
 	for path, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
 			opOf[method+" "+path] = op.OperationID
@@ -98,6 +101,9 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 			if slices.Contains(op.Tags, "account") {
 				account[method+" "+path] = true
 			}
+			if slices.Contains(op.Tags, "operator") {
+				operatorOps[op.OperationID] = true
+			}
 		}
 	}
 	doc, err := api.SpecJSON()
@@ -109,7 +115,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 		_, _ = w.Write(doc)
 	})
 
-	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, signing.Uploads(answerLimit), answerAfterBody(agentOps), withRequest, a.withSite}, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(newAPIServer(a), []api.StrictMiddlewareFunc{func(f api.StrictHandlerFunc, _ string) api.StrictHandlerFunc { return listURL(f) }, signing.Uploads(answerLimit), answerAfterBody(agentOps), a.seatStanding, withRequest, a.withSite}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			// The agents' operations say it as the routes they came from did.
 			if keysOnly[r.Pattern] {
@@ -135,7 +141,7 @@ func (a *App) routeAPI(mux *http.ServeMux) {
 				return
 			}
 			refuseBadRequest(w, r, err)
-		}), a.apiScope(scopes, opOf), a.apiCaller(account, keysOnly), noEmptyLink},
+		}), a.apiScope(scopes, opOf, operatorOps), a.apiCaller(account, keysOnly), noEmptyLink},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			request.WriteProblem(w, r, http.StatusBadRequest, say.New(err.Error()))
 		},
@@ -215,7 +221,7 @@ func (a *App) caller(account, keysOnly map[string]bool, next http.Handler) http.
 // but configuring, which needs an owner.
 // It runs before the body is read, so a caller who may not make an operation hears that
 // whatever they sent.
-func (a *App) apiScope(scopes map[string][]string, opOf map[string]string) api.MiddlewareFunc {
+func (a *App) apiScope(scopes map[string][]string, opOf map[string]string, operatorOps map[string]bool) api.MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			op := opOf[r.Pattern]
@@ -224,6 +230,10 @@ func (a *App) apiScope(scopes map[string][]string, opOf map[string]string) api.M
 			// One that names no key scope is for people signed in, never a key.
 			case q.Key != nil && (keyless[op] || len(need) == 0):
 				refuseKeys(w, r, op)
+				return
+			// Running the server is the host's say alone, whatever anyone owns.
+			case operatorOps[op] && !a.operators.Operator(q):
+				request.WriteProblem(w, r, http.StatusForbidden, say.New("only whoever runs this server can do that"))
 				return
 			case q.Key != nil && !slices.ContainsFunc(need, q.Key.Has):
 				challenge(w, r, http.StatusForbidden, "insufficient_scope", need[0], say.Errorf("this key lacks the %s scope", strings.Join(need, " or ")))

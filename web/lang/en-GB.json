@@ -155,6 +155,10 @@
     "defaultMessage": "One per line: a domain, an email address or a LinkedIn profile link. Applied to everything people and agents add, and to who comes up for outreach on Today.",
     "description": "Under the organisation's never-contact list on the settings page. Today is the name of a page"
   },
+  "04o7SA": {
+    "defaultMessage": "Change the card",
+    "description": "Button: opens Stripe's page to change the card the seats are charged to"
+  },
   "06TjCf": {
     "defaultMessage": "From your steps",
     "description": "Over the button that starts an onboarding from the organisation's own steps"
@@ -319,6 +323,10 @@
     "defaultMessage": "Reload to try again.",
     "description": "Under the heading when an organisation fails to load and the server gave no reason"
   },
+  "1xDr9B": {
+    "defaultMessage": "Next stage on {date}",
+    "description": "On the operator page: when the organisation's standing next changes if nothing is paid"
+  },
   "20GPXH": {
     "defaultMessage": "The tasks couldn't be read. Reload to try again.",
     "description": "When the list of tasks failed to load"
@@ -375,6 +383,10 @@
     "defaultMessage": "Send to {n, plural, one {# person} other {# people}}",
     "description": "Button sending a draft campaign to everyone it would go to"
   },
+  "2Ykzf6": {
+    "defaultMessage": "Past the free members, the first invoice is charged as you start, so add a card first.",
+    "description": "In the Seats section, under the buttons to add a card and start paying"
+  },
   "2ZkiXy": {
     "defaultMessage": "Agreements",
     "description": "Small heading over a company's agreements"
@@ -418,6 +430,10 @@
   "3+5BFJ": {
     "defaultMessage": "Put back",
     "description": "Button to undo ruling a company out for the organisation's own offering"
+  },
+  "30GCMX": {
+    "defaultMessage": "Lifts",
+    "description": "Label: what a new waiver lifts"
   },
   "31wBYy": {
     "defaultMessage": "Rejected",
@@ -479,6 +495,10 @@
     "defaultMessage": "seen on their site",
     "description": "How a criterion was checked: an agent saw it on the company's site"
   },
+  "3jk/9A": {
+    "defaultMessage": "Days to read-only",
+    "description": "Label: days after an invoice falls due before the organisation can only be read"
+  },
   "3kx7Ri": {
     "defaultMessage": "To review",
     "description": "A company's verdict for an offering: still to be looked at"
@@ -502,6 +522,10 @@
   "3zNZWr": {
     "defaultMessage": "What you look for",
     "description": "Label of the list of what agents check a company for"
+  },
+  "45+pKI": {
+    "defaultMessage": "No waivers in force.",
+    "description": "On the operator page: the organisation has no waivers"
   },
   "46dQ9t": {
     "defaultMessage": "This server has no secret key, so it can't keep an API key: whoever runs it needs to set {variable} first.",
@@ -551,6 +575,10 @@
     "defaultMessage": "No agent of {prospector}'s own is ready, so this waits for one of yours. <link>Set one up</link>",
     "description": "Beside the search box when no built-in agent is ready. {prospector} is the product's name; the link goes to the agents page"
   },
+  "4Zq2VT": {
+    "defaultMessage": "Ask Stripe what it owes",
+    "description": "Button: lists an organisation's unpaid invoices from Stripe"
+  },
   "4dHiRC": {
     "defaultMessage": "LinkedIn adds",
     "description": "Filter on the Today page: people to add on LinkedIn"
@@ -583,6 +611,10 @@
     "defaultMessage": "Signs",
     "description": "Button making someone who gets a copy of an agreement one of its signers"
   },
+  "4yhn52": {
+    "defaultMessage": "Back to the default",
+    "description": "Button: puts an organisation back on the server's default terms"
+  },
   "52CSdy": {
     "defaultMessage": "Prospector · A few hundred accounts, one queue a day",
     "description": "The front page's title, in the browser tab and search results. Prospector is the product's name"
@@ -614,6 +646,10 @@
   "5JeqPz": {
     "defaultMessage": "Junk",
     "description": "Button to rule a company out for one offering"
+  },
+  "5MtNaB": {
+    "defaultMessage": "Each organisation's standing for paying for its seats, worked out now from its terms, what it owes and its waivers.",
+    "description": "Under the operator page's heading"
   },
   "5WFbSP": {
     "defaultMessage": "Never contact",
@@ -751,6 +787,10 @@
     "defaultMessage": "First, confirm it's you",
     "description": "Heading of the step where a signer asks for an emailed code"
   },
+  "6c2/ld": {
+    "defaultMessage": "What it owes",
+    "description": "Heading of the part of an organisation's card about its unpaid invoices"
+  },
   "6dTQKZ": {
     "defaultMessage": "{n} cancelled",
     "description": "Count of a campaign's mails cancelled, in the line under its name"
@@ -843,6 +883,10 @@
     "defaultMessage": "Name",
     "description": "Label of a name field on the settings page (the organisation's, an offering's or a new member's)"
   },
+  "7pywkW": {
+    "defaultMessage": "No organisations yet.",
+    "description": "On the operator page when the server has no organisations"
+  },
   "7tglVP": {
     "defaultMessage": "What kind of mail",
     "description": "What a screen reader calls the choice between a marketing mail and a service notice"
@@ -854,6 +898,10 @@
   "7vkPU5": {
     "defaultMessage": "Declined",
     "description": "Where an agreement stands: a signer declined to sign it"
+  },
+  "7zrGxE": {
+    "defaultMessage": "Not paying for seats, so up to {free, plural, one {# member} other {# members}} can join.",
+    "description": "In the Seats section, before the organisation pays. {free} is how many members are free"
   },
   "8+qEML": {
     "defaultMessage": "Every qualified company has a contact",
@@ -926,6 +974,10 @@
   "8fQTcP": {
     "defaultMessage": "Download the signed copy",
     "description": "Link to download a signed and sealed agreement"
+  },
+  "8g86Bs": {
+    "defaultMessage": "An invoice has been owed since {date}.",
+    "description": "In the Seats section: the oldest invoice for seats still unpaid fell due that day"
   },
   "8ideLH": {
     "defaultMessage": "view",
@@ -1010,6 +1062,10 @@
   "9y7E+h": {
     "defaultMessage": "name",
     "description": "Placeholder in the field for a new member's name"
+  },
+  "9zsBDc": {
+    "defaultMessage": "No card on file: add one so your next invoice can be paid.",
+    "description": "Shown to owners while the organisation pays for seats past the free ones and has no card for Stripe to charge"
   },
   "A9RYeq": {
     "defaultMessage": "Signed by everyone and sealed {day} · SHA-256 {hash}…",
@@ -1119,6 +1175,14 @@
     "defaultMessage": "Then",
     "description": "Label of what happens when a subscription's term ends"
   },
+  "BTVb1D": {
+    "defaultMessage": "{members, plural, one {# member} other {# members}} now.",
+    "description": "In the Seats section: how many members the organisation has"
+  },
+  "BWfi4i": {
+    "defaultMessage": "End now",
+    "description": "Button: ends a waiver before its day"
+  },
   "Bco8ow": {
     "defaultMessage": "Events",
     "description": "Label above the events a new endpoint is sent"
@@ -1150,6 +1214,10 @@
   "BsG9Is": {
     "defaultMessage": "Undo",
     "description": "Button to undo ruling a company out for one offering"
+  },
+  "Bt8KSK": {
+    "defaultMessage": "Running this server",
+    "description": "Heading of the operator page, for whoever runs the Prospector server"
   },
   "BvukbC": {
     "defaultMessage": "{turns, plural, one {# turn} other {# turns}} · {calls, plural, one {# tool call} other {# tool calls}} · {added, plural, one {# thing} other {# things}} added",
@@ -1195,6 +1263,10 @@
     "defaultMessage": "Someone you invite is emailed a link to a page showing the steps that are theirs, which they can mark done, and nothing else. It needs no password and opens in one browser at a time.",
     "description": "What inviting a customer to their own page does"
   },
+  "CV9SAn": {
+    "defaultMessage": "Waivers",
+    "description": "Heading of the part of an organisation's card about waivers of its terms"
+  },
   "CYJzap": {
     "defaultMessage": "A link opens the page once, in one browser. We can send a fresh one to the address this one was sent to.",
     "description": "Why a customer's link stopped working, and what can be done"
@@ -1227,6 +1299,10 @@
     "defaultMessage": "Open a company and record what they are on.",
     "description": "Under 'No subscriptions yet'"
   },
+  "CtOwj1": {
+    "defaultMessage": "Running this server",
+    "description": "Sidebar link, only for whoever runs the server, to the page of every organisation's standing"
+  },
   "Cvh2G7": {
     "defaultMessage": "Take it anyway",
     "description": "Button on a card a teammate is working, taking the company from them, as when they have walked away"
@@ -1238,6 +1314,10 @@
   "DAGA0t": {
     "defaultMessage": "Mark done",
     "description": "Button to mark a request on a task done"
+  },
+  "DENczy": {
+    "defaultMessage": "Seats in Settings",
+    "description": "Link from the notice about paying for seats to the Seats section of Settings"
   },
   "DGGnaQ": {
     "defaultMessage": "Accept",
@@ -1350,6 +1430,10 @@
   "ERWuf3": {
     "defaultMessage": "Anthropic reaches Claude through Anthropic's own API with its official SDK; OpenAI-compatible is ChatGPT, OpenRouter, a gateway of your own, or a model you run yourself behind llama.cpp or vLLM.",
     "description": "Under the choice of an agent's kind. Anthropic, Claude, OpenAI, ChatGPT, OpenRouter, llama.cpp and vLLM are names of companies and products"
+  },
+  "EVhAfg": {
+    "defaultMessage": "Lifts {lifts} until {date}, granted by {by}: {reason}",
+    "description": "One waiver on the operator page. {lifts} is what it lifts, {by} who granted it"
   },
   "EYmnLm": {
     "defaultMessage": "Add",
@@ -1499,6 +1583,10 @@
     "defaultMessage": "All segments",
     "description": "The segment filter's choice of every segment"
   },
+  "GX6iFO": {
+    "defaultMessage": "Card on file",
+    "description": "On the operator page: Stripe has a card to charge for this organisation"
+  },
   "GYHhwE": {
     "defaultMessage": "Data vendors",
     "description": "Heading of the enrichment vendors asked for a person's contact details"
@@ -1567,6 +1655,10 @@
     "defaultMessage": "Require it",
     "description": "Label of the setting that makes single sign-on the only way in"
   },
+  "HKIExL": {
+    "defaultMessage": "The lock only: it can be opened, not changed",
+    "description": "Option: a waiver that lifts only the lock"
+  },
   "HLs2rn": {
     "defaultMessage": "Work the task here, each with the model and tools set on the Agents page, each on its own request. What they find waits in Research.",
     "description": "Under the heading of a task's section of the app's own agents. Agents and Research are the pages of those names"
@@ -1574,6 +1666,10 @@
   "HNgMyX": {
     "defaultMessage": "None yet.",
     "description": "When no agent has changed anything for a task"
+  },
+  "HPKY8V": {
+    "defaultMessage": "Active",
+    "description": "An organisation's standing on the operator page: nothing is held back"
   },
   "HPuNNE": {
     "defaultMessage": "It reads only the profile's title and headline, when you click. Nothing runs on LinkedIn by itself.",
@@ -1635,6 +1731,10 @@
     "defaultMessage": "{org} asks its people to sign in through its own provider.",
     "description": "When an organisation sent someone to its single sign-on. {org} is its name"
   },
+  "HrtYH2": {
+    "defaultMessage": "{members, plural, one {# member} other {# members}}, {free} free",
+    "description": "On the operator page: how many members an organisation has, and how many are free"
+  },
   "Htu8Hi": {
     "defaultMessage": "No next step yet",
     "description": "On a deal's card when it has no next step"
@@ -1675,6 +1775,10 @@
     "defaultMessage": "Create task",
     "description": "Button to create a new task"
   },
+  "IdVKQM": {
+    "defaultMessage": "Ends on {date}, as asked. After then, members can join only up to the free ones.",
+    "description": "In the Seats section: the subscription was cancelled and ends that day"
+  },
   "IfOV3n": {
     "defaultMessage": "Say what the {kind, select, text {text field} other {tick box}} on page {page} is for.",
     "description": "In the list of what an agreement needs before it can be sent. {page} is a page number"
@@ -1706,6 +1810,10 @@
   "IxCGjS": {
     "defaultMessage": "Falls back to",
     "description": "Label on an agent's card of the agent that takes over its task when it can't go on"
+  },
+  "J2m8Tm": {
+    "defaultMessage": "The server's default terms.",
+    "description": "On the operator page: the organisation has no terms of its own"
   },
   "J5zEd+": {
     "defaultMessage": "Remove {domain}? People at it can no longer use single sign-on here.",
@@ -1855,6 +1963,10 @@
     "defaultMessage": "It didn't send. Your message is still here: try again in a minute.",
     "description": "Beside the enquiry form's button when it couldn't reach the server"
   },
+  "KUNgFu": {
+    "defaultMessage": "Grant a waiver",
+    "description": "Button: grants a waiver of an organisation's terms"
+  },
   "KWZmkc": {
     "defaultMessage": "Recent agent activity",
     "description": "Heading of the log of what agents did"
@@ -1899,6 +2011,10 @@
     "defaultMessage": "No search open.",
     "description": "On the research page when no search is open"
   },
+  "L7/3yh": {
+    "defaultMessage": "Renews on {date}.",
+    "description": "In the Seats section: when the paid period renews. {date} is the day"
+  },
   "LARsVT": {
     "defaultMessage": "Saved ✓",
     "description": "After an endpoint's events are saved"
@@ -1926,6 +2042,10 @@
   "LSRtIo": {
     "defaultMessage": "Lookups a month",
     "description": "Label of how many times a new data vendor may be asked a month"
+  },
+  "LTHu9w": {
+    "defaultMessage": "Owing since {date}",
+    "description": "On the operator page: when the oldest invoice the organisation still owes fell due"
   },
   "LTWfbQ": {
     "defaultMessage": "Check your email",
@@ -1995,6 +2115,10 @@
     "defaultMessage": "Saved.",
     "description": "Beside the save button once a data vendor's settings are saved"
   },
+  "MISSEQ": {
+    "defaultMessage": "Locked: too far behind on paying for seats to be opened. An owner can pay, take its data out, or take members out until there are {free}.",
+    "description": "Shown to owners when the organisation is so far behind on paying that nothing in it can be opened"
+  },
   "MKASt/": {
     "defaultMessage": "Scopes",
     "description": "Label of what a new API key may do"
@@ -2014,6 +2138,10 @@
   "MQw84a": {
     "defaultMessage": "key saved · all {limit} used in {month}: skipped until {next}",
     "description": "On a data vendor's card when this month's lookups are used up. {limit} is how many it may make, {month} the month's name, {next} the first day of next month, such as 1 Dec"
+  },
+  "MRVUbY": {
+    "defaultMessage": "No card on file",
+    "description": "On the operator page: Stripe has no card to charge for this organisation"
   },
   "MZV8ni": {
     "defaultMessage": "ended",
@@ -2055,6 +2183,10 @@
     "defaultMessage": "The full history",
     "description": "Heading of a feature card on the front page"
   },
+  "N3lGnk": {
+    "defaultMessage": "Reason",
+    "description": "Label: why a waiver is granted"
+  },
   "N5m6RU": {
     "defaultMessage": "Waiting on them",
     "description": "Where answering an enquiry stands: answered, waiting on the enquirer. A filter, a choice and a label on each enquiry"
@@ -2082,6 +2214,10 @@
   "NLrJ+d": {
     "defaultMessage": "{stage, select, research {research} outreach {outreach} replied {replied} meeting {meeting} proposal {proposal} won {won} lost {lost} rejected {rejected} other {{stage}}}",
     "description": "Where a company stands in the pipeline: research, outreach, replied, meeting, proposal, won, lost or rejected. Shown in small capitals"
+  },
+  "NX4rnI": {
+    "defaultMessage": "Reference",
+    "description": "Label: a transfer's or cheque's reference, when recording an invoice paid outside Stripe"
   },
   "NbvPnY": {
     "defaultMessage": "Next step",
@@ -2403,6 +2539,10 @@
     "defaultMessage": "Bring your own files",
     "description": "Heading of a feature card on the front page"
   },
+  "Qu6SPg": {
+    "defaultMessage": "Its own terms.",
+    "description": "On the operator page: the organisation has terms of its own"
+  },
   "QvJCFf": {
     "defaultMessage": "{vendor} charges a credit only when it finds an address.",
     "description": "Under a data vendor's settings: what it charges. {vendor} is its name, Hunter"
@@ -2430,6 +2570,10 @@
   "R6X9sc": {
     "defaultMessage": "Make {email} an owner of {org}? They can change settings, keys and the team, export and erase.",
     "description": "Asked before making a member an owner. {email} is theirs, {org} the organisation's name"
+  },
+  "RAVDHH": {
+    "defaultMessage": "Manage billing",
+    "description": "Button: opens Stripe's page of invoices, the card and cancelling"
   },
   "RHiXhj": {
     "defaultMessage": "Onboarding is support work, so here you read it.",
@@ -2466,6 +2610,10 @@
   "RYVKBb": {
     "defaultMessage": "What each customer is on, and until when. The one that needs someone soonest comes first: a day to cancel by, a renewal or an end. Record one from a company's page. {prospector} notes what was agreed and when it's due; it takes no payment and sends no invoice.",
     "description": "What the subscriptions page is, under its title. {prospector} is the app's name"
+  },
+  "RaTcNT": {
+    "defaultMessage": "The subscription for seats has ended, so nothing here can be changed until an owner starts paying again.",
+    "description": "Shown to owners when the organisation is past its free members and its subscription is no longer billed"
   },
   "RjwDNP": {
     "defaultMessage": "Close this task? Agents stop seeing it; what was found stays.",
@@ -2815,6 +2963,10 @@
     "defaultMessage": "Sidebar",
     "description": "What a screen reader calls the sidebar of every page in an organisation"
   },
+  "VlorYQ": {
+    "defaultMessage": "Read-only after {readOnly} days, locked after {locked} days; 0 is never.",
+    "description": "On the operator page: an organisation's terms"
+  },
   "VrB7gL": {
     "defaultMessage": "Remove",
     "description": "Button removing an endpoint"
@@ -2838,6 +2990,10 @@
   "W6bDmv": {
     "defaultMessage": "Not taken: it couldn't be reached.",
     "description": "After a test, when the endpoint couldn't be reached at all"
+  },
+  "W9aNT1": {
+    "defaultMessage": "Record as paid",
+    "description": "Button: records an invoice as paid outside Stripe"
   },
   "WDiXzK": {
     "defaultMessage": "Email (optional)",
@@ -3291,6 +3447,10 @@
     "defaultMessage": "After it's won",
     "description": "Small heading of the front page's section on customers, after a deal is won"
   },
+  "bd/E9K": {
+    "defaultMessage": "0 is never.",
+    "description": "Under the terms' fields on the operator page"
+  },
   "be0lfg": {
     "defaultMessage": "Enter a number, or 0 for none.",
     "description": "When a number field of a subscription was emptied"
@@ -3431,6 +3591,10 @@
     "defaultMessage": "Calls where it's office hours for the contact",
     "description": "Second in the list of what the Today page shows first"
   },
+  "d/RxaA": {
+    "defaultMessage": "{id}: {amount}, due {date}",
+    "description": "One unpaid invoice on the operator page"
+  },
   "d2Cw+R": {
     "defaultMessage": "Add someone",
     "description": "Link to add a person at a company"
@@ -3494,6 +3658,10 @@
   "dfoqri": {
     "defaultMessage": "Pages",
     "description": "What a screen reader calls the buttons moving through pages of agents' activity"
+  },
+  "dh8ulD": {
+    "defaultMessage": "More organisations",
+    "description": "Button: loads the next page of organisations on the operator page"
   },
   "djs9DB": {
     "defaultMessage": "{found} of about {want} found",
@@ -3602,6 +3770,10 @@
   "f/j3Ps": {
     "defaultMessage": "Skip to content",
     "description": "A link, first for the keyboard, past the sidebar to the page"
+  },
+  "f1r0MK": {
+    "defaultMessage": "{stage} · waived",
+    "description": "An organisation's standing on the operator page when a waiver lifts what it would block"
   },
   "f4Q2nK": {
     "defaultMessage": "no key saved: it isn't asked",
@@ -3738,6 +3910,10 @@
   "gd4kEc": {
     "defaultMessage": "← Previous",
     "description": "Button to the previous page of agents' activity"
+  },
+  "gg+RkT": {
+    "defaultMessage": "Seats",
+    "description": "Heading of the settings section about paying for members past the free ones"
   },
   "ggJSEV": {
     "defaultMessage": "{page} · Prospector",
@@ -4083,6 +4259,10 @@
     "defaultMessage": "Page {n} of {total}",
     "description": "What a screen reader calls one of an agreement's pages. {n} is the page's number, {total} how many pages there are"
   },
+  "kdbh5O": {
+    "defaultMessage": "Until",
+    "description": "Label: the day a new waiver stops"
+  },
   "km4QGa": {
     "defaultMessage": "Ask",
     "description": "Button to send a request for more to a search"
@@ -4091,9 +4271,21 @@
     "defaultMessage": "Committed for, months",
     "description": "Label of how many months a subscription is committed for"
   },
+  "kr2S4x": {
+    "defaultMessage": "No plan",
+    "description": "An organisation's standing on the operator page: past its free seats with no subscription Stripe bills"
+  },
+  "ksUpU2": {
+    "defaultMessage": "Save terms",
+    "description": "Button: saves an organisation's own terms"
+  },
   "ktFVs8": {
     "defaultMessage": "They sign in this order.",
     "description": "Under Signers, read only: they sign one after another, in the order listed"
+  },
+  "l0UqzY": {
+    "defaultMessage": "Running this server · Prospector",
+    "description": "The browser tab's title on the operator page"
   },
   "l22uiO": {
     "defaultMessage": "not yet",
@@ -4138,6 +4330,10 @@
   "lfp5kR": {
     "defaultMessage": "Found by",
     "description": "Small heading over who found the company"
+  },
+  "lfwNPa": {
+    "defaultMessage": "{name}'s terms, waivers and what it owes",
+    "description": "The accessible name of one organisation's card on the operator page"
   },
   "lgcH5X": {
     "defaultMessage": "given up · {code}",
@@ -4206,6 +4402,10 @@
   "mGQucr": {
     "defaultMessage": "domains, emails or LinkedIn links, one per line",
     "description": "Placeholder in the empty never-contact list"
+  },
+  "mHXCXJ": {
+    "defaultMessage": "Days to locked",
+    "description": "Label: days after an invoice falls due before the organisation can't be opened"
   },
   "mXf2h4": {
     "defaultMessage": "Port",
@@ -4531,6 +4731,10 @@
     "defaultMessage": "Done",
     "description": "Button marking an onboarding step done"
   },
+  "qju6Kf": {
+    "defaultMessage": "Behind on paying",
+    "description": "An organisation's standing on the operator page: owing, nothing held back yet"
+  },
   "qoAxkM": {
     "defaultMessage": "Ask",
     "description": "Button sending a request for more to a task's agents"
@@ -4550,6 +4754,10 @@
   "rCr15Q": {
     "defaultMessage": "Rather run it yourself?",
     "description": "Small heading of the front page's section on self-hosting"
+  },
+  "rFG6OB": {
+    "defaultMessage": "{members, plural, one {# member} other {# members}}, past the {free} free: start paying for seats so that more can join.",
+    "description": "Shown to owners of an organisation with more members than are free that doesn't pay for seats"
   },
   "rJg0SS": {
     "defaultMessage": "Then",
@@ -4611,9 +4819,17 @@
     "defaultMessage": "Lookups a month, at most",
     "description": "Label of the most times a data vendor may be asked a month"
   },
+  "rtIRbR": {
+    "defaultMessage": "Read only",
+    "description": "An organisation's standing on the operator page: nothing can be changed"
+  },
   "rtXs/J": {
     "defaultMessage": "refused {n}×",
     "description": "How many times an agent was refused adding people of this kind"
+  },
+  "s+3cnj": {
+    "defaultMessage": "Read only: behind on paying for seats, so nothing here can be changed until an owner pays, or takes members out until there are {free}.",
+    "description": "Shown to owners when the organisation is too far behind on paying for seats to change anything"
   },
   "s/p1B1": {
     "defaultMessage": "Gets a copy",
@@ -4638,6 +4854,10 @@
   "sAXDZu": {
     "defaultMessage": "Company",
     "description": "What a screen reader calls a company's page while it loads"
+  },
+  "sAd9bT": {
+    "defaultMessage": "The first {free, plural, one {# member is} other {# members are}} free; each one after is a paid seat, charged by Stripe to a card on file.",
+    "description": "Under the Seats heading. {free} is how many members are free"
   },
   "sFgaZZ": {
     "defaultMessage": "Alpha Ltd 1 Example Street Leith EH6 1AA",
@@ -4698,6 +4918,10 @@
   "ssENcA": {
     "defaultMessage": "search {n}",
     "description": "Stands for a search's title while it loads. {n} is its number"
+  },
+  "sxwt7D": {
+    "defaultMessage": "Terms",
+    "description": "Heading of the part of an organisation's card about its terms for paying"
   },
   "sydTE9": {
     "defaultMessage": "+ Add an offering",
@@ -4999,6 +5223,10 @@
     "defaultMessage": "source ↗",
     "description": "Link to the page a fact came from"
   },
+  "vtFvKp": {
+    "defaultMessage": "Everything: it can be changed and opened",
+    "description": "Option: a waiver that lifts read-only and the lock"
+  },
   "vuSEJ7": {
     "defaultMessage": "{n} to review",
     "description": "After how many companies a search found: how many of them wait for review"
@@ -5015,13 +5243,25 @@
     "defaultMessage": "the customer",
     "description": "Who did something, when it was the customer themselves"
   },
+  "w5bCii": {
+    "defaultMessage": "Start paying for seats",
+    "description": "Button: subscribes the organisation to paid seats through Stripe"
+  },
   "w6pRqA": {
     "defaultMessage": "e.g. send recap",
     "description": "Placeholder of a deal's next step field: an example step"
   },
+  "wAXNiz": {
+    "defaultMessage": "Pay what is owed",
+    "description": "Link to Stripe's page to pay the oldest invoice the seats owe"
+  },
   "wBVcnU": {
     "defaultMessage": "meeting",
     "description": "A person's stage: a meeting is arranged"
+  },
+  "wHuyCZ": {
+    "defaultMessage": "Add a card",
+    "description": "Button: opens Stripe's page to put a card on file for the seats"
   },
   "wIq9T8": {
     "defaultMessage": "Leave this empty",
@@ -5070,6 +5310,10 @@
   "wlw5/B": {
     "defaultMessage": "Interested",
     "description": "Button marking that the person called was interested"
+  },
+  "wnbH6F": {
+    "defaultMessage": "{name} ({slug})",
+    "description": "Heading of one organisation's card on the operator page. {slug} is its short name in addresses"
   },
   "ws4nzJ": {
     "defaultMessage": "Agents look for what you write. Settings › What you sell adds what they check at every company. <link>Change them</link>",
@@ -5126,6 +5370,10 @@
   "xR+kpe": {
     "defaultMessage": "What they do",
     "description": "What a screen reader calls the choice of whether someone added signs or gets a copy"
+  },
+  "xSetBB": {
+    "defaultMessage": "Locked",
+    "description": "An organisation's standing on the operator page: nothing can be opened"
   },
   "xUQKbh": {
     "defaultMessage": "email is a guess",
@@ -5255,6 +5503,10 @@
     "defaultMessage": "Remove",
     "description": "Button on the settings page to remove an offering, a domain or a member"
   },
+  "yrOmlq": {
+    "defaultMessage": "Stripe says nothing is owed.",
+    "description": "On the operator page: the organisation has no unpaid invoices"
+  },
   "ys5NYV": {
     "defaultMessage": "Prospects and customers for small teams with a named list.",
     "description": "Line in the front page's footer saying what Prospector is"
@@ -5278,6 +5530,10 @@
   "z23zX3": {
     "defaultMessage": "{n} going now",
     "description": "Count of a campaign's mails going out now, in the line under its name"
+  },
+  "z4UhgM": {
+    "defaultMessage": "Paying for {quantity, plural, one {# member} other {# members}}, the free ones among them.",
+    "description": "In the Seats section, while the organisation pays. {quantity} is how many members Stripe charges for"
   },
   "z5Md+V": {
     "defaultMessage": "No document yet",
@@ -5374,5 +5630,9 @@
   "ztNs+d": {
     "defaultMessage": "Runs",
     "description": "What a screen reader calls the buttons moving through agents' recent work"
+  },
+  "zvRLDs": {
+    "defaultMessage": "Behind on paying for seats: from {date}, nothing here can be changed until it is paid.",
+    "description": "Shown to owners when an invoice for seats is overdue. {date} is when the organisation becomes read-only"
   }
 }

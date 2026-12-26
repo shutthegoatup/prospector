@@ -204,7 +204,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -312,7 +312,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -420,7 +420,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -524,7 +524,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -815,7 +815,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -917,7 +917,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1224,7 +1224,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1318,7 +1318,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1406,7 +1406,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1514,7 +1514,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1618,7 +1618,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1737,7 +1737,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -1948,7 +1948,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2057,7 +2057,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2216,7 +2216,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2323,7 +2323,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2455,7 +2455,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2558,7 +2558,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2682,7 +2682,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2771,7 +2771,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -2876,7 +2876,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3113,7 +3113,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3213,7 +3213,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3483,7 +3483,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3820,7 +3820,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -3989,7 +3989,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4152,7 +4152,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4244,7 +4244,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4365,7 +4365,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4467,7 +4467,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4582,7 +4582,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4737,7 +4737,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -4923,7 +4923,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5002,7 +5002,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5154,7 +5154,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5266,7 +5266,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5382,7 +5382,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5470,7 +5470,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5574,7 +5574,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5789,7 +5789,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -5941,7 +5941,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6074,7 +6074,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6277,7 +6277,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6381,7 +6381,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6543,7 +6543,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6645,7 +6645,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6841,7 +6841,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -6974,7 +6974,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7061,7 +7061,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7231,7 +7231,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7329,7 +7329,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7439,7 +7439,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7557,7 +7557,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7703,7 +7703,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -7868,7 +7868,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8010,7 +8010,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8114,7 +8114,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8246,7 +8246,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8369,7 +8369,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8463,7 +8463,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8567,7 +8567,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8701,7 +8701,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -8869,7 +8869,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9023,7 +9023,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9171,7 +9171,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9265,7 +9265,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9385,7 +9385,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9490,7 +9490,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9624,7 +9624,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9742,7 +9742,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9848,7 +9848,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -9942,7 +9942,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10079,7 +10079,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10203,7 +10203,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10327,7 +10327,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10429,7 +10429,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10538,7 +10538,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10690,7 +10690,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -10927,7 +10927,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11112,7 +11112,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11205,7 +11205,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11317,7 +11317,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11535,7 +11535,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11659,7 +11659,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11788,7 +11788,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -11911,7 +11911,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12119,7 +12119,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12212,7 +12212,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12346,7 +12346,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12445,7 +12445,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12551,7 +12551,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12657,7 +12657,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12746,7 +12746,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12854,7 +12854,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -12959,7 +12959,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13058,7 +13058,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13197,7 +13197,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13297,7 +13297,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13422,7 +13422,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13540,7 +13540,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13676,7 +13676,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13773,7 +13773,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13874,7 +13874,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -13979,7 +13979,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14113,7 +14113,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14250,7 +14250,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14367,7 +14367,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14499,7 +14499,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14677,7 +14677,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14841,7 +14841,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -14934,7 +14934,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15059,7 +15059,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15277,7 +15277,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15361,7 +15361,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15474,7 +15474,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15600,7 +15600,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15797,7 +15797,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -15943,7 +15943,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16077,7 +16077,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16211,7 +16211,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16319,7 +16319,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16443,7 +16443,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16593,7 +16593,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16687,7 +16687,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16823,7 +16823,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -16953,7 +16953,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17082,7 +17082,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17204,7 +17204,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17374,7 +17374,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -17464,7 +17464,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -18286,6 +18286,1241 @@
    ]
   },
   {
+   "name": "operator",
+   "about": [
+    {
+     "text": "For whoever runs the server, the addresses PROSPECTOR_OPERATORS lists, signed in; never a key, and never for owning an organisation. Each organisation's standing for paying for its seats, its terms, waivers, and invoices paid outside Stripe."
+    }
+   ],
+   "ops": [
+    {
+     "anchor": "op-listOperatorOrgs",
+     "method": "GET",
+     "tone": "is-green",
+     "path": "/api/v1/operator/orgs",
+     "summary": "Every organisation, and where it stands",
+     "about": [
+      {
+       "text": "Every organisation on the server in the order they were made, each with its standing for paying for its seats as it is worked out now, its terms and the waivers in force. What is owed is as Stripe last said, not asked of it again."
+      }
+     ],
+     "params": [
+      {
+       "name": "limit",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "How many to return. 50 if left out; 200 at most."
+        }
+       ]
+      },
+      {
+       "name": "cursor",
+       "type": {
+        "name": "string"
+       },
+       "about": [
+        {
+         "text": "The "
+        },
+        {
+         "text": "next_cursor",
+         "code": true
+        },
+        {
+         "text": " of the previous page, to carry on from where it ended. Leave it out to start. It is only good for the list that gave it out, with the same filters."
+        }
+       ]
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Oldest first.",
+       "type": {
+        "name": "object"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl https://prospector.invalid/api/v1/operator/orgs \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-listOperatorInvoices",
+     "method": "GET",
+     "tone": "is-green",
+     "path": "/api/v1/operator/orgs/{id}/invoices",
+     "summary": "What an organisation still owes",
+     "about": [
+      {
+       "text": "Every invoice its Stripe customer still owes, the open ones, asked of Stripe now, oldest due first. One marked uncollectible is written off, and no longer owed. A server that doesn't charge answers 404."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      },
+      {
+       "name": "limit",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "How many to return. 50 if left out; 200 at most."
+        }
+       ]
+      },
+      {
+       "name": "cursor",
+       "type": {
+        "name": "string"
+       },
+       "about": [
+        {
+         "text": "The "
+        },
+        {
+         "text": "next_cursor",
+         "code": true
+        },
+        {
+         "text": " of the previous page, to carry on from where it ended. Leave it out to start. It is only good for the list that gave it out, with the same filters."
+        }
+       ]
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Oldest due first.",
+       "type": {
+        "name": "object"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl https://prospector.invalid/api/v1/operator/orgs/{id}/invoices \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-recordOperatorPayment",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/api/v1/operator/orgs/{id}/invoices/{invoice}/paid",
+     "summary": "Record an invoice as paid outside Stripe",
+     "about": [
+      {
+       "text": "By cash, cheque or transfer: kept with its reference and who recorded it, Stripe told it was paid out of band, and what is owed asked again, so what being behind held back lifts. Recording the same invoice again asks Stripe the same. An invoice the organisation doesn't owe is a 404; a server that doesn't charge answers 404."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      },
+      {
+       "name": "invoice",
+       "type": {
+        "name": "string"
+       },
+       "about": [],
+       "required": true
+      }
+     ],
+     "body": {
+      "fields": [
+       {
+        "name": "reference",
+        "type": {
+         "name": "string"
+        },
+        "about": [
+         {
+          "text": "The transfer's or cheque's reference."
+         }
+        ],
+        "required": true
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "200",
+       "about": "Recorded; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/api/v1/operator/orgs/{id}/invoices/{invoice}/paid \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"reference\": \"…\"}'"
+    },
+    {
+     "anchor": "op-setOperatorTerms",
+     "method": "PUT",
+     "tone": "is-violet",
+     "path": "/api/v1/operator/orgs/{id}/terms",
+     "summary": "Give an organisation its own terms",
+     "about": [
+      {
+       "text": "How many days after the oldest invoice still owed fell due the organisation can only be read, and can't be opened. "
+      },
+      {
+       "text": "0",
+       "code": true
+      },
+      {
+       "text": " is never, so both "
+      },
+      {
+       "text": "0",
+       "code": true
+      },
+      {
+       "text": " holds it to nothing. Recorded in the organisation's history with who set them."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      }
+     ],
+     "body": {
+      "fields": [
+       {
+        "name": "locked_days",
+        "type": {
+         "name": "integer"
+        },
+        "about": [],
+        "required": true
+       },
+       {
+        "name": "read_only_days",
+        "type": {
+         "name": "integer"
+        },
+        "about": [],
+        "required": true
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "200",
+       "about": "Set; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X PUT https://prospector.invalid/api/v1/operator/orgs/{id}/terms \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"locked_days\": 1, \"read_only_days\": 1}'"
+    },
+    {
+     "anchor": "op-clearOperatorTerms",
+     "method": "DELETE",
+     "tone": "is-coral",
+     "path": "/api/v1/operator/orgs/{id}/terms",
+     "summary": "Put an organisation back on the server's terms",
+     "about": [
+      {
+       "text": "The default terms again, recorded in the organisation's history."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Back on the default; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X DELETE https://prospector.invalid/api/v1/operator/orgs/{id}/terms \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-grantOperatorWaiver",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/api/v1/operator/orgs/{id}/waivers",
+     "summary": "Keep an organisation clear of its terms until a day",
+     "about": [
+      {
+       "text": "As while a renewal is agreed. "
+      },
+      {
+       "text": "changes",
+       "code": true
+      },
+      {
+       "text": " keeps it changeable, "
+      },
+      {
+       "text": "plan",
+       "code": true
+      },
+      {
+       "text": " keeps it openable; both is all of it. Granted by whoever is signed in, recorded in the organisation's history."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      }
+     ],
+     "body": {
+      "fields": [
+       {
+        "name": "lifts",
+        "type": {
+         "name": "string[]"
+        },
+        "about": [],
+        "required": true
+       },
+       {
+        "name": "reason",
+        "type": {
+         "name": "string"
+        },
+        "about": [],
+        "required": true
+       },
+       {
+        "name": "until",
+        "type": {
+         "name": "date-time"
+        },
+        "about": [
+         {
+          "text": "When it stops lifting anything; after now."
+         }
+        ],
+        "required": true
+       }
+      ]
+     },
+     "responses": [
+      {
+       "code": "201",
+       "about": "Granted; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/api/v1/operator/orgs/{id}/waivers \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\"lifts\": [], \"reason\": \"…\", \"until\": \"…\"}'"
+    },
+    {
+     "anchor": "op-endOperatorWaiver",
+     "method": "DELETE",
+     "tone": "is-coral",
+     "path": "/api/v1/operator/orgs/{id}/waivers/{waiver}",
+     "summary": "End a waiver before its day",
+     "about": [
+      {
+       "text": "The waiver stops lifting anything now, recorded with who ended it."
+      }
+     ],
+     "params": [
+      {
+       "name": "id",
+       "type": {
+        "name": "integer"
+       },
+       "about": [
+        {
+         "text": "The organisation's id."
+        }
+       ],
+       "required": true
+      },
+      {
+       "name": "waiver",
+       "type": {
+        "name": "integer"
+       },
+       "about": [],
+       "required": true
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Ended; where it stands now.",
+       "type": {
+        "name": "OperatorOrg",
+        "link": "#schema-OperatorOrg"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X DELETE https://prospector.invalid/api/v1/operator/orgs/{id}/waivers/{waiver} \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    }
+   ]
+  },
+  {
+   "name": "seats",
+   "about": [
+    {
+     "text": "What the organisation pays for its members past the free ones, through Stripe. Not the subscriptions its customers are on."
+    }
+   ],
+   "ops": [
+    {
+     "anchor": "op-getSeats",
+     "method": "GET",
+     "tone": "is-green",
+     "path": "/o/{org}/api/v1/seats",
+     "summary": "What the organisation pays for its members",
+     "about": [
+      {
+       "text": "The first five members are free, and each past them is a seat at the price on the front page, charged through Stripe to a card on file. A server that doesn't charge, as one with no Stripe keys doesn't, says "
+      },
+      {
+       "text": "charged: false",
+       "code": true
+      },
+      {
+       "text": " and takes any number. With "
+      },
+      {
+       "text": "fresh",
+       "code": true
+      },
+      {
+       "text": ", an owner's request asks Stripe first what is owed and, while no card is known, whether there is one, as Settings does, so an owner back from Stripe's pages sees it at once."
+      }
+     ],
+     "scope": "read",
+     "params": [
+      {
+       "name": "fresh",
+       "type": {
+        "name": "boolean"
+       },
+       "about": [
+        {
+         "text": "Ask Stripe first. Only an owner's request does."
+        }
+       ]
+      }
+     ],
+     "responses": [
+      {
+       "code": "200",
+       "about": "The members, the free seats and the subscription, if there is one.",
+       "type": {
+        "name": "Seats",
+        "link": "#schema-Seats"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl https://prospector.invalid/o/your-org/api/v1/seats \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-openSeatsBilling",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/seats/billing",
+     "summary": "Manage billing",
+     "about": [
+      {
+       "text": "Stripe's page for the organisation's invoices, its card and cancelling. Only a signed-in owner, once there is a card or a subscription."
+      }
+     ],
+     "scope": "team:write",
+     "owner_only": true,
+     "params": [],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Where to send the owner.",
+       "type": {
+        "name": "StripePage",
+        "link": "#schema-StripePage"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "409",
+       "bad": true,
+       "about": "It clashes with what is already here; asking again won't help until one of the two changes.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/seats/billing \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-openSeatsCard",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/seats/card",
+     "summary": "Put a card on file",
+     "about": [
+      {
+       "text": "A Stripe page for the card the organisation's seats are charged to, which sends the owner back to Settings once it is taken. Only a signed-in owner."
+      }
+     ],
+     "scope": "team:write",
+     "owner_only": true,
+     "params": [],
+     "responses": [
+      {
+       "code": "200",
+       "about": "Where to send the owner.",
+       "type": {
+        "name": "StripePage",
+        "link": "#schema-StripePage"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/seats/card \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    },
+    {
+     "anchor": "op-startSeats",
+     "method": "POST",
+     "tone": "is-gold",
+     "path": "/o/{org}/api/v1/seats/subscription",
+     "summary": "Start paying for seats",
+     "about": [
+      {
+       "text": "Subscribes the organisation to the seat price for every member it has, charged to the card on file ("
+      },
+      {
+       "text": "openSeatsCard",
+       "code": true
+      },
+      {
+       "text": "). While every member is free there is nothing to charge yet, and it starts with no card. Past that the first invoice is charged at once: with no card Stripe refuses (502), and a card that declines or asks to be confirmed leaves it waiting on that invoice, whose page is "
+      },
+      {
+       "text": "pay_url",
+       "code": true
+      },
+      {
+       "text": ". Only a signed-in owner: no key can, whatever its scopes."
+      }
+     ],
+     "scope": "team:write",
+     "owner_only": true,
+     "params": [],
+     "responses": [
+      {
+       "code": "201",
+       "about": "Started; what it stands at now.",
+       "type": {
+        "name": "Seats",
+        "link": "#schema-Seats"
+       }
+      },
+      {
+       "code": "400",
+       "bad": true,
+       "about": "The request can't be done as sent; `detail` says what to change.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "401",
+       "bad": true,
+       "about": "No sign-in or key that holds here: `signed_out` with none, `session_limited` for a session another organisation's single sign-on began, `wrong_login` from `signIn`.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "403",
+       "bad": true,
+       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "404",
+       "bad": true,
+       "about": "Nothing here by that name or id, or nothing this caller may see.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "409",
+       "bad": true,
+       "about": "It clashes with what is already here; asking again won't help until one of the two changes.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "429",
+       "bad": true,
+       "about": "`throttled`: too many tries, or too many requests.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "500",
+       "bad": true,
+       "about": "The server couldn't finish; try again in a moment. `detail` never says more.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      },
+      {
+       "code": "502",
+       "bad": true,
+       "about": "Stripe didn't do it; `detail` says whether to try again.",
+       "type": {
+        "name": "Problem",
+        "link": "#schema-Problem"
+       }
+      }
+     ],
+     "curl": "curl -X POST https://prospector.invalid/o/your-org/api/v1/seats/subscription \\\n  -H \"Authorization: Bearer $PROSPECTOR_KEY\""
+    }
+   ]
+  },
+  {
    "name": "settings",
    "about": [
     {
@@ -18534,7 +19769,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -18677,7 +19912,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -18780,7 +20015,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -18865,7 +20100,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -18945,7 +20180,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -19163,7 +20398,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -19443,7 +20678,14 @@
      "summary": "Add someone to the team",
      "about": [
       {
-       "text": "Someone new gets an account and is emailed a link to choose their password, through the organisation's mail server or else the site's; with neither, their first password is in the message, once. Someone already in changes to the role sent. For a member, only an owner."
+       "text": "Someone new gets an account and is emailed a link to choose their password, through the organisation's mail server or else the site's; with neither, their first password is in the message, once. Someone already in changes to the role sent. For a member, only an owner. Someone new past the free seats of an organisation that doesn't pay for more is refused with a 403 of type "
+      },
+      {
+       "text": "quota",
+       "code": true
+      },
+      {
+       "text": "."
       }
      ],
      "scope": "team:write",
@@ -19509,7 +20751,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -19642,7 +20884,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -19936,7 +21178,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20015,7 +21257,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20317,7 +21559,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20406,7 +21648,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20546,7 +21788,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20660,7 +21902,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20756,7 +21998,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20863,7 +22105,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -20965,7 +22207,7 @@
       {
        "code": "403",
        "bad": true,
-       "about": "Not for this caller: a key without the scope, a member without the role or area, a key on a browser-only operation, or a browser request from another site. Untyped, except `must_change_password` and `sso_required`, which say what to do first.",
+       "about": "Not for this caller, as any 403, or not for this organisation until it pays, which the `type` tells apart. `quota`: the organisation's free seats are taken and it doesn't pay for more. `standing`: it has more members than are free and is behind on paying past its terms, or its subscription is no longer billed; `standing.stage` says which, `read_only` refusing changes and `locked` refusing reads as well, until an owner pays or it is back to the free seats.",
        "type": {
         "name": "Problem",
         "link": "#schema-Problem"
@@ -28037,6 +29279,17 @@
      "required": true
     },
     {
+     "name": "operator",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether the person asking runs this server (PROSPECTOR_OPERATORS), so the app shows them the operator page."
+      }
+     ]
+    },
+    {
      "name": "role",
      "type": {
       "name": "string"
@@ -28862,6 +30115,151 @@
    ]
   },
   {
+   "anchor": "schema-OperatorOrg",
+   "name": "OperatorOrg",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "free",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The members free of charge."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "has_billing",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether it has a Stripe customer."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "has_card",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether Stripe has a card to charge, as it last said."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "members",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "name",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "paying",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether it has a subscription Stripe still bills."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "slug",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "standing",
+     "type": {
+      "name": "SeatStanding",
+      "link": "#schema-SeatStanding"
+     },
+     "about": [
+      {
+       "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. Only an organisation past its free seats is held to it."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "terms",
+     "type": {
+      "name": "SeatTerms",
+      "link": "#schema-SeatTerms"
+     },
+     "about": [
+      {
+       "text": "Days after the oldest invoice still owed fell due; "
+      },
+      {
+       "text": "0",
+       "code": true
+      },
+      {
+       "text": " is never."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "waivers",
+     "type": {
+      "name": "SeatWaiver[]",
+      "link": "#schema-SeatWaiver"
+     },
+     "about": [
+      {
+       "text": "Those in force, ending soonest first."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "unpaid_since",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [
+      {
+       "text": "When the oldest invoice it still owes fell due, as Stripe last said."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "anchor": "schema-OrgSummary",
    "name": "OrgSummary",
    "about": [],
@@ -28986,6 +30384,68 @@
       }
      ],
      "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-OwedInvoice",
+   "name": "OwedInvoice",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "amount",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "In the currency's smallest unit."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "currency",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "status",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "due",
+     "type": {
+      "name": "date-time"
+     },
+     "about": []
+    },
+    {
+     "name": "hosted_url",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "Stripe's page to pay it."
+      }
+     ]
     }
    ]
   },
@@ -29412,6 +30872,20 @@
        "code": true
       },
       {
+       "text": "; always English for "
+      },
+      {
+       "text": "quota",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "standing",
+       "code": true
+      },
+      {
        "text": "."
       }
      ],
@@ -29439,7 +30913,14 @@
        "code": true
       },
       {
-       "text": "; the others a client acts on without reading it."
+       "text": "; the others a client acts on without reading it. The two under "
+      },
+      {
+       "text": "https://shutthegoatup.com/mayi/problems/",
+       "code": true
+      },
+      {
+       "text": " are [mayi](https://github.com/shutthegoatup/mayi)'s, the same in every product of ours: a refusal for what the organisation pays for, not for who is asking."
       }
      ],
      "required": true
@@ -29452,6 +30933,42 @@
      "about": [
       {
        "text": "This one, in words to show a person."
+      }
+     ]
+    },
+    {
+     "name": "quota",
+     "type": {
+      "name": "object"
+     },
+     "about": [
+      {
+       "text": "With the type "
+      },
+      {
+       "text": "quota",
+       "code": true
+      },
+      {
+       "text": ": the limit that is used up."
+      }
+     ]
+    },
+    {
+     "name": "standing",
+     "type": {
+      "name": "object"
+     },
+     "about": [
+      {
+       "text": "With the type "
+      },
+      {
+       "text": "standing",
+       "code": true
+      },
+      {
+       "text": ": where the organisation's billing stands."
       }
      ]
     }
@@ -29476,7 +30993,14 @@
      "code": true
     },
     {
-     "text": "; the others a client acts on without reading it."
+     "text": "; the others a client acts on without reading it. The two under "
+    },
+    {
+     "text": "https://shutthegoatup.com/mayi/problems/",
+     "code": true
+    },
+    {
+     "text": " are [mayi](https://github.com/shutthegoatup/mayi)'s, the same in every product of ours: a refusal for what the organisation pays for, not for who is asking."
     }
    ],
    "enum": [
@@ -29491,7 +31015,9 @@
     "/api/problems/claimed",
     "/api/problems/already_marked",
     "/api/problems/signer_out",
-    "/api/problems/code_needed"
+    "/api/problems/code_needed",
+    "https://shutthegoatup.com/mayi/problems/quota",
+    "https://shutthegoatup.com/mayi/problems/standing"
    ],
    "fields": []
   },
@@ -30582,6 +32108,430 @@
    ]
   },
   {
+   "anchor": "schema-SeatStanding",
+   "name": "SeatStanding",
+   "about": [
+    {
+     "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. Only an organisation past its free seats is held to it."
+    }
+   ],
+   "enum": [],
+   "fields": [
+    {
+     "name": "blocks",
+     "type": {
+      "name": "string[]"
+     },
+     "about": [
+      {
+       "text": "changes",
+       "code": true
+      },
+      {
+       "text": ": nothing can be changed. "
+      },
+      {
+       "text": "plan",
+       "code": true
+      },
+      {
+       "text": ": nothing can be opened either, but paying, exports and people's rights."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "stage",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "active",
+       "code": true
+      },
+      {
+       "text": "; "
+      },
+      {
+       "text": "grace",
+       "code": true
+      },
+      {
+       "text": " (behind on paying, nothing blocked yet); "
+      },
+      {
+       "text": "read_only",
+       "code": true
+      },
+      {
+       "text": "; "
+      },
+      {
+       "text": "locked",
+       "code": true
+      },
+      {
+       "text": "; or "
+      },
+      {
+       "text": "no_plan",
+       "code": true
+      },
+      {
+       "text": ", a subscription Stripe no longer bills, which blocks changes."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "next",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [
+      {
+       "text": "When the next stage starts, if one is due without anything being paid."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "anchor": "schema-SeatSubscription",
+   "name": "SeatSubscription",
+   "about": [
+    {
+     "text": "The subscription as Stripe last said, which Stripe owns."
+    }
+   ],
+   "enum": [],
+   "fields": [
+    {
+     "name": "cancel_at_period_end",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "quantity",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The members it charges for, the free ones among them."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "status",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "Stripe's own. "
+      },
+      {
+       "text": "active",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "trialing",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "past_due",
+       "code": true
+      },
+      {
+       "text": ", "
+      },
+      {
+       "text": "unpaid",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "incomplete",
+       "code": true
+      },
+      {
+       "text": " are still billed, and what is owed on them is held to the organisation's terms; the rest aren't, and "
+      },
+      {
+       "text": "canceled",
+       "code": true
+      },
+      {
+       "text": " and "
+      },
+      {
+       "text": "incomplete_expired",
+       "code": true
+      },
+      {
+       "text": " have ended."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "pay_url",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "While something is owed, and only to an owner: Stripe's page to pay the oldest invoice."
+      }
+     ]
+    },
+    {
+     "name": "period_end",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [
+      {
+       "text": "When the period paid for ends."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "anchor": "schema-SeatTerms",
+   "name": "SeatTerms",
+   "about": [
+    {
+     "text": "Days after the oldest invoice still owed fell due; "
+    },
+    {
+     "text": "0",
+     "code": true
+    },
+    {
+     "text": " is never."
+    }
+   ],
+   "enum": [],
+   "fields": [
+    {
+     "name": "default",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether these are the server's, not its own."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "locked_days",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "read_only_days",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-SeatWaiver",
+   "name": "SeatWaiver",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "created_at",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "granted_by",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "id",
+     "type": {
+      "name": "integer"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "lifts",
+     "type": {
+      "name": "string[]"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "reason",
+     "type": {
+      "name": "string"
+     },
+     "about": [],
+     "required": true
+    },
+    {
+     "name": "until",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-Seats",
+   "name": "Seats",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "charged",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether this server charges for seats. False takes any number of members, and the rest says nothing."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "free",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "How many members are free."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "has_billing",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether there is a Stripe customer, so billing can be managed."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "has_card",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether the Stripe customer has a card to charge, as Stripe last said."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "members",
+     "type": {
+      "name": "integer"
+     },
+     "about": [
+      {
+       "text": "The members now."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "paying",
+     "type": {
+      "name": "boolean"
+     },
+     "about": [
+      {
+       "text": "Whether there is a subscription Stripe still bills, so members past the free ones can join while the terms allow."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "standing",
+     "type": {
+      "name": "SeatStanding",
+      "link": "#schema-SeatStanding"
+     },
+     "about": [
+      {
+       "text": "Where the organisation stands, worked out on each request from its terms, when it fell behind on paying, the host's waivers and whether its subscription is one Stripe still bills. Only an organisation past its free seats is held to it."
+      }
+     ],
+     "required": true
+    },
+    {
+     "name": "subscription",
+     "type": {
+      "name": "SeatSubscription",
+      "link": "#schema-SeatSubscription"
+     },
+     "about": [
+      {
+       "text": "The subscription as Stripe last said, which Stripe owns."
+      }
+     ]
+    },
+    {
+     "name": "unpaid_since",
+     "type": {
+      "name": "date-time"
+     },
+     "about": [
+      {
+       "text": "When the oldest invoice still owed fell due, as Stripe last said; absent when nothing is owed."
+      }
+     ]
+    }
+   ]
+  },
+  {
    "anchor": "schema-Session",
    "name": "Session",
    "about": [],
@@ -31431,6 +33381,26 @@
       },
       {
        "text": " for where to land."
+      }
+     ],
+     "required": true
+    }
+   ]
+  },
+  {
+   "anchor": "schema-StripePage",
+   "name": "StripePage",
+   "about": [],
+   "enum": [],
+   "fields": [
+    {
+     "name": "url",
+     "type": {
+      "name": "string"
+     },
+     "about": [
+      {
+       "text": "A Stripe page to send the owner to, which works once."
       }
      ],
      "required": true
@@ -33647,6 +35617,45 @@
     },
     {
      "text": "."
+    }
+   ]
+  },
+  {
+   "anchor": "problem-quota",
+   "type": "https://shutthegoatup.com/mayi/problems/quota",
+   "about": [
+    {
+     "text": "403: the organisation's free seats are taken and it doesn't pay for more: "
+    },
+    {
+     "text": "quota.used",
+     "code": true
+    },
+    {
+     "text": " members of "
+    },
+    {
+     "text": "quota.hardLimit",
+     "code": true
+    },
+    {
+     "text": " free seats. An owner starts paying in Settings."
+    }
+   ]
+  },
+  {
+   "anchor": "problem-standing",
+   "type": "https://shutthegoatup.com/mayi/problems/standing",
+   "about": [
+    {
+     "text": "403: the organisation is behind on paying past its terms, or has more members than are free and no subscription billed for them, as "
+    },
+    {
+     "text": "standing.stage",
+     "code": true
+    },
+    {
+     "text": " says. An owner pays, or starts paying, in Settings."
     }
    ]
   }
