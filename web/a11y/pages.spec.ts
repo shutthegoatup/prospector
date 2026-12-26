@@ -34,7 +34,8 @@ const pages: { name: string; path: (tab: Page) => Promise<string> }[] = [
   { name: "signing an agreement, signed in", path: async (tab: Page) => at(`agreements/${await named(tab, seed.memberFirst.name)}/sign`) },
 ];
 
-const nav = (route: Route) => route.request().url().endsWith("/api/v1/nav");
+// What the layout reads before it draws a page: the organisation, and what may be done in it.
+const opens = (route: Route) => /\/api\/v1\/(nav|access\/evaluations)$/.test(route.request().url());
 const throttled = (route: Route) =>
   route.fulfill({ status: 429, contentType: "application/problem+json", json: { type: "/api/problems/throttled", title: "Too Many Requests", status: 429 } });
 
@@ -57,7 +58,7 @@ test.describe("signed in", () => {
     test(`${name} while it loads`, async ({ page: tab }) => {
       const address = await path(tab);
       await tab.emulateMedia({ reducedMotion: "reduce" });
-      await tab.route(`**${at("api/v1/")}**`, (route) => (nav(route) ? route.fallback() : undefined));
+      await tab.route(`**${at("api/v1/")}**`, (route) => (opens(route) ? route.fallback() : undefined));
       await tab.goto(address);
       // The layout says so; a page may have a status of its own, such as a form's result.
       await expect(tab.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(1);
@@ -68,7 +69,7 @@ test.describe("signed in", () => {
 
     test(`${name} when it can't load`, async ({ page: tab }) => {
       const address = await path(tab);
-      await tab.route(`**${at("api/v1/")}**`, (route) => (nav(route) ? route.fallback() : throttled(route)));
+      await tab.route(`**${at("api/v1/")}**`, (route) => (opens(route) ? route.fallback() : throttled(route)));
       await tab.goto(address);
       await expect(tab.getByRole("alert").first()).toBeVisible();
       await expect(tab.getByRole("status").filter({ hasText: "Loading…" })).toHaveCount(0);
@@ -77,7 +78,7 @@ test.describe("signed in", () => {
   }
 
   test("placeholders pulse for those who don't mind motion", async ({ page: tab }) => {
-    await tab.route(`**${at("api/v1/")}**`, (route) => (nav(route) ? route.fallback() : undefined));
+    await tab.route(`**${at("api/v1/")}**`, (route) => (opens(route) ? route.fallback() : undefined));
     await tab.goto(at("companies"));
     await expect(tab.locator("main [aria-busy=true]").first()).toBeAttached();
     expect(await tab.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
@@ -87,6 +88,14 @@ test.describe("signed in", () => {
     await tab.route(`**${at("api/v1/nav")}`, throttled);
     await tab.goto(at("today"));
     await expect(tab.getByRole("alert")).toBeVisible();
+    await accessible(tab);
+  });
+
+  test("a page that can't be told what may be done", async ({ page: tab }) => {
+    await tab.route(`**${at("api/v1/access/evaluations")}`, throttled);
+    await tab.goto(at("today"));
+    await tab.waitForLoadState("networkidle");
+    await expect(tab.locator("main h1")).toBeVisible();
     await accessible(tab);
   });
 

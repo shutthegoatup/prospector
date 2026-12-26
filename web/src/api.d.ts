@@ -2888,6 +2888,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/o/{org}/api/v1/access/evaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What the signed-in person may do here
+         * @description [AuthZEN](https://openid.net/specs/authorization-api-1_0.html)'s Access Evaluations,
+         *     for a page to ask what to offer. The subject is the signed-in person
+         *     (`{"type": "user", "id": "<user.id of /nav>"}`), each resource is this organisation
+         *     (`{"type": "org", "id": "<its slug>"}`), and anything else is refused. The answers are
+         *     in the order asked, and are those the operations themselves are held to. A `false`
+         *     says why in its `context.reason`: `rbac`, for a role or area, or `standing` or
+         *     `quota`, with what a refused operation's Problem says of them. One with a
+         *     `context.error` has no answer, neither yes nor no.
+         */
+        post: operations["evaluateAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs": {
         parameters: {
             query?: never;
@@ -5803,11 +5833,37 @@ export interface components {
             /** @enum {string} */
             role: "member" | "owner";
         };
+        /** @description The checks, each an action on a resource by the subject. */
+        AccessEvaluations: {
+            subject: components["schemas"]["AccessEntity"];
+            evaluations: {
+                action: {
+                    /** @description Such as `members.invite`. */
+                    name: string;
+                };
+                resource: components["schemas"]["AccessEntity"];
+            }[];
+        };
+        AccessEntity: {
+            type: string;
+            id: string;
+        };
+        AccessDecisions: {
+            evaluations: {
+                decision: boolean;
+                /** @description Why not. */
+                context?: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
         Nav: {
             /** @description Whether the person asking runs this server (PROSPECTOR_OPERATORS), so the app shows them the operator page. */
             operator?: boolean;
             /** @description Who is asking; absent for an API key. */
             user?: {
+                /** Format: int64 */
+                id: number;
                 name: string;
                 email: string;
             };
@@ -11461,6 +11517,40 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["Throttled"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    evaluateAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The organisation's slug. */
+                org: components["parameters"]["org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessEvaluations"];
+            };
+        };
+        responses: {
+            /** @description An answer to each. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessDecisions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            415: components["responses"]["NotJSON"];
             429: components["responses"]["Throttled"];
             500: components["responses"]["ServerError"];
         };

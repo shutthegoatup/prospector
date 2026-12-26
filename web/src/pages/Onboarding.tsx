@@ -7,6 +7,7 @@ import { ActionButton, Empty, Eyebrow, Failed, Meta, PageHead, Pill, type Tone, 
 import { Bar, Placeholders, placeholders } from "@/components/app/skeleton";
 import { Input } from "@/components/ui/input";
 import { actor, onDay, today } from "@/lib/format";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Onboarding = components["schemas"]["Onboarding"];
@@ -136,7 +137,7 @@ function stepMeta(say: IntlShape["formatMessage"], s: Step, day: string) {
 
 export function OnboardingPage() {
   const say = useIntl().formatMessage;
-  const { org, support } = useSession();
+  const { org } = useSession();
   const list = $api.useQuery("get", "/o/{org}/api/v1/onboardings", { params: { path: { org }, query: { limit: 200 } } });
   const settings = $api.useQuery("get", "/o/{org}/api/v1/settings", { params: { path: { org } } });
   const planned = (settings.data?.onboarding_steps ?? "").split("\n").filter((l) => l.trim()).length;
@@ -147,7 +148,7 @@ export function OnboardingPage() {
     <>
       <PageHead title={say(m.title)} />
       <p className="mb-5 max-w-[70ch] text-sm text-muted-foreground">{say(m.what)}</p>
-      <Whose area="support" said={say(m.whose)} can={support} />
+      <Whose area="support" said={say(m.whose)} />
       <Failed errors={[list.error, settings.error]} />
       {!loading && settings.data && planned === 0 && <Empty title={say(m.noSteps)} hint={say(m.noStepsHint)} />}
       {!loading && settings.data && planned > 0 && list.data && list.data.items.length === 0 && <Empty title={say(m.nobody)} hint={say(m.nobodyHint)} />}
@@ -172,7 +173,8 @@ export function OnboardingPage() {
 // company's own page it goes unnamed.
 export function OnboardingCard({ o, day, named = true }: { o?: Onboarding; day: string; named?: boolean }) {
   const say = useIntl().formatMessage;
-  const { org, support } = useSession();
+  const { org } = useSession();
+  const support = useAllowed("support.change");
   const refresh = useRefresh();
   const step = $api.useMutation("patch", "/o/{org}/api/v1/onboarding-steps/{id}", { onSuccess: refresh });
   const invite = $api.useMutation("post", "/o/{org}/api/v1/onboardings/{id}/invites", { onSuccess: refresh });

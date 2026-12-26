@@ -19,6 +19,7 @@ require (
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/shutthegoatup/billing v0.9.0
 	github.com/shutthegoatup/drover v0.9.0
+	github.com/shutthegoatup/mayi v0.0.0-20261226181206-fb9f5ea3c351
 	github.com/spf13/cobra v1.10.2
 	go.opentelemetry.io/contrib/exporters/autoexport v0.73.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0

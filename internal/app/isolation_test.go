@@ -414,7 +414,7 @@ var saysNothingBack = map[string]bool{
 	"Receive": true,
 	// Seat billing's bookkeeping says yes or no, a count, or the try it made; seats_test.go plays it through.
 	"CanAddMember": true, "SeatCount": true, "SeatAttempt": true, "RefuseSeatAttempt": true, "KeepSeatCustomer": true,
-	"StartSeats": true, "KeepSeatSubscription": true, "KeepSeatCard": true, "CheckAccess": true, "SeatStanding": true,
+	"StartSeats": true, "KeepSeatSubscription": true, "KeepSeatCard": true, "SeatStanding": true, "SeatUsage": true,
 	"KeepUnpaidSince": true, "SetSeatTerms": true, "EndSeatWaiver": true, "WaiveSeatTerms": true, "SeatPayment": true,
 	"SeatFacts": true, "CheckSeatCollection": true, "MoveSeatCollection": true,
 

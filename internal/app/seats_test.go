@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/shutthegoatup/billing/entitlement"
+	"github.com/shutthegoatup/mayi"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/seats"
@@ -704,8 +704,8 @@ func TestAnOrganisationBehindOnPayingIsHeldToItsTerms(t *testing.T) {
 		t.Fatal(err)
 	}
 	works("under a waiver")
-	if st, _ := s.SeatStanding(t.Context(), o.ID); st.Block != 0 {
-		t.Fatalf("a waiver of everything left %04b blocked", st.Block)
+	if st, _ := s.SeatStanding(t.Context(), o.ID); len(st.Blocks) != 0 {
+		t.Fatalf("a waiver of everything left %v blocked", st.Blocks)
 	}
 	if err := s.DB.Model(&store.SeatWaiver{}).Where("org_id = ?", o.ID).Update("until", time.Now().Add(-time.Minute)).Error; err != nil {
 		t.Fatal(err)
@@ -855,7 +855,7 @@ func TestCancellingDoesntGetOutOfADebt(t *testing.T) {
 
 	// Owing nothing, it has no plan for its members, and can start one.
 	f.settles(t, srv, "in_1", "invoice.paid")
-	if st, _ := s.SeatStanding(t.Context(), o.ID); st.Stage != seats.StageNoPlan || st.Allows(entitlement.Write) || !st.Allows(entitlement.Read) {
+	if st, _ := s.SeatStanding(t.Context(), o.ID); st.Stage != seats.StageNoPlan || !slices.Equal(st.Blocks, []mayi.Block{mayi.BlockWrites}) {
 		t.Fatalf("cancelled, owing nothing: %+v", st)
 	}
 	if code, body := call(t, ada, "POST", start, "application/json", nil); code != http.StatusCreated {
@@ -1013,27 +1013,18 @@ func TestEveryCallALockedOrganisationIsRefusedDeclaresIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	named := map[string]bool{}
 	for path, item := range spec.Paths.Map() {
 		for method, op := range item.Operations() {
-			name := strings.ToUpper(op.OperationID[:1]) + op.OperationID[1:]
-			named[name] = true
+			exempt := actionOf(strings.ToUpper(op.OperationID[:1])+op.OperationID[1:]).Access() == mayi.Exempt
 			forbidden := op.Responses.Status(http.StatusForbidden)
 			declares := forbidden != nil && forbidden.Ref == "#/components/responses/ForbiddenOrUnpaid"
 			switch {
 			case op.Responses.Status(http.StatusPaymentRequired) != nil:
 				t.Errorf("%s %s says 402, which nothing answers with", method, path)
-			case openWhenLocked[name] && declares:
+			case exempt && declares:
 				t.Errorf("%s %s is never refused for being behind on paying but says its 403 can be", method, path)
-			case !openWhenLocked[name] && strings.HasPrefix(path, "/o/{org}/") && !declares:
+			case !exempt && strings.HasPrefix(path, "/o/{org}/") && !declares:
 				t.Errorf("%s %s can be refused for being behind on paying but its 403 doesn't say so", method, path)
-			}
-		}
-	}
-	for _, list := range []map[string]bool{openWhenLocked, openWhenReadOnly, changePlan} {
-		for name := range list {
-			if !named[name] {
-				t.Errorf("%s is listed as open but isn't an operation", name)
 			}
 		}
 	}

@@ -570,7 +570,6 @@
   "that was marked as spam, so there is nothing to answer": "dat is als spam gemarkeerd, dus er is niets te beantwoorden",
   "that was marked as spam, so there is nothing to follow": "dat is als spam gemarkeerd, dus er is niets op te volgen",
   "that went out on %s, so its text stays as sent": "dat is verstuurd op %s, dus de tekst blijft zoals verstuurd",
-  "that's %[1]s work, which you don't do here: an owner can add %[1]s to you on the Team list in Settings": "dat is werk voor %[1]s, dat je hier niet doet: een eigenaar kan je %[1]s toewijzen in de Team-lijst in Instellingen",
   "the From address can't span lines": "het Van-adres mag niet over meerdere regels lopen",
   "the From address should look like Name <name@example.com>, not %q": "het Van-adres moet eruitzien als Naam \u003cnaam@example.com\u003e, niet %q",
   "the LinkedIn link should start with https://": "de LinkedIn-link moet met https:// beginnen",

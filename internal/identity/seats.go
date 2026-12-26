@@ -6,7 +6,7 @@ import "gorm.io/gorm"
 // transaction that does it.
 type SeatGate interface {
 	// AdmitMember refuses one more member past the free seats of an organisation that
-	// doesn't pay for more, with an *entitlement.Denial.
+	// doesn't pay for more, with a request.Refusal.
 	AdmitMember(tx *gorm.DB, org int64) error
 	// MembersChanged has a paying organisation's seats counted again.
 	MembersChanged(tx *gorm.DB, org int64) error

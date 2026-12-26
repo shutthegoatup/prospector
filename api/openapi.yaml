@@ -4894,6 +4894,43 @@ paths:
         "429": { $ref: "#/components/responses/Throttled" }
         "500": { $ref: "#/components/responses/ServerError" }
 
+  /o/{org}/api/v1/access/evaluations:
+    parameters:
+      - $ref: "#/components/parameters/org"
+    post:
+      operationId: evaluateAccess
+      tags: [settings]
+      summary: What the signed-in person may do here
+      description: |
+        [AuthZEN](https://openid.net/specs/authorization-api-1_0.html)'s Access Evaluations,
+        for a page to ask what to offer. The subject is the signed-in person
+        (`{"type": "user", "id": "<user.id of /nav>"}`), each resource is this organisation
+        (`{"type": "org", "id": "<its slug>"}`), and anything else is refused. The answers are
+        in the order asked, and are those the operations themselves are held to. A `false`
+        says why in its `context.reason`: `rbac`, for a role or area, or `standing` or
+        `quota`, with what a refused operation's Problem says of them. One with a
+        `context.error` has no answer, neither yes nor no.
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AccessEvaluations" }
+      responses:
+        "200":
+          description: An answer to each.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessDecisions" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "415": { $ref: "#/components/responses/NotJSON" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ServerError" }
+
   /api/v1/orgs:
     post:
       operationId: createOrg
@@ -8090,6 +8127,47 @@ components:
         name: { type: string }
         color: { type: string }
         role: { type: string, enum: [member, owner] }
+    AccessEvaluations:
+      description: The checks, each an action on a resource by the subject.
+      x-go-type: json.RawMessage
+      type: object
+      required: [subject, evaluations]
+      properties:
+        subject: { $ref: "#/components/schemas/AccessEntity" }
+        evaluations:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [action, resource]
+            properties:
+              action:
+                type: object
+                required: [name]
+                properties:
+                  name: { type: string, description: "Such as `members.invite`." }
+              resource: { $ref: "#/components/schemas/AccessEntity" }
+
+    AccessEntity:
+      type: object
+      required: [type, id]
+      properties:
+        type: { type: string }
+        id: { type: string }
+
+    AccessDecisions:
+      type: object
+      required: [evaluations]
+      properties:
+        evaluations:
+          type: array
+          items:
+            type: object
+            required: [decision]
+            properties:
+              decision: { type: boolean }
+              context: { type: object, additionalProperties: true, description: Why not. }
+
     Nav:
       type: object
       required: [org, orgs, areas, sales, support, owner, work, counts]
@@ -8099,8 +8177,9 @@ components:
           type: object
           description: "Who is asking; absent for an API key."
           x-go-type-skip-optional-pointer: false
-          required: [name, email]
+          required: [id, name, email]
           properties:
+            id: { type: integer, format: int64 }
             name: { type: string }
             email: { type: string }
         org: { $ref: "#/components/schemas/OrgSummary" }

@@ -559,7 +559,6 @@
   "that was marked as spam, so there is nothing to answer": "スパムとされたため、回答するものがありません",
   "that was marked as spam, so there is nothing to follow": "スパムとされたため、対応するものがありません",
   "that went out on %s, so its text stays as sent": "%sに送信済みのため、本文は送信時のままです",
-  "that's %[1]s work, which you don't do here: an owner can add %[1]s to you on the Team list in Settings": "それは%[1]sの仕事で、あなたはここでは担当していません。オーナーが設定のチーム一覧で、あなたに%[1]sを追加できます",
   "the From address can't span lines": "送信元アドレスに改行は入れられません",
   "the From address should look like Name <name@example.com>, not %q": "送信元アドレスはName \u003cname@example.com\u003eのような形式にしてください。%qは使えません",
   "the LinkedIn link should start with https://": "LinkedInのリンクはhttps://で始めてください",

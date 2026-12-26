@@ -4,8 +4,8 @@ import { defineMessage, defineMessages, FormattedMessage, useIntl } from "react-
 import type { components } from "@/api";
 import { $api, bodiless } from "@/client";
 import { SecretBox } from "@/components/app/copy";
-import { Seats } from "@/components/app/seats";
-import { ActionButton, Eyebrow, Failed, Meta, PageHead, Pill, Section, useRefresh } from "@/components/app";
+import { Behind, Seats, SeatsTaken } from "@/components/app/seats";
+import { ActionButton, Changeable, Eyebrow, Failed, Meta, PageHead, Pill, Section, useRefresh } from "@/components/app";
 import { Bar, Placeholders, Text } from "@/components/app/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { intl } from "@/i18n";
 import { actor } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { MayI, useAllowed, useMayI } from "@/mayi";
 import { useSession } from "@/session";
 import locales from "../../locales.json";
 
@@ -719,13 +720,16 @@ export function SettingsPage() {
 
 function Rest({ orgName, me, settings }: { orgName: string; me?: Me; settings?: Settings }) {
   const say = useIntl().formatMessage;
-  const { owner } = useSession();
   return (
     <>
       {settings && <WhatYouSell orgName={orgName} />}
-      {owner && <OutgoingMail orgName={orgName} />}
-      {owner && <Bounces />}
-      {owner && (
+      <MayI do="mail.read">
+        <Changeable by="mail.configure">
+          <OutgoingMail orgName={orgName} />
+          <Bounces />
+        </Changeable>
+      </MayI>
+      <MayI do="agents.configure">
         <Section title={say(m.agents)}>
           <p className="text-sm">
             <FormattedMessage
@@ -736,13 +740,21 @@ function Rest({ orgName, me, settings }: { orgName: string; me?: Me; settings?: 
             />
           </p>
         </Section>
-      )}
+      </MayI>
       {settings && <Sequence settings={settings} />}
       <NotToBeMailed />
-      {owner && <SingleSignOn />}
+      <MayI do="sso.read">
+        <Changeable by="sso.configure">
+          <SingleSignOn />
+        </Changeable>
+      </MayI>
       {me && <Team me={me} orgName={orgName || say(m.thisOrganisation)} />}
-      {owner && <YourData />}
-      {owner && <Seats />}
+      <MayI do="org.export">
+        <YourData />
+      </MayI>
+      <MayI do="seats.pay">
+        <Seats />
+      </MayI>
     </>
   );
 }
@@ -879,7 +891,9 @@ function neverContactHint(covered: string[], total: number) {
 // if they fail it stays disabled, as saving it would blank them.
 function Organisation({ settings: set, failed }: { settings?: Settings; failed: boolean }) {
   const say = useIntl().formatMessage;
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const asked = useMayI("settings.change");
+  const configures = asked?.allowed === true;
   const loading = !set && !failed;
   const box = cn(field, loading && "motion-safe:animate-pulse");
   const areaBox = cn(area, loading && "motion-safe:animate-pulse");
@@ -913,8 +927,8 @@ function Organisation({ settings: set, failed }: { settings?: Settings; failed: 
   };
   return (
     <form onSubmit={submit}>
-      <Section title={say(m.organisation)} hint={owner ? say(m.shared) : say(m.ownerOnly)}>
-        <fieldset key={JSON.stringify(set)} disabled={!owner || !set} aria-busy={loading || undefined} className="flex flex-col gap-4">
+      <Section title={say(m.organisation)} hint={asked?.allowed === false && asked.reason === "rbac" ? say(m.ownerOnly) : say(m.shared)}>
+        <fieldset key={JSON.stringify(set)} disabled={!configures || !set} aria-busy={loading || undefined} className="flex flex-col gap-4">
           <Row label={say(m.name)}>
             <Input name="name" required defaultValue={set?.name} className={box} />
           </Row>
@@ -1275,7 +1289,8 @@ function offeringBody(form: HTMLFormElement) {
 
 function WhatYouSell({ orgName }: { orgName: string }) {
   const say = useIntl().formatMessage;
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const configures = useAllowed("settings.change");
   const refresh = useRefresh();
   const list = $api.useQuery("get", "/o/{org}/api/v1/offerings", { params: { path: { org }, query: { limit: 200 } } });
   const add = $api.useMutation("post", "/o/{org}/api/v1/offerings", { onSuccess: refresh });
@@ -1292,7 +1307,7 @@ function WhatYouSell({ orgName }: { orgName: string }) {
       {rows.map((o) => (
         <OfferingRow key={o.id} o={o} />
       ))}
-      {owner &&
+      {configures &&
         (adding ? (
           <form
             className="flex flex-col gap-4 rounded-lg border border-border p-4"
@@ -1332,7 +1347,8 @@ function lookingFor(fields: string[]) {
 // OfferingRow is one offering, or its outline while they load.
 function OfferingRow({ o }: { o?: Offering }) {
   const say = useIntl().formatMessage;
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const configures = useAllowed("settings.change");
   const refresh = useRefresh();
   const change = $api.useMutation("patch", "/o/{org}/api/v1/offerings/{id}", { onSuccess: refresh });
   const remove = $api.useMutation("delete", "/o/{org}/api/v1/offerings/{id}", { onSuccess: refresh });
@@ -1346,7 +1362,7 @@ function OfferingRow({ o }: { o?: Offering }) {
         <span className="min-w-0 font-mono text-xs text-muted-foreground">
           <Text value={o && lookingFor(fields)} w="24ch" />
         </span>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">{owner ? say(m.edit) + space + chevron : chevron}</span>
+        <span className="ml-auto font-mono text-xs text-muted-foreground">{configures ? say(m.edit) + space + chevron : chevron}</span>
       </summary>
       {o && (
         <form
@@ -1356,9 +1372,9 @@ function OfferingRow({ o }: { o?: Offering }) {
             change.mutate({ params: { path: { org, id: o.id } }, body: offeringBody(e.currentTarget) });
           }}
         >
-          <fieldset key={o.updated_at} disabled={!owner} className="flex flex-col gap-4">
+          <fieldset key={o.updated_at} disabled={!configures} className="flex flex-col gap-4">
             <OfferingFields o={o} />
-            {owner && (
+            {configures && (
               <div className="flex flex-wrap items-center gap-2">
                 <ActionButton type="submit" size="sm" disabled={change.isPending}>
                   {say(m.save)}
@@ -1386,7 +1402,9 @@ function OfferingRow({ o }: { o?: Offering }) {
 
 function NotToBeMailed() {
   const say = useIntl().formatMessage;
-  const { org, sales, support } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
+  const suppresses = useAllowed("suppressions.add");
   const refresh = useRefresh();
   const list = $api.useQuery("get", "/o/{org}/api/v1/suppressions", { params: { path: { org } } });
   const add = $api.useMutation("post", "/o/{org}/api/v1/suppressions", { onSuccess: refresh });
@@ -1424,7 +1442,7 @@ function NotToBeMailed() {
         </div>
       )}
       {list.data?.next_cursor && <Meta>{say(m.newestShown)}</Meta>}
-      {(sales || support) && (
+      {suppresses && (
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
@@ -1646,12 +1664,16 @@ function removeConfirm(orgName: string, me: Me, member: Member) {
   return intl.formatMessage(v.removeMemberConfirm, { email: member.email, org: orgName });
 }
 
-function Team({ me, orgName }: { me: Me; orgName: string }) {
+export function Team({ me, orgName }: { me: Me; orgName: string }) {
   const say = useIntl().formatMessage;
-  const { org, owner } = useSession();
+  const { org } = useSession();
   const refresh = useRefresh();
   const members = $api.useQuery("get", "/o/{org}/api/v1/members", { params: { path: { org }, query: { limit: 200 } } });
   const add = $api.useMutation("post", "/o/{org}/api/v1/members", { onSuccess: refresh });
+  const invites = useAllowed("members.invite");
+  const seats = $api.useQuery("get", "/o/{org}/api/v1/seats", { params: { path: { org } } }, { enabled: invites }).data;
+  // A member past the free seats is also a change to what the organisation pays for.
+  const pays = !seats || (seats.charged && seats.members >= seats.free);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -1659,6 +1681,28 @@ function Team({ me, orgName }: { me: Me; orgName: string }) {
     const role = text(f, "role") === "owner" ? "owner" : "member";
     add.mutate({ params: { path: { org } }, body: { email: text(f, "email"), name: text(f, "name"), role } }, { onSuccess: () => form.reset() });
   };
+  const form = (
+    <form onSubmit={submit} className="flex flex-wrap gap-2">
+      <label className="sr-only" htmlFor="m-email">
+        {say(m.email)}
+      </label>
+      <Input id="m-email" name="email" type="email" required placeholder={say(m.emailPlaceholder)} className={`${field} min-w-[200px] flex-1`} />
+      <label className="sr-only" htmlFor="m-name">
+        {say(m.name)}
+      </label>
+      <Input id="m-name" name="name" placeholder={say(m.namePlaceholder)} className={`${field} w-40`} />
+      <label className="sr-only" htmlFor="m-role">
+        {say(m.role)}
+      </label>
+      <select id="m-role" name="role" className={select}>
+        <option value="member">{say(m.roleMember)}</option>
+        <option value="owner">{say(m.roleOwner)}</option>
+      </select>
+      <ActionButton quiet type="submit" size="sm" className="h-10" disabled={add.isPending}>
+        {say(m.add)}
+      </ActionButton>
+    </form>
+  );
   return (
     <Section title={say(m.team)}>
       {!members.data && !members.error && (
@@ -1676,30 +1720,18 @@ function Team({ me, orgName }: { me: Me; orgName: string }) {
         </div>
       )}
       <Failed errors={[members.error]} />
-      {owner && (
-        <form onSubmit={submit} className="flex flex-wrap gap-2">
-          <label className="sr-only" htmlFor="m-email">
-            {say(m.email)}
-          </label>
-          <Input id="m-email" name="email" type="email" required placeholder={say(m.emailPlaceholder)} className={`${field} min-w-[200px] flex-1`} />
-          <label className="sr-only" htmlFor="m-name">
-            {say(m.name)}
-          </label>
-          <Input id="m-name" name="name" placeholder={say(m.namePlaceholder)} className={`${field} w-40`} />
-          <label className="sr-only" htmlFor="m-role">
-            {say(m.role)}
-          </label>
-          <select id="m-role" name="role" className={select}>
-            <option value="member">{say(m.roleMember)}</option>
-            <option value="owner">{say(m.roleOwner)}</option>
-          </select>
-          <ActionButton quiet type="submit" size="sm" className="h-10" disabled={add.isPending}>
-            {say(m.add)}
-          </ActionButton>
-          {add.data && <Said className="w-full select-all font-mono text-sm">{add.data.message}</Said>}
-          <Failed errors={[add.error]} />
-        </form>
-      )}
+      <MayI do="members.invite" standing={(no) => <Behind stage={no.standing.stage} />} quota={(no) => <SeatsTaken free={no.quota.hardLimit} />}>
+        {pays ? (
+          <MayI do="seats.add" standing={(no) => <Behind stage={no.standing.stage} />}>
+            {form}
+          </MayI>
+        ) : (
+          form
+        )}
+      </MayI>
+      {/* Outside the form, which goes with the last free seat: this can be the only sight of a first password. */}
+      {add.data && <Said className="w-full select-all font-mono text-sm">{add.data.message}</Said>}
+      <Failed errors={[add.error]} />
     </Section>
   );
 }
@@ -1707,7 +1739,9 @@ function Team({ me, orgName }: { me: Me; orgName: string }) {
 // TeamMember is one member, or their outline while the team loads.
 function TeamMember({ member, me, orgName }: { member?: Member; me: Me; orgName: string }) {
   const say = useIntl().formatMessage;
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const changes = useAllowed("members.change");
+  const removes = useAllowed("members.remove");
   const refresh = useRefresh();
   const self = member?.user_id === me.user_id;
   const path = { params: { path: { org, user: member?.user_id ?? 0 } } };
@@ -1734,22 +1768,26 @@ function TeamMember({ member, me, orgName }: { member?: Member; me: Me; orgName:
         <Meta>
           <Text value={member && memberWork(member)} w="8ch" />
         </Meta>
-        {owner && member && (
+        {member && (
           <>
-            <ActionButton
-              quiet
-              size="xs"
-              onClick={() => window.confirm(roleConfirm(orgName, me, member)) && role.mutate({ ...path, body: { role: otherRole(member.role) } })}
-            >
-              {member.role === "owner" ? say(m.makeMember) : say(m.makeOwner)}
-            </ActionButton>
-            <ActionButton quiet size="xs" onClick={() => window.confirm(removeConfirm(orgName, me, member)) && remove.mutate(path)}>
-              {say(m.remove)}
-            </ActionButton>
+            {changes && (
+              <ActionButton
+                quiet
+                size="xs"
+                onClick={() => window.confirm(roleConfirm(orgName, me, member)) && role.mutate({ ...path, body: { role: otherRole(member.role) } })}
+              >
+                {member.role === "owner" ? say(m.makeMember) : say(m.makeOwner)}
+              </ActionButton>
+            )}
+            {removes && (
+              <ActionButton quiet size="xs" onClick={() => window.confirm(removeConfirm(orgName, me, member)) && remove.mutate(path)}>
+                {say(m.remove)}
+              </ActionButton>
+            )}
           </>
         )}
       </span>
-      {owner && member && member.role !== "owner" && (
+      {changes && member && member.role !== "owner" && (
         <form
           className="flex w-full flex-wrap items-center gap-3 pt-1.5"
           onSubmit={(e) => {

@@ -104,6 +104,13 @@ func fitBody(body map[string]any, schema *openapi3.Schema, word string) {
 			if _, isText := v.(string); !isText {
 				body[name] = word
 			}
+		case p.Type.Includes("object") && len(p.Properties) > 0:
+			inner, _ := v.(map[string]any)
+			if inner == nil {
+				inner = map[string]any{}
+			}
+			fitBody(inner, p, word)
+			body[name] = inner
 		case p.Type.Includes("array") && p.Items != nil && p.Items.Value != nil && p.Items.Value.Type.Includes("object"):
 			if slices.Contains(schema.Required, name) {
 				body[name] = []any{}
@@ -221,6 +228,7 @@ var formWords = append([]string{"new", "pursued", "renewal", "month", "year", "o
 var stopsShort = map[string]string{
 	"PATCH /o/{org}/api/v1/contacts/1/deal":                 "takes only a deal's own fields, and every field is sent",
 	"PATCH /o/{org}/api/v1/settings":                        "every text field is sent, and a site address is one",
+	"POST /o/{org}/api/v1/access/evaluations":               "takes a list of checks, sent empty here; access_test.go asks about another organisation",
 	"POST /o/{org}/api/v1/agents":                           "the same word is never both a kind of agent and its address",
 	"POST /o/{org}/api/v1/agreements/1/recipients":          "names a contact or a member, and both are sent",
 	"POST /o/{org}/api/v1/agreements/1/send":                "needs a mail server to send through",

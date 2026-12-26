@@ -11,6 +11,7 @@ import { actor, stamp } from "@/lib/format";
 import { intl } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { detailName, month, vendorCosts, vendorKinds, vendorName, vendorTold } from "@/lib/vendors";
+import { MayI, useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 import { WebhooksSection } from "./Webhooks";
 
@@ -384,7 +385,7 @@ const downArrow = "↓";
 const muted = (c: ReactNode[]) => <span className="text-sm text-muted-foreground">{c}</span>;
 
 export function AgentsPage() {
-  const { org, owner } = useSession();
+  const { org } = useSession();
   const agents = $api.useQuery("get", "/o/{org}/api/v1/agents", { params: { path: { org }, query: { limit: 200 } } });
   const keys = $api.useQuery("get", "/o/{org}/api/v1/keys", { params: { path: { org }, query: { limit: 200 } } });
   const connect = $api.useQuery("get", "/o/{org}/api/v1/connect", { params: { path: { org } } });
@@ -414,7 +415,9 @@ export function AgentsPage() {
         <div className="flex min-w-0 flex-[3_1_560px] flex-col gap-5">
           <Roster agents={agents.data?.items} keys={keys.data?.items} connect={connect.data} errors={[agents.error, keys.error, connect.error]} />
           <DataVendors />
-          {owner && <WebhooksSection keys={keys.data?.items} />}
+          <MayI do="webhooks.read">
+            <WebhooksSection keys={keys.data?.items} />
+          </MayI>
         </div>
         <div className="flex min-w-0 flex-[2_1_340px] flex-col gap-5">
           <Scores />
@@ -463,7 +466,7 @@ function ToolRow({ t }: { t?: Connect["tools"][number] }) {
 // Roster is every agent in one list, each card's offset colour its state; while they load,
 // a tally and a couple of cards in outline.
 function Roster({ agents, keys, connect, errors }: { agents?: Agent[]; keys?: Key[]; connect?: Connect; errors: ({ detail?: string } | null | undefined)[] }) {
-  const { owner } = useSession();
+  const configures = useAllowed("agents.configure");
   const loaded = agents && keys && connect ? { agents, keys, connect } : undefined;
   const loading = !loaded && !errors.some(Boolean);
   // Each of Prospector's agents has a built-in key of its own, shown on its card instead.
@@ -473,7 +476,7 @@ function Roster({ agents, keys, connect, errors }: { agents?: Agent[]; keys?: Ke
   const say = useIntl().formatMessage;
   return (
     <Section title={say(m.whoWorksHere)} hint={say(v.whoWorksHint, { prospector })}>
-      {loaded && !loaded.connect.can_keep_keys && owner && (
+      {loaded && !loaded.connect.can_keep_keys && configures && (
         <p className="text-sm text-[var(--stop)]" role="alert">
           {say(v.noSecret, { variable: secretKeys })}
         </p>
@@ -557,7 +560,7 @@ function AgentFact({ label, value, rail = "" }: { label: string; value?: string;
 
 // AgentCard is one of Prospector's agents, or its outline while the roster loads.
 function AgentCard({ agent: a, agents, connect }: { agent?: Agent; agents?: Agent[]; connect?: Connect }) {
-  const { owner } = useSession();
+  const configures = useAllowed("agents.configure");
   const say = useIntl().formatMessage;
   const st = a?.state;
   return (
@@ -574,7 +577,7 @@ function AgentCard({ agent: a, agents, connect }: { agent?: Agent; agents?: Agen
               <Text value={st?.line} w="22ch" />
             </span>
           </span>
-          <span className="rounded-lg border-[1.5px] border-ink bg-card px-2.5 py-1 text-xs font-semibold">{say(owner ? m.setup : m.details)}</span>
+          <span className="rounded-lg border-[1.5px] border-ink bg-card px-2.5 py-1 text-xs font-semibold">{say(configures ? m.setup : m.details)}</span>
         </span>
         <span className="grid grid-cols-1 border-t border-dashed border-border sm:grid-cols-4">
           <AgentFact label={say(m.model)} value={a && (a.model || say(m.nonePicked))} rail={!a || a.model ? "" : "stop"} />
@@ -590,7 +593,7 @@ function AgentCard({ agent: a, agents, connect }: { agent?: Agent; agents?: Agen
       </summary>
       {a && agents && connect && (
         <div className="rounded-b-[12px] border-t-2 border-ink bg-muted px-4 py-4">
-          {owner ? (
+          {configures ? (
             <AgentSetup agent={a} others={agents.filter((o) => o.id !== a.id)} connect={connect} />
           ) : (
             <Meta>{say(v.reaches, { where: a.base_url || say(m.anthropicOwn) })}</Meta>
@@ -617,7 +620,9 @@ function ScopeBoxes({ scopes, ticked, onChange }: { scopes: Scope[]; ticked: str
 }
 
 function KeyCard({ k, scopes }: { k: Key; scopes: Scope[] }) {
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const configures = useAllowed("agents.configure");
+  const revokes = useAllowed("keys.revoke");
   const refresh = useRefresh();
   const [ticked, setTicked] = useState(k.scopes);
   const change = $api.useMutation("patch", "/o/{org}/api/v1/keys/{id}", { onSuccess: refresh });
@@ -638,7 +643,7 @@ function KeyCard({ k, scopes }: { k: Key; scopes: Scope[] }) {
                 : say(v.unusedKey, { prefix: k.prefix, who: k.created_by })}
             </span>
           </span>
-          {owner && <span className="rounded-lg border-[1.5px] border-ink bg-card px-2.5 py-1 text-xs font-semibold">{say(m.changeScopes)}</span>}
+          {configures && <span className="rounded-lg border-[1.5px] border-ink bg-card px-2.5 py-1 text-xs font-semibold">{say(m.changeScopes)}</span>}
         </span>
         <span className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-border px-4 py-2.5">
           <Eyebrow>{say(m.can)}</Eyebrow>
@@ -649,7 +654,7 @@ function KeyCard({ k, scopes }: { k: Key; scopes: Scope[] }) {
           ))}
         </span>
       </summary>
-      {owner && (
+      {(configures || revokes) && (
         <div className="flex flex-col gap-3 rounded-b-[12px] border-t-2 border-ink bg-muted px-4 py-4">
           <form
             className="flex flex-col gap-1.5"
@@ -658,19 +663,23 @@ function KeyCard({ k, scopes }: { k: Key; scopes: Scope[] }) {
               change.mutate({ params: { path: { org, id: k.id } }, body: { scopes: ticked } });
             }}
           >
-            <ScopeBoxes scopes={scopes} ticked={ticked} onChange={setTicked} />
+            {configures && <ScopeBoxes scopes={scopes} ticked={ticked} onChange={setTicked} />}
             <div className="flex flex-wrap items-center gap-3">
-              <ActionButton size="sm" type="submit" disabled={change.isPending}>
-                {say(m.saveScopes)}
-              </ActionButton>
-              <ActionButton
-                quiet
-                size="sm"
-                type="button"
-                onClick={() => window.confirm(say(v.revokeKey, { name: k.name })) && revoke.mutate({ params: { path: { org, id: k.id } } })}
-              >
-                {say(m.revoke)}
-              </ActionButton>
+              {configures && (
+                <ActionButton size="sm" type="submit" disabled={change.isPending}>
+                  {say(m.saveScopes)}
+                </ActionButton>
+              )}
+              {revokes && (
+                <ActionButton
+                  quiet
+                  size="sm"
+                  type="button"
+                  onClick={() => window.confirm(say(v.revokeKey, { name: k.name })) && revoke.mutate({ params: { path: { org, id: k.id } } })}
+                >
+                  {say(m.revoke)}
+                </ActionButton>
+              )}
               {change.data && !change.error && (
                 <p className="text-sm text-[var(--ok)]" role="status">
                   {change.data.message}
@@ -696,7 +705,7 @@ function Code({ children }: { children: string }) {
 // AddAgent offers both ways in: an agent Prospector runs, or one of your own with a key.
 // Its two ways in are drawn while the roster loads; what each holds waits for it.
 function AddAgent({ none, agents, connect }: { none: boolean; agents?: Agent[]; connect?: Connect }) {
-  const { owner } = useSession();
+  const configures = useAllowed("agents.configure");
   const say = useIntl().formatMessage;
   const base = connect?.base_url;
   const calls = [
@@ -715,7 +724,7 @@ function AddAgent({ none, agents, connect }: { none: boolean; agents?: Agent[]; 
   return (
     <div className="flex flex-col gap-3 rounded-[14px] border-2 border-dashed border-input p-4">
       <span className="font-heading text-[15px] font-bold">{say(m.addAnAgent)}</span>
-      {owner && (
+      {configures && (
         <details className="rounded-xl border-2 border-ink bg-card p-3.5" open={none}>
           <summary className="cursor-pointer">
             <b>{say(v.runsIt, { prospector })}</b>
@@ -747,7 +756,9 @@ function AddAgent({ none, agents, connect }: { none: boolean; agents?: Agent[]; 
               <Eyebrow>{rest}</Eyebrow>
               <Code>{calls}</Code>
             </div>
-            {owner ? <NewKey scopes={connect.scopes} /> : <Meta>{say(m.ownerMakesKeys)}</Meta>}
+            <MayI do="agents.configure" rbac={<Meta>{say(m.ownerMakesKeys)}</Meta>}>
+              <NewKey scopes={connect.scopes} />
+            </MayI>
           </div>
         )}
       </details>
@@ -1188,7 +1199,8 @@ function vendorState(e: Enricher): [Rail, string] {
 
 // DataVendors are the enrichment vendors asked, top first, for what research can't find.
 function DataVendors() {
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const configures = useAllowed("settings.change");
   const refresh = useRefresh();
   const list = $api.useQuery("get", "/o/{org}/api/v1/enrichers", { params: { path: { org } } });
   const save = $api.useMutation("put", "/o/{org}/api/v1/enrichers");
@@ -1229,14 +1241,14 @@ function DataVendors() {
             key={e.id}
             vendor={e}
             n={i + 1}
-            up={owner && i > 0 && !moving ? () => move(i, i - 1) : undefined}
-            down={owner && i < vendors.length - 1 && !moving ? () => move(i, i + 1) : undefined}
+            up={configures && i > 0 && !moving ? () => move(i, i - 1) : undefined}
+            down={configures && i < vendors.length - 1 && !moving ? () => move(i, i + 1) : undefined}
           />
         ))}
-        {owner && list.data && <AddVendor vendors={vendors} />}
+        {configures && list.data && <AddVendor vendors={vendors} />}
       </div>
       <Failed errors={[list.error, save.error]} />
-      {!owner && <Meta>{say(m.ownerVendors)}</Meta>}
+      <MayI do="settings.change" rbac={<Meta>{say(m.ownerVendors)}</Meta>} />
       <p className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground">
         <span>
           <FormattedMessage
@@ -1267,7 +1279,8 @@ const button = (go: () => void) => (ev: React.MouseEvent) => {
 
 // VendorCard is one vendor, or its outline while the list loads.
 function VendorCard({ vendor: e, n, up, down }: { vendor?: Enricher; n: number; up?: () => void; down?: () => void }) {
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const configures = useAllowed("settings.change");
   const refresh = useRefresh();
   const [rail, line] = e ? vendorState(e) : [undefined, undefined];
   const [key, setKey] = useState("");
@@ -1316,7 +1329,7 @@ function VendorCard({ vendor: e, n, up, down }: { vendor?: Enricher; n: number; 
                 {downArrow}
               </ActionButton>
             )}
-            <span className="rounded-lg border-[1.5px] border-ink bg-card px-2.5 py-1 text-xs font-semibold">{say(owner ? m.change : m.details)}</span>
+            <span className="rounded-lg border-[1.5px] border-ink bg-card px-2.5 py-1 text-xs font-semibold">{say(configures ? m.change : m.details)}</span>
           </span>
         </span>
         <span className="block px-4 pb-3">
@@ -1327,7 +1340,7 @@ function VendorCard({ vendor: e, n, up, down }: { vendor?: Enricher; n: number; 
       </summary>
       {e && (
         <div className="flex flex-col gap-3 rounded-b-[12px] border-t-2 border-ink bg-muted px-4 py-4">
-          {owner ? (
+          {configures ? (
             <form className="flex flex-col gap-3" onSubmit={submit}>
               <label className="flex flex-col gap-1.5">
                 <Eyebrow>{say(m.apiKey)}</Eyebrow>

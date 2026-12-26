@@ -4,7 +4,7 @@ import (
 	"context"
 	"log"
 
-	"github.com/shutthegoatup/billing/entitlement"
+	"github.com/shutthegoatup/mayi/overdue"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/request"
@@ -72,7 +72,7 @@ func (s SeatsAPI) seats(ctx context.Context, fresh bool) (api.Seats, error) {
 	if err != nil {
 		return api.Seats{}, err
 	}
-	out := api.Seats{Charged: s.Billing != nil, Members: members, Free: Free, Standing: api.SeatStanding{Stage: entitlement.StageActive, Blocks: []api.SeatStandingBlocks{}}}
+	out := api.Seats{Charged: s.Billing != nil, Members: members, Free: Free, Standing: api.SeatStanding{Stage: overdue.StageActive, Blocks: []api.SeatStandingBlocks{}}}
 	if s.Billing == nil {
 		return out, nil
 	}
@@ -113,45 +113,15 @@ func (s SeatsAPI) seats(ctx context.Context, fresh bool) (api.Seats, error) {
 }
 
 // StandingOut is st as the API says it.
-func StandingOut(st entitlement.Standing) api.SeatStanding {
+func StandingOut(st overdue.Standing) api.SeatStanding {
 	out := api.SeatStanding{Stage: st.Stage, Blocks: []api.SeatStandingBlocks{}}
-	for _, name := range blockOrder {
-		if st.Blocks(blockNamed[name]) {
-			out.Blocks = append(out.Blocks, api.SeatStandingBlocks(name))
+	for _, b := range Locked {
+		if st.Blocked(b) {
+			out.Blocks = append(out.Blocks, api.SeatStandingBlocks(b))
 		}
 	}
 	if !st.Next.IsZero() {
 		out.Next = &st.Next
 	}
 	return out
-}
-
-var blockOrder = []string{"writes", "entitlement", "change", "billing"}
-
-// blockNamed is each block the API names, as Kill Bill names them.
-var blockNamed = map[string]entitlement.Block{"writes": entitlement.BlockWrites, "entitlement": entitlement.BlockEntitlement,
-	"change": entitlement.BlockChange, "billing": entitlement.BlockBilling}
-
-// BlockNames are the names of what b blocks, or lifts, in a fixed order.
-func BlockNames(b entitlement.Block) []string {
-	var names []string
-	for _, name := range blockOrder {
-		if b&blockNamed[name] != 0 {
-			names = append(names, name)
-		}
-	}
-	return names
-}
-
-// BlockOf is the block the names say, and false if one isn't a block.
-func BlockOf(names []string) (entitlement.Block, bool) {
-	var b entitlement.Block
-	for _, name := range names {
-		n, ok := blockNamed[name]
-		if !ok {
-			return 0, false
-		}
-		b |= n
-	}
-	return b, true
 }

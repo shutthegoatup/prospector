@@ -11,6 +11,7 @@ import { useKeyedState } from "@/lib/keyed";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 import { detailName, month, vendorName } from "@/lib/vendors";
 import { type Offering, useOfferings } from "@/lib/offerings";
@@ -377,7 +378,8 @@ const empty: Record<Filter, [Msg, Msg | undefined]> = {
 
 export function ResearchPage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const { f: filter = "review", task, of } = useSearch({ from: "/o/$org/research" });
   const navigate = useNavigate();
   // A cursor is a place in one list: another filter, search or offering starts at its top.
@@ -466,7 +468,7 @@ export function ResearchPage() {
       </header>
       <p className="mb-4 max-w-[70ch] text-sm text-muted-foreground">{say(m.intro)}</p>
 
-      <Whose area="sales" said={say(m.whose)} can={sales} />
+      <Whose area="sales" said={say(m.whose)} />
       {!above && <Loading busy>{null}</Loading>}
       {above && (
         <>
@@ -775,7 +777,9 @@ function runState(say: ReturnType<typeof useIntl>["formatMessage"], r: Run) {
 
 function SearchStrip({ task, agents, chosen }: { task: TaskBrief; agents: Agent[]; chosen: boolean }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
+  const stops = useAllowed("runs.stop");
   const { id, title, want } = task;
   // Companies already held when the search came to them aren't new, so they don't count towards the number.
   const found = task.found.companies - task.left_out;
@@ -810,7 +814,7 @@ function SearchStrip({ task, agents, chosen }: { task: TaskBrief; agents: Agent[
             </Link>
           </ActionButton>
         )}
-        {sales &&
+        {stops &&
           going.map((r) => (
             <ActionButton key={r.id} quiet size="sm" onClick={() => halt.mutate({ params: { path: { org, id: r.id } } })}>
               {say(v.stopAgent, { agent: r.agent_name })}
@@ -832,7 +836,8 @@ function SearchStrip({ task, agents, chosen }: { task: TaskBrief; agents: Agent[
 
 function SearchPanel({ id, onGone }: { id: number; onGone: () => void }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const task = $api.useQuery("get", "/o/{org}/api/v1/tasks/{id}", { params: { path: { org, id }, query: { limit: 3 } } });
   const runs = $api.useQuery("get", "/o/{org}/api/v1/tasks/{task}/runs", { params: { path: { org, task: id }, query: { limit: 3 } } });
@@ -940,7 +945,8 @@ const heldLabel: Record<NonNullable<TaskCompany["held"]>, Msg> = {
 // refused: matched on web domain, name, email address and profile against what's here.
 function LeftOutPanel({ id }: { id: number }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const left = $api.useQuery("get", "/o/{org}/api/v1/tasks/{id}/left-out", { params: { path: { org, id }, query: { limit: 200 } } });
   const again = $api.useMutation("patch", "/o/{org}/api/v1/companies/{id}", { onSuccess: refresh });
@@ -1076,7 +1082,8 @@ function SourceLink({ href, children }: { href: string; children: React.ReactNod
 // Without a company it is the card's outline while the queue loads.
 function CompanyCard({ company: c, open, enrichers, offering }: { company?: Company; open: boolean; enrichers: Enricher[]; offering: number }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const [grade, setGrade] = useState(c?.grade || "B");
   const patch = $api.useMutation("patch", "/o/{org}/api/v1/companies/{id}", { onSuccess: refresh });
@@ -1271,7 +1278,8 @@ const has = (p: Person, field: Detail) => (field === "email" ? p.has_email : fie
 function Lookups({ person: p, enrichers }: { person: Person; enrichers: Enricher[] }) {
   const intl = useIntl();
   const say = intl.formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const ask = $api.useMutation("post", "/o/{org}/api/v1/contacts/{id}/enrich", { onSuccess: refresh });
   const wanted = p.unlookable ? [] : details.filter((f) => !has(p, f) && !p.pending.some((d) => d.field === f));

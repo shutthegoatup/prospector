@@ -8,11 +8,14 @@ import (
 	"io"
 	"log"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/shutthegoatup/mayi"
 
 	"github.com/shutthegoatup/prospector/internal/agents"
 	"github.com/shutthegoatup/prospector/internal/app"
@@ -21,6 +24,7 @@ import (
 	"github.com/shutthegoatup/prospector/internal/privacy"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/seats"
+	"github.com/shutthegoatup/prospector/internal/slicesx"
 	"github.com/shutthegoatup/prospector/internal/store"
 	"github.com/shutthegoatup/prospector/internal/tracing"
 )
@@ -516,14 +520,14 @@ func seatsCommand() *cobra.Command {
 		if err != nil {
 			return fmt.Errorf("until should be a day such as 2027-02-01, not %q", args[1])
 		}
-		block, ok := seats.Locked, *lifts == "all"
-		if !ok {
-			block, ok = seats.BlockOf(strings.Split(*lifts, ","))
+		blocks := seats.Locked
+		if *lifts != "all" {
+			blocks = slicesx.Map(strings.Split(*lifts, ","), func(name string) mayi.Block { return mayi.Block(name) })
 		}
-		if !ok || block == 0 {
+		if slices.ContainsFunc(blocks, func(b mayi.Block) bool { return !slices.Contains(seats.Locked, b) }) {
 			return fmt.Errorf("--lifts is all, or some of writes, entitlement, change and billing, not %q", *lifts)
 		}
-		w, err := s.WaiveSeatTerms(ctx, o.ID, block, until, *by, strings.Join(args[2:], " "))
+		w, err := s.WaiveSeatTerms(ctx, o.ID, blocks, until, *by, strings.Join(args[2:], " "))
 		if err == nil {
 			fmt.Println("waiver", w.ID, "lifts", *lifts, "until", args[1])
 		}

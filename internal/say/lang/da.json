@@ -570,7 +570,6 @@
   "that was marked as spam, so there is nothing to answer": "det blev markeret som spam, så der er intet at svare på",
   "that was marked as spam, so there is nothing to follow": "det blev markeret som spam, så der er intet at følge op på",
   "that went out on %s, so its text stays as sent": "den blev sendt %s, så teksten forbliver, som den blev sendt",
-  "that's %[1]s work, which you don't do here: an owner can add %[1]s to you on the Team list in Settings": "det er arbejde inden for %[1]s, som du ikke laver her: en ejer kan give dig %[1]s på teamlisten i Indstillinger",
   "the From address can't span lines": "Fra-adressen kan ikke strække sig over flere linjer",
   "the From address should look like Name <name@example.com>, not %q": "Fra-adressen skal ligne Navn \u003cnavn@example.com\u003e, ikke %q",
   "the LinkedIn link should start with https://": "LinkedIn-linket skal starte med https://",

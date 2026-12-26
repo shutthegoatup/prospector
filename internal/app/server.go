@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/shutthegoatup/drover"
+	"github.com/shutthegoatup/mayi"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/shutthegoatup/prospector/api"
@@ -83,6 +84,10 @@ type App struct {
 	jobs *drover.Client
 	// seats charges for members through Stripe; nil charges nothing.
 	seats *seats.Billing
+	// checker says what anyone may do, to the API and to the pages that ask.
+	checker *mayi.Checker
+	// evaluations is the checker as a page asks it.
+	evaluations http.Handler
 
 	// sending counts the mail still on its way out, which stopping waits for.
 	sending sync.WaitGroup
@@ -153,6 +158,8 @@ func New(s *Store, cfg Config) *App {
 			a.seats.Stripe.BaseURL, a.seats.Stripe.HTTPClient = cfg.SeatsAPI, nil
 		}
 	}
+	a.checker = newChecker(s)
+	a.evaluations = evaluations(a.checker)
 	a.auth = &identity.Auth{Store: &s.IdentityStore, SSO: &s.SSOStore, Base: a.base, Social: a.social, Outbound: a.outbound, TXT: a.txt,
 		Logins: &a.logins, IdPs: &a.idps, App: a}
 	a.runs = &agents.Runner{Store: &s.AgentStore, Orgs: &s.IdentityStore, App: a}

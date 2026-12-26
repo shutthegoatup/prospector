@@ -13,6 +13,7 @@ import { Pager, StageTag, usePages } from "@/pages/Companies";
 import { OnboardingCard } from "@/pages/Onboarding";
 import { safeHref } from "@/lib/links";
 import { useOfferings } from "@/lib/offerings";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Overview = components["schemas"]["CompanyOverview"];
@@ -433,7 +434,8 @@ export function CompanyPage() {
 // Head is the company's name and where it stands, or their outline while the page loads.
 function Head({ c }: { c?: Overview }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   usePageTitle(c?.name);
   const refresh = useRefresh();
   const review = $api.useMutation("patch", "/o/{org}/api/v1/companies/{id}", { onSuccess: refresh });
@@ -470,7 +472,8 @@ const verdictPill: Record<string, [MessageDescriptor, Tone]> = {
 // than the organisation's own: ruled out for one, it can still be right for another.
 function WhereItStands({ c }: { c: Overview }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const offerings = useOfferings();
   const settings = $api.useQuery("get", "/o/{org}/api/v1/settings", { params: { path: { org } } });
@@ -574,11 +577,12 @@ function assetPill(say: Say, a: Criterion): [string, Tone] {
 
 function LookingFor({ found }: { found: Criterion[] }) {
   const say = useIntl().formatMessage;
-  const { org, owner } = useSession();
+  const { org } = useSession();
+  const configures = useAllowed("settings.change");
   if (found.length === 0) {
     return (
       <div className="mt-1 text-sm text-muted-foreground">
-        {owner ? (
+        {configures ? (
           <Link to="/o/$org/settings" params={{ org }}>
             {say(m.nameWhatYouLookFor)}
           </Link>
@@ -608,7 +612,9 @@ function eraseConfirm(say: Say, p: Person) {
 
 function People({ c }: { c: Overview }) {
   const say = useIntl().formatMessage;
-  const { org, sales, owner } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
+  const privacy = useAllowed("people.privacy");
   const refresh = useRefresh();
   const exportPerson = $api.useMutation("post", "/o/{org}/api/v1/contacts/{id}/export");
   const erase = $api.useMutation("post", "/o/{org}/api/v1/contacts/{id}/erase", { onSuccess: refresh });
@@ -636,7 +642,7 @@ function People({ c }: { c: Overview }) {
                 </a>
               )}
               <Meta>{named(say, personStages, p.stage)}</Meta>
-              {owner && (
+              {privacy && (
                 <>
                   <ActionButton
                     quiet
@@ -674,7 +680,8 @@ function suggestedNote(say: Say, d: Pending) {
 
 function SuggestedDetails({ list }: { list: Pending[] }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const decide = $api.useMutation("patch", "/o/{org}/api/v1/suggestions/{id}", { onSuccess: refresh });
   return (
@@ -726,7 +733,8 @@ function Disclosure({ label, children }: { label: string; children: ReactNode })
 
 function Onboardings({ c }: { c: Overview }) {
   const say = useIntl().formatMessage;
-  const { org, sales, support, owner } = useSession();
+  const { org } = useSession();
+  const either = useAllowed("either.change");
   const refresh = useRefresh();
   const start = $api.useMutation("post", "/o/{org}/api/v1/onboardings", { onSuccess: refresh });
   const day = today();
@@ -751,7 +759,7 @@ function Onboardings({ c }: { c: Overview }) {
           ))}
         </div>
       )}
-      {c.planned_steps > 0 && (owner || sales || support) ? (
+      {c.planned_steps > 0 && either ? (
         <Disclosure label={say(m.startOnboarding)}>
           <form onSubmit={submit} className="mt-2 flex flex-wrap items-start gap-2">
             <label className="flex min-w-[220px] flex-1 flex-col gap-1">
@@ -786,7 +794,8 @@ function subscriptionTone(s: Subscription): Tone {
 
 function Subscriptions({ c }: { c: Overview }) {
   const say = useIntl().formatMessage;
-  const { org, support } = useSession();
+  const { org } = useSession();
+  const support = useAllowed("support.change");
   const refresh = useRefresh();
   const add = $api.useMutation("post", "/o/{org}/api/v1/subscriptions", { onSuccess: refresh });
   const day = today();
@@ -880,7 +889,7 @@ function Subscriptions({ c }: { c: Overview }) {
 
 function SubscriptionLine({ s }: { s: Subscription }) {
   const say = useIntl().formatMessage;
-  const { support } = useSession();
+  const support = useAllowed("support.change");
   const price = s.figure ? say(v.pricePer, { figure: s.figure, per: s.per }) : "";
   return (
     <div className="border-b border-border px-4 py-3 text-sm last:border-0">
@@ -977,7 +986,8 @@ const signerTone: Record<string, Tone> = { signed: "ok", due: "warn", declined: 
 // can be done about it now.
 function SignStatus({ a }: { a: Agreement }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const path = { params: { path: { org, id: a.id } } };
   const recipients = $api.useQuery("get", "/o/{org}/api/v1/agreements/{id}/recipients", { params: { path: { org, id: a.id }, query: { limit: 200 } } });
@@ -1073,7 +1083,8 @@ function fileLine(say: Say, a: Agreement) {
 
 function Agreements({ c }: { c: Overview }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const create = $api.useMutation("post", "/o/{org}/api/v1/agreements", { onSuccess: refresh });
   const upload = $api.useMutation("put", "/o/{org}/api/v1/agreements/{id}/document", { onSuccess: refresh });
@@ -1181,7 +1192,8 @@ const noteKinds: Record<string, MessageDescriptor> = { skipped: m.skipped, dead_
 
 function Notes({ notes }: { notes: components["schemas"]["Note"][] }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const remove = $api.useMutation("delete", "/o/{org}/api/v1/notes/{id}", { onSuccess: refresh });
   return (

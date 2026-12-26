@@ -3,58 +3,76 @@ package app
 import (
 	"strings"
 
-	"github.com/shutthegoatup/prospector/internal/identity"
+	"github.com/shutthegoatup/mayi"
+
+	"github.com/shutthegoatup/prospector/internal/access"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
 
-// opArea is the area whose people may make each API write. Keys go by their scopes
-// alone. Putting an enquiry's sender on the board hands them from support to sales, and
-// starting a won customer's onboarding hands them back, so either may; "" is anyone, for
-// the owners-only operations, which are held already.
-var opArea = map[string]string{
-	"ChangeEnquiry": identity.AreaSupport, "ReplyToEnquiry": identity.AreaSupport, "RecordEnquiryAnswer": identity.AreaSupport,
-	"AddSubscription": identity.AreaSupport, "ChangeSubscription": identity.AreaSupport, "RemoveSubscription": identity.AreaSupport, "StartRenewal": identity.AreaSupport,
-	"StartOnboarding": store.AreaAny, "RemoveOnboarding": identity.AreaSupport, "ChangeOnboardingStep": identity.AreaSupport,
-	"InviteCustomer": identity.AreaSupport, "WithdrawCustomerInvite": identity.AreaSupport,
-	"StartDeal": identity.AreaSales, "ChangeDeal": identity.AreaSales, "RemoveDeal": identity.AreaSales, "ChangeOwnDeal": identity.AreaSales,
-	"StartRun": identity.AreaSales, "StopRun": identity.AreaSales,
-	"CreateTask": identity.AreaSales, "ChangeTask": identity.AreaSales, "AskTask": identity.AreaSales, "ChangeTaskRequest": identity.AreaSales,
-	"AgentAddCompany": identity.AreaSales, "AgentAddFact": identity.AreaSales, "AgentAddContact": identity.AreaSales, "AgentDraft": identity.AreaSales, "AgentAddEnquiry": identity.AreaSupport, "AgentImport": store.AreaAny, "AgentSnapshot": store.AreaAny,
-	"AddPerson": identity.AreaSales, "ChangeContact": identity.AreaSales, "MarkOutcome": identity.AreaSales, "ClaimCompany": identity.AreaSales, "LetGoOfClaim": identity.AreaSales, "PickContact": identity.AreaSales, "ReviewCompany": identity.AreaSales, "AddRole": identity.AreaSales, "JudgeRole": identity.AreaSales, "DecideSuggestion": identity.AreaSales,
-	"AddNote": identity.AreaSales, "FinishRequest": identity.AreaSales, "DeleteNote": identity.AreaSales,
-	"ConverseEnquiry": store.AreaAny, "AddSuppression": store.AreaAny, "RemoveSuppression": identity.AreaSales,
-	"CreateCampaign": identity.AreaSales, "ChangeCampaign": identity.AreaSales, "RemoveCampaign": identity.AreaSales,
-	"SendCampaign": identity.AreaSales, "CancelCampaign": identity.AreaSales, "ResumeCampaign": identity.AreaSales,
-	"CreateAgreement": identity.AreaSales, "ChangeAgreement": identity.AreaSales, "RemoveAgreement": identity.AreaSales, "PutAgreementDocument": identity.AreaSales,
-	"AddAgreementRecipient": identity.AreaSales, "ChangeAgreementRecipient": identity.AreaSales, "RemoveAgreementRecipient": identity.AreaSales, "PutAgreementFields": identity.AreaSales,
-	"SendAgreement": identity.AreaSales, "VoidAgreement": identity.AreaSales, "ResendAgreementLink": identity.AreaSales,
-	// Signing their own place is any member's whose place it is, whatever they work in.
-	"SignAgreementAsMember": store.AreaAny, "DeclineAgreementAsMember": store.AreaAny,
-	"EnrichContact": identity.AreaSales,
-	"CreateAgent":   "", "UpdateAgent": "", "DeleteAgent": "", "CreateKey": "", "ChangeKey": "", "RevokeKey": "",
-	"ListWebhooks": "", "GetWebhook": "", "CreateWebhook": "", "ChangeWebhook": "", "DeleteWebhook": "", "RotateWebhookSecret": "", "ListWebhookDeliveries": "", "TestWebhook": "", "DeleteEnquiry": "", "ChangeSettings": "", "SaveEnricher": "", "DeleteEnricher": "",
-	"ExportPerson": "", "ErasePerson": "",
-	"AddOffering": "", "ChangeOffering": "", "RemoveOffering": "",
-	"AddMember": "", "ChangeMember": "", "RemoveMember": "", "GetMailServer": "", "SaveMailServer": "", "TestMailServer": "", "MakeBounceHook": "", "DropBounceHook": "",
-	"StartSeats": "", "OpenSeatsCard": "", "OpenSeatsBilling": "",
-	"GetSSO": "", "SaveSSO": "", "ListSSODomains": "", "AddSSODomain": "", "RemoveSSODomain": "", "VerifySSODomain": "", "ExportOrg": "",
+// opsOf are the API's operations by the action each is, for every one that changes
+// something and each read that isn't access.Read, which the rest are. A key goes by its
+// scopes, not by who of the members may do the action.
+//
+// Putting an enquiry's sender on the board hands them from support to sales, and starting
+// a won customer's onboarding hands them back, so either may. Signing their own place is
+// any member's whose place it is, whatever they work in.
+var opsOf = map[mayi.Action][]string{
+	access.ChangeSupport:   {"ChangeEnquiry", "ReplyToEnquiry", "RecordEnquiryAnswer", "AddSubscription", "ChangeSubscription", "RemoveSubscription", "StartRenewal", "RemoveOnboarding", "ChangeOnboardingStep", "InviteCustomer", "WithdrawCustomerInvite", "AgentAddEnquiry"},
+	access.ChangeEither:    {"StartOnboarding", "AgentImport", "ConverseEnquiry", "SignAgreementAsMember", "DeclineAgreementAsMember"},
+	access.ChangeSales:     {"StartDeal", "ChangeDeal", "RemoveDeal", "ChangeOwnDeal", "StartRun", "CreateTask", "ChangeTask", "AskTask", "ChangeTaskRequest", "AgentAddCompany", "AgentAddFact", "AgentAddContact", "AgentDraft", "AddPerson", "ChangeContact", "MarkOutcome", "ClaimCompany", "LetGoOfClaim", "PickContact", "ReviewCompany", "AddRole", "JudgeRole", "DecideSuggestion", "AddNote", "FinishRequest", "DeleteNote", "RemoveSuppression", "CreateCampaign", "ChangeCampaign", "RemoveCampaign", "SendCampaign", "ResumeCampaign", "CreateAgreement", "ChangeAgreement", "RemoveAgreement", "PutAgreementDocument", "AddAgreementRecipient", "ChangeAgreementRecipient", "RemoveAgreementRecipient", "PutAgreementFields", "SendAgreement", "VoidAgreement", "ResendAgreementLink", "EnrichContact"},
+	access.StopRun:         {"StopRun"},
+	access.Suppress:        {"AddSuppression"},
+	access.CancelCampaign:  {"CancelCampaign"},
+	access.ConfigureAgents: {"CreateAgent", "UpdateAgent", "DeleteAgent", "CreateKey", "ChangeKey", "CreateWebhook", "ChangeWebhook", "DeleteWebhook", "RotateWebhookSecret", "TestWebhook"},
+	access.RevokeKey:       {"RevokeKey"},
+	access.ReadWebhooks:    {"ListWebhooks", "GetWebhook", "ListWebhookDeliveries"},
+	access.DeleteEnquiry:   {"DeleteEnquiry"},
+	access.ChangeSettings:  {"ChangeSettings", "SaveEnricher", "DeleteEnricher", "AddOffering", "ChangeOffering", "RemoveOffering"},
+	access.PersonRights:    {"ExportPerson", "ErasePerson"},
+	access.ChangeMember:    {"AddMember", "ChangeMember"},
+	access.RemoveMember:    {"RemoveMember"},
+	access.ReadMail:        {"GetMailServer"},
+	access.ConfigureMail:   {"SaveMailServer", "TestMailServer", "MakeBounceHook", "DropBounceHook"},
+	access.StartSeats:      {"StartSeats"},
+	access.PayForSeats:     {"OpenSeatsCard", "OpenSeatsBilling"},
+	access.ReadSSO:         {"GetSSO", "ListSSODomains"},
+	access.ConfigureSSO:    {"SaveSSO", "AddSSODomain", "RemoveSSODomain", "VerifySSODomain"},
+	access.ExportOrg:       {"ExportOrg"},
+	access.Read:            {"ChangeMe"},
+	access.Enter:           {"GetNav", "GetMe", "GetSeats", "ListMembers", "ChangeMyPassword", "EvaluateAccess"},
 }
 
-func areaRefusal(area string) *say.Text {
-	if area == store.AreaAny {
+var opAction = func() map[string]mayi.Action {
+	by := map[string]mayi.Action{}
+	for a, ops := range opsOf {
+		for _, op := range ops {
+			by[op] = a
+		}
+	}
+	return by
+}()
+
+// actionOf is the action op is.
+func actionOf(op string) mayi.Action {
+	if a, ok := opAction[op]; ok {
+		return a
+	}
+	return access.Read
+}
+
+// roleRefusal is what a member is told who isn't one of those who may.
+func roleRefusal(may access.Who) *say.Text {
+	switch may {
+	case access.Owner:
+		return say.New("only an owner of this organisation can change that")
+	case access.Sales:
+		return say.New("that's sales work, which you don't do here: an owner can add sales to you on the Team list in Settings")
+	case access.Support:
+		return say.New("that's support work, which you don't do here: an owner can add support to you on the Team list in Settings")
+	default:
 		return say.New("you read only here: an owner can give you an area on the Team list in Settings")
 	}
-	if t, ok := areaRefusals[area]; ok {
-		return t
-	}
-	return say.Errorf("that's %[1]s work, which you don't do here: an owner can add %[1]s to you on the Team list in Settings", area)
-}
-
-// areaRefusals are whole sentences, so each area is worded in the reader's language.
-var areaRefusals = map[string]*say.Text{
-	identity.AreaSales:   say.New("that's sales work, which you don't do here: an owner can add sales to you on the Team list in Settings"),
-	identity.AreaSupport: say.New("that's support work, which you don't do here: an owner can add support to you on the Team list in Settings"),
 }
 
 func memberWork(m store.Membership) string {

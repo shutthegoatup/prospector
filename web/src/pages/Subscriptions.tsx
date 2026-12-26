@@ -5,6 +5,7 @@ import { $api } from "@/client";
 import { Empty, Failed, PageHead, Pill, type Tone, Whose } from "@/components/app";
 import { standingText, statusLabel, SubscriptionUpdate, termText } from "@/components/app/subscription";
 import { Bar, Placeholders, placeholders, Text } from "@/components/app/skeleton";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 
 type Subscription = components["schemas"]["Subscription"];
@@ -45,7 +46,7 @@ function tone(s: Subscription): Tone {
 
 export function SubscriptionsPage() {
   const say = useIntl().formatMessage;
-  const { org, support } = useSession();
+  const { org } = useSession();
   const list = $api.useQuery("get", "/o/{org}/api/v1/subscriptions", { params: { path: { org }, query: { limit: 200 } } });
   const worth = list.data?.contracted;
   return (
@@ -65,7 +66,7 @@ export function SubscriptionsPage() {
           values={{ prospector: "Prospector" }}
         />
       </p>
-      <Whose area="support" said={say(m.whose)} can={support} />
+      <Whose area="support" said={say(m.whose)} />
       <Failed errors={[list.error]} />
       {list.data && list.data.items.length === 0 && <Empty title={say(m.none)} hint={say(m.noneHint)} />}
       {!list.data && !list.error && (
@@ -89,7 +90,8 @@ export function SubscriptionsPage() {
 // SubscriptionLine is one subscription, or its outline while the list loads.
 function SubscriptionLine({ s }: { s?: Subscription }) {
   const say = useIntl().formatMessage;
-  const { org, support } = useSession();
+  const { org } = useSession();
+  const support = useAllowed("support.change");
   if (!s) {
     return (
       <div className="border-b border-border px-4 py-3 text-sm last:border-0">

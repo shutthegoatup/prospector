@@ -9,11 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shutthegoatup/billing/entitlement"
 	"github.com/shutthegoatup/billing/stripe"
 	"github.com/shutthegoatup/drover"
+	"github.com/shutthegoatup/mayi"
 
+	"github.com/shutthegoatup/prospector/internal/access"
 	"github.com/shutthegoatup/prospector/internal/egress"
+	"github.com/shutthegoatup/prospector/internal/request"
 	"github.com/shutthegoatup/prospector/internal/say"
 	"github.com/shutthegoatup/prospector/internal/store"
 )
@@ -69,7 +71,12 @@ func New(c Config, s *SeatStore, base string) *Billing {
 // price's first tier is free. While they are all free there is nothing to charge, so it
 // needs no card; past them Stripe charges the customer's card at once, or refuses.
 func (b *Billing) Start(ctx context.Context, org *store.Org, owner *store.User, actor string) error {
-	if err := b.Store.CheckAccess(ctx, org.ID, entitlement.Change); err != nil {
+	st, err := b.Store.SeatStanding(ctx, org.ID)
+	if err != nil {
+		return err
+	}
+	if err := request.Allowed(mayi.Decide(access.StartSeats, mayi.Resource{Type: access.Org, ID: org.Slug},
+		mayi.Inputs{Permission: mayi.Permitted, Standing: st.Standing})); err != nil {
 		return err
 	}
 	a, err := b.Store.SeatAccount(ctx, org.ID)

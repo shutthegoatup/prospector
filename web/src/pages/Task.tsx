@@ -9,6 +9,7 @@ import { Pager, Quote } from "@/components/app/more";
 import { Loading, Placeholders, placeholders, Text } from "@/components/app/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { actor, ago, clock, stamp } from "@/lib/format";
+import { useAllowed } from "@/mayi";
 import { useSession } from "@/session";
 import { TaskStatus, taskFound, taskLast } from "@/pages/Tasks";
 import { CopyButton } from "@/components/app/copy";
@@ -246,7 +247,8 @@ function askedMeta(say: Say, r: Asked, first: boolean) {
 
 export function TaskPage() {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const { id } = useParams({ from: "/o/$org/tasks/$id" });
   const refresh = useRefresh();
   const [foundAt, setFoundAt] = useState<string | undefined>();
@@ -356,7 +358,8 @@ export function TaskPage() {
 // AskedSection is what has been asked of the task's agents; without the task, its heading.
 function AskedSection({ id, requests = [], last, open = false }: { id: number; requests?: Asked[]; last?: string; open?: boolean }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   const refresh = useRefresh();
   const [text, setText] = useState("");
   const mark = $api.useMutation("patch", "/o/{org}/api/v1/task-requests/{id}", { onSuccess: refresh });
@@ -457,7 +460,8 @@ function Notes({ id }: { id: number }) {
 // to any number of lines, comes with the note.
 function NoteRow({ n, onDelete }: { n?: Note; onDelete?: () => void }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
   return (
     <div className="flex flex-col gap-1.5 border-b border-dashed border-border py-2.5 text-sm last:border-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -500,7 +504,9 @@ function AgentRun({ r }: { r: Run }) {
 
 function Agents({ id, open }: { id: number; open: boolean }) {
   const say = useIntl().formatMessage;
-  const { org, sales } = useSession();
+  const { org } = useSession();
+  const sales = useAllowed("sales.change");
+  const stops = useAllowed("runs.stop");
   const refresh = useRefresh();
   const [cursor, setCursor] = useState<string | undefined>();
   const runs = $api.useQuery(
@@ -525,7 +531,7 @@ function Agents({ id, open }: { id: number; open: boolean }) {
             <AgentRun r={r} />
           </span>
           <Meta>{runText(say, r)}</Meta>
-          {sales && (
+          {stops && (
             <div>
               <ActionButton quiet size="sm" onClick={() => halt.mutate({ params: { path: { org, id: r.id } } })}>
                 {say(v.stopAgent, { agent: r.agent_name })}
