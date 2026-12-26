@@ -3,6 +3,7 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY api/openapi.yaml api/openapi.yaml
+COPY api/signer/openapi.yaml api/signer/openapi.yaml
 COPY tsconfig.json vite.config.ts playwright.config.ts ./
 COPY web web
 RUN npm run build
