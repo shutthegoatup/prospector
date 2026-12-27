@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/shutthegoatup/billing/stripe"
+	"github.com/shutthegoatup/dues/stripe"
 
 	"github.com/shutthegoatup/prospector/internal/hooks"
 )

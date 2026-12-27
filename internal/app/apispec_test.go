@@ -235,7 +235,7 @@ func againstSpec(op *openapi3.Operation, problem *openapi3.Schema, status int, h
 	if as == nil {
 		return "declared without a Problem"
 	}
-	// A refusal that paying would lift is the billing library's, with members of its own.
+	// A refusal that paying would lift is mayi's, with members of its own.
 	if as.Schema != nil && as.Schema.Value != nil {
 		problem = as.Schema.Value
 	}

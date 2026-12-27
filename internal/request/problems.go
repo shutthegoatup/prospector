@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/shutthegoatup/dues/overdue"
 	"github.com/shutthegoatup/mayi"
-	"github.com/shutthegoatup/mayi/overdue"
 	"github.com/shutthegoatup/mayi/problem"
 
 	"github.com/shutthegoatup/prospector/api"

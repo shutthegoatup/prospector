@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/shutthegoatup/dues/overdue"
 	"github.com/shutthegoatup/mayi"
-	"github.com/shutthegoatup/mayi/overdue"
 
 	"github.com/shutthegoatup/prospector/internal/access"
 	"github.com/shutthegoatup/prospector/internal/store"
