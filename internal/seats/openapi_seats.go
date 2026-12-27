@@ -4,7 +4,7 @@ import (
 	"context"
 	"log"
 
-	"github.com/shutthegoatup/mayi/overdue"
+	"github.com/shutthegoatup/dues/overdue"
 
 	"github.com/shutthegoatup/prospector/api"
 	"github.com/shutthegoatup/prospector/internal/request"

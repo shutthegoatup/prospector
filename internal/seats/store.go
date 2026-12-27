@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/shutthegoatup/billing/stripe"
+	"github.com/shutthegoatup/dues/stripe"
 	"github.com/shutthegoatup/mayi"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shutthegoatup/billing/stripe"
 	"github.com/shutthegoatup/drover"
+	"github.com/shutthegoatup/dues/stripe"
 	"github.com/shutthegoatup/mayi"
 
 	"github.com/shutthegoatup/prospector/internal/access"
